@@ -90,6 +90,23 @@ def test_households_persons_and_rules(tmp_path):
     assert len(types) == len(persons)
 
 
+def test_without_relationships_or_births():
+    inputs = {name: table for name, table in tables().items() if name not in ("relationship", "birth_age")}
+    population = synthesise_population(ZONES, **inputs, female=0, seed=3)
+    persons = population.persons
+
+    assert persons.groupby("household_id").age.max().ge(18).all()
+    assert persons.age[persons.relationship.isin(["lone", "partner", "parent"])].ge(18).all()
+    assert persons[persons.relationship == "partner"].groupby("household_id").sex.sum().eq(1).all()
+    # the children are the minors, born when their mother, here of sex 0, was 15 to 44
+    mother = persons[(persons.relationship == "parent") | (persons.relationship == "partner") & (persons.sex == 0)]
+    children = persons[persons.relationship == "child"]
+    gap = children.household_id.map(mother.groupby("household_id").age.max()) - children.age
+    assert gap.between(15, 44).mean() > 0.9
+    assert children.age.lt(18).mean() > 0.9
+    assert "relationship" not in population.fit.index.get_level_values("table")
+
+
 def test_keyed_draws():
     first = synthesise_population(ZONES, **tables(), seed=3)
     again = synthesise_population(ZONES, **tables(), seed=3)

@@ -40,8 +40,8 @@ Censuses publish all of them. Those of the Australian Census [@abscensus2021], a
 | --- | --- | --- |
 | `households` | household type and number of persons | G35 households by size, split between family types as G29 counts families |
 | `age_sex` | age band and sex | G04 |
-| `relationship` | relationship in the household, age band and sex | G27 |
-| `birth_age` | age of the mother at the birth | births by age of mother, from registrations [@qgsofertility] |
+| `relationship` (optional) | relationship in the household, age band and sex | G27 |
+| `birth_age` (optional) | age of the mother at the birth | births by age of mother, from registrations [@qgsofertility] |
 | `worker` | full or part time, by age band and sex | G46 |
 | `student` | school level, by age and sex | G15 |
 | `industry` | industry of the workers | G54 |
@@ -55,6 +55,31 @@ Any but the first may hold other persons too. The relationships are a person alo
 members of group households. Households take the type, and persons the relationship, in the `type` and `relationship`
 columns of the result.
 
+## Other censuses
+
+Censuses differ in what they count, and how. The generator takes any age bands, household sizes, income bands and
+codes, with `female` the sex code of women, and does without the relationships and the births:
+
+- **Household types.** Each type that a census counts maps to one of the five. A household of one person is `lone`; of
+  a couple without children, with or without other persons, `couple`; of a couple with children of any age,
+  `couple_children`; of a lone parent with children, `one_parent`; and any other, such as a group household or
+  relatives without a couple or a parent, `other`. A census that types households by the family of a reference person,
+  as the American Community Survey does, maps its married and cohabiting couples with children to `couple_children`,
+  its other families with children to `one_parent`, and its other families without children to `other`. Where it
+  counts only children under 18, couples whose children are all adults count as couples without children.
+- **Types by size.** Where a census counts households by type and by size in separate tables, split each size between
+  the types: each zone's households of each size in the region's shares of the types at that size, as the
+  [example](../examples/synthetic_population.ipynb) does, or by a fit to both tables.
+- **Relationships.** Each relationship maps to one of the five: a person alone, a partner, married or not, a lone
+  parent, a child of any age of a couple or a lone parent, and any other. Where a census gives the relationship to a
+  reference person, the reference persons split by their household: alone they are `lone`, with a partner `partner`,
+  with children and no partner `parent`, and otherwise `other`. Without the table, the persons under 18 are the
+  children, as far as the households hold them, and adults take the adults' places alike, whatever their age. In Mount
+  Isa, that leaves no adult children, against a fifth of the children with the table, and makes persons living alone
+  five years younger on average.
+- **Births.** Births by the mother's age come from civil registration, as Queensland's do, or from fertility surveys.
+  Without them, mothers are 15 to 44 at the birth, all ages alike. In Mount Isa, households hardly change.
+
 ## Method
 
 ### Households
@@ -67,7 +92,7 @@ $$p_z(t, n) \propto p(t, n)\, e^{\lambda_z n},$$
 with $\lambda_z$ set by that mean. Of all the distributions with that mean, this one is the nearest to the table, in
 relative entropy. The last size of the table, such as 6 or more persons, counts at its mean: households beyond its
 lower bound fall off geometrically, by the ratio of the two sizes before it. Its households take the persons left after
-rounding.
+rounding. The ratio is at most 3/4, for censuses whose household sizes still rise there.
 
 ### Who takes which place
 

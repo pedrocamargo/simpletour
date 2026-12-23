@@ -25,7 +25,6 @@ ROLES = ("lone", "partner", "parent", "child", "other")
 couple or lone parent, and any other relationship"""
 
 ADULT_AGE = 18
-FEMALE = 1
 LONE, COUPLE, COUPLE_CHILDREN, ONE_PARENT, OTHER = range(len(TYPES))
 SMALLEST = np.array([1, 2, 3, 2, 2])  # persons in the smallest household of each type
 HEADS = np.array([1, 2, 2, 1, 1])  # its lone person, couple or lone parent, or an adult for the other households
@@ -51,7 +50,8 @@ class SyntheticPopulation:
     fit : DataFrame
         Indexed by table and category: `target` and `synthetic`, the totals over all zones, and `rmse`, the root mean
         square difference of the zones' counts. The targets of relationships and rate tables are the expected counts of
-        the synthetic persons, and those of industry the shares of the synthetic workers.
+        the synthetic persons, and those of industry the shares of the synthetic workers. Without a relationship table,
+        there are no relationships.
     """
 
     households: pd.DataFrame
@@ -69,14 +69,15 @@ def synthesise_population(
     *,
     households: Table,
     age_sex: Table,
-    relationship: pd.DataFrame,
-    birth_age: pd.Series,
+    relationship: pd.DataFrame | None = None,
+    birth_age: pd.Series | None = None,
     worker: pd.DataFrame,
     student: pd.DataFrame,
     industry: Table,
     cars: Table,
     income: Table,
     person_attributes: dict[str, pd.DataFrame] | None = None,
+    female: int = 1,
     seed: int = 0,
 ) -> SyntheticPopulation:
     """Households and persons drawn from zone totals and tables, without a sample
@@ -101,7 +102,6 @@ def synthesise_population(
     takes the distribution of all zones. Rate tables are indexed by (age, sex) for the whole region or by (zone, age,
     sex) for each zone, where age is the lower bound of a band that ends where the next begins; they have a column per
     code, holding the share of the band's persons with that code. Persons younger than every band, or not drawn, get 0.
-    Sex is 0 for men and 1 for women.
 
     Parameters
     ----------
@@ -110,18 +110,19 @@ def synthesise_population(
     households : DataFrame or Series
         Households by type and number of persons, the categories (type, size) pairs: one of `TYPES`, and 1, 2, ..., k,
         the last meaning k or more. The tilt counts the last at its mean size, with sizes beyond k falling off
-        geometrically by the ratio of the two sizes before it over all zones; its households take the persons left
-        after rounding. A household too small for its type takes the type it fits, and a lone person with others
-        becomes an other household.
+        geometrically by the ratio of the two sizes before it over all zones, at most 3/4; its households take the
+        persons left after rounding. A household too small for its type takes the type it fits, and a lone person
+        with others becomes an other household.
     age_sex : DataFrame or Series
         Persons by age band and sex, the categories (age, sex) pairs: the lower bound of the band in years, the last
         band as wide as the one before, and the sex. Ages are uniform within a band.
-    relationship : DataFrame
+    relationship : DataFrame, optional
         Persons by relationship in the household, a column for each of `ROLES`, indexed like a rate table; counts or
-        shares.
-    birth_age : Series
+        shares. Without it, the persons under 18 are the children, as far as the households hold them, and adults take
+        the adults' places alike.
+    birth_age : Series, optional
         Births by the age of the mother, indexed by the lower bound of the band in years, the last band as wide as the
-        one before.
+        one before. Without it, mothers are 15 to 44 at the birth, all ages alike.
     worker, student : DataFrame
         Rate tables of the codes of `worker` (1 full time, 2 part time) and of `student` (the school levels from 1).
     industry : DataFrame or Series
@@ -134,6 +135,9 @@ def synthesise_population(
         zones.
     person_attributes : dict of str to DataFrame, optional
         More person columns, such as a driving licence, each a rate table like `worker`.
+    female : int
+        The sex code of women. Couples pair a woman with a person of another code, and she is the mother of their
+        children.
     seed : int
         Seed of the draws.
 
@@ -154,13 +158,20 @@ def synthesise_population(
     grid = pd.MultiIndex.from_product([TYPES, sizes])
     _, type_shares = _shares(households, zones.index, grid)
     cell_type, cell_size = np.repeat(np.arange(len(TYPES)), len(sizes)), np.tile(sizes, len(TYPES))
-    ratio = by_size.iloc[-2] / by_size.iloc[-3]  # beyond the last size, households fall off geometrically by this ratio
+    ratio = min(by_size.iloc[-2] / by_size.iloc[-3], 0.75)  # beyond the last size, households fall off geometrically
     mean_size = np.where(cell_size == sizes[-1], sizes[-1] + ratio / (1 - ratio), cell_size)
     tilted = _tilt(type_shares, mean_size, n_persons / np.maximum(n_households, 1))
     age_categories, age_shares = _shares(age_sex, zones.index)
     year, sex_code, category = _single_years(age_categories)
     year_shares = age_shares[:, category] / np.bincount(category)[category]
     adult = year >= ADULT_AGE
+    given = relationship is not None
+    if relationship is None:  # the persons under ADULT_AGE are children, and adults take the adults' places alike
+        sexes = np.unique(sex_code)
+        rows = [[0, 0, 0, 1, 0]] * len(sexes) + [[1, 1, 1, 0, 1]] * len(sexes)
+        relationship = pd.DataFrame(rows, pd.MultiIndex.from_product([[0, ADULT_AGE], sexes]), list(ROLES))
+    if birth_age is None:  # mothers of 15 to 44, all ages alike
+        birth_age = pd.Series(1.0, index=[15, 30])
     _, role_bands, role_sexes, role_rates = _rates(relationship[list(ROLES)], zones.index)
     share = role_rates[:, np.searchsorted(role_bands, year, "right"), np.searchsorted(role_sexes, sex_code)]
     share = np.where(share.sum(axis=2, keepdims=True) > 0, share, share.sum(axis=0))  # empty cells take all zones'
@@ -228,7 +239,7 @@ def synthesise_population(
         draws = _draws(seed, zone, "relationship")
         cells, inverse = np.unique(cell, return_inverse=True)
         expected = share[z if len(share) > 1 else 0][cells]
-        woman = sex_code[cells] == FEMALE
+        woman = sex_code[cells] == female
         prior = expected[:, PLACES]
         prior[woman, MAN], prior[~woman, WOMAN] = 0, 0
         prior += 1e-9  # any adult may take any place if need be
@@ -363,7 +374,7 @@ def synthesise_population(
         },
         names=["table", "category"],
     )
-    return SyntheticPopulation(households_out, persons, fit)
+    return SyntheticPopulation(households_out, persons, fit if given else fit.drop("relationship", level="table"))
 
 
 def _draws(seed: int, zone: int, table: str) -> np.random.Generator:

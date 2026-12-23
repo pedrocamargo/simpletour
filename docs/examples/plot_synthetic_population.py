@@ -96,7 +96,7 @@ def rates(column: str, age: pd.Series) -> pd.DataFrame:
     return pd.crosstab([age.rename("age"), persons.sex], persons[column], normalize="index").drop(columns=0)
 
 
-tables = {
+tables: dict = {
     "households": pd.concat({kind: by_size * split.loc[kind] for kind in split.index}, axis=1, names=["type"]),
     "age_sex": pd.crosstab(persons.home_zone, [(persons.age.clip(upper=85) // 5 * 5).rename("age"), persons.sex]),
     "relationship": relationship,

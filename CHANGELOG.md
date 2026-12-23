@@ -9,6 +9,15 @@ values of time and distance decay as DataFrames.
 `simpletour.check_model` warns of parameters that load but are implausible, such as a positive time coefficient or
 farther destinations that are more attractive, and `DemandModel` logs the warnings when it loads a model.
 
+The new module `simpletour.synthesis` draws a synthetic population without a sample, for regions with only zone totals
+and regional tables. `synthesise_population` matches each zone's households and persons exactly and, as the sample-free
+methods of Gargiulo et al. (2010) and Barthelemy and Toint (2013) do, forms households from tables of household type and
+size, relationship in the household by age and sex, and births by the mother's age, the last two optional: couples and
+lone parents are adults, and children live with parents of a likely age. Work, study, industry, cars and income come
+from their own tables, each per zone or for the whole region, with keyed draws and a fit report. A new docs section,
+Synthetic populations, says what to use with what data, describes the generator and compares it with PopulationSim on
+the Mount Isa example; a new example shows it.
+
 A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
 loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,
 and a purpose without values in a section that has no `all` (mode constants aside). Paths in `settings.yml` written

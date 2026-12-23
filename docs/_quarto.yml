@@ -6,6 +6,7 @@ project:
     - "concepts/*.qmd"
     - "files/*.qmd"
     - "explore/*.qmd"
+    - "synthesis/*.qmd"
     - "examples/**/*.qmd"
     - "examples/**/*.ipynb"
     - "api/*.qmd"
@@ -29,6 +30,8 @@ website:
         href: setup.qmd
       - text: "Model files"
         href: files/index.qmd
+      - text: "Synthetic populations"
+        href: synthesis/index.qmd
       - text: "Explore"
         href: explore/index.qmd
       - text: "Examples"
@@ -90,6 +93,15 @@ website:
             - files/person-type-departure.qmd
         - files/calibration-targets.qmd
         - files/checks.qmd
+    - id: synthesis
+      title: "Synthetic populations"
+      style: docked
+      contents:
+        - synthesis/index.qmd
+        - synthesis/generator.qmd
+        - synthesis/mount-isa.qmd
+        - text: "Example"
+          href: examples/synthetic_population.ipynb
   page-footer:
     left: "© 2026 simpletour Developers"
     right: "Works well with [AequilibraE](https://www.aequilibrae.com)"
@@ -139,6 +151,12 @@ quartodoc:
         - MODES
         - PERSON_TYPES
         - read_person_types
+    - title: "Synthetic populations"
+      desc: "Households and persons drawn from zone totals and tables, without a sample."
+      package: simpletour.synthesis
+      contents:
+        - synthesise_population
+        - SyntheticPopulation
     - title: "Example model"
       desc: "The small model of Mount Isa that ships with the package."
       package: simpletour.examples

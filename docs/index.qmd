@@ -32,6 +32,8 @@ Use simpletour when you want
 
 - disaggregate demand from logit models, with results that can be examined person by person;
 - scenario differences that come from policy and not from simulation noise;
+- transport scenarios that keep the base's [long-term decisions](concepts/index.qmd#long-and-short-term): where people
+  work and study, and how many cars they own;
 - time-of-day choice that responds to congestion, tolls and service levels;
 - large zone systems on one workstation.
 
@@ -96,7 +98,7 @@ from simpletour.examples import create_example
 
 with Project.open(create_example("mount_isa")) as project:  # unpacks the project into mount_isa/
     model = project.run["demand_model"]()
-model.tours, model.trips  # also written to mount_isa/demand_model/output
+model.tours, model.trips  # also written to mount_isa/demand_results
 ```
 
 [Setting up a model](setup.qmd) shows how the project holds the model, how to set up your own, and how to run the demand

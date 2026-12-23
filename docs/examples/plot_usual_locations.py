@@ -138,7 +138,7 @@ fig.tight_layout()
 # attractive than its jobs alone would, a negative one less.
 
 # %%
-with np.load(config.output_folder / "state.npz") as state:
+with np.load(root / "demand_results" / "state.npz") as state:
     prices = state["work"]  # (sectors, zones)
 jobs = {sector: landuse[f"emp_{sector}"].to_numpy() for sector in config.sectors}
 largest = sorted(config.sectors, key=lambda sector: -jobs[sector].sum())[:2]

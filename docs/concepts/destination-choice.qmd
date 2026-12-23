@@ -113,7 +113,9 @@ education tours.
 
 Purposes without a usual location choose once per tour, with the size terms of the purpose and the logsum of the
 purpose for the person's logsum segment. There are no shadow prices. The same enumeration from every zone gives the
-purpose's accessibility, used by [tour frequency and car ownership](index.qmd).
+purpose's accessibility, used by [tour frequency](index.qmd#daily-per-person) and, for shopping, by [car
+ownership](index.qmd#long-term). That of shopping is computed with the logsums, so that it follows the current skims
+where car ownership is [fixed](index.qmd#long-and-short-term).
 
 ## Stop locations
 

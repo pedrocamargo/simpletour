@@ -14,11 +14,11 @@ is the [run module](../setup.qmd#run-module) of the AequilibraE project.
 flowchart TD
   A["Free-flow road skims, transit skims,<br/>walk and bike distances"] --> W["Warm start, optional:<br/>road skims and shadow prices<br/>of an earlier run"]
   W --> C["Iteration k: run the demand model"]
-  C --> E["For each period: assign the car trips,<br/>skim the congested network"]
-  E --> F["Average the new skims in<br/>with weight 1/k"]
+  C --> E["For each period: assign the car trips,<br/>save the assignment and skim the<br/>congested network"]
+  E --> F["Average the new skims in with<br/>weight 1/k, write the demand"]
   F --> G{"Converged, or<br/>k = max_iterations?"}
   G -- "no" --> C
-  G -- "yes" --> H["Write the outputs,<br/>skims and shadow prices"]
+  G -- "yes" --> H["Write the convergence measures,<br/>skims and shadow prices"]
 ```
 
 The heart of the run module's loop, where `road` is its AequilibraE road network:
@@ -28,8 +28,10 @@ for k in range(1, max_iterations + 1):
     model.run()
     for period in model.settings.periods:
         demand = model.trip_matrices(period.name, transit=False)["car"]
-        skims = road.assign(period, demand)  # time, distance and toll over model.centroid_ids
+        result = f"traffic_{period.name}_iter_{k:02d}"  # the name in the results database
+        skims = road.assign(period, demand, result)  # time, distance and toll over model.centroid_ids
         change = model.skims.set_road(period.name, **skims, weight=1 / k, demand=demand)
+    model.write_outputs("demand_results", suffix=f"_iter_{k:02d}")
 ```
 
 [`set_road`](`~simpletour.SkimStore.set_road`) with weight $1/k$ updates each stored skim $S$ with the new one $S^{new}$
@@ -58,7 +60,8 @@ example](../examples/skim_averaging.ipynb) writes the loop out.
 
 The same model runs in every iteration, so some state is carried from one to the next: the simulated cars, which set
 the car sufficiency of the location choices; the shadow prices of the usual locations, as a starting point; and the
-capacity prices of the park-and-ride lots.
+capacity prices of the park-and-ride lots. With [fixed long-term decisions](index.qmd#long-and-short-term), every
+iteration keeps them, and only the short-term choices respond to the new skims.
 
 ## Assignment and skims
 
@@ -76,15 +79,21 @@ transit: it writes each period's transit demand, for assignment outside the loop
 
 [`save_state`](`~simpletour.DemandModel.save_state`) writes the skims (`skims/`, one `.npy` file per array) and
 `state.npz`: the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and candidates, and the
-shadow prices of the usual locations. The run module saves the state of every run in its output folder.
+shadow prices of the usual locations. The run module saves the state of every run in `demand_results/`.
 
 [`load_state`](`~simpletour.DemandModel.load_state`) reads it back: all the skims, to
 [calibrate](parameters.qmd#calibration-targets) on, or with `warm_start=True` only the road skims and shadow prices, as
 a scenario starts from its base. With the example's run module, for a scenario's settings file:
 
 ```python
-project.run["demand_model"](settings_path="demand_model/settings_2031.yml", warm_start="demand_model/output")
+project.run["demand_model"](settings_path="demand_model/settings_2031.yml", warm_start="demand_results")
 ```
+
+`warm_start` is a folder relative to the project's, or to that of its active scenario: from an AequilibraE scenario, in
+`scenarios/<name>/`, the state of the base is in `../../demand_results`. A run replaces the results of the last one in
+the same folder, so a scenario that keeps those of its base runs in [a scenario of its own](../setup.qmd#running-the-model).
+The [scenario example](../examples/long_term_decisions.ipynb) does that, with the long-term decisions of the base fixed
+and simulated.
 
 The zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new ones keep
 their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them, as MSA
@@ -93,20 +102,23 @@ their differences don't include the non-convergence of the pricing.
 
 ## Outputs
 
-The run module writes to the output folder of the settings:
+The run module writes to `demand_results/`, in the project folder or in that of its active scenario. `<nn>` is the
+feedback iteration, from 01:
 
 | File | Content | Written by |
 | --- | --- | --- |
-| `tours.parquet` | One row per tour, with person, household, zone and centroid ids and clock hours next to the indices; -1 where a tour has no stop, lot or station | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
-| `trips.parquet` | One row per trip, with person, household and centroid ids and the clock hour | `write_outputs` |
-| `household_choices.parquet` | `household_id`, simulated `cars` (3 is 3 or more) and `segment`: 0 no car, 1 fewer cars than adults, 2 at least one per adult | `write_outputs` |
-| `person_choices.parquet` | `person_id`, the usual `work_zone_id` and `school_zone_id` (-1 none) and `works_from_home` | `write_outputs` |
-| `demand_<period>.omx` | `car` vehicle trips and `transit` person trips over the centroids | the run module |
-| `link_flows_<period>.parquet` | Link results of the period's last assignment | the run module |
+| `tours_iter_<nn>.parquet` | One row per tour, with person, household, zone and centroid ids and clock hours next to the indices; -1 where a tour has no stop, lot or station | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
+| `trips_iter_<nn>.parquet` | One row per trip, with person, household and centroid ids and the clock hour | `write_outputs` |
+| `household_choices_iter_<nn>.parquet` | `household_id`, `cars` (3 is 3 or more) and `segment`: 0 no car, 1 fewer cars than adults, 2 at least one per adult | `write_outputs` |
+| `person_choices_iter_<nn>.parquet` | `person_id`, the usual `work_zone_id` and `school_zone_id` (-1 none) and `works_from_home` | `write_outputs` |
+| `demand_<period>_iter_<nn>.omx` | `car` vehicle trips and `transit` person trips over the centroids | the run module |
 | `convergence.csv` | Car trips, skim change and demand change of every iteration | the run module |
 | `skims/`, `state.npz` | [Averaged skims and shadow prices](#saved-state-and-warm-starts) | `save_state` |
 
-It also saves each period's last assignment in the project's results database, `results_database.sqlite`, as
-`<output folder>_<period>`, where AequilibraE, QGIS and its QAequilibraE plugin list it.
+Each period's assignment of every iteration, with its link flows by class, congested times and volume over capacity, is
+in the results database of the same project folder or scenario, `results_database.sqlite`, as
+`traffic_<period>_iter_<nn>`, where AequilibraE, QGIS and its QAequilibraE plugin list it. A run first deletes the
+files and assignments of the iterations of earlier runs there. With
+[`last_iteration_only`](../files/assignment.qmd#feedback), only those of the last iteration are kept.
 
 The [outputs example](../examples/outputs.ipynb) reads each of them.

@@ -36,21 +36,67 @@ links |= {
 print(f"```{{mermaid}}\n{model_diagram(settings_file(), links)}\n```")
 ```
 
-Each step is a method of [](`~simpletour.DemandModel`), and [`run`](`~simpletour.DemandModel.run`) calls them all in
-order. The whole chain reruns in every [feedback iteration](feedback.qmd), on the skims of the assignment, averaged with
-those of the iterations before. The [error terms](error-terms.qmd) are fixed, so a choice only moves when its utilities
-move. The [Model files](../files/index.qmd) section documents each input.
+[`run`](`~simpletour.DemandModel.run`) of [](`~simpletour.DemandModel`) computes the destination logsums, makes the
+[long-term decisions](#long-and-short-term), unless they are fixed, and then the short-term ones. It runs in every
+[feedback iteration](feedback.qmd), on the skims of the assignment, averaged with those of the iterations before. The
+[error terms](error-terms.qmd) are fixed, so a choice only moves when its utilities move. The [Model
+files](../files/index.qmd) section documents each input.
 
 | Step | Choice model | Coefficient file | Method | Gives |
 | --- | --- | --- | --- | --- |
-| Destination logsums | Root logsum of departure time and mode | [`departure_mode`](../files/departure-mode.qmd) | `compute_logsums` | read by the choices |
+| Destination logsums | Root logsum of departure time and mode; the shopping accessibility | [`departure_mode`](../files/departure-mode.qmd) | `compute_logsums` | read by the choices |
 | 1 Usual location | Work from home: binary logit. Work and school zone: MNL over all zones | [`work_location`](../files/work-location.qmd), [`school_location`](../files/school-location.qmd) | `long_term_decisions` | `persons` |
-| 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `choose_car_ownership` | `households` |
+| 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `long_term_decisions` | `households` |
 | 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `choose_tour_frequency` | `tours` |
 | 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `choose_tour_destinations` | destinations of `tours` |
 | 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `choose_departure_and_mode` | mode, periods, hours, lots and stations of `tours` |
 | 7 Detours | MNL: number of stops, their purpose and zone | [`detours`](../files/detours.qmd) | `choose_stops` | stops of `tours` |
 | Trips | None: trips follow from the tours | none | `build_trips` | `trips` |
+
+## Long-term and short-term decisions {#long-and-short-term}
+
+Who works from home, where people work and study, and how many cars a household owns are **long-term decisions**:
+steps 1 and 2, which [`long_term_decisions`](`~simpletour.DemandModel.long_term_decisions`) makes. The tours of a day,
+their destinations, times, modes and stops, and so the trips, are **short-term decisions**: steps 3 to 7 and the trips,
+which [`short_term_decisions`](`~simpletour.DemandModel.short_term_decisions`) makes. The long-term decisions can be
+taken from another run and kept fixed.
+
+```{mermaid}
+flowchart TD
+  logsums["Destination logsums and<br/>shopping accessibility"] --> fixed{"Long-term decisions<br/>fixed?"}
+  fixed -- "no" --> simulate["Long term: work from home,<br/>work and school zones,<br/>car ownership"]
+  fixed -- "yes" --> loaded[("Long term: household and<br/>person choices<br/>of another run")]
+  simulate --> daily["Short term: tour frequency and destinations,<br/>departure time and mode, stops, trips"]
+  loaded --> daily
+```
+
+### When to fix them
+
+Fix them to compare transport scenarios on the same population and land use, such as changes to the network, transit
+services or prices: the same people then work and study in the same places and own the same cars, and only their daily
+choices respond. Simulate them for changes of land use or population, and for future years.
+
+[`write_outputs`](`~simpletour.DemandModel.write_outputs`) writes a run's long-term decisions as
+`household_choices.parquet` and `person_choices.parquet`, with its suffix, such as `_iter_05`, before `.parquet`.
+[`load_long_term_decisions`](`~simpletour.DemandModel.load_long_term_decisions`) loads them into a model of the
+scenario:
+
+```python
+model = DemandModel("demand_model/settings_scenario.yml")
+model.load_long_term_decisions("base/household_choices.parquet", "base/person_choices.parquet")
+```
+
+Or name them in the scenario's settings file, with the [`long_term_decisions`](../files/settings.qmd#long-term-decisions)
+key, and the model loads them itself. The files must hold the model's households and persons, and no zone it doesn't
+have. From then on `run` keeps them, in every feedback iteration, and
+[calibration](parameters.qmd#calibration-targets) takes no target of car ownership or of the distance to work or school.
+
+### The same draws
+
+Every [error term](error-terms.qmd) is keyed by the seed, the step and the person or household, so a short-term choice
+draws the same error whether the long-term decisions were simulated or loaded. Loading a run's own long-term decisions,
+on the same skims and park-and-ride lot prices, gives its tours and trips again, and between scenarios a short-term
+choice moves only where the scenario moves its utilities.
 
 ## Long term
 
@@ -62,7 +108,7 @@ shadow prices that match zonal employment and enrolment.
 **Car ownership.** Households choose 0, 1, 2 or 3 or more cars from their composition, income, density, their workers'
 logsums to the usual work locations and the home zone's shopping accessibility.
 
-## Daily, per person
+## Short term: daily, per person {#daily-per-person}
 
 **Tour frequency.** For each purpose, in the order of the settings file: at least one tour or none, then another, up to
 the purpose's maximum. Tours already chosen enter later models, and so does the accessibility of the purpose, so that

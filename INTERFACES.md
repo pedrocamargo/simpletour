@@ -36,10 +36,11 @@ class DemandModel:
     landuse: pd.DataFrame       # the numeric land use columns, by zone id
     coefficients: dict[str, dict]  # the coefficient files by name as YAML data, with the current values
     logsums: np.ndarray         # float32 (origin, purpose, segment, destination), read only, from compute_logsums
-    def run(self) -> None       # the eight methods below, in order; again after the skims change
-    def compute_logsums(self) -> None
-    def long_term_decisions(self) -> None
-    def choose_car_ownership(self) -> None
+    def run(self) -> None       # compute_logsums, long_term_decisions unless loaded, short_term_decisions
+    def compute_logsums(self) -> None      # and the shopping accessibility
+    def long_term_decisions(self) -> None  # work from home, work and school zones, car ownership
+    def load_long_term_decisions(self, households, persons) -> None  # files of write_outputs, which run then keeps
+    def short_term_decisions(self) -> None  # the five methods below, in order
     def choose_tour_frequency(self) -> None
     def choose_tour_destinations(self) -> None
     def choose_departure_and_mode(self) -> None
@@ -47,10 +48,11 @@ class DemandModel:
     def build_trips(self) -> None
     tours, trips, households, persons: pd.DataFrame  # with ids, and clock hours where relevant
     def trip_matrices(self, period, transit=True) -> dict[str, np.ndarray]  # "car" vehicle, "transit" person trips
-    def write_outputs(self, folder=None) -> None     # the four tables as Parquet; default: the output folder
+    def write_outputs(self, folder, suffix="") -> None  # the four tables as Parquet, the suffix in their names
     def save_state(self, folder) -> None             # skims, shadow prices, station candidates
     def load_state(self, folder, warm_start=False) -> None  # warm_start: only road skims and shadow prices
-    def calibrate(self, targets_path, max_iterations=10, tolerance=0.01) -> pd.DataFrame  # on the current skims
+    def calibrate(self, targets_path, max_iterations=10, tolerance=0.01) -> pd.DataFrame  # on the current skims;
+        # short-term steps only where the long-term decisions were loaded
     def write_coefficients(self, folder) -> None
 
 class SkimStore:  # every array (N, N) over centroid_ids, not finite where unavailable; periods by name
@@ -114,7 +116,7 @@ class Settings:
     persons_path: Path
     centroids_path: Path | None
     coefficients_folder: Path
-    output_folder: Path
+    long_term_paths: tuple[Path, Path] | None  # households and persons of fixed long-term decisions
     day_start: int
     periods: tuple[Period, ...]
     transit_periods: tuple[str, ...]
@@ -421,9 +423,9 @@ Each step is `run(ctx: ModelContext) -> None` and writes its fields of `ModelCon
 
 | Module | Reads | Writes |
 | --- | --- | --- |
-| `_steps/logsums.py` | skims, departure_mode coefficients, stations, landuse parking cost | `ctx.logsums` float32 (Z, NP, 5, Z) |
+| `_steps/logsums.py` | skims, departure_mode and tour_destination coefficients, stations, landuse | `ctx.logsums` float32 (Z, NP, 5, Z), `ctx.shopping_accessibility` float64 (zones, logsum segments) |
 | `_steps/location.py` | logsums, `ctx.location_segment()`, work/school coefficients, landuse | `ctx.work_zone`, `ctx.school_zone`, `ctx.shadow_prices["work"]`, `["school"]` |
-| `_steps/cars.py` | logsums, work_zone, car_ownership and tour_destination coefficients | `ctx.cars`, `ctx.segment`, `ctx.shopping_accessibility` float64 (zones, logsum segments) |
+| `_steps/cars.py` | logsums, work_zone, `ctx.shopping_accessibility`, car_ownership coefficients | `ctx.cars`, `ctx.segment` |
 | `_steps/frequency.py` | logsums, segment, work/school zones, `ctx.shopping_accessibility`, tour_frequency and tour_destination coefficients | `ctx.tours` (ids, person, household, purpose, instance, origin) |
 | `_steps/destination.py` | logsums, segment, work/school zones, tour_destination coefficients | `ctx.tours.destination`; drops tours without one |
 | `_steps/departure_mode.py` | skims, departure_mode coefficients, stations | tours' mode, periods, hours, lot, stations; drops tours with mode -1; `ctx.stations.shadow_price`; with `expected`, `ctx.expected_departure`: "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, 24) |
@@ -434,4 +436,4 @@ Each step is `run(ctx: ModelContext) -> None` and writes its fields of `ModelCon
 `_steps/common.py` holds helpers shared by steps: `od_terms(ctx) -> float32[2, Z, Z]` (road distance of the reference
 period and ln(1 + distance); non-finite distances become 10,000 km), `ln_size(landuse, weights) -> float64[Z]` (-inf
 where the size is 0), `zone_constants(landuse, section)` and the shadow-price update. `_steps/destination.py` has the
-grouped destination choice that location, car ownership and frequency also use.
+grouped destination choice that location, logsums and frequency also use.

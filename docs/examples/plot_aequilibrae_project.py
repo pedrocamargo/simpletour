@@ -116,16 +116,18 @@ model = project.run["demand_model"]()
 # the skims (MSA). The loop stops once both changes are below the thresholds of `feedback` in `assignment.yml`.
 
 # %%
-output = model.settings.output_folder
-pd.read_csv(output / "convergence.csv").set_index("iteration").round(5)
+results = root / "demand_results"
+convergence = pd.read_csv(results / "convergence.csv").set_index("iteration")
+convergence.round(5)
 
 # %% [markdown]
 # ## Outputs
 #
-# The [outputs example](outputs.ipynb) reads each of these files.
+# The run writes the demand of every iteration to `demand_results/`, with the iteration's number in the file names, and
+# saves its assignments in the project's results database. The [outputs example](outputs.ipynb) reads them.
 
 # %%
-sorted(path.name for path in output.iterdir())
+sorted(path.name for path in results.iterdir())
 
 # %%
 tours, trips = model.tours, model.trips
@@ -144,15 +146,16 @@ _ = ax.legend(title="", fontsize=8)
 # %% [markdown]
 # ## Link flows
 #
-# The link flows of each period's last assignment add up to daily volumes, of the residents' cars and of the external
-# vehicle classes.
+# Each assignment is in the results database, `results_database.sqlite`, as `traffic_<period>_iter_<nn>`, where
+# AequilibraE, QGIS and its QAequilibraE plugin list it. The link flows of the last iteration add up to daily volumes,
+# of the residents' cars and of the external vehicle classes.
 
 # %%
 assignment = yaml.safe_load((files / "assignment.yml").read_text(encoding="utf-8"))
 classes = ["car", *assignment["road"].get("background", {}).get("cores", {})]
-daily = sum(
-    pd.read_parquet(output / f"link_flows_{name}.parquet")[[f"{c}_tot" for c in classes]].sum(axis=1) for name in names
-)
+last = convergence.index[-1]
+flows = [project.results.get_results(f"traffic_{name}_iter_{last:02d}").set_index("link_id") for name in names]
+daily = sum(frame[[f"{c}_tot" for c in classes]].sum(axis=1) for frame in flows)
 project.close()
 
 # %%

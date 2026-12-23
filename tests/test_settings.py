@@ -40,6 +40,16 @@ def test_paths_written_on_windows_read_everywhere(folder):
     assert load_settings(folder / "settings.yml").landuse_path.is_file()
 
 
+def test_long_term_decisions_need_both_files(folder):
+    assert load_settings(folder / "settings.yml").long_term_paths is None
+    edit(folder / "settings.yml", ["long_term_decisions"], {"households": "base/h.parquet"})
+    with pytest.raises(ValueError, match="settings.yml: long_term_decisions: missing key 'persons'"):
+        load_settings(folder / "settings.yml")
+    edit(folder / "settings.yml", ["long_term_decisions", "persons"], "base\\p.parquet")
+    paths = load_settings(folder / "settings.yml").long_term_paths
+    assert paths == (folder.resolve() / "base/h.parquet", folder.resolve() / "base/p.parquet")
+
+
 def test_periods_and_derived_arrays(folder):
     settings = load_settings(folder / "settings.yml")
     np.testing.assert_array_equal(settings.hour_period, np.repeat(np.arange(8), [3, 1, 1, 1, 6, 2, 2, 8]))

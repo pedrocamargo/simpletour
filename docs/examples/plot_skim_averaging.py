@@ -39,7 +39,7 @@ from simpletour_aequilibrae import RoadNetwork, read_assignment, set_initial_ski
 # %%
 with Project.open(root) as project:
     model = project.run["demand_model"]()
-pd.read_csv(model.settings.output_folder / "convergence.csv").set_index("iteration").round(5)
+pd.read_csv(root / "demand_results" / "convergence.csv").set_index("iteration").round(5)
 
 # %% [markdown]
 # ## Free flow

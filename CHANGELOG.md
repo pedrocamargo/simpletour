@@ -1,16 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 `simpletour.model_diagram`, `departure_surface`, `values_of_time` and `distance_decay`, like `choice_tree`, read a
 model's files without its population: they give its chain of steps as a Mermaid diagram, and its departure terms,
 values of time and distance decay as DataFrames.
+
+`simpletour.check_model` warns of parameters that load but are implausible, such as a positive time coefficient or
+farther destinations that are more attractive, and `DemandModel` logs the warnings when it loads a model.
+
+A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
+loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,
+and a purpose without values in a section that has no `all` (mode constants aside). Paths in `settings.yml` written
+with backslashes, as on Windows, now read on every platform.
 
 In the documentation:
 
 - The Model files page has a clickable map of the model, and so does the data flow of the Concepts page
 - Each coefficient page draws the example model's parameters in a "Parameter views" section
 - A new example, Parameter views, in a gallery category of its own for model parameters
+- A new page, Explore your model, opens your own model folder in the browser: its map, parameter charts and values, and
+  the model checks
+- A new page, Checking a model, lists the errors and warnings, with the reason for each rule
 
 ## 0.2.0
 

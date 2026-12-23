@@ -2,6 +2,7 @@
 
 from importlib.metadata import version as _version
 
+from simpletour._checks import check_model
 from simpletour._data.skims import SkimStore
 from simpletour._model import DemandModel, read_person_types
 from simpletour._terms import MODES, PERSON_TYPES
@@ -12,6 +13,7 @@ __all__ = [
     "PERSON_TYPES",
     "DemandModel",
     "SkimStore",
+    "check_model",
     "choice_tree",
     "departure_surface",
     "distance_decay",

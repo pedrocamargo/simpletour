@@ -1,5 +1,5 @@
 py.install_sources(
-    ['__init__.py', '_calibration.py', '_context.py', '_keys.py', '_model.py', '_terms.py', '_trips.py', '_views.py'],
+    ['__init__.py', '_calibration.py', '_checks.py', '_context.py', '_keys.py', '_model.py', '_terms.py', '_trips.py', '_views.py'],
     subdir: 'simpletour',
 )
 

@@ -58,34 +58,10 @@ out is 0, the base. On the right, the constant of the 1st, 2nd and 3rd tour of t
 raises the chance of a tour and orange lowers it, on a separate scale in each panel.
 
 ```{python}
-import numpy as np
-import pandas as pd
-from _model import heatmap, subplots
+from _charts import tour_frequency
+from _model import settings_file
 
-from simpletour import PERSON_TYPES
-
-entries = {purpose: merged(f, purpose) for purpose in purposes()}
-rows = [purpose.replace("_", " ") for purpose in entries]
-shifts = pd.DataFrame(
-    [[entry.get("person_type", {}).get(t, 0.0) for t in PERSON_TYPES] for entry in entries.values()],
-    index=rows,
-    columns=[t.replace("_", " ") for t in PERSON_TYPES],
-)
-chains = {p: entry["constant"] for p, entry in entries.items()}
-max_tours = {p: load()["purposes"][p]["max_tours"] for p in entries}
-constants = pd.DataFrame(
-    [
-        [chains[p][min(k, len(chains[p]) - 1)] if k < max_tours[p] else np.nan for k in range(max(max_tours.values()))]
-        for p in entries
-    ],
-    index=rows,
-    columns=[f"tour {k + 1}" for k in range(max(max_tours.values()))],
-)
-fig, axes = subplots(1, 2, figsize=(8, 3.3), sharey=True, width_ratios=[len(PERSON_TYPES), len(constants.columns)])
-for ax, values, title in zip(axes, (shifts, constants), ("person type shifts", "constants")):
-    heatmap(ax, values)
-    ax.set_title(title)
-    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right", rotation_mode="anchor")
+_ = tour_frequency(settings_file())
 ```
 
 ## Where the values come from

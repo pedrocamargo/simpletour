@@ -81,13 +81,10 @@ The factor by which distance alone multiplies the odds of a zone as a commuter's
 terms are not in the curve.
 
 ```{python}
-import numpy as np
-import pandas as pd
-from _model import SEQUENTIAL, decay_plot, heatmap, load, settings_file, subplots
+from _charts import work_decay
+from _model import settings_file
 
-from simpletour import distance_decay
-
-decay_plot(distance_decay(settings_file(), np.linspace(0, 20, 201))[["work"]])
+_ = work_decay(settings_file())
 ```
 
 ### Size terms
@@ -96,9 +93,9 @@ The weight $\gamma_{sc}$ of each land-use column (across) in the size term of ea
 draws the commuters of a sector: the darker the cell, the more one unit of the column counts.
 
 ```{python}
-sizes = pd.DataFrame(load("coefficients/work_location.yml")["commute"]["sector_size"]).T
-fig, ax = subplots(figsize=(6.5, 2.4))
-heatmap(ax, sizes, cmap=SEQUENTIAL, fmt="{:.3g}")
+from _charts import work_size_terms
+
+_ = work_size_terms(settings_file())
 ```
 
 ## Where the values come from

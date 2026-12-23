@@ -5,6 +5,7 @@ project:
     - "*.qmd"
     - "concepts/*.qmd"
     - "files/*.qmd"
+    - "explore/*.qmd"
     - "examples/**/*.qmd"
     - "examples/**/*.ipynb"
     - "api/*.qmd"
@@ -28,6 +29,8 @@ website:
         href: setup.qmd
       - text: "Model files"
         href: files/index.qmd
+      - text: "Explore"
+        href: explore/index.qmd
       - text: "Examples"
         href: examples/index.qmd
       - text: "Benchmarks"
@@ -86,6 +89,7 @@ website:
             - files/detours.qmd
             - files/person-type-departure.qmd
         - files/calibration-targets.qmd
+        - files/checks.qmd
   page-footer:
     left: "© 2026 simpletour Developers"
     right: "Works well with [AequilibraE](https://www.aequilibrae.com)"
@@ -120,9 +124,10 @@ quartodoc:
       contents:
         - DemandModel
         - SkimStore
-    - title: "Parameter views"
-      desc: "Diagrams and tables of a model's parameters, read from its files without the population."
+    - title: "Inspecting a model"
+      desc: "Diagrams, tables and checks of a model's parameters, read from its files without the population."
       contents:
+        - check_model
         - choice_tree
         - model_diagram
         - departure_surface

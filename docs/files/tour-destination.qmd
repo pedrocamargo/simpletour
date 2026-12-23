@@ -69,15 +69,10 @@ The factor by which distance alone multiplies the odds of a destination of each 
 and intrazonal terms are not in it.
 
 ```{python}
-import numpy as np
-import pandas as pd
-from _model import decay_plot, input_table, settings_file, stacked_bars, subplots
+from _charts import destination_decay
+from _model import settings_file
 
-from simpletour import distance_decay
-
-others = [p for p in purposes() if p not in ("work", "education")]
-decay = distance_decay(settings_file(), np.linspace(0, 20, 201))[others]
-decay_plot(decay.rename(columns=lambda purpose: purpose.replace("_", " ")))
+_ = destination_decay(settings_file())
 ```
 
 ### Size terms
@@ -87,12 +82,9 @@ times the column's total, as a share of the whole. Read a bar as what draws the 
 and the logsum.
 
 ```{python}
-totals = input_table("landuse").sum()
-parts = pd.DataFrame({p: {c: w * totals[c] for c, w in merged(f, p)["size"].items()} for p in others}).T.fillna(0.0)
-parts.index = [purpose.replace("_", " ") for purpose in others]
-fig, ax = subplots(figsize=(8, 2.6))
-stacked_bars(ax, parts.div(parts.sum(axis=1), axis=0))
-_ = fig.legend(loc="outside upper left", ncols=len(parts.columns))
+from _charts import destination_size_terms
+
+_ = destination_size_terms(settings_file())
 ```
 
 ## Where the values come from

@@ -49,15 +49,10 @@ every number are left out. Read a row from left to right to see how its variable
 cars. The colours are scaled within each row, as the terms have different units.
 
 ```{python}
-import pandas as pd
-from _model import heatmap, load, subplots
+from _charts import car_ownership
+from _model import settings_file
 
-f = load("coefficients/car_ownership.yml")
-terms = {**f.get("terms", {}), **f.get("household_columns", {}), **f.get("zone_columns", {})}
-coefficients = pd.DataFrame(terms, index=["0 cars", "1 car", "2 cars", "3+ cars"]).T
-coefficients = coefficients[(coefficients != 0).any(axis=1)]
-fig, ax = subplots(figsize=(6, 0.4 * len(coefficients) + 0.5))
-heatmap(ax, coefficients, colours=coefficients.div(coefficients.abs().max(axis=1), axis=0), limit=1, fmt="{:.3g}")
+_ = car_ownership(settings_file())
 ```
 
 ## Where the values come from

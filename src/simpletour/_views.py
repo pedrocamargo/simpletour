@@ -35,11 +35,11 @@ class Mermaid(str):
         return f"```mermaid\n{self}\n```"
 
 
-def _read(settings_path: str | Path) -> tuple[Settings, LandUse, Coefficients]:
-    """The settings, land use and coefficients of a model: its files without the population"""
+def _read(settings_path: str | Path, population: bool = False) -> tuple[Settings, LandUse, Coefficients]:
+    """The settings, land use and coefficients of a model; with `population`, also the columns of its population"""
     settings = load_settings(settings_path)
     landuse = LandUse.read(settings.landuse_path)
-    return settings, landuse, load_coefficients(settings, landuse)
+    return settings, landuse, load_coefficients(settings, landuse, population)
 
 
 def _purpose(settings: Settings, purpose: str) -> int:

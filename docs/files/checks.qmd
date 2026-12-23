@@ -1,0 +1,76 @@
+---
+title: "Checking a model"
+description: "What stops a model from loading, and the warnings on parameters that load but are implausible."
+jupyter: python3
+execute:
+  echo: false
+---
+
+A model's files are checked whenever they are read. An **error** is a wrongly specified file, which doesn't load. A
+**warning** is a value that loads and runs, but that a demand model should hardly have: a sign to look at its estimation
+or its units.
+
+## Errors
+
+[](`~simpletour.DemandModel`), [](`~simpletour.check_model`) and the parameter views raise a `ValueError` that names
+the file and the key, for example
+
+```text
+departure_mode.yml: utility.all: unknown key 'cots'; expected one of car_time, car_passenger_time, cost, ...
+```
+
+Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, person types and columns;
+a key given twice; values of the wrong type or length; a purpose without values in a section that has entries but no
+`all` (the mode constants aside); and duplicate and unknown ids.
+
+The scales of the [nested logit](../concepts/departure-time.qmd) are errors too. They must satisfy
+`0 < lot_scale <= time_scale <= nest_scale <= 1` for every nest: with each scale in (0, 1] and none larger than the one
+of the level above, the model is consistent with utility maximisation at all values of its variables
+[@mcfadden1978; @benakiva1985; @train2009].
+
+## Warnings
+
+[](`~simpletour.check_model`) reads a model's settings, land use, centroids and coefficient files, and the household and
+person columns that the coefficient files name unless `population=False`, and returns its warnings, one a row:
+
+```python
+from simpletour import check_model
+
+warnings = check_model("demand_model/settings.yml")
+```
+
+`key` is the key path in the file and `value` the value as a purpose applies it, so a value of `all` purposes has a row
+for every purpose. [](`~simpletour.DemandModel`) logs each warning when it loads a model, to the `simpletour` logger.
+[Explore your model](../explore/index.qmd) runs the same checks in the browser, without the population.
+
+The example model has these. Its coefficients were estimated for Toowoomba and are not calibrated for Mount Isa, so
+these are values to look at first:
+
+```{python}
+from _model import settings_file
+
+from simpletour import check_model
+
+check_model(settings_file())
+```
+
+## The rules
+
+| Parameter | Warned when | Why |
+|:--------------------|:---------------|:----------------------------------------------|
+| time terms of `utility`, of enabled modes | zero or positive | time should make a mode less attractive |
+| `cost` | zero or positive | money should make a mode less attractive, and values of time divide by it |
+| `transit_boarding` | positive | changing vehicles should not attract |
+| `parking_share`, `passenger_cost_share` | outside 0 to 1 | they are shares of a cost |
+| transit wait and walk time over in-vehicle time | outside 1 to 4 | waiting and walking are commonly valued at twice the time in vehicle, and a meta-analysis of British studies finds substantially less than that [@abrantes2011]; far outside the range, a coefficient is likely wrong |
+| a boarding beyond the first | above 30 minutes in vehicle | it would all but rule out transfers |
+| mode `constants` | beyond ±10 | it multiplies the odds of a mode by over 22,000, which all but forces or removes it |
+| distance terms of work, school and tour destinations | utility rises with distance anywhere up to 50 km, or both are zero | of two equal zones, the farther one should not be the more attractive |
+| `logsum` of work, school and tour destinations | outside (0, 1] | it is the scale of the choice of mode and time under the destination: at 0 their times and costs don't matter, and outside [0, 1] the nested logit is not consistent with utility maximisation [@benakiva1985; @train2009] |
+| size terms | no zone can be chosen | their land-use columns total 0, or the zones that have them have no jobs or enrolments |
+| `person_type` shifts of tour frequency | 4 or more either way | it multiplies or divides the odds of a tour by 55 or more |
+| `tours_so_far` | positive | a tour takes time from the next one |
+| `accessibility` of tour frequency | negative | easier travel should not mean fewer tours |
+| `location.impedance` of stops | zero, for an enabled mode | stops would ignore how far out of the way they are (positive values are errors) |
+| `pnr` or `knr` enabled | no centroid serves it | [](`~simpletour.DemandModel`) won't load the model |
+| `pnr_candidates`, `knr_candidates` | above the lots or stations | every zone has them all, so the number limits nothing |

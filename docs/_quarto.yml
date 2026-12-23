@@ -117,6 +117,7 @@ website:
         - section: "Full runs"
           contents:
             - examples/aequilibrae_project.ipynb
+            - examples/long_term_decisions.ipynb
         - section: "Step by step"
           contents:
             - examples/usual_locations.ipynb

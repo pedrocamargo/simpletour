@@ -29,7 +29,7 @@ files = root / "demand_model"  # the demand model's files
 # %% [markdown]
 # ## The base run
 #
-# A run saves its averaged skims, shadow prices and park-and-ride and kiss-and-ride candidates in its output folder.
+# A run saves its averaged skims, shadow prices and park-and-ride and kiss-and-ride candidates in `demand_results/`.
 
 # %%
 with Project.open(root) as project:
@@ -68,7 +68,7 @@ print(targets.read_text(encoding="utf-8"))
 #
 # ```python
 # model = DemandModel(folder / settings_path)
-# model.load_state(model.settings.output_folder)
+# model.load_state(folder / "demand_results")
 # report = model.calibrate(folder / targets_path, max_iterations=max_iterations)
 # model.write_coefficients(folder / output_path)
 # report.to_csv(folder / output_path / "calibration_report.csv", index=False)
@@ -146,18 +146,18 @@ pd.DataFrame(constants).T.round(3)
 # ## Running with them
 #
 # A copy of the settings points at the calibrated coefficients, and the run starts from the road skims and shadow prices
-# of the base run. The calibrated model makes other tours than the one the skims came from, so its congestion differs.
-# Running it with the feedback, and calibrating again on the new skims, closes that gap.
+# of the base run, whose results it replaces. The calibrated model makes other tours than the one the skims came from,
+# so its congestion differs. Running it with the feedback, and calibrating again on the new skims, closes that gap.
 
 # %%
 settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
 _ = (files / "settings_calibrated.yml").write_text(
-    yaml.safe_dump(settings | {"coefficients": "calibrated", "output": "output_calibrated"}, sort_keys=False),
+    yaml.safe_dump(settings | {"coefficients": "calibrated"}, sort_keys=False),
     encoding="utf-8",
 )
 with Project.open(root) as project:
     model = project.run["demand_model"](
-        settings_path="demand_model/settings_calibrated.yml", warm_start="demand_model/output"
+        settings_path="demand_model/settings_calibrated.yml", warm_start="demand_results"
     )
 
 # %% [markdown]

@@ -38,7 +38,7 @@ def run(name, **changes):
     path = files / f"settings_{name}.yml"
     path.write_text(yaml.safe_dump(settings | changes, sort_keys=False), encoding="utf-8")
     model = DemandModel(path)
-    model.load_state(files / "output")
+    model.load_state(root / "demand_results")
     model.run()
     return model
 

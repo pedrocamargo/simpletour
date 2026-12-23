@@ -1,0 +1,480 @@
+"""Synthetic populations without a sample: households and persons drawn from zone totals and tables
+
+Households are formed as in the sample-free methods of Gargiulo et al. (2010) and Barthelemy and Toint (2013): a zone's
+persons, drawn by age and sex, fill the places of its households, drawn by type and size. Lone persons, couples and lone
+parents come first, then the children, by their mother's age at their birth, and then everyone else. Whatever the tables
+don't tie together is drawn independently.
+"""
+
+from __future__ import annotations
+
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+__all__ = ["ROLES", "TYPES", "SyntheticPopulation", "synthesise_population"]
+
+TYPES = ("lone", "couple", "couple_children", "one_parent", "other")
+"""Household types: a person alone, a couple without children, a couple with children, a lone parent with children,
+and the other households, such as group households; any type but the first may hold other persons too"""
+ROLES = ("lone", "partner", "parent", "child", "other")
+"""Relationships in the household: a person alone, a partner of a couple, a lone parent, a child (of any age) of a
+couple or lone parent, and any other relationship"""
+
+ADULT_AGE = 18
+LONE, COUPLE, COUPLE_CHILDREN, ONE_PARENT, OTHER = range(len(TYPES))
+SMALLEST = np.array([1, 2, 3, 2, 2])  # persons in the smallest household of each type
+HEADS = np.array([1, 2, 2, 1, 1])  # its lone person, couple or lone parent, or an adult for the other households
+# A zone's persons take places in this order: the men and the women of couples, lone persons, lone parents, an adult
+# for each other household, children, and everyone else
+MAN, WOMAN, ALONE, PARENT, ADULT, CHILD, REST = range(7)
+PLACES = np.array([1, 1, 0, 2, 4, 3, 4])  # the relationship of each place, in ROLES
+
+Table = pd.DataFrame | pd.Series
+
+
+@dataclass
+class SyntheticPopulation:
+    """Households and persons in simpletour's columns, and their fit to the tables they were drawn from
+
+    Attributes
+    ----------
+    households : DataFrame
+        `household_id`, `home_zone`, `income`, `cars` and `type`, one of `TYPES`.
+    persons : DataFrame
+        `person_id`, `household_id`, `age`, `sex`, `relationship`, one of `ROLES`, `worker`, `student`, `industry` and
+        a column per person attribute.
+    fit : DataFrame
+        Indexed by table and category: `target` and `synthetic`, the totals over all zones, and `rmse`, the root mean
+        square difference of the zones' counts. The targets of relationships and rate tables are the expected counts of
+        the synthetic persons, and those of industry the shares of the synthetic workers. Without a relationship table,
+        there are no relationships.
+    """
+
+    households: pd.DataFrame
+    persons: pd.DataFrame
+    fit: pd.DataFrame
+
+    def write(self, folder: str | Path) -> None:
+        """Writes households.parquet and persons.parquet into `folder`"""
+        self.households.to_parquet(Path(folder) / "households.parquet", index=False)
+        self.persons.to_parquet(Path(folder) / "persons.parquet", index=False)
+
+
+def synthesise_population(
+    zones: pd.DataFrame,
+    *,
+    households: Table,
+    age_sex: Table,
+    relationship: pd.DataFrame | None = None,
+    birth_age: pd.Series | None = None,
+    worker: pd.DataFrame,
+    student: pd.DataFrame,
+    industry: Table,
+    cars: Table,
+    income: Table,
+    person_attributes: dict[str, pd.DataFrame] | None = None,
+    female: int = 1,
+    seed: int = 0,
+) -> SyntheticPopulation:
+    """Households and persons drawn from zone totals and tables, without a sample
+
+    Every zone gets exactly its households and persons. Its households are drawn by type and size, the sizes tilted to
+    its persons per household, and its persons by age and sex. The households' types set how many persons live alone,
+    in couples and as lone parents, and that each other household has an adult; adults take those places, and children
+    and other persons the places left. Who takes which place comes from the relationships by age and sex, fitted to
+    those numbers and the zone's persons by iterative proportional fitting. Couples pair men and women by rank of age,
+    and have children as likely as the zone's children are to be theirs, by the mother's age at their birth. Each
+    household with children takes a child, and then the other children choose a household with places left, both by
+    that likelihood. Everyone else fills the places left at random, so all households have an adult and all children
+    live with a parent.
+
+    Worker, student and the other person attributes come from rates by age and sex, industry for the workers, and cars
+    and income for the households, each drawn independently. Counts come from systematic sampling, within one of their
+    expected values. A zone's draws are keyed by the seed, the zone and the table, so the same inputs give the same
+    population and a zone's population doesn't depend on other zones' totals.
+
+    Tables of households or persons by category are counts or shares, either a DataFrame indexed by zone id with a
+    column per category, for each zone, or a Series indexed by category, for the whole region. A zone with an empty row
+    takes the distribution of all zones. Rate tables are indexed by (age, sex) for the whole region or by (zone, age,
+    sex) for each zone, where age is the lower bound of a band that ends where the next begins; they have a column per
+    code, holding the share of the band's persons with that code. Persons younger than every band, or not drawn, get 0.
+
+    Parameters
+    ----------
+    zones : DataFrame
+        Indexed by zone id, with integer columns `households` and `persons`, persons at least as many as households.
+    households : DataFrame or Series
+        Households by type and number of persons, the categories (type, size) pairs: one of `TYPES`, and 1, 2, ..., k,
+        the last meaning k or more. The tilt counts the last at its mean size, with sizes beyond k falling off
+        geometrically by the ratio of the two sizes before it over all zones, at most 3/4; its households take the
+        persons left after rounding. A household too small for its type takes the type it fits, and a lone person
+        with others becomes an other household.
+    age_sex : DataFrame or Series
+        Persons by age band and sex, the categories (age, sex) pairs: the lower bound of the band in years, the last
+        band as wide as the one before, and the sex. Ages are uniform within a band.
+    relationship : DataFrame, optional
+        Persons by relationship in the household, a column for each of `ROLES`, indexed like a rate table; counts or
+        shares. Without it, the persons under 18 are the children, as far as the households hold them, and adults take
+        the adults' places alike.
+    birth_age : Series, optional
+        Births by the age of the mother, indexed by the lower bound of the band in years, the last band as wide as the
+        one before. Without it, mothers are 15 to 44 at the birth, all ages alike.
+    worker, student : DataFrame
+        Rate tables of the codes of `worker` (1 full time, 2 part time) and of `student` (the school levels from 1).
+    industry : DataFrame or Series
+        Workers by industry code.
+    cars : DataFrame or Series
+        Households by number of cars.
+    income : DataFrame or Series
+        Households by income band, the categories the lower bounds of the bands. Incomes are uniform within a band; the
+        top band, which has no upper bound, follows a Pareto tail whose shape comes from the two top bands over all
+        zones.
+    person_attributes : dict of str to DataFrame, optional
+        More person columns, such as a driving licence, each a rate table like `worker`.
+    female : int
+        The sex code of women. Couples pair a woman with a person of another code, and she is the mother of their
+        children.
+    seed : int
+        Seed of the draws.
+
+    Returns
+    -------
+    SyntheticPopulation
+        The households, the persons and their fit to the tables.
+    """
+    ids = zones.index.to_numpy()
+    n_households = zones["households"].to_numpy(np.int64)
+    n_persons = zones["persons"].to_numpy(np.int64)
+    if (n_persons < n_households).any():
+        raise ValueError("zones: a zone has more households than persons")
+
+    total = households.sum() if isinstance(households, pd.DataFrame) else households
+    by_size = total.groupby(level=1).sum()
+    sizes = by_size.index.to_numpy(np.int64)
+    grid = pd.MultiIndex.from_product([TYPES, sizes])
+    _, type_shares = _shares(households, zones.index, grid)
+    cell_type, cell_size = np.repeat(np.arange(len(TYPES)), len(sizes)), np.tile(sizes, len(TYPES))
+    ratio = min(by_size.iloc[-2] / by_size.iloc[-3], 0.75)  # beyond the last size, households fall off geometrically
+    mean_size = np.where(cell_size == sizes[-1], sizes[-1] + ratio / (1 - ratio), cell_size)
+    tilted = _tilt(type_shares, mean_size, n_persons / np.maximum(n_households, 1))
+    age_categories, age_shares = _shares(age_sex, zones.index)
+    year, sex_code, category = _single_years(age_categories)
+    year_shares = age_shares[:, category] / np.bincount(category)[category]
+    adult = year >= ADULT_AGE
+    given = relationship is not None
+    if relationship is None:  # the persons under ADULT_AGE are children, and adults take the adults' places alike
+        sexes = np.unique(sex_code)
+        rows = [[0, 0, 0, 1, 0]] * len(sexes) + [[1, 1, 1, 0, 1]] * len(sexes)
+        relationship = pd.DataFrame(rows, pd.MultiIndex.from_product([[0, ADULT_AGE], sexes]), list(ROLES))
+    if birth_age is None:  # mothers of 15 to 44, all ages alike
+        birth_age = pd.Series(1.0, index=[15, 30])
+    _, role_bands, role_sexes, role_rates = _rates(relationship[list(ROLES)], zones.index)
+    share = role_rates[:, np.searchsorted(role_bands, year, "right"), np.searchsorted(role_sexes, sex_code)]
+    share = np.where(share.sum(axis=2, keepdims=True) > 0, share, share.sum(axis=0))  # empty cells take all zones'
+    total = share.sum(axis=2, keepdims=True)
+    share = np.divide(share, total, out=np.zeros_like(share), where=total > 0)
+    lower = birth_age.index.to_numpy(np.int64)
+    width = np.diff(lower, append=2 * lower[-1] - lower[-2])
+    by_gap = np.zeros(150)  # births by the mother's age at the birth, in single years
+    by_gap[lower[0] : lower[-1] + width[-1]] = np.repeat(birth_age.to_numpy(float) / width, width)
+    rates = {"worker": _rates(worker, zones.index), "student": _rates(student, zones.index)}
+    rates |= {name: _rates(table, zones.index) for name, table in (person_attributes or {}).items()}
+    industry_codes, industry_shares = _shares(industry, zones.index)
+    car_categories, car_shares = _shares(cars, zones.index)
+    bands, income_shares = _shares(income, zones.index)
+    income_lower = bands.to_numpy(float)
+    income_width = np.diff(income_lower, append=income_lower[-1])
+    top = (income.sum() if isinstance(income, pd.DataFrame) else income).to_numpy(float)[-2:]
+    alpha = np.log1p(top[0] / top[1]) / np.log(income_lower[-1] / income_lower[-2])  # Pareto shape of the top band
+
+    tables = {"households": grid.to_flat_index(), "age_sex": age_categories.to_flat_index(), "relationship": ROLES}
+    tables |= {name: codes for name, (codes, *_) in rates.items()}
+    tables |= {"industry": industry_codes, "cars": car_categories, "income": bands}
+    target = {name: np.zeros((len(ids), len(categories))) for name, categories in tables.items()}
+    synthetic = {name: np.zeros((len(ids), len(categories))) for name, categories in tables.items()}
+    household_frames, person_frames, offset = [], [], 0
+    for z, zone in enumerate(ids):
+        n_hh, n_pp = n_households[z], n_persons[z]
+        if not n_hh:
+            continue
+
+        draws = _draws(seed, zone, "households")
+        count = _round(tilted[z], n_hh, draws)
+        kind, size = np.repeat(cell_type, count), np.repeat(cell_size, count)
+        extra = n_pp - size.sum()
+        if extra > 0:
+            largest = np.flatnonzero(size == sizes[-1])
+            np.add.at(size, draws.choice(largest if largest.size else n_hh, extra), 1)
+        while extra < 0:
+            above = size > SMALLEST[kind]
+            smaller = np.flatnonzero(above if above.any() else size > 1)
+            fewer = draws.choice(smaller, min(-extra, smaller.size), replace=False)
+            size[fewer] -= 1
+            extra += fewer.size
+        kind = np.where(size < SMALLEST[kind], np.where(size == 2, COUPLE, LONE), kind)
+        kind[(kind == LONE) & (size > 1)] = OTHER
+        target["households"][z] = type_shares[z] * n_hh
+        size_class = np.searchsorted(sizes, size, "right") - 1
+        synthetic["households"][z] = np.bincount(kind * len(sizes) + size_class, minlength=len(grid))
+
+        draws = _draws(seed, zone, "age_sex")
+        adults = max(
+            _round(np.array([year_shares[z, ~adult].sum(), year_shares[z, adult].sum()]), n_pp, draws)[1],
+            HEADS[kind].sum(),
+        )
+        count = np.zeros(len(year), np.int64)
+        count[~adult] = _round(year_shares[z, ~adult], n_pp - adults, draws)
+        count[adult] = _round(year_shares[z, adult], adults, draws)
+        cell = np.repeat(np.arange(len(year)), count)
+        age, sex = year[cell], sex_code[cell]
+        target["age_sex"][z] = age_shares[z] * n_pp
+        synthetic["age_sex"][z] = np.bincount(category[cell], minlength=len(age_categories))
+
+        # the persons' places: the relationships by age and sex, fitted to the places of each kind and the persons of
+        # each age and sex, give the probability of each place given none of those before it
+        draws = _draws(seed, zone, "relationship")
+        cells, inverse = np.unique(cell, return_inverse=True)
+        expected = share[z if len(share) > 1 else 0][cells]
+        woman = sex_code[cells] == female
+        prior = expected[:, PLACES]
+        prior[woman, MAN], prior[~woman, WOMAN] = 0, 0
+        prior += 1e-9  # any adult may take any place if need be
+        prior[year[cells] < ADULT_AGE, :CHILD] = 0
+        n_couples = np.isin(kind, [COUPLE, COUPLE_CHILDREN]).sum()
+        heads = [n_couples, n_couples, (kind == LONE).sum(), (kind == ONE_PARENT).sum(), (kind == OTHER).sum()]
+        fitted = _fit(prior, np.bincount(inverse), np.array([*heads, np.nan, np.nan]))
+        families = np.flatnonzero(np.isin(kind, [COUPLE_CHILDREN, ONE_PARENT]))
+        places = size - HEADS[kind]
+        n_children = int(np.clip(round(fitted[:, CHILD].sum()), families.size, places[families].sum()))
+        later = np.cumsum(fitted[:, ::-1], axis=1)[:, ::-1]
+        conditional = np.divide(fitted, later, out=np.zeros_like(fitted), where=later > 0)[inverse]
+        place = np.full(n_pp, REST)
+        for p, number in enumerate([*heads, n_children]):
+            free = np.flatnonzero(place == REST)
+            place[free[_pick(conditional[free, p], int(number), draws)]] = p
+
+        member = np.empty(n_pp, np.int64)
+        member[place == ALONE] = draws.permutation(np.flatnonzero(kind == LONE))
+        men, women, children = (np.flatnonzero(place == p) for p in (MAN, WOMAN, CHILD))
+        men, women = men[np.argsort(age[men], kind="stable")], women[np.argsort(age[women], kind="stable")]
+        likely = by_gap[np.clip(age[women][:, None] - age[children], 0, by_gap.size - 1)].sum(axis=1)
+        with_children = np.zeros(n_couples, bool)
+        with_children[_pick(likely + 1e-9, (kind == COUPLE_CHILDREN).sum(), draws)] = True
+        home = np.empty(n_couples, np.int64)
+        home[with_children] = draws.permutation(np.flatnonzero(kind == COUPLE_CHILDREN))
+        home[~with_children] = draws.permutation(np.flatnonzero(kind == COUPLE))
+        member[men], member[women] = home, home
+        member[place == PARENT] = draws.permutation(np.flatnonzero(kind == ONE_PARENT))
+        member[place == ADULT] = draws.permutation(np.flatnonzero(kind == OTHER))
+
+        mother = np.zeros(n_hh, np.int64)
+        mother[home] = age[women]
+        mother[member[place == PARENT]] = age[place == PARENT]
+        likely = by_gap[np.clip(mother[families, None] - age[children], 0, by_gap.size - 1)]
+        placed = np.zeros(children.size, bool)
+        for f in np.argsort(likely.sum(axis=1), kind="stable"):  # the families with the fewest likely children first
+            weight = (likely[f] + 1e-9) * ~placed
+            child = draws.choice(children.size, p=weight / weight.sum())
+            placed[child], member[children[child]] = True, families[f]
+        places[families] -= 1
+        for child in draws.permutation(np.flatnonzero(~placed)):
+            weight = likely[:, child] * (places[families] > 0)
+            if not weight.any():  # it can't be the child of any family with a place left
+                place[children[child]] = REST
+                continue
+            f = draws.choice(families.size, p=weight / weight.sum())
+            member[children[child]], places[families[f]] = families[f], places[families[f]] - 1
+        member[draws.permutation(np.flatnonzero(place == REST))] = np.repeat(np.arange(n_hh), places)
+
+        order = np.argsort(member, kind="stable")
+        member, age, sex, role = member[order], age[order], sex[order], PLACES[place[order]]
+        target["relationship"][z] = expected[inverse].sum(axis=0)
+        synthetic["relationship"][z] = np.bincount(role, minlength=len(ROLES))
+
+        columns = {}
+        for name, (codes, age_bands, sexes, table) in rates.items():
+            band, sex_index = np.searchsorted(age_bands, age, "right"), np.searchsorted(sexes, sex)
+            probability = table[z if len(table) > 1 else 0][band, sex_index]
+            chosen = _systematic(band * len(sexes) + sex_index, probability, _draws(seed, zone, name))
+            columns[name] = np.append(codes.to_numpy(), 0)[chosen]
+            target[name][z] = probability.sum(axis=0)
+            synthetic[name][z] = np.bincount(chosen, minlength=len(codes) + 1)[:-1]
+
+        workers = np.flatnonzero(columns["worker"] > 0)
+        draws = _draws(seed, zone, "industry")
+        count = _round(industry_shares[z], workers.size, draws)
+        industry_column = np.full(n_pp, -1)
+        industry_column[workers] = draws.permutation(np.repeat(industry_codes.to_numpy(), count))
+        target["industry"][z], synthetic["industry"][z] = industry_shares[z] * workers.size, count
+
+        draws = _draws(seed, zone, "cars")
+        count = _round(car_shares[z], n_hh, draws)
+        car_column = draws.permutation(np.repeat(car_categories.to_numpy(), count))
+        target["cars"][z], synthetic["cars"][z] = car_shares[z] * n_hh, count
+
+        draws = _draws(seed, zone, "income")
+        count = _round(income_shares[z], n_hh, draws)
+        band = draws.permutation(np.repeat(np.arange(len(income_lower)), count))
+        uniform = draws.random(n_hh)
+        income_column = np.where(
+            band < len(income_lower) - 1,
+            income_lower[band] + uniform * income_width[band],
+            income_lower[-1] * (1 - uniform) ** (-1 / alpha),
+        )
+        target["income"][z], synthetic["income"][z] = income_shares[z] * n_hh, count
+
+        household_frames.append(
+            pd.DataFrame(
+                {
+                    "home_zone": np.full(n_hh, zone),
+                    "income": income_column,
+                    "cars": car_column,
+                    "type": np.array(TYPES)[kind],
+                }
+            )
+        )
+        person_frames.append(
+            pd.DataFrame(
+                {
+                    "household_id": member + offset + 1,
+                    "age": age,
+                    "sex": sex,
+                    "relationship": np.array(ROLES)[role],
+                    "worker": columns.pop("worker"),
+                    "student": columns.pop("student"),
+                    "industry": industry_column,
+                }
+                | columns
+            )
+        )
+        offset += n_hh
+
+    households_out = pd.concat(household_frames, ignore_index=True).astype({"cars": np.int8})
+    households_out.insert(0, "household_id", np.arange(1, len(households_out) + 1))
+    persons = pd.concat(person_frames, ignore_index=True)
+    persons = persons.astype(
+        {"age": np.int16} | dict.fromkeys(persons.columns.drop(["household_id", "age", "relationship"]), np.int8)
+    )
+    persons.insert(0, "person_id", np.arange(1, len(persons) + 1))
+    fit = pd.concat(
+        {
+            name: pd.DataFrame(
+                {
+                    "target": target[name].sum(axis=0),
+                    "synthetic": synthetic[name].sum(axis=0),
+                    "rmse": np.sqrt(((synthetic[name] - target[name]) ** 2).mean(axis=0)),
+                },
+                index=pd.Index(categories),
+            )
+            for name, categories in tables.items()
+        },
+        names=["table", "category"],
+    )
+    return SyntheticPopulation(households_out, persons, fit if given else fit.drop("relationship", level="table"))
+
+
+def _draws(seed: int, zone: int, table: str) -> np.random.Generator:
+    """The random numbers of one table in one zone"""
+    return np.random.default_rng([seed, int(zone), zlib.crc32(table.encode())])
+
+
+def _shares(table: Table, index: pd.Index, categories: pd.Index | None = None) -> tuple[pd.Index, np.ndarray]:
+    """The categories of a table, or `categories`, and their shares in each zone (zones, categories)"""
+    if isinstance(table, pd.Series):
+        table = pd.DataFrame(np.tile(table.to_numpy(float), (len(index), 1)), index, table.index)
+    if categories is not None:
+        table = table.reindex(columns=categories, fill_value=0)
+    values = table.loc[index].to_numpy(float)
+    total = values.sum(axis=1, keepdims=True)
+    every = np.tile(values.sum(axis=0) / values.sum(), (len(index), 1))  # for the zones with an empty row
+    return table.columns, np.divide(values, total, out=every, where=total > 0)
+
+
+def _tilt(shares: np.ndarray, sizes: np.ndarray, mean: np.ndarray) -> np.ndarray:
+    """`shares` times exp(theta * size), normalised, with theta for each zone such that the mean size is `mean`: the
+    distribution nearest to `shares` in relative entropy that has that mean, found by bisection"""
+    low, high = np.full(len(mean), -10.0), np.full(len(mean), 10.0)
+    for _ in range(50):
+        theta = (low + high) / 2
+        tilted = shares * np.exp(theta[:, None] * (sizes - sizes.mean()))
+        tilted /= tilted.sum(axis=1, keepdims=True)
+        above = tilted @ sizes > mean
+        low, high = np.where(above, low, theta), np.where(above, theta, high)
+    return tilted
+
+
+def _fit(prior: np.ndarray, rows: np.ndarray, columns: np.ndarray) -> np.ndarray:
+    """`prior` scaled to the totals of its rows and of its columns but those at nan, by iterative proportional fitting:
+    the table with those totals nearest to `prior` in relative entropy"""
+    fitted = prior
+    for _ in range(100):
+        total = fitted.sum(axis=0)
+        factor = np.divide(columns, total, out=np.zeros_like(total), where=total > 0)
+        fitted = fitted * np.where(np.isnan(columns), 1, factor)
+        fitted = fitted * (rows / fitted.sum(axis=1))[:, None]
+    return fitted
+
+
+def _pick(weight: np.ndarray, number: int, draws: np.random.Generator) -> np.ndarray:
+    """`number` units drawn without replacement, each with a probability in proportion to its weight but no more than
+    one: evenly spaced points with a random start along the units in random order (systematic sampling)"""
+    if not number:
+        return np.zeros(0, np.int64)
+    order = draws.permutation(weight.size)
+    probability = weight[order] * number / weight.sum()
+    while (probability > 1 + 1e-9).any():  # units sure to be drawn, and the others share the rest
+        sure = probability >= 1
+        rest = probability * (number - sure.sum()) / probability[~sure].sum()
+        probability = np.where(sure, 1, rest)
+    edges = np.cumsum(probability)
+    edges[-1] = number
+    return order[np.searchsorted(edges, draws.random() + np.arange(number))]
+
+
+def _single_years(categories: pd.Index) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Each single year of age of the (age, sex) categories, with its sex and category"""
+    lower = categories.get_level_values(0).to_numpy(np.int64)
+    bounds = np.unique(lower)
+    width = np.append(bounds[1:], 2 * bounds[-1] - bounds[-2])[np.searchsorted(bounds, lower)] - lower
+    category = np.repeat(np.arange(len(lower)), width)
+    year = lower[category] + np.arange(len(category)) - np.repeat(np.cumsum(width) - width, width)
+    return year, categories.get_level_values(1).to_numpy()[category], category
+
+
+def _rates(table: pd.DataFrame, index: pd.Index) -> tuple[pd.Index, np.ndarray, np.ndarray, np.ndarray]:
+    """The codes, age bands and sexes of a rate table, and its rates (zones or 1, 1 + bands, sexes, codes), whose first
+    band holds the ages below every band, at 0"""
+    if table.index.nlevels == 2:
+        table, index = pd.concat({0: table}), pd.Index([0])
+    bands = np.unique(table.index.get_level_values(1))
+    sexes = np.unique(table.index.get_level_values(2))
+    full = pd.MultiIndex.from_product([index, bands, sexes])
+    rates = table.reindex(full, fill_value=0).to_numpy(float).reshape(len(index), len(bands), len(sexes), -1)
+    return table.columns, bands, sexes, np.pad(rates, ((0, 0), (1, 0), (0, 0), (0, 0)))
+
+
+def _round(shares: np.ndarray, total: int, draws: np.random.Generator) -> np.ndarray:
+    """Whole numbers in proportion to `shares` that add up to `total`, each within one of its expected value: the
+    categories take evenly spaced points with a random start (systematic sampling)"""
+    if not total:
+        return np.zeros(len(shares), np.int64)
+    edges = np.floor(np.cumsum(shares) / shares.sum() * total + draws.random())
+    edges[-1] = total
+    return np.diff(edges, prepend=0).astype(np.int64)
+
+
+def _systematic(cell: np.ndarray, probability: np.ndarray, draws: np.random.Generator) -> np.ndarray:
+    """A category per person, or len(categories) for none, from `probability` (persons, categories), which is the same
+    for the persons of a cell: they take, in random order, evenly spaced points with a random start, so the count of
+    each category in a cell is within one of its expected value"""
+    order = np.lexsort((draws.random(cell.size), cell))
+    ordered = cell[order]
+    start = draws.random(cell.max(initial=0) + 1)[ordered]
+    point = (np.arange(cell.size) - np.searchsorted(ordered, ordered) + start) / np.bincount(cell)[ordered]
+    chosen = np.empty(cell.size, np.int64)
+    chosen[order] = (point[:, None] >= np.cumsum(probability[order], axis=1)).sum(axis=1)
+    return chosen

@@ -21,6 +21,12 @@ listing:
     template: ../_templates/gallery.ejs
     sort: order
     page-size: 100
+  - id: synthesis
+    contents: "*.ipynb"
+    include: {categories: "Synthetic populations"}
+    template: ../_templates/gallery.ejs
+    sort: order
+    page-size: 100
   - id: calibrate
     contents: "*.ipynb"
     include: {categories: "Calibration"}
@@ -63,6 +69,13 @@ Running the model with a given set of coefficients.
 ### Step by step
 
 ::: {#steps}
+:::
+
+## Synthetic populations
+
+Drawing households and persons from zone totals and tables, with [`simpletour.synthesis`](../synthesis/index.qmd).
+
+::: {#synthesis}
 :::
 
 ## Model parameters

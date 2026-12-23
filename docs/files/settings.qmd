@@ -61,10 +61,14 @@ choices only. Both keys are required, each the path of a Parquet or CSV file as
 The files must hold the households and persons of the model, each once, and no zone it doesn't have. Car sufficiency
 follows from the cars.
 
-```{.yaml filename="settings.yml (added to the example's)"}
-long_term_decisions:
-  households: ../demand_results/household_choices_iter_05.parquet
-  persons: ../demand_results/person_choices_iter_05.parquet
+Take them from another scenario's results: the run module clears the `_iter_` files of a run's own `demand_results` when
+the run starts. A scenario of the AequilibraE project keeps its own `demand_model/` and `demand_results/` in
+`scenarios/<name>/`, and points at the last iteration of the base, the last row of the base's `convergence.csv`:
+
+```{.yaml filename="scenarios/<name>/demand_model/settings.yml"}
+long_term_decisions:  # the base's last iteration
+  households: ../../../demand_results/household_choices_iter_08.parquet
+  persons: ../../../demand_results/person_choices_iter_08.parquet
 ```
 
 ### `periods` and `transit_periods` {#periods}

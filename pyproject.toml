@@ -64,6 +64,9 @@ lint = ["ruff==0.17.8", "ty==1.5.0", "overturemaps", { include-group = "docs" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A test still running after 5 minutes prints every thread's stack and ends the run
+faulthandler_timeout = 300
+faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 line-length = 120

@@ -1,11 +1,8 @@
-import os
-import subprocess
-import sys
-
 import numpy as np
 import pytest
 
 from simpletour._data.skims import _ARRAYS, SkimStore
+from simpletour._engine import _rng
 
 Z, S = 5, 2
 N = Z + S
@@ -159,7 +156,7 @@ def test_unknown_period_and_shape():
         store.set_road("p0", time=np.ones((Z, Z)), distance=np.ones((Z, Z)))
 
 
-def _run_updates(path: str) -> None:
+def _updates() -> dict:
     rng = np.random.default_rng(4)
     z, s = 300, 20
     n = z + s
@@ -169,20 +166,17 @@ def _run_updates(path: str) -> None:
     set_transit(store, random_skims(rng, 4, n))
     active = random_skims(rng, 2, n)
     store.set_active(walk_distance=active[0], bike_distance=active[1])
-    np.savez(path, change=change, **{name: getattr(store, name) for name in _ARRAYS})
+    return {"change": change} | {name: getattr(store, name) for name in _ARRAYS}
 
 
-def test_results_do_not_depend_on_the_thread_count(tmp_path):
+def test_results_do_not_depend_on_the_thread_count():
     results = []
-    for threads in (1, os.cpu_count()):
-        path = tmp_path / f"{threads}.npz"
-        env = {**os.environ, "OMP_NUM_THREADS": str(threads)}
-        subprocess.run([sys.executable, __file__, str(path)], env=env, check=True)
-        results.append(np.load(path))
+    try:
+        for threads in (1, 0):
+            _rng.set_num_threads(threads)
+            results.append(_updates())
+    finally:
+        _rng.set_num_threads(0)
     one, many = results
-    for name in one.files:
-        np.testing.assert_array_equal(one[name], many[name])
-
-
-if __name__ == "__main__":
-    _run_updates(sys.argv[1])
+    for name in one:
+        np.testing.assert_array_equal(one[name], many[name], name)

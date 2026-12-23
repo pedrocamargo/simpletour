@@ -20,7 +20,7 @@ def run(ctx: ModelContext) -> None:
     With a shopping purpose, also set `ctx.shopping_accessibility`, which car ownership and tour frequency read.
     """
     zones = len(ctx.landuse.zone_ids)
-    shape = (zones, len(ctx.settings.purposes), terms.N_LOGSUM_SEGMENTS, zones)
+    shape = (zones, len(ctx.settings.purposes), len(ctx.settings.fares) * terms.N_LOGSUM_SEGMENTS, zones)
     if ctx.logsums.shape != shape:
         ctx.logsums = np.empty(shape, np.float32)
     _departure_mode.destination_logsums(

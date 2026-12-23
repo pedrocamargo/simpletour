@@ -20,10 +20,8 @@ enum Term {
     CAR_TIME, CAR_PASSENGER_TIME, COST, TRANSIT_IVT, TRANSIT_WAIT, TRANSIT_WALK, TRANSIT_BOARDING, WALK_TIME,
     BIKE_TIME, ACCESS_CAR_TIME, PARKING_SHARE, PASSENGER_COST_SHARE, N_TERMS
 };
-enum LosParam {
-    OPERATING_COST_PER_KM, WALK_SPEED_KMH, BIKE_SPEED_KMH, MAX_WALK_KM, MAX_BIKE_KM, FARE_BASE,
-    FARE_PER_EXTRA_BOARDING, FARE_PER_KM
-};
+enum LosParam { OPERATING_COST_PER_KM, WALK_SPEED_KMH, BIKE_SPEED_KMH, MAX_WALK_KM, MAX_BIKE_KM };
+enum FareParam { FARE_BASE, FARE_PER_EXTRA_BOARDING, FARE_PER_KM, N_FARE };
 
 constexpr float INF = std::numeric_limits<float>::infinity();
 
@@ -41,7 +39,7 @@ struct Skims {
     int32_t P;
 };
 
-// Utility per unit of each skim for one purpose
+// Utility per unit of each skim for one purpose and fare class
 struct LegCoef {
     float car_time, car_km, car_toll;
     float passenger_time, passenger_km, passenger_toll;
@@ -50,7 +48,7 @@ struct LegCoef {
     float walk_km, bike_km, max_walk_km, max_bike_km;
 };
 
-inline LegCoef leg_coefficients(const double* c, const double* L) {
+inline LegCoef leg_coefficients(const double* c, const double* L, const double* fare) {
     const double cost = c[COST];
     const double cost_km = cost * L[OPERATING_COST_PER_KM];
     const double share = c[PASSENGER_COST_SHARE];
@@ -59,7 +57,8 @@ inline LegCoef leg_coefficients(const double* c, const double* L) {
             f(c[CAR_PASSENGER_TIME]), f(share * cost_km), f(share * cost),
             f(c[ACCESS_CAR_TIME]), f(cost_km), f(cost),
             f(c[TRANSIT_IVT]), f(c[TRANSIT_WAIT]), f(c[TRANSIT_WALK]),
-            f(c[TRANSIT_BOARDING] + cost * L[FARE_PER_EXTRA_BOARDING]), f(cost * L[FARE_BASE]), f(cost * L[FARE_PER_KM]),
+            f(c[TRANSIT_BOARDING] + cost * fare[FARE_PER_EXTRA_BOARDING]), f(cost * fare[FARE_BASE]),
+            f(cost * fare[FARE_PER_KM]),
             f(c[WALK_TIME] * 60.0 / L[WALK_SPEED_KMH]), f(c[BIKE_TIME] * 60.0 / L[BIKE_SPEED_KMH]),
             f(L[MAX_WALK_KM]), f(L[MAX_BIKE_KM])};
 }

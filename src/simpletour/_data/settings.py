@@ -69,6 +69,8 @@ class Settings:
     reference_period: int
     intrazonal_ratio: float
     los_params: np.ndarray
+    fares: np.ndarray
+    fare_class: np.ndarray
     parking_cost_column: str
     pnr_candidates: int
     knr_candidates: int
@@ -232,6 +234,27 @@ def _check_size(size: dict[str, float] | None, where: str) -> None:
         raise ValueError(f"{where}: a size term needs non-negative coefficients, at least one of them positive")
 
 
+def _load_fares(value: Any, where: str) -> tuple[np.ndarray, np.ndarray]:
+    """The distinct fares, the general one first, and the row of each person type's fare"""
+    names = terms.FARE_PARAMS
+    general = check_mapping(value, where, (*names, "person_type"), names)
+    where_types = _sub(where, "person_type")
+    by_type = check_mapping(general.get("person_type"), where_types, terms.PERSON_TYPES, what="person type")
+
+    def fare(entry: dict, at: str) -> list[float]:
+        return [check_number(entry[name], _sub(at, name)) for name in names]
+
+    fares = [fare(general, where)]
+    fare_class = np.zeros(len(terms.PERSON_TYPES), np.int8)
+    for person_type, entry in by_type.items():
+        at = _sub(where_types, person_type)
+        own = fare(general | check_mapping(entry, at, names), at)
+        if own not in fares:
+            fares.append(own)
+        fare_class[terms.PERSON_TYPES.index(person_type)] = fares.index(own)
+    return np.array(fares), fare_class
+
+
 def load_settings(path: str | Path) -> Settings:
     """Read and validate a settings file
 
@@ -277,8 +300,7 @@ def load_settings(path: str | Path) -> Settings:
 
     inputs = section(cfg["inputs"], "inputs", ("landuse", "households", "persons"), ("centroids",))
     population = section(cfg["population"], "population", ("driving_age", "sectors", "school_levels"))
-    los_keys = [name for name in terms.LOS_PARAMS if not name.startswith("fare_")]
-    skim_keys = (*los_keys, "reference_period", "parking_cost_column")
+    skim_keys = (*terms.LOS_PARAMS, "reference_period", "parking_cost_column")
     skims = section(cfg["skims"], "skims", skim_keys, ("fare", "intrazonal_ratio"))
 
     long_term = None
@@ -292,9 +314,10 @@ def load_settings(path: str | Path) -> Settings:
     unknown = [mode for mode in modes if mode not in terms.MODES]
     if unknown:
         raise ValueError(f"{file}: modes: unknown mode {unknown[0]!r}")
-    fare = dict.fromkeys(("base", "per_extra_boarding", "per_km"), 0.0)
+    fare = dict.fromkeys(terms.FARE_PARAMS, 0.0)
     if "fare" in skims or set(modes) & set(terms.TRANSIT_MODES):
-        fare = section(skims.get("fare"), "skims.fare", tuple(fare))
+        fare = skims.get("fare")
+    fares, fare_class = _load_fares(fare, f"{file}: skims.fare")
     candidate_keys = ("pnr_candidates", "knr_candidates")
     needed = [key for key in candidate_keys if key.removesuffix("_candidates") in modes]
     access = check_mapping(cfg.get("transit_access"), f"{file}: transit_access", candidate_keys, needed)
@@ -337,8 +360,7 @@ def load_settings(path: str | Path) -> Settings:
         if not 1 <= max_tours[-1] <= 9:  # tour ids hold the instance in one digit
             raise ValueError(f"{file}: {where}.max_tours: must be between 1 and 9")
 
-    los = skims | {f"fare_{name}": value for name, value in fare.items()}
-    los_params = np.array([number(los[name], f"skims.{name}") for name in terms.LOS_PARAMS])
+    los_params = np.array([number(skims[name], f"skims.{name}") for name in terms.LOS_PARAMS])
     for name in ("walk_speed_kmh", "bike_speed_kmh"):
         if los_params[terms.LOS_PARAMS.index(name)] <= 0:
             raise ValueError(f"{file}: skims.{name}: must be positive")
@@ -375,6 +397,8 @@ def load_settings(path: str | Path) -> Settings:
         reference_period=period_names.index(skims["reference_period"]),
         intrazonal_ratio=intrazonal_ratio,
         los_params=los_params,
+        fares=fares,
+        fare_class=fare_class,
         parking_cost_column=skims["parking_cost_column"],
         pnr_candidates=candidates["pnr_candidates"],
         knr_candidates=candidates["knr_candidates"],

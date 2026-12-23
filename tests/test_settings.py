@@ -75,6 +75,27 @@ def test_keys_that_dont_apply_are_optional(folder):
     assert settings.transit_periods == ("all",) and not settings.transit_period_of.any()
 
 
+def test_fares_by_person_type(folder):
+    path = folder / "settings.yml"
+    settings = load_settings(path)
+    assert settings.fares.tolist() == [[2.0, 0.5, 0.05]] and not settings.fare_class.any()
+
+    student = {"base": 1.0, "per_km": 0.0}
+    by_type = {"school_child": student, "retired": {"base": 0.5}, "driving_age_student": student, "preschool": {}}
+    edit(path, ["skims", "fare", "person_type"], by_type)
+    settings = load_settings(path)
+    assert settings.fares.tolist() == [[2.0, 0.5, 0.05], [1.0, 0.5, 0.0], [0.5, 0.5, 0.05]]  # each distinct one once
+    classes = dict(zip(terms.PERSON_TYPES, settings.fare_class.tolist(), strict=True))
+    assert {name: c for name, c in classes.items() if c} == {"school_child": 1, "driving_age_student": 1, "retired": 2}
+
+    edit(path, ["skims", "fare", "person_type"], {"pensioner": student})
+    with pytest.raises(ValueError, match="skims.fare.person_type: unknown person type 'pensioner'"):
+        load_settings(path)
+    edit(path, ["skims", "fare", "person_type"], {"retired": {"base": "free"}})
+    with pytest.raises(ValueError, match="skims.fare.person_type.retired.base: expected a number"):
+        load_settings(path)
+
+
 def test_departure_mode_arrays(folder):
     edit(folder / "coefficients" / "departure_mode.yml", ["person_type_departure"], "shifts.csv")
     (folder / "coefficients" / "shifts.csv").write_text(

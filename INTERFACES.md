@@ -130,6 +130,8 @@ class Settings:
     reference_period: int
     intrazonal_ratio: float
     los_params: np.ndarray            # float64, terms.LOS_PARAMS order
+    fares: np.ndarray                 # float64[F, 3], the distinct fares in terms.FARE_PARAMS order; the general one first
+    fare_class: np.ndarray            # int8[8], row of `fares` of each person type
     parking_cost_column: str
     pnr_candidates: int
     knr_candidates: int
@@ -349,7 +351,7 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
 - `V[g, j] = base[t, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k, o, j] + intrazonal[t] * (j == o)`
   with `t = group_type[g]`, `o = group_origin[g]`, `r = group_ls_row[g]` (r = -1: no logsum term).
 - `base` float64[T, Z] (ln size + shadow price + zone terms; -inf unavailable), `logsums` float32[R, Z] (rows of
-  `ModelContext.logsums.reshape(-1, Z)`, row = (origin * NP + purpose) * 5 + logsum segment), `od_terms`
+  `ModelContext.logsums.reshape(-1, Z)`, row = (origin * NP + purpose) * 5F + logsum segment), `od_terms`
   float32[K, Z, Z].
 - `chooser_keys` are in group order (`offsets`); choices come back in the same order.
 - Group logsum: ln sum_j exp(V[g, j]). Expected: `expected[expected_row_of_type[t], j] += n_g * P_g(j)`.
@@ -368,7 +370,7 @@ def transpose(a, out) -> None      # writes the transpose of float32[Z, Z] `a` t
 **`_departure_mode`** — level of service, destination logsums and tour simulation (`los.hpp`, `departure_mode.hpp`)
 ```python
 def destination_logsums(skims, coefficients, stations, settings, parking_cost, out) -> None
-    # fills out float32 (Z, NP, 5, Z)
+    # fills out float32 (Z, NP, 5F, Z): the five logsum segments for every fare class
 def simulate_tours(skims, coefficients, stations, settings, parking_cost, person_id, purpose, instance, origin,
                    destination, person_type, segment, can_drive, person_terms=None, expected=False) -> dict
     # arrays by name: the tours' mode, periods, hours, lot and stations, expected_lot_use and, with `expected`,
@@ -376,13 +378,13 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
 ```
 `skims`, `coefficients`, `stations` and `settings` are a `SkimStore`, `DepartureModeCoefficients`, `Stations` and
 `Settings`; the kernels are called through `_steps/logsums.py` and `_steps/departure_mode.py`. Utility definitions (per
-purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`):
+purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`, `f[...]` = the row of `fares` of the person's type):
 
 - Leg utilities in period p (outbound O→D in p; return D→O in q), with the transit period `tp = transit_period_of[p]`:
   - car driver: `c.car_time * time + c.cost * (L.operating_cost_per_km * distance + toll)`
   - car passenger: `c.car_passenger_time * time + c.cost * c.passenger_cost_share * (L.operating_cost_per_km * distance + toll)`
   - walk-transit: `c.transit_ivt * ivt + c.transit_wait * wait + c.transit_walk * walk + c.transit_boarding * (boardings - 1) + c.cost * fare`,
-    `fare = L.fare_base + L.fare_per_extra_boarding * (boardings - 1) + L.fare_per_km * road distance`; available
+    `fare = f.base + f.per_extra_boarding * (boardings - 1) + f.per_km * road distance`; available
     when boardings > 0
   - walk: `c.walk_time * 60 * walk_distance / L.walk_speed_kmh`, available when walk_distance <= L.max_walk_km;
     bike likewise
@@ -394,7 +396,8 @@ purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`):
 - Tour-level terms: `asc[purpose, segment, mode]`; car driver adds `c.cost * c.parking_share * parking_cost[D]`;
   `person_columns` terms (tour level only).
 - Availability: segment 0 has no car driver or park-and-ride, nor have logsum segments 3 and 4 (segments 1 and 2 of
-  persons under `driving_age`, from `ModelContext.person_segment(segment, persons)`); at tour level persons under
+  persons under `driving_age`, from `ModelContext.person_segment(segment, persons)`, which adds 5 times the fare
+  class of the person's type); at tour level persons under
   `driving_age` neither;
   disabled modes never; car needs finite times on both legs.
 - Leaf (mode m, pair (p, q)): `V = asc + tour terms + D[p, q] + leg_out(m, p) + leg_ret(m, q)`. Park-and-ride:
@@ -423,7 +426,7 @@ Each step is `run(ctx: ModelContext) -> None` and writes its fields of `ModelCon
 
 | Module | Reads | Writes |
 | --- | --- | --- |
-| `_steps/logsums.py` | skims, departure_mode and tour_destination coefficients, stations, landuse | `ctx.logsums` float32 (Z, NP, 5, Z), `ctx.shopping_accessibility` float64 (zones, logsum segments) |
+| `_steps/logsums.py` | skims, departure_mode and tour_destination coefficients, stations, landuse | `ctx.logsums` float32 (Z, NP, 5F, Z), `ctx.shopping_accessibility` float64 (zones, logsum segments) |
 | `_steps/location.py` | logsums, `ctx.location_segment()`, work/school coefficients, landuse | `ctx.work_zone`, `ctx.school_zone`, `ctx.shadow_prices["work"]`, `["school"]` |
 | `_steps/cars.py` | logsums, work_zone, `ctx.shopping_accessibility`, car_ownership coefficients | `ctx.cars`, `ctx.segment` |
 | `_steps/frequency.py` | logsums, segment, work/school zones, `ctx.shopping_accessibility`, tour_frequency and tour_destination coefficients | `ctx.tours` (ids, person, household, purpose, instance, origin) |

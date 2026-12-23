@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from simpletour._data.containers import Tours, Trips
-from simpletour._terms import N_SEGMENTS
+from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
 if TYPE_CHECKING:
     from simpletour._data.centroids import Stations
@@ -66,4 +66,5 @@ class ModelContext:
         """Logsum segment of `persons`, from the car sufficiency of every household"""
         by_person = segment[self.population.household_index[persons]]
         under_age = self.population.age[persons] < self.settings.driving_age
-        return by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))
+        fare_class = self.settings.fare_class[self.population.person_type[persons]]
+        return fare_class * N_LOGSUM_SEGMENTS + by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))

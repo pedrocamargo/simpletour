@@ -22,6 +22,11 @@ Breaking changes:
   `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`, off by default,
   keeps only the last iteration.
 
+Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
+section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, tour
+frequency and destinations. Without it nothing changes. With it, `DemandModel.logsums` repeats its five segments for
+every distinct fare, the general one first.
+
 `simpletour.model_diagram`, `departure_surface`, `values_of_time` and `distance_decay`, like `choice_tree`, read a
 model's files without its population: they give its chain of steps as a Mermaid diagram, and its departure terms,
 values of time and distance decay as DataFrames.

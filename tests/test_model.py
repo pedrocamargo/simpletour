@@ -3,9 +3,10 @@ import shutil
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from region import SyntheticSupply, set_skims
 
-from simpletour import DemandModel, read_person_types
+from simpletour import MODES, PERSON_TYPES, DemandModel, read_person_types
 from simpletour._steps import location
 
 
@@ -62,6 +63,30 @@ def test_run_and_outputs(demand_model, region, tmp_path):
         assert (tours[name] >= 0).any() and (tours[name] == -1).any()
     np.testing.assert_array_equal(persons.works_from_home, demand_model._context.work_zone == location.HOME)
     assert persons.works_from_home.any()
+
+
+def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "scenario", ignore=shutil.ignore_patterns("output"))
+    data = yaml.safe_load((folder / region.name).read_text())
+    data["skims"]["fare"]["person_type"] = {"retired": {"base": 0.0, "per_extra_boarding": 0.0, "per_km": 0.0}}
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
+    free = DemandModel(folder / region.name)
+    set_skims(free, SyntheticSupply(folder))
+    demand_model.run()
+    free.run()
+
+    assert free.logsums.shape[2] == 10
+    np.testing.assert_array_equal(free.logsums[:, :, :5], demand_model.logsums)
+    transit = [MODES.index(mode) for mode in ("walk_transit", "pnr", "knr")]
+    retired = PERSON_TYPES.index("retired")
+    rides, others = [], []
+    for model in (demand_model, free):
+        tours = model.tours
+        is_retired = model._context.population.person_type[tours.person_index] == retired
+        rides.append(tours["mode"][is_retired].isin(transit).sum())
+        others.append(tours[~is_retired].reset_index(drop=True))
+    assert rides[1] > 1.2 * rides[0] > 0
+    pd.testing.assert_frame_equal(*others)  # nobody else's tours change
 
 
 def test_other_centroids_have_no_role(demand_model, region, tmp_path):

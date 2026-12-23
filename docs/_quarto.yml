@@ -20,24 +20,22 @@ website:
   site-url: https://pedrocamargo.github.io/simpletour/
   repo-url: https://github.com/pedrocamargo/simpletour
   page-navigation: true
+  bread-crumbs: false
   navbar:
     title: "simpletour"
+    pinned: true
     search: true
     left:
       - text: "Concepts"
         href: concepts/index.qmd
       - text: "Model setup"
         href: setup.qmd
-      - text: "Model files"
-        href: files/index.qmd
       - text: "Synthetic populations"
         href: synthesis/index.qmd
       - text: "Explore"
         href: explore/index.qmd
       - text: "Examples"
         href: examples/index.qmd
-      - text: "Benchmarks"
-        href: benchmarks.qmd
       - text: "API reference"
         href: api/index.qmd
       - text: "Development"
@@ -65,34 +63,43 @@ website:
         - concepts/skims-memory.qmd
         - concepts/performance.qmd
         - concepts/parameters.qmd
-    - id: files
-      title: "Model files"
+    - id: setup
+      title: "Model setup"
       style: docked
       contents:
-        - files/index.qmd
-        - section: "Input data"
+        - setup.qmd
+        - section: "Model files"
+          href: files/index.qmd
           contents:
-            - files/landuse.qmd
-            - files/households.qmd
-            - files/persons.qmd
-            - files/centroids.qmd
-            - files/network.qmd
-            - files/skims.qmd
-            - files/background.qmd
-        - files/settings.qmd
-        - files/assignment.qmd
-        - section: "Coefficient files"
-          contents:
-            - files/work-location.qmd
-            - files/school-location.qmd
-            - files/car-ownership.qmd
-            - files/tour-frequency.qmd
-            - files/tour-destination.qmd
-            - files/departure-mode.qmd
-            - files/detours.qmd
-            - files/person-type-departure.qmd
-        - files/calibration-targets.qmd
-        - files/checks.qmd
+            - section: "Input data"
+              contents:
+                - files/landuse.qmd
+                - files/households.qmd
+                - files/persons.qmd
+                - files/centroids.qmd
+                - files/network.qmd
+                - files/skims.qmd
+                - files/background.qmd
+            - files/settings.qmd
+            - files/assignment.qmd
+            - section: "Coefficient files"
+              contents:
+                - files/work-location.qmd
+                - files/school-location.qmd
+                - files/car-ownership.qmd
+                - files/tour-frequency.qmd
+                - files/tour-destination.qmd
+                - files/departure-mode.qmd
+                - files/detours.qmd
+                - files/person-type-departure.qmd
+            - files/calibration-targets.qmd
+            - files/checks.qmd
+    - id: development
+      title: "Development"
+      style: docked
+      contents:
+        - development.qmd
+        - benchmarks.qmd
     - id: synthesis
       title: "Synthetic populations"
       style: docked
@@ -165,10 +172,19 @@ quartodoc:
 
 format:
   html:
+    grid:
+      sidebar-width: 300px
+      body-width: 960px
+      margin-width: 260px
     theme:
       light: theme/light.scss
       dark: theme/dark.scss
-    css: theme/site.css
+    css:
+      - theme/tokens.css
+      - theme/site.css
+    highlight-style:
+      light: theme/highlight-light.theme
+      dark: theme/highlight-dark.theme
     respect-user-color-scheme: true
     toc: true
     code-copy: true

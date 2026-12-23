@@ -15,3 +15,6 @@
 
 /* Plots shrink to the text column on narrow windows */
 .figure-img { max-width: 100%; height: auto; }
+
+/* Names in the first column of a table stay whole: Quarto lets links in tables break between any two letters */
+.table td:first-child a { word-break: normal; }

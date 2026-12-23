@@ -98,7 +98,8 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
     file or step it stands for: the inputs `settings`, `landuse`, `households`, `persons`, `centroids` (when the model
     has a centroids table) and `skims`; the steps `logsums`, `work_location`, `school_location`, `car_ownership`,
     `tour_frequency`, `tour_destination`, `departure_mode`, `detours` and `trips`; and `assignment`, the assignment and
-    skimming of the code around the model, whose congested skims feed the next iteration.
+    skimming of the code around the model, whose congested skims feed the next iteration. The steps are grouped into
+    the long-term and short-term decisions.
 
     Parameters
     ----------
@@ -155,7 +156,7 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
     lines += ["  skims --> logsums", "  logsums --> long", '  subgraph long["Long term"]', "    direction LR"]
     lines += [f'    {name}["{steps[name]}"] --> car_ownership' for name in ("work_location", "school_location")]
     lines += [f'    car_ownership["{steps["car_ownership"]}"]', "  end", "  long --> daily"]
-    lines += ['  subgraph daily["Daily, per person"]', "    direction LR"]
+    lines += ['  subgraph daily["Short term: daily, per person"]', "    direction LR"]
     chain = ("tour_frequency", "tour_destination", "departure_mode", "detours")
     lines += ["    " + " --> ".join(f'{name}["{steps[name]}"]' for name in chain), "  end"]
     lines += [f'  daily --> trips["Trips and demand matrices<br/>{len(settings.periods)} periods"]']

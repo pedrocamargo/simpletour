@@ -2,6 +2,26 @@
 
 ## 0.3.0
 
+Long-term and short-term decisions are separate, so that a scenario can keep the long-term ones of its base.
+`DemandModel.long_term_decisions` makes the work from home, usual work and school zone and car ownership choices, and
+the new `short_term_decisions` those of the tours, their destinations, times, modes and stops, and the trips.
+`load_long_term_decisions`, or the optional `long_term_decisions` key of the settings, takes the household and person
+choices that a run wrote; `run` and `calibrate` then make the short-term choices only, and `calibrate` refuses targets
+of car ownership and of the distance to work or school. The shopping accessibility is computed with the destination
+logsums.
+
+Breaking changes:
+
+- `choose_car_ownership` is gone: `long_term_decisions` chooses the cars too.
+- `write_outputs` needs a folder, and takes a suffix for the file names.
+- The settings key `output` and `Settings.output_folder` are gone, and a settings file with `output` doesn't load.
+- The run module of the Mount Isa example writes the demand results to a `demand_results` folder in the folder of the
+  active AequilibraE scenario, in files named by iteration such as `trips_iter_01.parquet` and
+  `demand_<period>_iter_01.omx`, with `convergence.csv`, `state.npz` and `skims/` of the last iteration. It saves the
+  assignment results in the scenario's results database as `traffic_<period>_iter_<nn>`, and no longer writes
+  `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`, off by default,
+  keeps only the last iteration.
+
 `simpletour.model_diagram`, `departure_surface`, `values_of_time` and `distance_decay`, like `choice_tree`, read a
 model's files without its population: they give its chain of steps as a Mermaid diagram, and its departure terms,
 values of time and distance decay as DataFrames.

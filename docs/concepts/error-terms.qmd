@@ -64,7 +64,8 @@ alternative keys are zone and centroid ids (not indices) or fixed codes.
 | Stop frequency | person, purpose, instance | 0 to 3 |
 | Stop purpose and location | person, purpose, instance, leg | purpose code; zone id |
 
-A choice that flips upstream only changes that person's later draws.
+A choice that flips upstream only changes that person's later draws, and the [short-term
+choices](index.qmd#long-and-short-term) draw the same errors whether the long-term ones were simulated or loaded.
 
 ## Consistency
 

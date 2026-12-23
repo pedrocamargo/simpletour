@@ -391,6 +391,9 @@ class DemandModel:
         The alternatives without a target take the share that the targets leave. Where they have none, as with modes
         that are not available, the targets of the others are rescaled to add up to 1.
 
+        Long-term decisions that were loaded stay as they are, and each iteration makes the short-term choices only.
+        Targets of car ownership and of the distances to work and school raise a ValueError then.
+
         The model keeps the calibrated coefficients, which `write_coefficients` writes, and the choices of the last
         iteration; `run` it again for their trips.
 

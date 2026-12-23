@@ -14,7 +14,8 @@ settings = load()
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
 `demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder.
-Every top-level key is required except `transit_periods` and `transit_access`, and unknown keys are errors.
+Every top-level key is required except `transit_periods`, `transit_access` and `long_term_decisions`, and unknown keys
+are errors.
 [](`~simpletour.DemandModel`) reads it. The settings of assignment and of the feedback loop are in
 [`assignment.yml`](assignment.qmd), which the run module reads.
 
@@ -33,7 +34,6 @@ code("settings.yml")
 | `seed` | integer | seed of all [error terms](../concepts/error-terms.qmd) |
 | `threads` | integer | OpenMP threads; 0 is all cores. Results don't depend on it |
 | `coefficients` | path | folder of the coefficient files |
-| `output` | path | folder that outputs are written to |
 | `day_start` | hour, 0 to 23 | first hour of the model day; hourly coefficients count from it |
 
 ### `inputs` {#inputs}
@@ -44,6 +44,28 @@ code("settings.yml")
 | `households` | yes | [households](households.qmd) |
 | `persons` | yes | [persons](persons.qmd) |
 | `centroids` | no | [centroids](centroids.qmd) |
+
+### `long_term_decisions` {#long-term-decisions}
+
+Optional. It fixes the [long-term decisions](../concepts/index.qmd#long-and-short-term), work from home, the usual work
+and school zones and car ownership, to those of another run: [](`~simpletour.DemandModel`) loads them with the model, as
+[`load_long_term_decisions`](`~simpletour.DemandModel.load_long_term_decisions`) does, and its runs make the short-term
+choices only. Both keys are required, each the path of a Parquet or CSV file as
+[`write_outputs`](`~simpletour.DemandModel.write_outputs`) writes it.
+
+| Key | File | Columns read |
+| --- | --- | --- |
+| `households` | `household_choices` | `household_id`, `cars` |
+| `persons` | `person_choices` | `person_id`, `work_zone_id` and `school_zone_id` (-1 none), `works_from_home` |
+
+The files must hold the households and persons of the model, each once, and no zone it doesn't have. Car sufficiency
+follows from the cars.
+
+```{.yaml filename="settings.yml (added to the example's)"}
+long_term_decisions:
+  households: ../demand_results/household_choices_iter_05.parquet
+  persons: ../demand_results/person_choices_iter_05.parquet
+```
 
 ### `periods` and `transit_periods` {#periods}
 

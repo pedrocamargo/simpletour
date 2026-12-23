@@ -2,29 +2,38 @@ import numpy as np
 import pandas as pd
 from region import FILES
 
-from simpletour import read_person_types, synthesise_population
+from simpletour import read_person_types
+from simpletour.synthesis import ROLES, synthesise_population
 
 ZONES = pd.DataFrame({"households": [120, 80, 0, 30], "persons": [310, 260, 0, 31]}, index=[11, 12, 13, 14])
 AGES = [0, 5, 10, 15, 20, 30, 45, 65, 85]
+TYPES = pd.MultiIndex.from_tuples(
+    [("lone", 1), ("couple", 2), ("couple", 3), ("couple_children", 3), ("couple_children", 4)]
+    + [("couple_children", 5), ("one_parent", 2), ("one_parent", 3), ("other", 2), ("other", 3)]
+)
 
 
-def by_age_and_sex(rates: dict[int, list[float]], codes: list[int]) -> pd.DataFrame:
+def by_age_and_sex(rates: dict[int, list], codes: list) -> pd.DataFrame:
     """A rate table of the region: the rates of each code from each age, for both sexes"""
     index = pd.MultiIndex.from_product([list(rates), [0, 1]], names=["age", "sex"])
     return pd.DataFrame(np.repeat(list(rates.values()), 2, axis=0), index, codes)
 
 
 def tables(zones: pd.DataFrame = ZONES) -> dict:
-    sizes = pd.DataFrame([[30, 40, 15, 10, 5]] * len(zones), zones.index, [1, 2, 3, 4, 5])
-    sizes.loc[14] = [25, 5, 0, 0, 0]
+    households = pd.DataFrame([[30, 25, 3, 12, 10, 5, 5, 3, 4, 3]] * len(zones), zones.index, TYPES)
+    households.loc[14] = [25, 5, 0, 0, 0, 0, 0, 0, 0, 0]
     ages = pd.Series(
         np.tile([6, 6, 6, 6, 7, 14, 21, 16, 2], 2), pd.MultiIndex.from_product([[0, 1], AGES]).swaplevel()
     ).sort_index()
     student = by_age_and_sex({5: [1, 0, 0], 12: [0, 0.95, 0], 18: [0, 0, 0.3], 25: [0, 0, 0.05]}, [1, 2, 3])
     student = pd.concat(dict.fromkeys(zones.index, student), names=["zone"])  # the same in each zone
+    relationship = {0: [0, 0, 0, 95, 5], 15: [5, 10, 2, 70, 13], 20: [12, 40, 5, 25, 18], 30: [12, 65, 8, 5, 10]}
+    relationship |= {45: [15, 65, 8, 5, 7], 65: [30, 60, 4, 0, 6], 85: [60, 30, 2, 0, 8]}
     return {
-        "household_size": sizes,
+        "households": households,
         "age_sex": ages,
+        "relationship": by_age_and_sex(relationship, list(ROLES)),
+        "birth_age": pd.Series([4, 18, 30, 30, 15, 3], index=[15, 20, 25, 30, 35, 40]),
         "worker": by_age_and_sex({15: [0.1, 0.3], 20: [0.6, 0.15], 65: [0.05, 0.05]}, [1, 2]),
         "student": student,
         "industry": pd.Series([2, 3, 2, 1, 1], index=range(5)),
@@ -50,8 +59,26 @@ def test_households_persons_and_rules(tmp_path):
     assert not persons.licence[persons.age < 16].any()
     assert persons.student[persons.age.between(5, 11)].eq(1).all()
 
+    # each household holds the relationships of its type, the heads adults and the couples a man and a woman
+    roles = pd.crosstab(persons.household_id, persons.relationship).reindex(columns=list(ROLES), fill_value=0)
+    roles = roles.join(households.set_index("household_id").type)
+    heads = {"lone": (1, 0, 0), "couple": (0, 2, 0), "couple_children": (0, 2, 0), "one_parent": (0, 0, 1)}
+    for kind, (lone, partner, parent) in heads.items():
+        assert (roles.loc[roles.type == kind, ["lone", "partner", "parent"]] == [lone, partner, parent]).all().all()
+    assert (roles.child[roles.type.isin(["couple_children", "one_parent"])] > 0).all()
+    assert (roles.child[~roles.type.isin(["couple_children", "one_parent"])] == 0).all()
+    assert persons.age[persons.relationship.isin(["lone", "partner", "parent"])].ge(18).all()
+    partners = persons[persons.relationship == "partner"]
+    assert partners.groupby("household_id").sex.sum().eq(1).all()
+    # children are born when their mother is between 15 and 45
+    mother = persons[persons.relationship.isin(["partner", "parent"])]
+    mother = mother[(mother.sex == 1) | (mother.relationship == "parent")].groupby("household_id").age.max()
+    children = persons[persons.relationship == "child"]
+    gap = children.household_id.map(mother) - children.age
+    assert gap.between(15, 45).mean() > 0.9
+
     fit = population.fit
-    assert fit.loc["household_size"].synthetic.sum() == ZONES.households.sum()
+    assert fit.loc["households"].synthetic.sum() == ZONES.households.sum()
     assert fit.loc["age_sex"].synthetic.sum() == ZONES.persons.sum()
     # within one in each zone, age band and sex
     assert (fit.loc["worker"].synthetic - fit.loc["worker"].target).abs().max() < 3 * 3 * 2

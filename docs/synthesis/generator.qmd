@@ -1,0 +1,130 @@
+---
+title: "The generator"
+description: "Households and persons drawn from zone totals and tables, without a sample: its tables, its method and its assumptions."
+---
+
+[](`~simpletour.synthesis.synthesise_population`) draws a synthetic population from the households and persons of each
+zone and a few tables, each for the zones or for the whole region. It follows the sample-free methods of
+@gargiulo2010 and @barthelemy2013, which build households from persons drawn from tables, by household type and the
+relationships in the household. In a comparison on French census data, a method of this kind reproduced persons and
+households better than reweighting a sample [@lenormand2013].
+
+```python
+from simpletour.synthesis import synthesise_population
+
+population = synthesise_population(
+    zones,  # households and persons of each zone
+    households=households,  # households by type and size, each table per zone or for the whole region
+    age_sex=age_sex,  # persons by age band and sex
+    relationship=relationship,  # persons by relationship in the household, age band and sex
+    birth_age=birth_age,  # births by the mother's age
+    worker=worker,  # rates of full-time and part-time work by age and sex
+    student=student,  # rates of each school level by age and sex
+    industry=industry,  # workers by industry
+    cars=cars,  # households by cars
+    income=income,  # households by income band
+    person_attributes={"licence": licence},  # any other person column, by age and sex
+    seed=1,
+)
+population.write("inputs")  # households.parquet and persons.parquet
+```
+
+The [example](../examples/synthetic_population.ipynb) draws one from the example model's tables and the Census's, and
+the API reference gives the form of each table.
+
+## The tables
+
+Censuses publish all of them. Those of the Australian Census [@abscensus2021], as the Mount Isa example uses them:
+
+| Table | By | Australian Census 2021 |
+| --- | --- | --- |
+| `households` | household type and number of persons | G35 households by size, split between family types as G29 counts families |
+| `age_sex` | age band and sex | G04 |
+| `relationship` | relationship in the household, age band and sex | G27 |
+| `birth_age` | age of the mother at the birth | births by age of mother, from registrations [@qgsofertility] |
+| `worker` | full or part time, by age band and sex | G46 |
+| `student` | school level, by age and sex | G15 |
+| `industry` | industry of the workers | G54 |
+| `cars` | number of cars of the household | G34 |
+| `income` | household income band | G33 |
+
+The household types are a person alone (`lone`), a couple without children (`couple`), a couple with children of any
+age (`couple_children`), a lone parent with children (`one_parent`) and the rest (`other`), such as group households.
+Any but the first may hold other persons too. The relationships are a person alone (`lone`), a partner of a couple
+(`partner`), a lone parent (`parent`), a child of either (`child`) and any other (`other`): other relatives, boarders and
+members of group households. Households take the type, and persons the relationship, in the `type` and `relationship`
+columns of the result.
+
+## Method
+
+### Households
+
+Each zone gets exactly its households and persons. The share $p(t, n)$ of households of type $t$ and $n$ persons in the
+zone's table is tilted to the zone's persons per household:
+
+$$p_z(t, n) \propto p(t, n)\, e^{\lambda_z n},$$
+
+with $\lambda_z$ set by that mean. Of all the distributions with that mean, this one is the nearest to the table, in
+relative entropy. The last size of the table, such as 6 or more persons, counts at its mean: households beyond its
+lower bound fall off geometrically, by the ratio of the two sizes before it. Its households take the persons left after
+rounding.
+
+### Who takes which place
+
+The households of a zone hold places: a person alone in each lone household, two partners in each couple's, a lone
+parent in each one-parent household, an adult in each other household, a child or more in each household with children,
+and other persons in the places left. The zone's persons are drawn by age and sex, with at least as many adults as the
+first four kinds of place need.
+
+The relationship table says how the persons of each age and sex divide between those places. Iterative proportional
+fitting scales it to the zone: to its persons of each age and sex, and to its places of each kind. Of all the tables
+with those totals, the fitted one is the nearest to the relationship table in relative entropy, as the household types
+of @barthelemy2013 are to theirs. Children take as many places as the fitted table gives them, within what the
+households hold. The places are then filled one kind at a time, first the men and the women of couples, then persons
+alone, lone parents, the adults of other households and children. Each kind takes its persons from those left, by
+systematic sampling with the fitted probability of that place given none before it. Only adults take the first five.
+
+### Couples and children
+
+Partners pair men and women by rank of age: the youngest man with the youngest woman, and so on. Children go to parents
+by the mother's age at their birth, as in @gargiulo2010. With $b(a)$ the share of births to mothers aged $a$, a child
+aged $c$ is as likely to belong to a mother aged $m$ as $b(m - c)$, where the mother is the woman of a couple or the lone
+parent. Then:
+
+- The couples with children are drawn by their likelihood over the zone's children, $\sum_c b(m - c)$, so that young
+  couples in a zone of young children have them.
+- Each household with children takes a child by that likelihood, those with the fewest likely children first.
+- Each other child takes a household with children and a place left, by the same likelihood. A child that no such
+  household could have takes another place instead.
+- Everyone else fills the places left at random.
+
+So every household has an adult, every couple is a man and a woman, and every child lives with a parent. Unlike the
+methods it follows, it never abandons a household or swaps members between households: the fitted table makes the
+places and the persons agree in each zone, and filling the adults' places first keeps them so.
+
+### The persons' and households' attributes
+
+Work, study and any other person attribute, such as a licence, come from rates by age and sex, industry from the
+workers by industry, and cars and income from the households by cars and by income band. Within a zone, counts are
+drawn by systematic sampling, so each comes within one of its expected value. Incomes are uniform within their band, and
+those of the open top band follow a Pareto tail fitted to the two highest bands [@parker1983].
+
+Each zone's draws are keyed by the seed, the zone and the table. The same inputs give the same population, and a change
+to one zone's households or persons leaves the other zones as they were. The result has a report of the fit to every
+table.
+
+## Assumptions
+
+Whatever the tables don't tie together is drawn independently:
+
+- Partners' ages pair by rank, so their gaps follow the zone's men and women and not a table of age gaps. Same-sex
+  couples aren't drawn.
+- Other persons are placed at random, but for an adult in each other household.
+- Where the households and the relationships disagree, the households hold: their places are filled, and the
+  relationships give way.
+- Work, study and licences depend only on age, sex and zone, and not on the relationship in the household or on each
+  other.
+- Industry depends only on the zone.
+- Cars and income are independent of the household's type and size, of its workers and of each other.
+
+[Mount Isa](mount-isa.qmd) shows what they cost.

@@ -6,6 +6,7 @@ project:
     - "concepts/*.qmd"
     - "files/*.qmd"
     - "explore/*.qmd"
+    - "synthesis/*.qmd"
     - "examples/**/*.qmd"
     - "examples/**/*.ipynb"
     - "api/*.qmd"
@@ -29,6 +30,8 @@ website:
         href: setup.qmd
       - text: "Model files"
         href: files/index.qmd
+      - text: "Synthetic populations"
+        href: synthesis/index.qmd
       - text: "Explore"
         href: explore/index.qmd
       - text: "Examples"
@@ -62,7 +65,6 @@ website:
         - concepts/skims-memory.qmd
         - concepts/performance.qmd
         - concepts/parameters.qmd
-        - concepts/populations.qmd
     - id: files
       title: "Model files"
       style: docked
@@ -91,6 +93,15 @@ website:
             - files/person-type-departure.qmd
         - files/calibration-targets.qmd
         - files/checks.qmd
+    - id: synthesis
+      title: "Synthetic populations"
+      style: docked
+      contents:
+        - synthesis/index.qmd
+        - synthesis/generator.qmd
+        - synthesis/mount-isa.qmd
+        - text: "Example"
+          href: examples/synthetic_population.ipynb
   page-footer:
     left: "© 2026 simpletour Developers"
     right: "Works well with [AequilibraE](https://www.aequilibrae.com)"
@@ -135,11 +146,15 @@ quartodoc:
         - values_of_time
         - distance_decay
     - title: "Population"
-      desc: "The vocabulary of modes and person types, the person types of a population before there is a model, and a population drawn from zone totals and tables."
+      desc: "The vocabulary of modes and person types, and the person types of a population before there is a model."
       contents:
         - MODES
         - PERSON_TYPES
         - read_person_types
+    - title: "Synthetic populations"
+      desc: "Households and persons drawn from zone totals and tables, without a sample."
+      package: simpletour.synthesis
+      contents:
         - synthesise_population
         - SyntheticPopulation
     - title: "Example model"

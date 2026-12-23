@@ -1,0 +1,56 @@
+---
+title: "Synthetic populations"
+description: "Building households and persons from a local sample, a borrowed one, or zone totals and regional tables."
+---
+
+The model simulates every person of a synthetic population, in a [households](../files/households.qmd) and a
+[persons](../files/persons.qmd) table. Any synthesiser can write them. Which one to use depends on the data of the
+region.
+
+## A local sample
+
+With a local travel survey or census microdata, use PopulationSim [@populationsim]. It reweights the households of the
+sample, the seed, until they match the controls of each zone, such as households by size and persons by age. This is
+entropy-maximising list balancing: the weights stay as close to those of the sample as the controls allow. The weights
+are then integerised, so that each zone gets whole households with their persons [@paul2018]. The Toowoomba example
+builds its population this way.
+
+Recode the columns of the sample to those of the model's tables. Every worker needs an industry.
+
+## Zone controls without local microdata
+
+With controls for the zones but no local sample, use PopulationSim with a borrowed seed:
+
+- another city's travel survey (the Mount Isa example uses Toowoomba's);
+- national census microdata, such as IPUMS International [@ipums2025] or the American Community Survey's Public Use
+  Microdata Sample (PUMS) of the US Census Bureau [@acspums];
+- household surveys of the Demographic and Health Surveys (DHS) Program [@dhs].
+
+A seed from elsewhere carries that place's household structure: who lives with whom, and how every attribute that no
+control names goes with the others. Control what matters for travel, and compare the rest, such as cars per household,
+with what is known locally. Check that the seed has the columns the model needs: DHS surveys, for example, record a
+wealth index, not income. Incomes must be in the currency of the coefficients.
+
+IPUMS and DHS data need registration, and their terms forbid redistribution, so a model shipped with a population built
+from them can't include the seed. IPUMS International is also limited to scholarly research and education, which rules
+out commercial use.
+
+## Coarse geography only
+
+Some tables exist only for districts or the whole region. PopulationSim takes controls at several levels of geography
+[@paul2018]: most of them at a coarser geography, and only a few, such as households, at the zones. It needs the total
+households of each zone and a crosswalk from the zones to the coarser areas. Zones of one area then differ only as far
+as their own controls make them.
+
+## Zone totals and regional tables
+
+With only zone totals and regional tables, there is no sample to reweight. [`simpletour.synthesis`](generator.qmd)
+draws a population without one, as the sample-free methods of @gargiulo2010 and @barthelemy2013 do: it forms households
+from tables of household types, of persons' relationships in the household and of births by the mother's age, which
+censuses publish. It needs nothing else from the model, and its results are ordinary households and persons tables.
+
+- [The generator](generator.qmd): its tables, its method and what it assumes.
+- [Mount Isa](mount-isa.qmd): the example model run on PopulationSim's population and on three drawn from Census tables
+  alone.
+- [The example](../examples/synthetic_population.ipynb): a population drawn from the example model's tables, step by
+  step.

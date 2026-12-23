@@ -21,9 +21,9 @@ listing:
     template: ../_templates/gallery.ejs
     sort: order
     page-size: 100
-  - id: inputs
+  - id: synthesis
     contents: "*.ipynb"
-    include: {categories: "Model inputs"}
+    include: {categories: "Synthetic populations"}
     template: ../_templates/gallery.ejs
     sort: order
     page-size: 100
@@ -71,11 +71,11 @@ Running the model with a given set of coefficients.
 ::: {#steps}
 :::
 
-## Model inputs
+## Synthetic populations
 
-Building the inputs that the model reads.
+Drawing households and persons from zone totals and tables, with [`simpletour.synthesis`](../synthesis/index.qmd).
 
-::: {#inputs}
+::: {#synthesis}
 :::
 
 ## Model parameters

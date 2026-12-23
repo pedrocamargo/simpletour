@@ -1,27 +1,30 @@
 # %% [raw]
 # ---
 # title: "A population without a sample"
-# description: "Draw households and persons from zone totals and tables, check the fit and see what independence costs."
-# categories: [Model inputs]
+# description: "Draw households and persons from zone totals and Census tables, and see how households are made up."
+# categories: [Synthetic populations]
 # order: 0
 # ---
 
 # %% [markdown]
-# Without a travel survey or a census sample to expand, [](`~simpletour.synthesise_population`) draws the population
-# from each zone's households and persons and a few tables, per zone or for the whole region ([populations when data are
-# scarce](../concepts/populations.qmd)). Here the tables are counts of the example model's own population, as a census
-# would publish them: households by size, cars and income band and persons by age and sex for each zone; and for the
-# whole region, the rates of work, study and driving licences by age and sex, and the workers by industry.
+# Without a travel survey or a census sample to expand, [](`~simpletour.synthesis.synthesise_population`) draws the
+# population from each zone's households and persons and a few tables, per zone or for the whole region ([the
+# generator](../synthesis/generator.qmd)). Here most tables are counts of the example model's own population, as a
+# census would publish them: households by size, cars and income band and persons by age and sex for each zone, and for
+# the whole region the rates of work, study and driving licences by age and sex and the workers by industry. How
+# households are made up comes from published tables for the whole of Mount Isa: households by type and size and
+# persons by relationship in the household from the 2021 Census, and births by the mother's age in Queensland.
 
 # %%
+import io
 import tempfile
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from simpletour import synthesise_population
 from simpletour.examples import create_example
+from simpletour.synthesis import synthesise_population
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 inputs = create_example(temporary.name) / "demand_model" / "inputs"
@@ -29,14 +32,61 @@ households = pd.read_parquet(inputs / "households.parquet")
 persons = pd.read_parquet(inputs / "persons.parquet").merge(households[["household_id", "home_zone"]])
 
 # %% [markdown]
+# ## The Census's households and families
+#
+# The Census counts households by size (table G35), and families by type (G29). Split between the types as G29 counts
+# families, the households of the SA2 of Mount Isa are:
+
+# %%
+TYPES = """type,1,2,3,4,5,6
+lone,1779,0,0,0,0,0
+couple,0,1340,116,12,1,0
+couple_children,0,0,540,692,384,279
+one_parent,0,345,228,186,65,30
+other,0,262,52,17,0,0"""
+types = pd.read_csv(io.StringIO(TYPES), index_col="type").rename(columns=int)
+types
+
+# %% [markdown]
+# Table G27 counts persons by relationship in the household, age band and sex (0 men, 1 women), and the Queensland
+# Government Statistician's Office the births of 2021 by the mother's age: its fertility rates times the women of each
+# age at the Census.
+
+# %%
+RELATIONSHIP = """age,sex,lone,partner,parent,child,other
+0,0,0,0,0,2069,0
+0,1,0,0,0,1898,0
+15,0,112,168,9,591,223
+15,1,73,261,50,480,168
+25,0,241,779,20,143,153
+25,1,132,950,191,52,143
+35,0,153,805,36,39,73
+35,1,84,868,177,13,31
+45,0,186,624,53,32,63
+45,1,105,625,150,14,54
+55,0,222,532,37,11,70
+55,1,134,470,61,3,63
+65,0,109,247,14,0,36
+65,1,85,197,33,3,50
+75,0,60,101,11,0,21
+75,1,59,68,23,0,24
+85,0,7,13,6,0,0
+85,1,18,4,11,0,0"""
+relationship = pd.read_csv(io.StringIO(RELATIONSHIP), index_col=["age", "sex"])
+birth_age = pd.Series([1605, 8531, 17401, 21543, 11885, 2253, 122], index=[15, 20, 25, 30, 35, 40, 45])
+
+# %% [markdown]
 # ## The tables
 #
-# Households of 6 or more persons are one category, the last; the generator gives them the persons left over. Ages come
-# in 5-year bands, and the rates of study and licences by single year of age, as school levels follow age closely.
+# Each zone's households by size are split between the types as Mount Isa's are. Households of 6 or more persons are
+# one size, the last; the generator gives them the persons left over. Ages come in 5-year bands, and the rates of study
+# and licences by single year of age, as school levels follow age closely.
 
 # %%
 zones = pd.DataFrame({"households": households.home_zone.value_counts(), "persons": persons.home_zone.value_counts()})
-size = households.household_id.map(persons.household_id.value_counts()).clip(upper=6)
+size = households.household_id.map(persons.household_id.value_counts()).clip(upper=6).rename("size")
+by_size = pd.crosstab(households.home_zone, size)
+split = types / types.sum()  # the share of each type in the households of each size
 weekly = np.array([0, 400, 800, 1250, 2000, 3000, 4000])  # lower bounds of Census weekly income bands, in AUD
 band = weekly[np.searchsorted(weekly * 52, households.income, "right") - 1] * 52
 
@@ -47,8 +97,10 @@ def rates(column: str, age: pd.Series) -> pd.DataFrame:
 
 
 tables = {
-    "household_size": pd.crosstab(households.home_zone, size),
+    "households": pd.concat({kind: by_size * split.loc[kind] for kind in split.index}, axis=1, names=["type"]),
     "age_sex": pd.crosstab(persons.home_zone, [(persons.age.clip(upper=85) // 5 * 5).rename("age"), persons.sex]),
+    "relationship": relationship,
+    "birth_age": birth_age,
     "worker": rates("worker", persons.age.clip(upper=85) // 5 * 5),
     "student": rates("student", persons.age.clip(upper=85)),
     "industry": persons.industry[persons.worker > 0].value_counts().sort_index(),
@@ -56,7 +108,7 @@ tables = {
     "income": pd.crosstab(households.home_zone, band),
     "person_attributes": {"licence": rates("licence", persons.age.clip(upper=85))},
 }
-tables["worker"].loc[15:25].round(3)
+tables["households"].head()
 
 # %% [markdown]
 # ## The population
@@ -70,23 +122,27 @@ population.persons.head()
 # ## Fit to the tables
 #
 # Households and persons match in every zone. `fit` has, for each table and category, the totals over the zones and the
-# root mean square error of the zones' counts. The targets of rates are the counts that they give the synthetic
-# persons, and those of industry the counts that its shares give the synthetic workers.
+# root mean square error of the zones' counts. The targets of relationships and rates are the counts that they give the
+# synthetic persons, and those of industry the counts that its shares give the synthetic workers. The households' types
+# set how many persons live alone, in couples and as lone parents, so the relationships give way where the two tables
+# disagree.
 
 # %%
-population.fit.loc[["household_size", "cars", "worker", "student", "licence"]].round(1)
+population.fit.loc[["relationship", "cars", "worker", "licence"]].round(1)
 
 # %% [markdown]
-# ## What independence costs
+# ## How households are made up
 #
-# The tables tell how many households have each size and how many persons are children, but not which households the
-# children live in. Each household gets an adult, and the generator then spreads the children alike over the places
-# left, so they live in households of two persons as often, per place, as in households of five. In the example's
-# population, which expands a travel survey, nearly every household of two persons is adults only, and nearly every
-# household of four or more has children.
+# In the example's population, which expands a travel survey of Toowoomba, nearly every household of two persons is
+# adults only. Mount Isa's one-parent families are often a parent and one child, so more of them have a child in the
+# synthetic population. Children go to parents by their mother's age at their birth, which follows Queensland's births.
 
 # %%
-synthetic = population.persons.merge(population.households, on="household_id")
+synthetic = population.persons
+woman = synthetic.sex == 1
+mother = synthetic[(synthetic.relationship == "parent") | ((synthetic.relationship == "partner") & woman)]
+children = synthetic[synthetic.relationship == "child"]
+at_birth = children.household_id.map(mother.groupby("household_id").age.max()) - children.age
 
 
 def with_children(people: pd.DataFrame) -> pd.Series:
@@ -96,21 +152,24 @@ def with_children(people: pd.DataFrame) -> pd.Series:
 
 
 fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.5))
-table = tables["household_size"].sort_index()
-synthetic_size = population.households.household_id.map(population.persons.household_id.value_counts()).clip(upper=6)
-counts = pd.crosstab(population.households.home_zone, synthetic_size)
-left.scatter(table.to_numpy().ravel(), counts.reindex_like(table).to_numpy().ravel(), s=12)
-left.axline((0, 0), slope=1, color="grey", linewidth=0.8)
-left.set(title="Households by size and zone", xlabel="table", ylabel="synthetic")
 shares = pd.DataFrame({"example population": with_children(persons), "synthetic": with_children(synthetic)})
 shares.index = [*shares.index[:-1].astype(str), "6+"]
-shares.plot.bar(ax=right, rot=0, width=0.8, colormap="viridis")
-right.set(title="Households with children", xlabel="persons in the household", ylabel="share of households")
+shares.plot.bar(ax=left, rot=0, width=0.8, colormap="viridis")
+left.set(title="Households with children", xlabel="persons in the household", ylabel="share of households")
+ages = pd.DataFrame(
+    {
+        "Queensland's births": birth_age / birth_age.sum(),
+        "synthetic children": (at_birth // 5 * 5).value_counts(normalize=True).reindex(birth_age.index, fill_value=0),
+    }
+)
+ages.index = [f"{age}-{age + 4}" for age in ages.index]
+ages.plot.bar(ax=right, rot=0, width=0.8, colormap="viridis")
+right.set(title="Mother's age at the birth", xlabel="years", ylabel="share of children")
 fig.tight_layout()
 
 # %% [markdown]
-# Model results that depend on how households are made up, such as escort tours or cars for each adult, inherit this.
-# Where a sample exists, expanding it with PopulationSim keeps that structure.
+# Work, study and licences still depend on age and sex only, and cars and income on nothing else: [Mount
+# Isa](../synthesis/mount-isa.qmd) shows what that costs the model's results.
 
 # %% [markdown]
 # ## Keyed draws

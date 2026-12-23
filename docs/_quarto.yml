@@ -109,6 +109,36 @@ website:
         - synthesis/mount-isa.qmd
         - text: "Example"
           href: examples/synthetic_population.ipynb
+    - id: examples
+      title: "Examples"
+      style: docked
+      contents:
+        - examples/index.qmd
+        - section: "Full runs"
+          contents:
+            - examples/aequilibrae_project.ipynb
+        - section: "Step by step"
+          contents:
+            - examples/usual_locations.ipynb
+            - examples/car_ownership.ipynb
+            - examples/tour_frequency.ipynb
+            - examples/tour_destination.ipynb
+            - examples/departure_mode.ipynb
+            - examples/detours.ipynb
+            - examples/trips_demand.ipynb
+            - examples/skim_averaging.ipynb
+            - examples/keyed_draws.ipynb
+            - examples/outputs.ipynb
+        - section: "Model parameters"
+          contents:
+            - examples/parameter_views.ipynb
+            - examples/choice_tree.ipynb
+        - section: "Synthetic populations"
+          contents:
+            - examples/synthetic_population.ipynb
+        - section: "Calibration"
+          contents:
+            - examples/calibration.ipynb
   page-footer:
     left: "© 2026 simpletour Developers"
     right: "Works well with [AequilibraE](https://www.aequilibrae.com)"

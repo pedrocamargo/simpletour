@@ -300,7 +300,7 @@ body.quarto-dark {
   .sidebar-item-text.active,
   .sidebar-item-container .active { color: var(--accent-ink); font-weight: 600; }
 
-  .sidebar-menu-container > ul > .sidebar-item > .sidebar-item-container > .sidebar-item-text,
+  // Only section headings are set in the display face; links stay plain in flat and nested sidebars alike
   .sidebar-item-section > .sidebar-item-container .sidebar-item-text,
   .sidebar-item-section > .sidebar-item-container > a {
     &:not(.active) { color: var(--ink); }

@@ -11,16 +11,38 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import yaml
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from IPython.display import Markdown
+from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.ticker import PercentFormatter
 
 from simpletour._data.settings import _merge_purpose as merged  # noqa: F401, the pages import it from here
 from simpletour.examples import create_example
 
 TEMPORARY = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the page's kernel exits
+
+# The Model files page of each node of `model_diagram`; the trips have none
+PAGES = {
+    "settings": "settings",
+    "landuse": "landuse",
+    "households": "households",
+    "persons": "persons",
+    "centroids": "centroids",
+    "skims": "skims",
+    "logsums": "departure-mode",
+    "work_location": "work-location",
+    "school_location": "school-location",
+    "car_ownership": "car-ownership",
+    "tour_frequency": "tour-frequency",
+    "tour_destination": "tour-destination",
+    "departure_mode": "departure-mode",
+    "detours": "detours",
+    "assignment": "assignment",
+}
 
 
 @cache
@@ -31,6 +53,10 @@ def example() -> Path:
 
 def _model_file(file: str, root: Path | None = None) -> Path:
     return (root or example() / "demand_model") / file
+
+
+def settings_file() -> Path:
+    return _model_file("settings.yml")
 
 
 def load(file: str = "settings.yml") -> dict:
@@ -147,6 +173,92 @@ def summary(frame: pd.DataFrame) -> Markdown:
             values = f"{text(column.min())} to {text(column.max())}, mean {text(float(column.mean()))}"
         rows.append((f"`{name}`", str(column.dtype), values))
     return table(["column", "type", "values"], rows, labels=3)
+
+
+# Figures, in the style of the benchmarks page
+
+SERIES = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17")  # categorical colours, in order
+INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+SEQUENTIAL = LinearSegmentedColormap.from_list("blues", ["#eaf2fc", "#84b9f3", "#257de0", "#0e3d7e"])
+DIVERGING = LinearSegmentedColormap.from_list("orange_blue", ["#a94a14", "#f47230", "#efefef", "#257de0", "#0e3d7e"])
+
+
+def subplots(*args, **kwargs):
+    """`plt.subplots` in the style of the benchmarks page"""
+    plt.rcParams.update(
+        {
+            "font.family": "sans-serif",
+            "font.sans-serif": ["Segoe UI", "DejaVu Sans"],
+            "font.size": 8.5,
+            "text.color": INK,
+            "axes.labelcolor": MUTED,
+            "xtick.color": MUTED,
+            "ytick.color": MUTED,
+            "axes.edgecolor": AXIS,
+            "axes.titlesize": 9,
+            "axes.titlelocation": "left",
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.color": GRID,
+            "grid.linewidth": 0.8,
+            "lines.linewidth": 2,
+            "legend.frameon": False,
+            "figure.constrained_layout.use": True,
+        }
+    )
+    return plt.subplots(*args, **kwargs)
+
+
+def _ink(colour: tuple) -> str:
+    """The text colour that reads on a fill"""
+    return INK if np.dot(colour[:3], (0.299, 0.587, 0.114)) > 0.47 else "white"
+
+
+def heatmap(ax, values: pd.DataFrame, colours: pd.DataFrame | None = None, limit=None, cmap=DIVERGING, fmt="{:.2f}"):
+    """A table as coloured cells with their values, and a dash for NaN
+
+    The colours follow `colours`, the values by default, from -`limit` to `limit`, or from 0 with `SEQUENTIAL`.
+    """
+    colours = values if colours is None else colours
+    limit = limit or np.nanmax(np.abs(colours.to_numpy(float)))
+    norm = Normalize(-limit if cmap is DIVERGING else 0, limit)
+    ax.pcolormesh(np.ma.masked_invalid(colours.to_numpy(float)), cmap=cmap, norm=norm, edgecolors="white", lw=2)
+    for (i, j), value in np.ndenumerate(values.to_numpy(float)):
+        label, colour = ("–", MUTED) if np.isnan(value) else (fmt.format(value), _ink(cmap(norm(colours.iat[i, j]))))
+        ax.text(j + 0.5, i + 0.5, label, ha="center", va="center", color=colour, fontsize=8)
+    ax.set_xticks(np.arange(values.shape[1]) + 0.5, values.columns)
+    ax.set_yticks(np.arange(values.shape[0]) + 0.5, values.index)
+    ax.set_ylim(values.shape[0], 0)
+    ax.tick_params(length=0)
+    ax.grid(False)
+    ax.spines[:].set_visible(False)
+
+
+def stacked_bars(ax, shares: pd.DataFrame):
+    """A bar per row, split into the shares of its columns"""
+    rows, left = np.arange(len(shares)), np.zeros(len(shares))
+    for (name, values), colour in zip(shares.items(), SERIES, strict=False):
+        bars = ax.barh(rows, values, left=left, height=0.7, color=colour, label=name, edgecolor="white", lw=1.5)
+        labels = [f"{value:.0%}" if value >= 0.095 else "" for value in values]
+        ax.bar_label(bars, labels, label_type="center", color=_ink(bars[0].get_facecolor()), fontsize=8)
+        left += values
+    ax.set_yticks(rows, shares.index)
+    ax.set_ylim(len(shares) - 0.5, -0.5)
+    ax.set_xlim(0, 1)
+    ax.xaxis.set_major_formatter(PercentFormatter(1))
+    ax.tick_params(axis="y", length=0)
+    ax.grid(False)
+
+
+def decay_plot(decay: pd.DataFrame):
+    """A line for each column of `distance_decay`"""
+    _, ax = subplots(figsize=(8, 3))
+    for (name, values), colour, style in zip(decay.items(), SERIES, ("-", "--", "-", "-"), strict=False):
+        ax.plot(decay.index, values, color=colour, linestyle=style, label=name)
+    ax.set(xlabel="road distance (km)", ylabel="factor on a zone's odds", xlim=(0, decay.index[-1]), ylim=(0, 1.02))
+    if decay.shape[1] > 1:
+        ax.legend()
 
 
 # Data tables

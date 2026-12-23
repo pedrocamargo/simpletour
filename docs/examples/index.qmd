@@ -15,6 +15,12 @@ listing:
     template: ../_templates/gallery.ejs
     sort: order
     page-size: 100
+  - id: parameters
+    contents: "*.ipynb"
+    include: {categories: "Model parameters"}
+    template: ../_templates/gallery.ejs
+    sort: order
+    page-size: 100
   - id: calibrate
     contents: "*.ipynb"
     include: {categories: "Calibration"}
@@ -57,6 +63,13 @@ Running the model with a given set of coefficients.
 ### Step by step
 
 ::: {#steps}
+:::
+
+## Model parameters
+
+Drawing a model's settings and coefficient files, without running it.
+
+::: {#parameters}
 :::
 
 ## Calibration

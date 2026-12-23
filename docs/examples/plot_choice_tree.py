@@ -2,8 +2,8 @@
 # ---
 # title: "Choice tree"
 # description: "The nested logit of departure time and mode, drawn from a model's settings and coefficient files."
-# categories: [Step by step]
-# order: 7
+# categories: [Model parameters]
+# order: 13
 # ---
 
 # %% [markdown]

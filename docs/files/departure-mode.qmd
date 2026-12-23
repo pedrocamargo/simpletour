@@ -141,6 +141,82 @@ rows = [
 table(["position", "clock hour", "out_hour", "ret_hour", "hours away", "duration"], rows)
 ```
 
+## Parameter views
+
+### Choice tree
+
+The nested logit of work tours, as [](`~simpletour.choice_tree`) draws it: each mode sits under its nest, which gives
+the nest's scale, and ends in its period pairs and hour pairs, with the time scale.
+
+```{python}
+#| output: asis
+import numpy as np
+import pandas as pd
+from _model import SEQUENTIAL, heatmap, settings_file, subplots
+
+from simpletour import choice_tree, departure_surface, values_of_time
+
+print(f"```{{mermaid}}\n{choice_tree(settings_file(), 'work')}\n```")
+```
+
+### Departure and return hours
+
+Each cell is the share of a purpose's tours that would leave home in the hour of its row and start back in the hour of
+its column if travel times and costs were the same all day
+([](`~simpletour.departure_surface`) with `shares=True`). Read the darkest cells as the hours that the departure terms
+prefer; the colours of each panel run up to its largest share, given in its title.
+
+```{python}
+fig, axes = subplots(2, 3, figsize=(8, 5.6), sharex=True, sharey=True)
+for ax, purpose in zip(axes.flat, purposes()):
+    shares = departure_surface(settings_file(), purpose, shares=True)
+    ax.imshow(shares, origin="lower", cmap=SEQUENTIAL, vmin=0)
+    ax.set_title(f"{purpose.replace('_', ' ')}, up to {np.nanmax(shares):.0%}")
+    ax.grid(False)
+hours = [int(hour[:2]) for hour in shares.columns]
+axes[0, 0].set_xticks(range(0, 24, 3), hours[::3])
+axes[0, 0].set_yticks(range(0, 24, 3), hours[::3])
+for ax in axes[-1]:
+    ax.set_xlabel("return hour")
+for ax in axes[:, 0]:
+    ax.set_ylabel("outbound hour")
+```
+
+### Values of time
+
+Each time coefficient over the cost coefficient, in the model's currency per hour
+([](`~simpletour.values_of_time`)). They are the same for every purpose in the example. The last row is a boarding
+beyond the first, in minutes of in-vehicle time.
+
+```{python}
+values = values_of_time(settings_file()).loc["work"]
+rows = [(f"`{t}`", f"{v:.1f} {'minutes' if t.endswith('minutes') else 'per hour'}") for t, v in values.items()]
+table(["term", "value"], rows)
+```
+
+### Mode constants
+
+The constant of each mode by purpose and car sufficiency. Car driver, at 0, is the reference: with everything else
+equal, a blue mode is preferred to it and an orange one is not. Households without a car can't choose car driver, so
+compare their other modes with one another.
+
+```{python}
+titles = ["no car", "fewer cars than adults", "a car per adult"]
+modes = settings["modes"]
+limit = max(abs(v) for entry in by_purpose.values() for mode in modes for v in entry.get(mode, []))
+fig, axes = subplots(1, 3, figsize=(8, 3), sharey=True)
+for sufficiency, (ax, title) in enumerate(zip(axes, titles)):
+    constants = pd.DataFrame(
+        {mode.replace("_", " "): [e.get(mode, [0.0] * 3)[sufficiency] for e in by_purpose.values()] for mode in modes},
+        index=[purpose.replace("_", " ") for purpose in by_purpose],
+    )
+    if sufficiency == 0:  # not available without a car
+        constants[[c for c in ("car driver", "pnr") if c in constants]] = np.nan
+    heatmap(ax, constants, limit=limit)
+    ax.set_title(title)
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=35, ha="right", rotation_mode="anchor")
+```
+
 ## Where the values come from
 
 The example's file, shown above, is a copy of Toowoomba's estimates, made with Biogeme from the surveyed tours and the skims:

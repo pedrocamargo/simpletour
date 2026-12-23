@@ -1,6 +1,9 @@
 ---
 title: "Model structure"
 description: "The seven steps, the data that flows between them and the vocabulary of the model."
+jupyter: python3
+execute:
+  echo: false
 ---
 
 The model builds home-based tours: each has one primary destination and, optionally, a stop on the way out, on the way
@@ -9,29 +12,34 @@ population is simulated.
 
 ## Data flow
 
-```{mermaid}
-flowchart TD
-  IN[("Land use, households, persons,<br/>centroids, settings, coefficients")] --> LS["Destination logsums"]
-  SK[("Skims: road, transit,<br/>walk and bike")] --> LS
-  LS --> long
-  subgraph long["Long term"]
-    direction LR
-    S1["1 Usual work and<br/>school location"] --> S2["2 Car<br/>ownership"]
-  end
-  long --> daily
-  subgraph daily["Daily, per person"]
-    direction LR
-    S3["3 Tour<br/>frequency"] --> S4["4 Tour<br/>destination"]
-    S4 --> S56["5 and 6 Departure<br/>time and mode"] --> S7["7 Detours"]
-  end
-  daily --> TR["Trips and demand<br/>matrices per period"]
-  TR --> AS["Assignment and skimming,<br/>outside the package"]
-  AS --> NX["Averaged into the skims<br/>of the next iteration"]
+The chain of the example model, drawn from its files by [](`~simpletour.model_diagram`). Click a step or an input to
+read about it.
+
+```{python}
+#| output: asis
+import sys
+
+sys.path.insert(0, "../files")
+from _model import PAGES, settings_file
+
+from simpletour import model_diagram
+
+links = {node: f"../files/{page}.html" for node, page in PAGES.items()}
+links |= dict.fromkeys(["work_location", "school_location", "tour_destination"], "destination-choice.html")
+links |= {
+    "logsums": "destination-choice.html#destination-logsums",
+    "departure_mode": "departure-time.html",
+    "skims": "feedback.html",
+    "assignment": "feedback.html",
+    "trips": "#trips-and-demand",
+}
+print(f"```{{mermaid}}\n{model_diagram(settings_file(), links)}\n```")
 ```
 
 Each step is a method of [](`~simpletour.DemandModel`), and [`run`](`~simpletour.DemandModel.run`) calls them all in
-order. The whole chain reruns in every [feedback iteration](feedback.qmd). The [error terms](error-terms.qmd) are fixed,
-so a choice only moves when its utilities move. The [Model files](../files/index.qmd) section documents each input.
+order. The whole chain reruns in every [feedback iteration](feedback.qmd), on the skims of the assignment, averaged with
+those of the iterations before. The [error terms](error-terms.qmd) are fixed, so a choice only moves when its utilities
+move. The [Model files](../files/index.qmd) section documents each input.
 
 | Step | Choice model | Coefficient file | Method | Gives |
 | --- | --- | --- | --- | --- |

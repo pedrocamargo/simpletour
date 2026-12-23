@@ -40,6 +40,26 @@ $$V_c = \sum_k \beta_{kc}\,x_{kh} + \beta^{work}_c \sum_{w \in h} LS_{w}(c) + \b
 The logsums are departure time and mode logsums for the car sufficiency that the alternative would give the household,
 so accessibility can favour more or fewer cars. Without the work or shopping purpose, its term is unused.
 
+## Parameter views
+
+### Coefficients by number of cars
+
+Each term's coefficient in the utility of 0, 1, 2 and 3 or more cars, 0 cars being the base; terms that are zero for
+every number are left out. Read a row from left to right to see how its variable moves households between numbers of
+cars. The colours are scaled within each row, as the terms have different units.
+
+```{python}
+import pandas as pd
+from _model import heatmap, load, subplots
+
+f = load("coefficients/car_ownership.yml")
+terms = {**f.get("terms", {}), **f.get("household_columns", {}), **f.get("zone_columns", {})}
+coefficients = pd.DataFrame(terms, index=["0 cars", "1 car", "2 cars", "3+ cars"]).T
+coefficients = coefficients[(coefficients != 0).any(axis=1)]
+fig, ax = subplots(figsize=(6, 0.4 * len(coefficients) + 0.5))
+heatmap(ax, coefficients, colours=coefficients.div(coefficients.abs().max(axis=1), axis=0), limit=1, fmt="{:.3g}")
+```
+
 ## Where the values come from
 
 The example's file, shown above, is a copy of Toowoomba's estimates, made with Biogeme on the surveyed households: more adults, workers and income mean more cars, and denser

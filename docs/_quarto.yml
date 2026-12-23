@@ -120,7 +120,14 @@ quartodoc:
       contents:
         - DemandModel
         - SkimStore
+    - title: "Parameter views"
+      desc: "Diagrams and tables of a model's parameters, read from its files without the population."
+      contents:
         - choice_tree
+        - model_diagram
+        - departure_surface
+        - values_of_time
+        - distance_decay
     - title: "Population"
       desc: "The vocabulary of modes and person types, and the person types of a population before there is a model."
       contents:

@@ -1,0 +1,80 @@
+---
+title: "Work location"
+description: "work_location.yml: working from home full time, and the usual work location."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code
+```
+
+`work_location.yml` is read by [step 1](../concepts/index.qmd#long-term), for the workers (`worker` 1 or 2). It holds
+whether a worker works from home full time, the usual work location of those who commute, and the shadow pricing that
+matches workers to jobs.
+
+## Example
+
+```{python}
+code("coefficients/work_location.yml")
+```
+
+## Keys
+
+### `work_from_home`
+
+A binary logit: commuting has utility 0, and working from home
+
+$$V = \text{constant} + \text{part\_time}\,[\text{part time}] + \text{income\_100k}\,\frac{\text{income}}{100{,}000}
++ \text{sector}_s + \sum_k \beta_k x_k + \text{commute\_logsum}\;L$$
+
+| Key | Meaning |
+| --- | --- |
+| `constant` | |
+| `part_time` | added for part time workers |
+| `income_100k` | per 100,000 of household income |
+| `commute_logsum` | times $L$, the logsum of the worker's commute destination choice (over all zones, below) |
+| `sector.<sector>` | added for workers of the sector |
+| `person_columns.<column>` | per unit of a column of the persons, or else of the households |
+
+A worker who reaches no zone with jobs of their sector works from home.
+
+### `commute`
+
+The destination logit of each commuter of sector $s$ at home zone $o$, over every zone $j$, with the logsums $LS$ of
+the commuter's [logsum segment](../concepts/destination-choice.qmd#destination-logsums):
+
+$$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
++ \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj}) + \kappa\,[j = o]$$
+
+| Key | Symbol | Meaning |
+| --- | --- | --- |
+| `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the work purpose |
+| `distance.linear` | $\beta_1$ | per km of road distance $d$ in the reference period |
+| `distance.log` | $\beta_2$ | of $\ln(1 + d)$ |
+| `intrazonal` | $\kappa$ | added for the home zone |
+| `sector_size.<sector>.<column>` | $\gamma_{sc}$ | weight of land-use column $c$ in the size term of the sector; required for every sector, non-negative, at least one positive |
+| `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
+
+The shadow price $\mu_{sj}$ is not in the file. A zone without jobs of the sector (`emp_<sector>` of 0) is closed to its
+workers, whatever its size term.
+
+### `shadow_pricing`
+
+All three are required; see [shadow pricing](../concepts/destination-choice.qmd#shadow-pricing).
+
+| Key | Meaning |
+| --- | --- |
+| `max_iterations` | largest number of price updates in one step |
+| `tolerance` | stop once no zone's expected workers differ from their target by more than this share of it |
+| `damping` | multiplies each update, $\ln(\text{target} / \text{expected})$; updates are accelerated over the last iterations |
+
+The targets are `emp_<sector>`, scaled to the commuters.
+
+## Where the values come from
+
+The example's file, shown above, is a copy of Toowoomba's estimates, made from the travel survey. Usual work location is a multinomial logit over all zones, estimated with
+[Biogeme](https://biogeme.epfl.ch): the size term of a sector is its own employment plus the other sectors' at a
+smaller weight, and the logsum coefficient is held between 0 and 1. Working from home full time can hardly be seen in a
+one-day diary: with six workers reporting it, only the constant is estimated.

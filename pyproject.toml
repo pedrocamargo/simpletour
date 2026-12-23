@@ -1,0 +1,96 @@
+[build-system]
+build-backend = "mesonpy"
+requires = ["meson-python>=0.18", "ninja", "cython>=3.1"]
+
+[tool.meson-python.args]
+setup = ['--vsenv']
+
+[project]
+name = "simpletour"
+dynamic = ["version", "license", "license-files"]  # from meson.build
+description = "Simple tour-based travel demand model: highly performant, easy to estimate and calibrate, for small-to-medium cities"
+readme = "README.md"
+authors = [{ name = "simpletour Developers" }]
+requires-python = ">=3.11"
+keywords = [
+    "AequilibraE",
+    "discrete choice",
+    "microsimulation",
+    "tour-based model",
+    "transport modelling",
+    "travel demand",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C++",
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = ["aequilibrae>=2.0,<3", "numpy>=2.4.6", "pandas>=3.0", "pyarrow", "pyyaml"]
+
+[project.urls]
+Documentation = "https://pedrocamargo.github.io/simpletour/"
+Repository = "https://github.com/pedrocamargo/simpletour"
+Issues = "https://github.com/pedrocamargo/simpletour/issues"
+Changelog = "https://github.com/pedrocamargo/simpletour/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[dependency-groups]
+docs = ["quartodoc>=0.11", "griffe<2", "jupytext", "nbclient", "ipykernel", "matplotlib", "pillow", "psutil"]
+lint = ["ruff==0.17.8", "ty==1.5.0", "overturemaps", { include-group = "docs" }]  # ty reads docs/ and the examples' imports
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["spatialite: needs mod_spatialite (creates or opens an AequilibraE project)"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "NPY"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["simpletour"]  # compiled modules have no .py for ruff to find
+
+[tool.ruff.lint.per-file-ignores]
+"docs/examples/*.py" = ["B018"]  # a last expression is shown in the page
+
+[tool.ty.environment]
+extra-paths = ["tests"]  # benchmarks/ imports the region of the tests
+
+[tool.ty.analysis]
+# Cython extension modules have no stubs, and AequilibraE sets many attributes dynamically
+replace-imports-with-any = ["aequilibrae.**", "simpletour._engine.**"]
+
+[tool.cibuildwheel]
+build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
+skip = ["*-musllinux*"]  # AequilibraE has no musllinux wheels
+archs = ["auto64"]
+test-extras = ["test"]
+test-command = "pytest {project}/tests"
+
+[tool.cibuildwheel.linux]
+# This Python can't load SQLite extensions, so AequilibraE projects can't be used
+test-command = 'pytest {project}/tests -m "not spatialite"'
+
+[tool.cibuildwheel.macos]
+# libomp is not vendored. AequilibraE has no macOS wheels, so it is compiled on the user's machine against Homebrew's
+# libomp, and a second copy of that runtime in one process aborts it (OMP: Error #15). The wheel loads Homebrew's copy
+# too, so libomp's own minimum macOS version doesn't limit the wheel's; the linker's warning about it is expected.
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }  # arm64 and x86_64
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} -e libomp -w {dest_dir} -v {wheel}"
+# This Python can't load SQLite extensions either
+test-command = 'pytest {project}/tests -m "not spatialite"'

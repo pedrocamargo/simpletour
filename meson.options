@@ -1,0 +1,7 @@
+option(
+    'x86_64_baseline',
+    type: 'combo',
+    choices: ['v3', 'v2', 'none'],
+    value: 'v2',
+    description: 'Minimum x86_64 instruction set of the compiled kernels (v3 = AVX2 and FMA); no effect elsewhere',
+)

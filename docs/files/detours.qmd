@@ -1,0 +1,91 @@
+---
+title: "Detours"
+description: "detours.yml: stops on the way out and back, their number, purpose and location."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code, load, merged, purposes, side_by_side, table
+
+f = load("coefficients/detours.yml")
+```
+
+`detours.yml` is read by [step 7](../concepts/index.qmd#daily-per-person), for every tour except park-and-ride and
+kiss-and-ride, which make no stops.
+
+## Example
+
+```{python}
+code("coefficients/detours.yml")
+```
+
+## `frequency`
+
+A logit over four alternatives: no stop, a stop on the outbound leg, on the return leg, or both. Each term is a list of
+four coefficients, one per alternative, in sections `all` and by tour purpose, [merged key by
+key](../concepts/parameters.qmd#merging-purpose-entries).
+
+$$V_a = \text{constant}_a + \text{duration}_a\,(h_2 - h_1) + \text{transit}_a\,[\text{transit}]
++ \text{active}_a\,[\text{walk or bike}]$$
+
+| Key | Variable |
+| --- | --- |
+| `constant` | 1 |
+| `duration` | hours from the outbound to the return departure hour |
+| `transit` | 1 for walk-transit tours |
+| `active` | 1 for walk and bike tours |
+
+The merged values that the example applies:
+
+```{python}
+rows = []
+for purpose in purposes():
+    entry = merged(f["frequency"], purpose)
+    for term in ("constant", "duration", "transit", "active"):
+        rows.append((purpose, f"`{term}`", *entry.get(term, [0.0] * 4)))
+table(["tour purpose", "term", "none", "outbound", "return", "both"], rows, labels=2)
+```
+
+## `purpose`
+
+`<tour purpose>: {outbound: {<stop purpose>: weight}, return: {...}}`: the weights of the stop's purpose by tour purpose
+and leg. They are non-negative, with a positive sum, and are normalised to shares; stop purposes that the settings leave
+out are dropped. Every tour purpose needs both legs. The example's shares:
+
+```{python}
+names = purposes()
+rows = []
+for purpose in names:
+    for leg in ("outbound", "return"):
+        weights = {p: w for p, w in f["purpose"][purpose][leg].items() if p in names}
+        rows.append((purpose, leg, *(f"{weights.get(p, 0) / sum(weights.values()):.3f}" for p in names)))
+table(["tour purpose", "leg", *names], rows, labels=2)
+```
+
+## `location`
+
+A stop of purpose $p$ on a leg from $o$ to $d$ chooses among all zones with
+
+$$V_j = \ln \sum_c \gamma_{pc}\,x_{cj} + \beta_m\,(t_{oj} + t_{jd}) + \alpha_{pj}$$
+
+with $\alpha_{pj}$ the zone's [constant](tour-destination.qmd#keys) of purpose $p$, 0 unless
+`tour_destination.yml` gives one.
+
+| Key | Meaning |
+| --- | --- |
+| `impedance.car` | $\beta$ per minute of road time in the leg's period, for car driver and passenger tours |
+| `impedance.transit` | per minute of in-vehicle, waiting and walking time of the leg's transit period |
+| `impedance.walk`, `impedance.bike` | per km of walk or bike distance, each leg within the maximum distance |
+| `size.<purpose>.<column>` | $\gamma_{pc}$; a size term for every stop purpose with a positive weight, non-negative, at least one positive |
+
+The impedances are not positive. There is no intrazonal transit, so a transit tour reaches a stop in its origin or
+destination zone on foot.
+
+## Where the values come from
+
+The example's file, shown above, is a copy of Toowoomba's estimates of the three parts, from the surveyed tours. Longer tours more often have stops, except work tours, and tours on
+foot, by bike and, weakly, by transit have fewer. The stop purposes are the observed shares by tour purpose and leg.
+Stop location is estimated with Biogeme, with a size term for each stop purpose and one impedance per km for walking and
+cycling.

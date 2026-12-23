@@ -1,0 +1,39 @@
+---
+title: "Departure shifts by person type"
+description: "The optional CSV table that shifts the hourly departure terms of a purpose by person type."
+---
+
+The departure terms of [`departure_mode.yml`](departure-mode.qmd#departure) are by purpose. A CSV table can shift them
+by person type, for example to let part time workers leave later. It is the one coefficient table large enough for CSV:
+up to 24 values per term, person type and purpose. `departure_mode.yml` names it, relative to its folder:
+
+```{.yaml filename="departure_mode.yml (format only)"}
+person_type_departure: person_type_departure.csv # null: no shifts
+```
+
+## Columns
+
+| Column | Values |
+| --- | --- |
+| `purpose` | a purpose; rows of purposes that the settings leave out are ignored |
+| `person_type` | one of the [person types](persons.qmd#person-types) |
+| `term` | `out_hour`, `ret_hour` or `duration` |
+| `hour` | 0 to 23: for `out_hour` and `ret_hour` the hour counted from `day_start`, not the clock hour; for `duration` the hours away |
+| `value` | added to the purpose's value for that person type |
+
+The table has exactly these columns, no row twice and finite values.
+
+The shifts apply to tours, not to destination logsums, which don't vary by person type. Calibration of departure and
+return hours moves the purpose's values and every person type's by the same amount.
+
+## Example
+
+Neither Toowoomba nor the example model has shifts by person type: their files set `person_type_departure: null`. The
+rows below show the format:
+
+```{.text filename="person_type_departure.csv (format only)"}
+purpose,person_type,term,hour,value
+work,part_time_worker,out_hour,4,-0.3
+work,part_time_worker,out_hour,6,0.3
+shopping,retired,duration,1,0.2
+```

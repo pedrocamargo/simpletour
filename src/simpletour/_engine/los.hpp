@@ -1,0 +1,89 @@
+// Level of service: the utility of one leg of a tour by mode, from the skim values of that leg.
+// An unavailable leg has utility -inf.
+#pragma once
+
+#include <cstdint>
+#include <limits>
+
+namespace simpletour {
+
+// Order of simpletour.terms
+enum Mode { CAR_DRIVER, CAR_PASSENGER, WALK_TRANSIT, PNR, KNR, WALK, BIKE, N_MODES };
+constexpr int N_NESTS = 3;
+constexpr int N_SEGMENTS = 3;
+constexpr int N_LOGSUM_SEGMENTS = 5;
+constexpr int HOURS = 24;
+constexpr int MODE_NEST[N_MODES] = {0, 0, 1, 1, 1, 2, 2};
+enum RoadField { R_TIME, R_DISTANCE, R_TOLL, N_ROAD };
+enum TransitField { T_IVT, T_WAIT, T_WALK, T_BOARDINGS, N_TRANSIT };
+enum Term {
+    CAR_TIME, CAR_PASSENGER_TIME, COST, TRANSIT_IVT, TRANSIT_WAIT, TRANSIT_WALK, TRANSIT_BOARDING, WALK_TIME,
+    BIKE_TIME, ACCESS_CAR_TIME, PARKING_SHARE, PASSENGER_COST_SHARE, N_TERMS
+};
+enum LosParam {
+    OPERATING_COST_PER_KM, WALK_SPEED_KMH, BIKE_SPEED_KMH, MAX_WALK_KM, MAX_BIKE_KM, FARE_BASE,
+    FARE_PER_EXTRA_BOARDING, FARE_PER_KM
+};
+
+constexpr float INF = std::numeric_limits<float>::infinity();
+
+// The arrays of SkimStore
+struct Skims {
+    const float* road;        // P, 3, Z, Z
+    const float* transit;     // PT, 4, Z, Z
+    const float* active;      // 2, Z, Z
+    const float* road_zs;     // P, 3, Z, S
+    const float* road_sz;     // P, 3, S, Z
+    const float* transit_zs;  // PT, 4, Z, S
+    const float* transit_sz;  // PT, 4, S, Z
+    const int32_t* transit_period;  // P
+    int64_t Z, S;
+    int32_t P;
+};
+
+// Utility per unit of each skim for one purpose
+struct LegCoef {
+    float car_time, car_km, car_toll;
+    float passenger_time, passenger_km, passenger_toll;
+    float access_time, access_km, access_toll;  // park-and-ride car legs; kiss-and-ride uses access_time only
+    float ivt, wait, walk, boarding, fare_flat, fare_km;  // boarding and fares include the cost coefficient
+    float walk_km, bike_km, max_walk_km, max_bike_km;
+};
+
+inline LegCoef leg_coefficients(const double* c, const double* L) {
+    const double cost = c[COST];
+    const double cost_km = cost * L[OPERATING_COST_PER_KM];
+    const double share = c[PASSENGER_COST_SHARE];
+    auto f = [](double x) { return static_cast<float>(x); };
+    return {f(c[CAR_TIME]), f(cost_km), f(cost),
+            f(c[CAR_PASSENGER_TIME]), f(share * cost_km), f(share * cost),
+            f(c[ACCESS_CAR_TIME]), f(cost_km), f(cost),
+            f(c[TRANSIT_IVT]), f(c[TRANSIT_WAIT]), f(c[TRANSIT_WALK]),
+            f(c[TRANSIT_BOARDING] + cost * L[FARE_PER_EXTRA_BOARDING]), f(cost * L[FARE_BASE]), f(cost * L[FARE_PER_KM]),
+            f(c[WALK_TIME] * 60.0 / L[WALK_SPEED_KMH]), f(c[BIKE_TIME] * 60.0 / L[BIKE_SPEED_KMH]),
+            f(L[MAX_WALK_KM]), f(L[MAX_BIKE_KM])};
+}
+
+// An unavailable skim value (inf) is taken as 1e30, so that a zero coefficient gives 0 rather than NaN
+inline float bounded(float x) { return x < 1e30f ? x : 1e30f; }
+
+// The legs add -inf rather than select it: MSVC does not vectorise a select between a loaded value and a constant
+inline float car_leg(float time, float distance, float toll, float k_time, float k_km, float k_toll) {
+    const float u = k_time * bounded(time) + k_km * bounded(distance) + k_toll * bounded(toll);
+    return u + (time < INF ? 0.0f : -INF);
+}
+
+// road_km: road distance of the same leg and period, the basis of the distance fare
+inline float transit_leg(float ivt, float wait, float walk, float boardings, float road_km, const LegCoef& k) {
+    const float km = road_km < INF ? road_km : 0.0f;
+    const float u = k.ivt * ivt + k.wait * wait + k.walk * walk + k.boarding * (boardings - 1.0f) + k.fare_flat +
+                    k.fare_km * km;
+    return u + (boardings > 0.0f ? 0.0f : -INF);
+}
+
+inline float active_leg(float km, float k_km, float max_km) {
+    const float u = k_km * km;
+    return km <= max_km ? u : -INF;
+}
+
+}  // namespace simpletour

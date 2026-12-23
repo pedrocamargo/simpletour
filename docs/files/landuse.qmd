@@ -1,0 +1,64 @@
+---
+title: "Land use"
+description: "One row per zone: jobs, enrolments, parking cost and any other attribute the coefficient files name."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import input_table, sample_zones, summary, transposed
+
+zones = input_table("landuse")
+```
+
+The land-use table, `inputs.landuse` in the [settings](settings.qmd), defines the zones of the model: one row per zone,
+Parquet or CSV. The zones are those of the AequilibraE project: each `zone_id` is the node id of a
+[centroid](network.qmd#centroids). The model numbers the zones in ascending order of `zone_id`, and writes ids in its
+outputs.
+
+## Columns
+
+| Column | Type and units | Required | Used for |
+| --- | --- | --- | --- |
+| `zone_id` | integer, unique | yes | zone ids; they key the destination error terms |
+| `emp_<sector>` | number, jobs at the place of work | one per `population.sectors` | capacity and size of the [usual work location](work-location.qmd) |
+| `enrol_<level>` | number, students enrolled | one per `population.school_levels` | capacity of the [usual school location](school-location.qmd) |
+| parking cost | number, currency per tour | the column that `skims.parking_cost_column` names | car driver cost at the tour's destination |
+| any other | number | when a coefficient file names it | [size terms](tour-destination.qmd) and `zone_columns` |
+
+Every numeric or boolean column is read and must be complete and finite; text columns are ignored. A duplicated
+`zone_id` is an error.
+
+## How the columns enter the utilities
+
+- **Size terms.** The zone's utility has $\ln \sum_c \gamma_c x_{cj}$ over the columns $x_c$ that the size term names,
+  with non-negative weights $\gamma_c$; a zone of size 0 is unavailable ([destination
+  choice](../concepts/destination-choice.qmd#utility)). Work, school, tour destination and stop location have size
+  terms.
+- **Capacities.** [Shadow prices](../concepts/destination-choice.qmd#shadow-pricing) make the workers of each sector
+  match `emp_<sector>` and the students of each level `enrol_<level>`, scaled to the number of choosers. A zone with no
+  jobs of a sector is closed to its workers, and likewise for schools.
+- **Zone columns.** Linear terms $\beta' z_j$ on any column, at the destination (work location and tour destination) or
+  at home (car ownership and tour frequency).
+- **Parking.** A car driver pays `cost × parking_share × parking_cost` of the destination once per tour
+  ([departure time and mode](departure-mode.qmd)).
+
+## Example
+
+The example model has `{python} len(zones)` zones, the 2021 Census SA1s, with jobs by sector at the place of work, built from
+open data. The example's coefficient files also name `households` and `enrol_*` in
+size terms and `density` (households per km²) in car ownership.
+
+A few zones, one per column: the first, those with the most jobs of the first two sectors and the most enrolments of
+each level, and the first with a parking cost where there is one.
+
+```{python}
+transposed(sample_zones(zones), "zone")
+```
+
+The columns over all zones:
+
+```{python}
+summary(zones)
+```

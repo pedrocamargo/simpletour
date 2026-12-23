@@ -1,0 +1,45 @@
+---
+title: "School location"
+description: "school_location.yml: the usual school or campus of each student, by school level."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code
+```
+
+`school_location.yml` is read by [step 1](../concepts/index.qmd#long-term), for the students (`student` above 0). Each
+level of `population.school_levels` has its own destination choice over every zone, shadow priced to the zones'
+enrolment.
+
+## Example
+
+```{python}
+code("coefficients/school_location.yml")
+```
+
+## Keys
+
+For a student of a level at home zone $o$, zone $j$ has
+
+$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \mu_j + \theta\,LS_{oj} + \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj}) + \kappa\,[j = o]$$
+
+| Key, under `levels.<level>` | Symbol | Meaning |
+| --- | --- | --- |
+| `size.<column>` | $\gamma_c$ | weight of a land-use column in the size term; required, non-negative, at least one positive |
+| `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the education purpose |
+| `distance.linear` | $\beta_1$ | per km of road distance $d$ in the reference period |
+| `distance.log` | $\beta_2$ | of $\ln(1 + d)$ |
+| `intrazonal` | $\kappa$ | added for the home zone |
+
+Every school level of the settings needs an entry. A zone without enrolment of the level (`enrol_<level>` of 0) is
+closed. `shadow_pricing` has `max_iterations`, `tolerance` and `damping`, all required, as in [work
+location](work-location.qmd#shadow_pricing). The shadow price $\mu_j$ is not in the file. Students who reach no open
+zone have no education tours.
+
+## Where the values come from
+
+The example's file, shown above, is a copy of Toowoomba's estimates: one multinomial logit per level, estimated with Biogeme. The survey has few tertiary students, so their coefficients
+can't be estimated; they take those of the usual work location.

@@ -1,0 +1,63 @@
+---
+title: "Persons"
+description: "The persons of the synthetic population: age, work, study and industry."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import frame_table, input_table, sample_households, summary
+
+persons = input_table("persons")
+```
+
+The person table, `inputs.persons` in the [settings](settings.qmd), gives the attributes of every member of the
+[households](households.qmd). Persons make the work, school and tour choices.
+
+## Columns
+
+| Column | Type and values | Used for |
+| --- | --- | --- |
+| `person_id` | integer, unique | keys every person, tour and stop error term; written to the outputs |
+| `household_id` | a `household_id` of the households | |
+| `age` | integer, years, 0 or more | person type; adults and children; the [driving age](settings.qmd#population) |
+| `sex` | integer code | not interpreted by the code; available to coefficient files |
+| `worker` | 0 not working, 1 full time, 2 part time | [work location](work-location.qmd), person type |
+| `student` | 0 not a student, $k$ the $k$th level of `population.school_levels`, from 1 | [school location](school-location.qmd), person type |
+| `industry` | position in `population.sectors`, from 0; -1 none | the worker's size term and capacity, and working from home; every worker needs one |
+| any other | number | when a coefficient file names it (`person_columns`) |
+
+## Person types
+
+The first rule that applies. Tour frequency has terms by person type, and so can the departure time shifts.
+
+| Type | Rule |
+| --- | --- |
+| `preschool` | age under 6 |
+| `school_child` | age under 16 |
+| `driving_age_student` | age under 18 |
+| `full_time_worker` | `worker` 1 |
+| `university_student` | `student` at the school level named `tertiary` |
+| `part_time_worker` | `worker` 2 |
+| `retired` | age 65 or over |
+| `non_worker` | otherwise |
+
+## Example
+
+The example model has `{python} f"{len(persons):,}"` persons. As in Toowoomba, `sex` is 0 male and 1 female;
+`student` counts primary, secondary and tertiary from 1; `industry` counts retail, service, office, industrial and
+other from 0. `licence` (1 for a licence holder) and `no_licence` (its complement) are extra columns that the
+coefficient files can name, as Toowoomba's estimated [departure time and mode](departure-mode.qmd) coefficients do.
+
+The persons of the households shown on the [households](households.qmd#example) page:
+
+```{python}
+frame_table(sample_households()[1])
+```
+
+The columns over all persons:
+
+```{python}
+summary(persons)
+```

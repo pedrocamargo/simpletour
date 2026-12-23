@@ -1,0 +1,42 @@
+# Base-year calibration targets of the test region, for `python -m simpletour.calibration`.
+# Every section, purpose and entry is optional; what is not listed is not calibrated. All targets are positive.
+# Shares add up to at most 1: the modes, hours or numbers of cars not listed share what the listed ones leave. Where
+# none of those is available (say, a region without transit), the listed shares are rescaled to add up to 1.
+# The tolerance is relative to each target: categories of a few hundred tours may not reach it. Later purposes fit
+# their tours around those of earlier ones, so not every departure-hour profile of theirs can be reached.
+
+tour_rates: # tours per person and day: a number for all persons, or {person type or all: number}
+  work: 0.42
+  education: 0.19
+  escort: 0.25
+  shopping: 0.27
+  personal_business: 0.27
+  social: 0.2
+
+mode_shares: # share of the purpose's tours; modes of settings.modes
+  work: {car_driver: 0.68, car_passenger: 0.08, walk_transit: 0.1, pnr: 0.01, knr: 0.01, walk: 0.05, bike: 0.07}
+  education: {car_driver: 0.08, car_passenger: 0.52, walk_transit: 0.15, walk: 0.15, bike: 0.1}
+  shopping: {car_driver: 0.65, car_passenger: 0.17, walk_transit: 0.05, walk: 0.08, bike: 0.05}
+
+tour_distances: # mean road km in the reference period, home to primary destination (work, education: usual location)
+  work: 4.5
+  education: 3.0
+  escort: 2.8
+  shopping: 3.6
+  personal_business: 4.2
+  social: 4.3
+
+departure_hours: # share of the purpose's outbound departures in each clock hour
+  work: {6: 0.12, 7: 0.33, 8: 0.4, 9: 0.1}
+  education: {7: 0.35, 8: 0.6}
+  shopping: {10: 0.07, 11: 0.12, 12: 0.18, 13: 0.14, 17: 0.08, 18: 0.08, 19: 0.09}
+
+return_hours: # share of the purpose's returns in each clock hour
+  work: {16: 0.2, 17: 0.5, 18: 0.2}
+
+stop_rates: # stops per tour on the way out and back; a leg has at most one stop
+  work: {outbound: 0.15, return: 0.3}
+  shopping: {outbound: 0.12, return: 0.17}
+
+car_ownership: # share of households by cars; 3 is 3 or more
+  {0: 0.03, 1: 0.22, 2: 0.47, 3: 0.28}

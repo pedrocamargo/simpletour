@@ -1,0 +1,56 @@
+---
+title: "Tour frequency"
+description: "tour_frequency.yml: the tours each person makes, by purpose."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code, load, merged, purposes, side_by_side
+```
+
+`tour_frequency.yml` is read by [step 3](../concepts/index.qmd#daily-per-person). For each purpose, in the settings'
+order, a person makes at least one tour or none, then another or not, up to `max_tours`: a chain of binary logits. Work
+tours are made by commuters only, and education tours by students with a usual school.
+
+The file has sections `all` and by purpose, [merged key by key](../concepts/parameters.qmd#merging-purpose-entries).
+
+## Example
+
+```{python}
+code("coefficients/tour_frequency.yml")
+```
+
+## Keys
+
+Making the $k$th tour of a purpose, against stopping, has
+
+$$V_k = \text{constant}_k + \text{person\_type}_t + \text{accessibility}\;A + \text{tours\_so\_far}\;n
++ \text{log\_income}\,\ln\frac{\max(\text{income}, 1000)}{10{,}000} + \sum_c \beta_c x_c$$
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `constant` | list | by link $k$; the last value also serves the later links |
+| `person_type.<type>` | number | of the [person type](persons.qmd#person-types) $t$ |
+| `accessibility` | number | of $A$: for work and education, the logsum from home to the usual zone; for the other purposes, the [tour destination](tour-destination.qmd) logsum of the home zone |
+| `tours_so_far` | number | of $n$, the person's tours of the purposes earlier in the order |
+| `log_income` | number | of the household income term |
+| `person_columns.<column>` | number | a column of the persons |
+| `household_columns.<column>` | number | a column of the households |
+| `zone_columns.<column>` | number | a land-use column of the home zone |
+
+## By purpose
+
+The merged values that the example applies:
+
+```{python}
+f = load("coefficients/tour_frequency.yml")
+side_by_side({purpose: merged(f, purpose) for purpose in purposes()}, missing=0.0)
+```
+
+## Where the values come from
+
+The example's file, shown above, is a copy of Toowoomba's estimates of each purpose's chain, from the surveyed persons. Person types explain most; licence holders make more tours,
+escort tours rise with the children of the household, and accessibility is positive for shopping, social, escort and,
+weakly, work.

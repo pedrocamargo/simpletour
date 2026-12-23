@@ -1,0 +1,59 @@
+---
+title: "Households"
+description: "The households of the synthetic population: home zone, income and cars."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import frame_table, input_table, sample_households, summary
+
+households = input_table("households")
+```
+
+The household table, `inputs.households` in the [settings](settings.qmd), is one half of the synthetic population; the
+[persons](persons.qmd) are the other. Every person of it is simulated. Any synthesiser can write it, such as
+PopulationSim.
+
+## Columns
+
+| Column | Type and units | Used for |
+| --- | --- | --- |
+| `household_id` | integer, unique | joins the persons; keys the car ownership error terms |
+| `home_zone` | a `zone_id` of the [land use](landuse.qmd) | origin of every choice |
+| `income` | number, annual household income in the currency of the coefficients | $\ln(\max(\text{income}, 1000)/10{,}000)$ in [car ownership](car-ownership.qmd) and [tour frequency](tour-frequency.qmd); income / 100,000 in [working from home](work-location.qmd) |
+| `cars` | integer, 0 or more; capped at 3 | car sufficiency of the location choices of the first feedback iteration, until car ownership has run |
+| any other | number | when a coefficient file names it (`household_columns`, `person_columns`) |
+
+Four more columns are counted from the persons, and replace table columns of the same name: `hh_size`, `adults` (aged
+18 or over), `children` (under 18) and `workers`. Coefficient files can name them like any household column.
+
+**Car sufficiency** comes from the cars and the adults:
+
+| Car sufficiency | Households with |
+| --- | --- |
+| no car | no car |
+| fewer cars than adults | a car or more, but fewer than adults |
+| a car per adult | at least as many cars as adults |
+
+The [segments of the destination logsums](../concepts/destination-choice.qmd#destination-logsums) are these three, and
+two more for persons under the driving age in households with a car, who have no car driver or park-and-ride.
+
+## Example
+
+The example model has `{python} f"{len(households):,}"` households, synthesised with PopulationSim for each zone to the Census controls
+from the households of Toowoomba's travel survey. Columns that no file names, such as `sa1_code` and `hts_household_id` (the zone's ABS code and the surveyed
+household that seeded the row), are ignored.
+
+The first household of one, two, three and four persons:
+
+```{python}
+frame_table(sample_households()[0])
+```
+
+The columns over all households:
+
+```{python}
+summary(households)
+```

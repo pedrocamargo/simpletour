@@ -1,0 +1,113 @@
+---
+title: "Model structure"
+description: "The seven steps, the data that flows between them and the vocabulary of the model."
+---
+
+The model builds home-based tours: each has one primary destination and, optionally, a stop on the way out, on the way
+back or both. All choices are multinomial or nested logit [@benakiva1985; @train2009], and every person of the synthetic
+population is simulated.
+
+## Data flow
+
+```{mermaid}
+flowchart TD
+  IN[("Land use, households, persons,<br/>stations, settings, coefficients")] --> LS["Destination logsums"]
+  SK[("Skims: road, transit,<br/>walk and bike")] --> LS
+  LS --> long
+  subgraph long["Long term"]
+    direction LR
+    S1["1 Usual work and<br/>school location"] --> S2["2 Car<br/>ownership"]
+  end
+  long --> daily
+  subgraph daily["Daily, per person"]
+    direction LR
+    S3["3 Tour<br/>frequency"] --> S4["4 Tour<br/>destination"]
+    S4 --> S56["5 and 6 Departure<br/>time and mode"] --> S7["7 Detours"]
+  end
+  daily --> TR["Trips and demand<br/>matrices per period"]
+  TR --> AS["Assignment<br/>and skimming"]
+  AS --> NX["Averaged into the skims<br/>of the next iteration"]
+```
+
+Each step is a `run` function that reads and writes a [](`~simpletour.context.ModelContext`), and the whole chain
+reruns in every [feedback iteration](feedback.qmd). The [error terms](error-terms.qmd) are fixed, so a
+choice only moves when its utilities move. The [Model files](../files/index.qmd) section documents each input.
+
+| Step | Choice model | Coefficient file | Module | Writes to `ModelContext` |
+| --- | --- | --- | --- | --- |
+| Destination logsums | Root logsum of departure time and mode | [`departure_mode`](../files/departure-mode.qmd) | `steps.logsums` | `logsums` |
+| 1 Usual location | Work from home: binary logit. Work and school zone: MNL over all zones | [`work_location`](../files/work-location.qmd), [`school_location`](../files/school-location.qmd) | `steps.location` | `work_zone`, `school_zone` |
+| 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `steps.cars` | `cars`, `segment`, `shopping_accessibility` |
+| 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `steps.frequency` | `tours` |
+| 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `steps.destination` | `tours.destination` |
+| 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `steps.departure_mode` | mode, periods, hours, stations of `tours` |
+| 7 Detours | MNL: number of stops, their purpose and zone | [`detours`](../files/detours.qmd) | `steps.detours` | stops of `tours` |
+| Trips | None: trips follow from the tours | none | `model.trips` | `trips` |
+
+## Long term
+
+**Usual work and school location.** Workers first choose whether they work from home full time, given their personal
+terms and the logsum of their commute destination choice. Commuters then choose a work zone, by employment sector.
+Students choose a school zone by level. Both are [destination choices](destination-choice.qmd) over all zones, with
+shadow prices that match zonal employment and enrolment.
+
+**Car ownership.** Households choose 0, 1, 2 or 3 or more cars from their composition, income, density, their workers'
+logsums to the usual work locations and the home zone's shopping accessibility.
+
+## Daily, per person
+
+**Tour frequency.** For each purpose, in the order of the settings file: at least one tour or none, then another, up to
+the purpose's maximum. Tours already chosen enter later models, and so does the accessibility of the purpose, so that
+tour-making responds to congestion. Only commuters make work tours and only students with a school zone make education
+tours.
+
+**Tour destination.** Work and education tours go to the usual location. Other purposes choose among all zones. Tours
+that find no available zone are dropped.
+
+**Departure time and mode.** A pair of outbound and return periods and one of seven modes, as
+[one nested logit](departure-time.qmd). The tours of a person don't overlap in hours. Tours with no available mode are
+dropped.
+
+**Detours.** No stop, a stop on the outbound leg, on the return leg or on both. The stop's purpose is drawn from a table
+by tour purpose and leg, and its zone from all zones on the added impedance of the tour's mode. Park-and-ride and
+kiss-and-ride tours make no stops.
+
+## Trips and demand
+
+A leg is one trip, or two through its stop, park-and-ride lot or kiss-and-ride station. Car driver trips are vehicle
+trips, so there are no occupancy factors; the other modes are person trips. Each period's demand has a car matrix for
+road assignment and a transit matrix.
+
+| Tour mode | Assigned as |
+| --- | --- |
+| Car driver | car |
+| Car passenger, walk, bike | not assigned |
+| Walk-transit | transit |
+| Park-and-ride | car to and from the lot, transit beyond it |
+| Kiss-and-ride | transit beyond the station, plus the car trips of the driver, who is not simulated |
+
+## Vocabulary
+
+Purposes
+: Any of `work`, `education`, `escort`, `shopping`, `personal_business` and `social`, in the order the settings list
+  them, which is the order of tour frequency and of scheduling.
+
+Modes and nests
+: Fixed: car (`car_driver`, `car_passenger`), transit (`walk_transit`, `pnr`, `knr`) and active (`walk`, `bike`).
+  Settings can disable modes.
+
+Car sufficiency
+: A household's: no car; fewer cars than adults; at least one car per adult.
+
+Logsum segment
+: A person's segment of the destination logsums: the car sufficiency, with two further segments without car driver and
+  park-and-ride for persons under the driving age in households with a car, [five in
+  all](destination-choice.qmd#destination-logsums).
+
+Person types
+: The first rule that applies: preschool (under 6), school child (under 16), driving age student (under 18), full time
+  worker, university student, part time worker, retired (65 or over), non worker.
+
+Periods
+: Contiguous ranges of hours that cover the day from `day_start`, each with a capacity factor and a transit service
+  period.

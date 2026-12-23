@@ -1,0 +1,10 @@
+# Left out of the source distribution, which meson makes with git archive: it holds what building and testing need
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/CHANGELOG.md export-ignore
+/INTERFACES.md export-ignore
+/PLAN.md export-ignore
+/benchmarks export-ignore
+/docs export-ignore
+/scripts export-ignore

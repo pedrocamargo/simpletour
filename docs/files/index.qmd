@@ -1,0 +1,73 @@
+---
+title: "Model files"
+description: "Every file a run reads, what it controls, and the example model's as the example."
+---
+
+A run of simpletour is a [settings file](settings.qmd) and the files it names, in the `demand_model/` folder of the
+model's AequilibraE project ([setting up a model](../setup.qmd)). The pages of this section give the keys or columns of
+each one, with their types, units and allowed values, say which step reads it and how its terms enter the choices, and
+show the example model's.
+
+## The example models
+
+The files shown on these pages are those of the **example model** of Mount Isa, Queensland, read as the site is built.
+[](`~simpletour.examples.create_example`) unpacks it, an AequilibraE project whose `demand_model/` holds these files:
+
+```text
+demand_model/
+├── settings.yml            periods, purposes, modes, skim constants, feedback and file locations
+├── calibration_targets.yml
+├── coefficients/           the values that the model applies
+├── inputs/                 land use, households and persons
+└── external/               external trips, one OMX file per period
+```
+
+The example model has no public transport and no toll. Its coefficients were estimated for a model of **Toowoomba**,
+Queensland, from the Queensland Household Travel Survey, and are not calibrated for Mount Isa. Where Mount Isa has no
+case of a section, such as tolls or transit, the pages show Toowoomba's and say so.
+
+## Data and licences
+
+The example's road network is © OpenStreetMap contributors, with data from TomTom, through
+[Overture Maps](https://overturemaps.org), under the
+[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), not the licence of the package. Its other
+data were processed from those of the Australian Bureau of Statistics and the State of Queensland, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its `README.md` lists every source.
+
+## Input files
+
+| File | What it gives | Read by |
+| --- | --- | --- |
+| [Land use](landuse.qmd) | zones, jobs, enrolments, parking cost | every step |
+| [Households](households.qmd) and [persons](persons.qmd) | the synthetic population | every step |
+| [Stations](stations.qmd), optional | park-and-ride lots, kiss-and-ride points | destination logsums, departure time and mode |
+| [Road network](network.qmd) | free-flow and congested car skims, walk and bike distances | initial skims, assignment |
+| [Skims](skims.qmd) | transit times and boardings; what the store holds | every choice with a logsum |
+| [Background demand](background.qmd), optional | fixed trips assigned with the car trips, such as external ones | assignment |
+| [`settings.yml`](settings.qmd) | structure of the model, constants and file locations | everything |
+
+## Coefficient files
+
+One per step, in the folder that `coefficients` of the settings names, with these names.
+
+| File | Step |
+| --- | --- |
+| [`work_location.yml`](work-location.qmd) | 1, work from home and usual work location |
+| [`school_location.yml`](school-location.qmd) | 1, usual school location |
+| [`car_ownership.yml`](car-ownership.qmd) | 2, car ownership |
+| [`tour_frequency.yml`](tour-frequency.qmd) | 3, tour frequency |
+| [`tour_destination.yml`](tour-destination.qmd) | 4, tour destination; also the accessibilities of steps 2 and 3 |
+| [`departure_mode.yml`](departure-mode.qmd) | 5 and 6, departure time and mode; also every destination logsum |
+| [`detours.yml`](detours.qmd) | 7, stops |
+| [CSV shifts by person type](person-type-departure.qmd), optional | 5 and 6, named by `departure_mode.yml` |
+
+The [calibration targets](calibration-targets.qmd) are read by calibration only.
+
+## Rules common to all files
+
+- Paths in the settings are relative to the settings file's folder.
+- Tables are Parquet or CSV, by file extension. The columns that the model reads are numeric and complete.
+- Every file is [checked once, at load](../concepts/parameters.qmd#checks-at-load): an unknown key, purpose, mode or
+  column name is an error.
+- Coefficient values are utility per unit of the variable. A term that a file leaves out is zero.
+- Sections with `all` and purpose entries [merge](../concepts/parameters.qmd#merging-purpose-entries) them key by key.

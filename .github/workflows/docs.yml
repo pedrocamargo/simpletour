@@ -1,0 +1,77 @@
+name: Documentation
+
+# Every run builds the site and checks its links; all but pull requests also publish it. Pushes are limited to main: a
+# release's tag push would share the release run's concurrency group and could cancel it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only superseded pull request builds are cancelled, so that a deployment always finishes
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # No major-version tag exists for setup-uv
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: "3.13"
+
+      # uv's own Python can load SQLite extensions, which the AequilibraE examples need
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsqlite3-mod-spatialite
+          uv venv --python 3.13 --python-preference only-managed
+          uv pip install meson-python ninja "cython>=3.1" --group docs
+          uv pip install --no-build-isolation -e .
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: release
+
+      - name: Execute the examples, write the API reference and render
+        run: python docs/scripts/build.py
+
+      - name: Check links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --include-fragments --no-progress docs/_site
+          fail: true
+
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/_site
+
+  publish:
+    name: Publish to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    # A release runs on its tag, so the github-pages environment must allow release tags (docs/development.qmd)
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

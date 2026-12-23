@@ -1,0 +1,130 @@
+---
+title: "Destination choice"
+description: "Choice over every zone, logsums, size terms, shadow pricing and stop location."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys
+
+sys.path.insert(0, "../files")
+from _model import subsection
+```
+
+Work, school and tour destinations are multinomial logit choices over **every zone**: there is no sampling of
+alternatives. This is affordable because utilities vary between persons only through discrete segments, so one row of
+utilities serves every chooser who shares an origin and a segment.
+
+## Utility
+
+For a chooser of kind $t$ (sector, school level or purpose) and [logsum segment](#destination-logsums) $s$ at home zone
+$o$, zone $j$ has
+
+$$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
+      + \theta_t\, LS_{osj} + \beta_{t1}\, d_{oj} + \beta_{t2} \ln(1 + d_{oj}) + \kappa_t\, [j = o]$$
+
+| Term | Meaning |
+| --- | --- |
+| $\ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$; a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985] |
+| $\beta_z' z_j$ | Linear terms on any land-use column (`zone_columns`): work and tour destination |
+| $\mu_j$ | Shadow price (usual locations only) |
+| $\alpha_{tj}$ | Constant of one zone (`zone_constants`): tour destination; also stops |
+| $LS_{osj}$ | Logsum of [departure time and mode](departure-time.qmd) from $o$ to $j$ |
+| $d_{oj}$ | Road distance in km of the reference period |
+| $[j = o]$ | Intrazonal constant |
+
+The keys of these terms are in the files of [work location](../files/work-location.qmd), [school
+location](../files/school-location.qmd) and [tour destination](../files/tour-destination.qmd). The entry of shopping
+tours in the example model, for example, gives the size term and the distance terms:
+
+```{python}
+subsection("coefficients/tour_destination.yml", "shopping")
+```
+
+## Destination logsums
+
+The logsum is the root logsum of the nested logit over all modes and period pairs, so that congestion, tolls and transit
+service reach every destination choice, and through the accessibilities also car ownership and tour frequency. It is
+computed once per feedback iteration for every origin, purpose, logsum segment and destination, and stored as float32.
+
+The logsum segments follow the modes that a person can use:
+
+| Segment | Households | Persons | Car driver and park-and-ride |
+| --- | --- | --- | --- |
+| 0 | no car | all | no |
+| 1 | fewer cars than adults | of driving age | yes |
+| 2 | at least one car per adult | of driving age | yes |
+| 3 | fewer cars than adults | under the driving age | no |
+| 4 | at least one car per adult | under the driving age | no |
+
+Segments 3 and 4 have the mode constants of segments 1 and 2. Persons under `population.driving_age` in households with
+cars take their logsums wherever a logsum of theirs enters: usual locations, the commute term of car ownership, tour
+frequency and tour destinations. The shopping accessibility of car ownership is a household's, so it takes segments 0 to
+2. The five segments share each mode's sum over period pairs; only the sums over modes and nests are repeated.
+
+## Grouped enumeration
+
+```{mermaid}
+flowchart LR
+  A["Choosers"] --> B["Sort by origin,<br/>kind and segment"]
+  B --> C["One utility row<br/>per group"]
+  C --> D["Group logsum"]
+  C --> E["Expected choosers<br/>per zone"]
+  C --> F["Keyed choice of every chooser<br/>(bound test)"]
+```
+
+Each group's row and its exponentials are computed once. The logsum and the expected choosers come with no further
+passes, and each chooser's choice needs only the [bound test](error-terms.qmd#bound-test).
+
+## Usual locations
+
+Workers choose first whether to work from home full time, a binary logit against commuting with the logsum of their
+commute destination choice as one of its terms. Commuters then choose a zone with size terms by their employment sector;
+students with size terms by their school level.
+
+### Shadow pricing
+
+The size terms alone don't reproduce zonal employment and enrolment, so a shadow price $\mu_j$ is added and adjusted
+until they match, as in activity-based models [@davidson2010]. A zone without capacity, the employment of the worker's
+sector or the enrolment of the student's level, is closed. The adjustment runs on expected values, a groups by zones
+computation without simulation, and the choices are simulated once at the end.
+
+Each zone's step is `damping` $\cdot \ln(\text{target} / \text{expected})$. Zones that compete for the same choosers
+converge slowly on those steps alone, so the prices are extrapolated from the last three updates (Anderson
+acceleration).
+
+```{mermaid}
+flowchart TD
+  A["Start from the previous prices"] --> B["Expected choosers per zone"]
+  B --> C["Targets: zonal capacity scaled<br/>to the total number of choosers"]
+  C --> D{"Largest relative error<br/>within tolerance, or<br/>out of iterations?"}
+  D -- "no" --> E["Step damping * ln(target / expected),<br/>extrapolated from the last three updates"] --> B
+  D -- "yes" --> F["Simulate each choice once"]
+```
+
+For work, the targets are the employment of each sector scaled to the workers who don't work from home, so shadow prices
+and telework are solved together. The prices are kept between feedback iterations. Persons who reach no open zone are
+logged in a warning: workers then make no work tours, as if they worked from home full time, and students make no
+education tours.
+
+## Tour destinations
+
+Purposes without a usual location choose once per tour, with the size terms of the purpose and the logsum of the
+purpose for the person's logsum segment. There are no shadow prices. The same enumeration from every zone gives the
+purpose's accessibility, used by [tour frequency and car ownership](index.qmd).
+
+## Stop locations
+
+A detour's zone depends on the added impedance $O \to S + S \to D$ of the tour's mode, and origin-destination pairs are
+too many to group. Because the utility is linear in one impedance per mode, the weights factorise:
+
+$$w_j = S_j\, X_{Oj}\, X_{jD}, \qquad X = \exp(\beta \cdot \text{impedance})$$
+
+with $S_j$ the size of the stop's purpose. $X$ is built once per mode and period and kept with its transpose, so a zone
+costs two multiplications and no exponential. The same bound test picks the stop.
+
+The walk and bike limits (`max_walk_km`, `max_bike_km`) apply to each of the two legs, as to a tour. There is no
+intrazonal transit, so a transit tour reaches a stop in its own origin or destination zone on foot, with the walk
+impedance.

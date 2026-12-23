@@ -1,0 +1,43 @@
+# Tour frequency: per purpose, in the settings' purpose order, a chain of binary logits. Instance k has the utility
+# of making a k-th tour given k - 1 were made (against 0). `all` applies to every purpose; purpose entries replace
+# single values.
+# Work tours: commuters only (not full-time work from home). Education tours: students with a school location.
+
+all:
+  constant: [-1.0, -2.5, -3.5] # by instance; the last value repeats for higher instances
+  person_type: {} # {person type of simpletour.terms.PERSON_TYPES: coefficient}
+  accessibility: 0.15 # the home zone's destination logsum of the purpose (work: the logsum to the usual work zone)
+  tours_so_far: -0.4 # tours already chosen for earlier purposes
+  log_income: 0.05 # ln(household income / 10,000), income floored at 1,000
+  person_columns: {}
+  household_columns: {}
+  zone_columns: {}
+
+work:
+  constant: [2.6, -3.5]
+  person_type: {part_time_worker: -0.8, university_student: -1.0}
+  accessibility: 0.05
+  tours_so_far: 0.0
+
+education:
+  constant: [3.0]
+  person_type: {university_student: -1.4}
+  accessibility: 0.0
+  tours_so_far: 0.0
+
+escort:
+  constant: [-2.2, -2.0, -2.5]
+  person_type: {non_worker: 0.8, part_time_worker: 0.4, school_child: -3.0, preschool: -5.0}
+  household_columns: {children: 0.5}
+
+shopping:
+  constant: [-1.6, -2.4, -3.0]
+  person_type: {non_worker: 0.7, retired: 0.6, school_child: -1.5, preschool: -3.0}
+
+personal_business:
+  constant: [-1.4, -2.2, -3.0]
+  person_type: {non_worker: 0.6, retired: 0.5, school_child: -1.5, preschool: -3.0}
+
+social:
+  constant: [-1.8, -2.8]
+  person_type: {retired: 0.3, university_student: 0.4, preschool: -2.0}

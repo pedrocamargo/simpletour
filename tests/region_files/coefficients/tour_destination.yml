@@ -1,0 +1,18 @@
+# Tour destination for purposes without a usual location: MNL over all zones per purpose.
+# `all` applies to every purpose; a purpose's entries replace single values.
+
+all:
+  logsum: 0.6 # departure-time and mode logsum of the purpose, for the person's car sufficiency
+  distance: {linear: -0.08, log: -0.35} # road distance in km of the reference period; log is ln(1 + km)
+  intrazonal: 0.4
+  zone_columns: {} # {land-use column: coefficient}
+
+escort:
+  size: {households: 1.0, enrol_primary: 2.0, enrol_secondary: 1.0}
+  distance: {linear: -0.25, log: -0.4}
+shopping:
+  size: {emp_retail: 1.0, emp_service: 0.1}
+personal_business:
+  size: {emp_service: 1.0, emp_office: 0.4, emp_retail: 0.3, households: 0.05}
+social:
+  size: {households: 1.0, emp_service: 0.4, emp_retail: 0.2}

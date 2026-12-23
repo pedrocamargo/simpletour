@@ -1,0 +1,3 @@
+# build.py executes the examples; Quarto renders the saved notebooks as they are
+execute:
+  enabled: false

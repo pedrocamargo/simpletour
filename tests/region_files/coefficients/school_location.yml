@@ -1,0 +1,23 @@
+# Usual school location: MNL over all zones by school level of settings.population.school_levels.
+
+levels:
+  primary:
+    size: {enrol_primary: 1.0}
+    logsum: 0.4
+    distance: {linear: -0.35, log: -0.6}
+    intrazonal: 1.0
+  secondary:
+    size: {enrol_secondary: 1.0}
+    logsum: 0.5
+    distance: {linear: -0.2, log: -0.5}
+    intrazonal: 0.6
+  tertiary:
+    size: {enrol_tertiary: 1.0}
+    logsum: 0.6
+    distance: {linear: -0.05, log: -0.4}
+    intrazonal: 0.2
+
+shadow_pricing: # as in work_location.yml, to the enrolment of each level; zones without it are unavailable
+  max_iterations: 20
+  tolerance: 0.01
+  damping: 1.0

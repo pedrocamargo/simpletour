@@ -1,0 +1,84 @@
+name: Wheels
+
+# Wheels and the sdist for releases, which are also published to PyPI, and on demand. A pull request builds them only
+# when it changes the build; the Tests workflow covers everything else.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "**/meson.build"
+      - meson.options
+      - "src/simpletour/_engine/**"
+      - pyproject.toml
+      - .gitattributes
+      - .github/workflows/wheels.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sdist:
+    name: Make sdist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: pipx run build --sdist
+
+      # The sdist is named after the version in meson.build
+      - name: Check that the release tag is v plus the version
+        if: github.event_name == 'release'
+        run: test "$GITHUB_REF_NAME.tar.gz" = "$(ls dist | sed s/^simpletour-/v/)"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cibw-sdist
+          path: dist/*.tar.gz
+
+  wheels:
+    name: Build wheels on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      # Linked but not bundled, see [tool.cibuildwheel.macos] in pyproject.toml, which also sets the deployment target
+      - name: Install libomp on macOS
+        if: runner.os == 'macOS'
+        run: brew install libomp
+
+      # Configured in [tool.cibuildwheel] in pyproject.toml. cibuildwheel has no major-version tag, hence its full version.
+      - uses: pypa/cibuildwheel@v4.2.0
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cibw-wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+
+  publish:
+    name: Publish to PyPI
+    needs: [sdist, wheels]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/simpletour
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cibw-*
+          path: dist
+          merge-multiple: true
+
+      - uses: pypa/gh-action-pypi-publish@release/v1

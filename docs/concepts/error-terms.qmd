@@ -1,0 +1,118 @@
+---
+title: "Explicit error terms"
+description: "Keyed Gumbel errors, what they guarantee, the bound test and nested logit as one utility maximisation."
+---
+
+A choice is the alternative with the largest utility $U_j = V_j + \varepsilon_j$. With independent Gumbel errors
+$\varepsilon_j$, the probabilities of the argmax are those of the multinomial logit
+[@yellott1977; @mcfadden1978; @train2009]. simpletour simulates every choice this way, and each error is a pure function
+of who is choosing what.
+
+## Why
+
+A microsimulation that draws from the choice probabilities carries random simulation error: the same inputs give
+different results from run to run, and a small scenario change reshuffles choices that it doesn't affect
+[@castiglione2003]. Fixing one error term per agent and alternative removes this [@horni2012]:
+
+- demand is a deterministic function of the skims, the inputs and the seed;
+- shadow prices, calibration and the feedback loop converge without Monte Carlo chatter;
+- scenario differences are policy effects.
+
+Absolute results still depend on the seed, so compare a few seeds in base-year checks.
+
+## Keyed draws
+
+The errors are never stored. Each one is recomputed from a hash of the seed, the step, the chooser and the alternative,
+in the spirit of counter-based random number generators [@salmon2011]:
+
+$$
+\begin{aligned}
+K &= \mathrm{mix}(\text{seed} \oplus \mathrm{mix}(\text{step} \oplus \mathrm{mix}(\text{chooser}))) &&
+\text{once per chooser}\\
+A &= \mathrm{mix}(\text{alternative id} + \gamma) && \text{once per alternative}\\
+u &= \mathrm{uniform}(\mathrm{mix}(K \oplus A)), \qquad \varepsilon = -\ln(-\ln u) && \text{per pair}
+\end{aligned}
+$$
+
+`mix` is the SplitMix64 finaliser and $\gamma$ its increment [@steele2014]. The chooser's identity is up to four
+integers, mixed in one after another. A pair therefore costs one 64-bit mix.
+
+```{mermaid}
+flowchart LR
+  S["seed, step, chooser ids"] --> K["chooser key K"]
+  J["alternative id"] --> A["alternative key A"]
+  K --> X(("xor, mix"))
+  A --> X
+  X --> U["uniform u"] --> E["Gumbel error"]
+```
+
+The keys and draws are exposed as [](`~simpletour._engine._rng.chooser_keys`) and
+[](`~simpletour._engine._rng.gumbels`). A draw depends on nothing else: chunking, thread count, processing order, running a subset of the population and adding
+zones all leave it unchanged.
+
+### Keys
+
+Step ids are fixed integers in `simpletour.keys` that are never renumbered. Chooser keys come from
+the population's own ids, and alternative keys are zone and station ids (not indices) or fixed codes.
+
+| Step | Chooser | Alternatives |
+| --- | --- | --- |
+| Work from home, work location, school location | person | 0/1; zone id |
+| Car ownership | household | 0 to 3 cars |
+| Tour frequency | person, purpose, instance | 0/1 |
+| Tour destination | person, purpose, instance | zone id |
+| Departure time and mode, lot, stations, hours | person, purpose, instance | leaf of (mode, period pair); station id; hour pair |
+| Stop frequency | person, purpose, instance | 0 to 3 |
+| Stop purpose and location | person, purpose, instance, leg | purpose code; zone id |
+
+A choice that flips upstream only changes that person's later draws.
+
+## Consistency
+
+Improving one alternative only moves choosers to it. In the design benchmark, raising one zone's size term by 0.5 moved
+0.68% of one million choosers with keyed errors, all of them to that zone. Inverse-CDF sampling with the same random
+numbers moved 21%, and 20.3% switched between zones the change never touched. The
+[keyed draws example](../examples/keyed_draws.ipynb) repeats the experiment on a small scale.
+
+## The bound test {#bound-test}
+
+Destination choice over every zone would need two logarithms for every chooser and zone. Most zones can be ruled out
+without any. Let $B$ be the best value found so far. Alternative $j$ beats it only if $V_j - \ln(-\ln u_j) > B$, that is
+
+$$u_j > \exp\left(-e^{V_j - B}\right) \ge 1 - e^{V_j - B}.$$
+
+With $w_j = e^{V_j - V_{max}}$ computed once for a group of choosers with the same utilities, the test
+$u_j > 1 - w_j\,e^{V_{max} - B}$ is one multiplication and one comparison. The exact Gumbel error is computed only for
+the few zones that pass it, about 3.9 of 3,000 per chooser in the design benchmark. The choices are the same as
+computing every error.
+
+## Nested logit
+
+A nested logit is often simulated top down: the nest first, then the alternative within it. That reproduces the
+probabilities, but improving one alternative then moves choosers between untouched ones (3% of them in a test during the
+design review). simpletour instead keeps a single utility maximisation, following McFadden's GEV construction
+[@mcfadden1978; @daly2006]. For leaf $j$,
+
+$$U_j = V_j + \lambda_{p(j)}\,\varepsilon_j + \sum_{m \in \text{ancestors}(j)} \lambda_m \ln S_m,$$
+
+where $\lambda_m$ is the scale of nest $m$ relative to the root, $p(j)$ the parent of $j$, $\varepsilon_j$ a Gumbel
+error and $S_m$ a positive stable variate with index $\alpha = \lambda_m / \lambda_{p(m)}$, that is
+$E[e^{-tS_m}] = e^{-t^{\alpha}}$. A Gumbel variable plus this nest component is again Gumbel [@cardell1997], with the
+correlation of the nested logit. Each $S_m$ comes from two keyed uniforms through Kanter's representation
+[@kanter1975]:
+
+$$S = \frac{\sin \alpha u}{(\sin u)^{1/\alpha}} \left(\frac{\sin (1-\alpha) u}{e}\right)^{(1-\alpha)/\alpha},
+\qquad u \sim U(0, \pi), \; e \sim \text{Exp}(1).$$
+
+```{mermaid}
+flowchart TD
+  R(("root")) --> N1["nest 1: one draw S1"]
+  R --> N2["nest 2: one draw S2"]
+  N1 --> A["V + scaled Gumbel + scaled ln S1"]
+  N1 --> B["V + scaled Gumbel + scaled ln S1"]
+  N2 --> C["V + scaled Gumbel + scaled ln S2"]
+  N2 --> D["V + scaled Gumbel + scaled ln S2"]
+  A & B & C & D --> M["argmax over all leaves"]
+```
+
+Nest keys and alternative keys don't collide, so every draw in a tree is independent.

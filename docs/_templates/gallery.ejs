@@ -1,0 +1,13 @@
+```{=html}
+<div class="list gallery">
+<% for (const item of items) { %>
+<article class="gallery-card">
+<% if (item.image) { %><img class="gallery-image" src="<%- item.image %>" alt="" loading="lazy"><% } %>
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="<%- item.path %>"><%= item.title %></a></h4>
+<p><%= item.description %></p>
+</div>
+</article>
+<% } %>
+</div>
+```

@@ -1,0 +1,436 @@
+# simpletour: interfaces and conventions
+
+The design is in [PLAN.md](PLAN.md). This file records the conventions of the code and the contracts between its
+modules.
+
+## Conventions
+
+- **Lean code.** No defensive checks for states that can't occur, no scaffolding, no speculative options, no
+  compatibility shims. Validate user inputs (settings, coefficient files, input tables) once, at load time, with clear
+  errors. Docstrings only on public functions and classes: a one-line summary plus numpydoc `Parameters`/`Returns`
+  where the meaning isn't obvious from names and types. Comments only where the code can't speak for itself.
+- **Tests** cover what CI must guarantee: kernel correctness against brute force or analytic probabilities,
+  determinism, and each module working on a small synthetic case. No tests of trivial getters or of third-party code.
+  `tests/region.py` generates the region that tests and benchmarks run on, with the files in `tests/region_files/` and a
+  closed-form supply. The region generator is not installed; the package ships only the Mount Isa example.
+- **Style.** Python 3.11+, type hints on public functions, `ruff` (line length 120) and `ty` clean. C++17; Cython 3
+  with `language_level=3`, typed memoryviews (no numpy C API), `boundscheck=False, wraparound=False` in kernels.
+- **Build and test (Windows):** `scripts\setup_dev.bat` once (creates `.venv` and installs the package in editable
+  mode; the extension modules rebuild on import), then `scripts\dev.bat python -m pytest -q`. From Git Bash:
+  `cmd //c "scripts\\dev.bat python -m pytest -q"`.
+
+## Numbering, keys and dtypes
+
+- Zones: `LandUse.zone_ids` (int64, ascending) defines zone indices 0..Z-1. Stations: `Stations.station_id` order
+  defines station indices 0..S-1. Assignment matrices and AequilibraE skims use the centroid space N = Z + S: zones
+  first, then stations.
+- Purposes: index = position in `Settings.purposes`; draw keys use `keys.PURPOSES[name]` (the code). Tables store the
+  index. Modes: index = position in `terms.MODES` (fixed); draw keys use `keys.MODES[name]`.
+- Hours: hour index 0..23 counted from `Settings.day_start`. Periods cover contiguous hour ranges; period pairs are
+  (outbound p, return q) with p <= q, ordered p-major: (0,0), (0,1), ..., (P-1,P-1).
+- dtypes: zone and station indices int32; ids int64; keys uint64; utilities float64; skims and logsums float32;
+  small categorical codes int8. Unavailable alternatives have utility `-inf`.
+- **Keyed draws** (`rng.hpp`): `chooser_key(seed, step, a, b, c, d)`, `alt_key(id)`, `uniform(chooser, alt)`,
+  `gumbel(chooser, alt)`. Step ids are in `keys.py`. Chooser key parts:
+
+  | Step | a, b, c, d | Alternative ids |
+  | --- | --- | --- |
+  | WORK_FROM_HOME, WORK_LOCATION, SCHOOL_LOCATION | person_id | 0/1; zone_id |
+  | CAR_OWNERSHIP | household_id | cars 0..3 |
+  | TOUR_FREQUENCY | person_id, purpose code, instance | 0/1 |
+  | TOUR_DESTINATION | person_id, purpose code, instance | zone_id |
+  | DEPARTURE_MODE, PNR_LOT, KNR_STATION_OUT, KNR_STATION_RET, DEPARTURE_HOURS | person_id, purpose code, instance | `10000 * mode code + 100 * p + q`, tree nodes `keys.NODE_BASE + code`; station_id; station_id; `h1 * 24 + h2` |
+  | STOP_FREQUENCY | person_id, purpose code, instance | 0..3 |
+  | STOP_PURPOSE, STOP_LOCATION | person_id, purpose code, instance, leg + 1 | purpose code; zone_id |
+
+## Settings and coefficients — `simpletour/data/settings.py`
+
+The files are `settings.yml` and `coefficients/*.yml`, one per step. The schema is specified in the Model files section
+of the documentation (<https://pedrocamargo.github.io/simpletour/>). Section merging: where a coefficient section has
+`all` and purpose entries, a purpose's entry replaces values of `all` key by key, one level deep (a dict value such as
+`distance` merges by key; scalars and lists replace). Unknown keys, unknown purposes, modes, person types, sectors,
+levels or land-use columns are errors at load time.
+
+```python
+@dataclass(frozen=True)
+class Period:
+    name: str
+    start: int            # hour of day
+    capacity_factor: float
+    transit_period: int   # index into Settings.transit_periods
+
+@dataclass(frozen=True)
+class Settings:
+    folder: Path                      # folder of settings.yml; relative paths resolve from it
+    seed: int
+    threads: int                      # 0 = all cores
+    landuse_path: Path
+    households_path: Path
+    persons_path: Path
+    stations_path: Path | None
+    coefficients_folder: Path
+    output_folder: Path
+    day_start: int
+    periods: tuple[Period, ...]
+    transit_periods: tuple[str, ...]
+    purposes: tuple[str, ...]
+    max_tours: np.ndarray             # int8 per purpose
+    purpose_codes: np.ndarray         # int64 per purpose, keys.PURPOSES
+    modes_enabled: np.ndarray         # uint8[7], terms.MODES order
+    driving_age: int
+    sectors: tuple[str, ...]
+    school_levels: tuple[str, ...]
+    reference_period: int
+    intrazonal_ratio: float
+    los_params: np.ndarray            # float64, terms.LOS_PARAMS order
+    parking_cost_column: str
+    pnr_candidates: int
+    knr_candidates: int
+    max_iterations: int
+    skim_change: float
+    demand_change: float
+    aequilibrae: dict                 # the raw `aequilibrae` section
+    hour_period: np.ndarray           # int8[24], period of each hour index
+    pairs: np.ndarray                 # int8[n_pairs, 2], (p, q) p-major
+    transit_period_of: np.ndarray     # int32[P]
+
+def load_settings(path: str | Path) -> Settings
+
+@dataclass
+class DepartureModeCoefficients:      # dense, NP = number of purposes
+    mode_terms: np.ndarray    # float64[NP, len(terms.MODE_TERMS)]
+    asc: np.ndarray           # float64[NP, 3, 7]  (purpose, car sufficiency, mode)
+    nest_scale: np.ndarray    # float64[NP, 3]     (car, transit, active)
+    time_scale: np.ndarray    # float64[NP]
+    lot_scale: np.ndarray     # float64[NP]
+    out_hour: np.ndarray      # float64[NP, 24]    purpose level (destination logsums)
+    ret_hour: np.ndarray
+    duration: np.ndarray
+    out_hour_pt: np.ndarray   # float64[NP, 8, 24] purpose + person-type shifts (tour level)
+    ret_hour_pt: np.ndarray
+    duration_pt: np.ndarray
+    person_columns: dict[str, dict[str, float]]   # mode -> {person or household column: coefficient}
+
+@dataclass
+class Coefficients:
+    departure_mode: DepartureModeCoefficients
+    work_location: dict       # validated YAML
+    school_location: dict
+    car_ownership: dict
+    tour_frequency: dict      # {purpose: merged section}
+    tour_destination: dict    # {purpose: merged section}, purposes without a usual location only
+    detours: dict             # frequency merged per tour purpose: {"frequency": {purpose: ...}, "purpose": ..., "location": ...}
+
+def load_coefficients(settings: Settings, landuse: LandUse) -> Coefficients
+```
+
+Scale checks at load: `time_scale <= min(nest_scale)`, `lot_scale <= time_scale`, all scales in (0, 1].
+
+## Data — `simpletour/data/`
+
+Input tables (Parquet or CSV by extension):
+- **landuse:** `zone_id` plus numeric columns named by the files (`households`, `emp_<sector>`, `enrol_<level>`,
+  `parking_cost`, `density`, ...).
+- **households:** `household_id`, `home_zone` (zone id), `income`, `cars`, any other columns.
+- **persons:** `person_id`, `household_id`, `age`, `sex`, `worker` (0 none, 1 full time, 2 part time), `student`
+  (0 none, 1..L = school level index + 1), `industry` (sector index, -1 none), any other columns.
+- **stations:** `station_id`, `node_id` (centroid in the AequilibraE graphs; defaults to station_id),
+  `capacity` (park-and-ride spaces), `daily_cost`, `pnr` (0/1), `knr` (0/1).
+
+```python
+class LandUse:
+    zone_ids: np.ndarray                       # int64[Z], ascending
+    columns: dict[str, np.ndarray]             # float64[Z] each
+    @classmethod
+    def read(cls, path: Path) -> LandUse
+    def column(self, name: str) -> np.ndarray
+    def index(self, zone_ids: np.ndarray) -> np.ndarray     # int32; unknown ids are an error
+    def size(self, weights: dict[str, float]) -> np.ndarray # float64[Z], sum of coefficient * column
+
+@dataclass
+class Population:
+    household_id: np.ndarray    # int64[H], ascending
+    home_zone: np.ndarray       # int32[H], zone index
+    hh_size: np.ndarray         # int16[H]
+    adults: np.ndarray          # int16[H], aged 18+
+    children: np.ndarray        # int16[H], under 18
+    workers: np.ndarray         # int16[H]
+    income: np.ndarray          # float64[H]
+    cars_synthetic: np.ndarray  # int8[H], capped at 3
+    hh_columns: dict[str, np.ndarray]
+    person_id: np.ndarray       # int64[N], sorted by household then person_id
+    household_index: np.ndarray # int32[N]
+    age: np.ndarray             # int16[N]
+    sex: np.ndarray             # int8[N]
+    worker: np.ndarray          # int8[N]
+    student: np.ndarray         # int8[N]
+    industry: np.ndarray        # int8[N]
+    person_type: np.ndarray     # int8[N], index into terms.PERSON_TYPES
+    person_columns: dict[str, np.ndarray]
+    @classmethod
+    def read(cls, households: Path, persons: Path, landuse: LandUse, settings: Settings) -> Population
+    def car_sufficiency(self, cars: np.ndarray) -> np.ndarray   # int8[H]: 0 no car, 1 cars < adults, 2 otherwise
+    def column(self, name: str, persons: np.ndarray) -> np.ndarray   # a person column, or else a household one
+```
+
+Person type, first rule that applies: age < 6 preschool; < 16 school_child; < 18 driving_age_student; worker == 1
+full_time_worker; student == tertiary level university_student; worker == 2 part_time_worker; age >= 65 retired;
+otherwise non_worker. (The tertiary level is the level named `tertiary` in `Settings.school_levels`.)
+
+```python
+@dataclass
+class Stations:
+    station_id: np.ndarray       # int64[S]
+    node_id: np.ndarray          # int64[S]
+    capacity: np.ndarray         # float64[S]
+    daily_cost: np.ndarray       # float64[S]
+    pnr: np.ndarray              # bool[S]
+    knr: np.ndarray              # bool[S]
+    shadow_price: np.ndarray     # float64[S], utility, <= 0, lot capacity
+    pnr_candidates: np.ndarray   # int32[Z, k_pnr], station indices, -1 padding
+    knr_candidates: np.ndarray   # int32[Z, k_knr]
+    @classmethod
+    def read(cls, path: Path) -> Stations
+    def set_candidates(self, car_time_zs: np.ndarray, k_pnr: int, k_knr: int) -> None
+        # car_time_zs float32[Z, S] free-flow zone -> station car time; nearest finite stations serving each mode
+    @classmethod
+    def empty(cls, n_zones: int) -> Stations      # S = 0, candidate arrays with zero columns
+```
+
+A region without a stations file uses `Stations.empty(Z)`; kernels then see S = 0 and zero candidate columns.
+
+Containers (`containers.py`), one numpy array per field, `to_parquet(path)`, `Tours.from_parquet(path)`, `len()`:
+
+```python
+@dataclass
+class Tours:            # -1 = not set
+    tour_id: np.ndarray          # int64, person_id * 100 + purpose code * 10 + instance
+    person_index: np.ndarray     # int32
+    household_index: np.ndarray  # int32
+    purpose: np.ndarray          # int8, purpose index
+    instance: np.ndarray         # int8, 1..
+    origin: np.ndarray           # int32, home zone index
+    destination: np.ndarray      # int32, zone index
+    mode: np.ndarray             # int8, terms.MODES index
+    out_period: np.ndarray       # int8
+    ret_period: np.ndarray       # int8
+    out_hour: np.ndarray         # int8, hour index
+    ret_hour: np.ndarray         # int8
+    pnr_lot: np.ndarray          # int32, station index
+    knr_out_station: np.ndarray  # int32
+    knr_ret_station: np.ndarray  # int32
+    stop_out_purpose: np.ndarray # int8, purpose index, -1 no stop
+    stop_out_zone: np.ndarray    # int32
+    stop_ret_purpose: np.ndarray # int8
+    stop_ret_zone: np.ndarray    # int32
+    @classmethod
+    def empty(cls, n: int) -> Tours
+    def take(self, index: np.ndarray) -> Tours
+
+@dataclass
+class Trips:
+    trip_id: np.ndarray          # int64, tour_id * 10 + sequence within the tour
+    tour_index: np.ndarray       # int32
+    leg: np.ndarray              # int8, 0 outbound, 1 return
+    origin: np.ndarray           # int32, centroid index in N = Z + S
+    destination: np.ndarray      # int32
+    period: np.ndarray           # int8
+    hour: np.ndarray             # int8
+    mode: np.ndarray             # int8, tour mode
+    purpose: np.ndarray          # int8, tour purpose index
+    dest_purpose: np.ndarray     # int8, purpose index at the trip's destination, -1 home
+    assign_class: np.ndarray     # int8, terms.NOT_ASSIGNED / CAR_CLASS / TRANSIT_CLASS
+    @classmethod
+    def empty(cls, n: int) -> Trips
+```
+
+## Skims and supply — `simpletour/data/skims.py`, `_engine/_skims.pyx`
+
+```python
+class SkimStore:
+    road: np.ndarray        # float32[P, 3, Z, Z]   terms.ROAD_FIELDS; car unavailable: time = inf
+    transit: np.ndarray     # float32[PT, 4, Z, Z]  terms.TRANSIT_FIELDS; unavailable: boardings = 0, other fields 0
+    active: np.ndarray      # float32[2, Z, Z]      terms.ACTIVE_FIELDS
+    road_zs: np.ndarray     # float32[P, 3, Z, S]   zone -> station
+    road_sz: np.ndarray     # float32[P, 3, S, Z]   station -> zone
+    transit_zs: np.ndarray  # float32[PT, 4, Z, S]
+    transit_sz: np.ndarray  # float32[PT, 4, S, Z]
+    transit_period_of: np.ndarray  # int32[P]
+    def __init__(self, n_zones: int, n_stations: int, n_periods: int, transit_period_of: np.ndarray,
+                 intrazonal_ratio: float = 0.5)
+    def update_road(self, period: int, new: np.ndarray, k: int, demand: np.ndarray | None = None) -> float
+    def update_transit(self, tperiod: int, new: np.ndarray, k: int) -> None
+    def set_active(self, new: np.ndarray) -> None
+    def save(self, folder: Path) -> None
+    @classmethod
+    def load(cls, folder: Path) -> SkimStore
+```
+
+- `new` arrives as float64 over the centroid space: road (3, N, N), transit (4, N, N); active (2, Z, Z). The store
+  converts and splits it into the zone and station blocks; station x station is dropped.
+- MSA with weight 1/k (k = 1 replaces): both finite → `S + (new - S) / k`; only new finite → new; new not finite →
+  unavailable. Transit availability is per pair: boardings > 0 and every field finite; intrazonal transit is always
+  unavailable. Road and active intrazonal values (zero from AequilibraE) become `intrazonal_ratio` times the smallest
+  off-diagonal value of the row, per field, before blending.
+- `update_road` returns, when `demand` (float64 (N, N)) is given, the demand-weighted mean relative change of zone
+  and station car time: sum(demand * |new - old|) / sum(demand * old) over finite pairs, before blending.
+- Blending runs in `_skims.pyx` kernels, in place, parallel, with no full-size temporaries.
+
+The **Supply** protocol, implemented by `data/aequilibrae_io.AequilibraeSupply` and, for tests and benchmarks, by
+`SyntheticSupply` in `tests/region.py`. The feedback loop also writes a supply's `link_flows(period)`, if it has one.
+
+```python
+class Supply(Protocol):
+    def free_flow_road(self) -> np.ndarray                         # float64 (3, N, N)
+    def assign_road(self, period: int, demand: np.ndarray) -> np.ndarray  # demand float64 (N, N) vehicle trips -> (3, N, N)
+    def transit_skims(self, tperiod: int) -> np.ndarray | None     # float64 (4, N, N); None: no transit in the period
+    def active_distances(self) -> np.ndarray                       # float64 (2, Z, Z)
+```
+
+Units: minutes, km, currency, boardings. Transit `walk` is access + egress + transfer walking.
+
+**Background demand** (`aequilibrae.road.background`, optional) is fixed vehicle demand, such as external trips, which
+`AequilibraeSupply.assign_road` assigns together with the car trips:
+
+```yaml
+background:
+  path: external/external_{period}.omx # relative to the settings file; {period} is the period's name
+  cores:                               # OMX cores to assign, not named car
+    light: 1.0                         # passenger-car equivalent; the car's toll and value of time
+    heavy: {pce: 2.5, toll_field: toll_heavy, value_of_time: 60} # its own toll field and value of time per hour
+```
+
+- Every period has a file, with the cores and a `main_index` mapping of centroid ids. Ids that are neither zones nor
+  station nodes are external centroids, which must be nodes of the project.
+- Each core is a traffic class of the multi-class assignment, with the car's mode and cost. Its tolls and value of
+  time are the car's unless it gives its own `toll_field` and `value_of_time`. The
+  link flows have `<core>_ab`, `<core>_ba` and `<core>_tot` beside the car's, and `PCE_tot` totals all classes.
+- External centroids follow the model's centroids in the road graph, so `block_centroid_flows` applies to them too.
+  Skims, demand outputs and the convergence measures stay on the zones and stations and leave the background out.
+
+## Engine — `simpletour/_engine/` (Cython modules over C++ headers)
+
+All kernels release the GIL, parallelise with OpenMP and return identical results for any thread count (fixed-order
+reductions: partial sums per fixed-size block, combined in block order). MSVC supports only OpenMP 2.0: signed loop
+indices, no `collapse`, no tasks. Every choice is the argmax of utility plus keyed errors; `-1` when nothing is
+available.
+
+**`_rng`**
+```python
+def set_num_threads(n: int) -> None          # 0 = all cores
+def get_num_threads() -> int
+def chooser_keys(seed: int, step: int, a, b=None, c=None, d=None) -> np.ndarray   # int64 arrays -> uint64[n]
+def alt_keys(alt_ids: np.ndarray) -> np.ndarray                                   # uint64[m]
+def uniforms(chooser_keys: np.ndarray, alt_keys: np.ndarray) -> np.ndarray        # float64[n, m]
+def gumbels(chooser_keys: np.ndarray, alt_keys: np.ndarray) -> np.ndarray         # float64[n, m]
+```
+
+**`_choice`** — small choice sets
+```python
+def mnl_choose(V, chooser_keys, alt_keys, avail=None) -> np.ndarray      # V float64[n, J] -> int32[n]
+def nl_choose(V, chooser_keys, leaf_keys, parent, scale, node_keys, avail=None) -> np.ndarray
+    # tree as in tree.hpp: parent int32[L + M], scale float64[M] (relative to the root), node_keys uint64[M]
+```
+
+**`_destination`** — grouped destination choice over all zones (bound test, PLAN.md Performance)
+```python
+def group_choosers(origin: np.ndarray, group_type: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]
+    # -> order (int64[n], choosers sorted by (origin, type)), group_origin int32[G], group_type int32[G], offsets int64[G + 1]
+def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_keys,
+                       base, logsums, ls_coef, od_terms, od_coef, intrazonal, alt_keys,
+                       choose=True, expected_row_of_type=None, n_expected_rows=0)
+    -> tuple[np.ndarray | None, np.ndarray, np.ndarray | None]   # choices int32[n], group logsums float64[G], expected float64[E, Z]
+```
+- `V[g, j] = base[t, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k, o, j] + intrazonal[t] * (j == o)`
+  with `t = group_type[g]`, `o = group_origin[g]`, `r = group_ls_row[g]` (r = -1: no logsum term).
+- `base` float64[T, Z] (ln size + shadow price + zone terms; -inf unavailable), `logsums` float32[R, Z] (rows of
+  `ModelContext.logsums.reshape(-1, Z)`, row = (origin * NP + purpose) * 5 + logsum segment), `od_terms`
+  float32[K, Z, Z].
+- `chooser_keys` are in group order (`offsets`); choices come back in the same order.
+- Group logsum: ln sum_j exp(V[g, j]). Expected: `expected[expected_row_of_type[t], j] += n_g * P_g(j)`.
+
+**`_detour`** — stop location over all zones with factorised weights
+```python
+def choose_stops(chooser_keys, origin, destination, factor_row, size_row, factors, factors_t, size, alt_keys) -> np.ndarray
+    # factors, factors_t float32[F, Z, Z] (X = exp(beta * impedance), 0 = unavailable, and transposes);
+    # size float64[Q, Z] (not logs, 0 = unavailable); W_j = size[q, j] * X[f, o, j] * XT[f, d, j] in double;
+    # choice = argmax ln W_j + gumbel, by the bound test -> int32[n]
+def transpose(a, out) -> None      # writes the transpose of float32[Z, Z] `a` to `out`
+```
+
+**`_skims`** — MSA blending of skim blocks into the store (`skims.hpp`): `blend_road`, `blend_transit`.
+
+**`_departure_mode`** — level of service, destination logsums and tour simulation (`los.hpp`, `departure_mode.hpp`)
+```python
+def destination_logsums(skims, coefficients, stations, settings, parking_cost, out) -> None
+    # fills out float32 (Z, NP, 5, Z)
+def simulate_tours(skims, coefficients, stations, settings, parking_cost, person_id, purpose, instance, origin,
+                   destination, person_type, segment, can_drive, person_terms=None, expected=False) -> dict
+    # arrays by name: the tours' mode, periods, hours, lot and stations, expected_lot_use and, with `expected`,
+    # expected_mode, expected_pair, expected_out_hour and expected_ret_hour
+```
+`skims`, `coefficients`, `stations` and `settings` are a `SkimStore`, `DepartureModeCoefficients`, `Stations` and
+`Settings`; the kernels are called through `steps/logsums.py` and `steps/departure_mode.py`. Utility definitions (per
+purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`):
+
+- Leg utilities in period p (outbound O→D in p; return D→O in q), with the transit period `tp = transit_period_of[p]`:
+  - car driver: `c.car_time * time + c.cost * (L.operating_cost_per_km * distance + toll)`
+  - car passenger: `c.car_passenger_time * time + c.cost * c.passenger_cost_share * (L.operating_cost_per_km * distance + toll)`
+  - walk-transit: `c.transit_ivt * ivt + c.transit_wait * wait + c.transit_walk * walk + c.transit_boarding * (boardings - 1) + c.cost * fare`,
+    `fare = L.fare_base + L.fare_per_extra_boarding * (boardings - 1) + L.fare_per_km * road distance`; available
+    when boardings > 0
+  - walk: `c.walk_time * 60 * walk_distance / L.walk_speed_kmh`, available when walk_distance <= L.max_walk_km;
+    bike likewise
+  - park-and-ride via lot l: outbound car O→l (`c.access_car_time * time + c.cost * (op cost + toll)`) + transit
+    l→D; return transit D→l + car l→O; plus `c.cost * daily_cost[l] + shadow_price[l]` once per tour. The same lot
+    serves both legs; candidates `pnr_candidates[O]`.
+  - kiss-and-ride: each leg chooses its station from `knr_candidates[O]` independently: car O→s
+    (`c.access_car_time * time`) + transit s→D outbound, transit D→s + car s→O on return.
+- Tour-level terms: `asc[purpose, segment, mode]`; car driver adds `c.cost * c.parking_share * parking_cost[D]`;
+  `person_columns` terms (tour level only).
+- Availability: segment 0 has no car driver or park-and-ride, nor have logsum segments 3 and 4 (segments 1 and 2 of
+  persons under `driving_age`, from `ModelContext.person_segment(segment, persons)`); at tour level persons under
+  `driving_age` neither;
+  disabled modes never; car needs finite times on both legs.
+- Leaf (mode m, pair (p, q)): `V = asc + tour terms + D[p, q] + leg_out(m, p) + leg_ret(m, q)`. Park-and-ride:
+  `lot_scale * ln sum_l exp((out(l, p) + ret(l, q) + lot(l)) / lot_scale)`; kiss-and-ride: per leg
+  `lot_scale * ln sum_s exp(leg(s) / lot_scale)`, summed over the legs.
+- Departure term `D[p, q] = t * ln sum over feasible h1 in p, h2 in q, h2 >= h1 of exp(X[h1, h2] / t)`, with
+  `X[h1, h2] = out_hour[h1] + ret_hour[h2] + duration[h2 - h1]` and `t = time_scale`: the hour pairs are leaves of the
+  mode node. Purpose-level arrays in destination logsums, person-type arrays and the person's time window at tour level.
+- Tree: root → nests (car, transit, active; `nest_scale`) → modes (`time_scale`) → pair leaves. Destination logsum
+  = the tree's root logsum per (origin, purpose, logsum segment, destination) for all modes and pairs, computed by the
+  decomposition in PLAN.md (per mode, sums over pairs from per-period leg exponentials; no 252-leaf loop per zone).
+- Tour simulation: tours sorted by person, then scheduling order (settings purpose order, then instance); persons in
+  parallel, a person's tours in order. A tour with hours `[h1, h2]` fits beside a placed tour `[a, b]` only when
+  `h2 <= a` or `h1 >= b`. Tree draw (McFadden construction, `tree.hpp`) → lot or stations (MNL on `/ lot_scale`)
+  → hour pair within (p, q) (MNL over feasible pairs on the person-type `X / time_scale`). A tour with no available
+  alternative gets mode -1.
+- Expected outputs are sums of the tours' probabilities: of parking at each station (lot use, always: it prices the
+  lots) and, on request for calibration, by (purpose, mode), (purpose, pair), (purpose, outbound hour) and (purpose,
+  return hour), hours counted from `day_start` as in `tours.out_hour` and `tours.ret_hour`. They include the time
+  windows that the person's earlier tours leave.
+
+## Steps — `simpletour/steps/`, `simpletour/model/`
+
+Each step is `run(ctx: ModelContext) -> None` and writes its fields of `ModelContext` (`context.py`);
+`steps/departure_mode.py` also takes `expected: bool = False`:
+
+| Module | Reads | Writes |
+| --- | --- | --- |
+| `steps/logsums.py` | skims, departure_mode coefficients, stations, landuse parking cost | `ctx.logsums` float32 (Z, NP, 5, Z) |
+| `steps/location.py` | logsums, `ctx.location_segment()`, work/school coefficients, landuse | `ctx.work_zone`, `ctx.school_zone`, `ctx.shadow_prices["work"]`, `["school"]` |
+| `steps/cars.py` | logsums, work_zone, car_ownership and tour_destination coefficients | `ctx.cars`, `ctx.segment`, `ctx.shopping_accessibility` float64 (zones, logsum segments) |
+| `steps/frequency.py` | logsums, segment, work/school zones, `ctx.shopping_accessibility`, tour_frequency and tour_destination coefficients | `ctx.tours` (ids, person, household, purpose, instance, origin) |
+| `steps/destination.py` | logsums, segment, work/school zones, tour_destination coefficients | `ctx.tours.destination`; drops tours without one |
+| `steps/departure_mode.py` | skims, departure_mode coefficients, stations | tours' mode, periods, hours, lot, stations; drops tours with mode -1; `ctx.stations.shadow_price`; with `expected`, `ctx.expected_departure`: "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, 24) |
+| `steps/detours.py` | skims, detours coefficients, tour_destination zone constants | tours' stop fields |
+| `model/trips.py` | tours | `build(ctx) -> Trips`; `demand(ctx, period, transit=True) -> dict[str, np.ndarray]` with float64 (N, N) "car" vehicle trips and "transit" person trips |
+| `model/feedback.py` | everything | `run(ctx, supply, warm_start=None)`: the loop over a `Supply` (PLAN.md Integration) and the outputs; `load_state(ctx, folder, warm_start=False)` |
+| `model/entry.py` | settings file | `load(settings_path) -> ModelContext`; `run(settings_path, project=None, supply=None, warm_start=None) -> ModelContext`; `demand_model(project, settings_path, warm_start=None)` and `calibrate(project, settings_path, targets_path, output_path, max_iterations)`, for an AequilibraE `run/` module; the command line |
+| `calibration.py` | targets file, skims | `calibrate(ctx, targets_path, max_iterations=10, tolerance=0.01, skims=None) -> pd.DataFrame`; `write_coefficients(ctx, folder)`; the command line |
+
+`steps/common.py` holds helpers shared by steps: `od_terms(ctx) -> float32[2, Z, Z]` (road distance of the reference
+period and ln(1 + distance); non-finite distances become 10,000 km), `ln_size(landuse, weights) -> float64[Z]` (-inf
+where the size is 0), `zone_constants(landuse, section)` and the shadow-price update. `steps/destination.py` has the
+grouped destination choice that location, car ownership and frequency also use.

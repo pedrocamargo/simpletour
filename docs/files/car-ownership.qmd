@@ -1,0 +1,47 @@
+---
+title: "Car ownership"
+description: "car_ownership.yml: the cars of each household, 0, 1, 2 or 3 and more."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code
+```
+
+`car_ownership.yml` is read by [step 2](../concepts/index.qmd#long-term), a multinomial logit of each household over 0,
+1, 2 and 3 or more cars. Every term is a list of four coefficients, one per alternative.
+
+## Example
+
+```{python}
+code("coefficients/car_ownership.yml")
+```
+
+## Keys
+
+Alternative $c$ of household $h$ with home zone $o$ has
+
+$$V_c = \sum_k \beta_{kc}\,x_{kh} + \beta^{work}_c \sum_{w \in h} LS_{w}(c) + \beta^{shop}_c\,A_o(c)$$
+
+| Key | Variable $x$ |
+| --- | --- |
+| `terms.constant` | 1 |
+| `terms.adults` | persons aged 18 or over |
+| `terms.workers` | workers |
+| `terms.children` | persons under 18 |
+| `terms.log_income` | $\ln(\max(\text{income}, 1000) / 10{,}000)$ |
+| `terms.work_accessibility` | sum over the household's commuters of the work logsum from home to their usual work zone, $LS_w(c)$ |
+| `terms.shopping_accessibility` | the shopping destination logsum of the home zone, $A_o(c)$, over all zones |
+| `household_columns.<column>` | a column of the households |
+| `zone_columns.<column>` | a column of the land use, at the home zone |
+
+The logsums are departure time and mode logsums for the car sufficiency that the alternative would give the household,
+so accessibility can favour more or fewer cars. Without the work or shopping purpose, its term is unused.
+
+## Where the values come from
+
+The example's file, shown above, is a copy of Toowoomba's estimates, made with Biogeme on the surveyed households: more adults, workers and income mean more cars, and denser
+home zones fewer. Children add nothing once adults and workers are counted. Every form of accessibility gave a negative
+coefficient of work accessibility, likely because central zones have households with fewer cars, so none is kept.

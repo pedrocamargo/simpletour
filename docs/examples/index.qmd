@@ -1,0 +1,85 @@
+---
+title: "Examples"
+description: "Full runs and each step on its own, on the example model. Each can be downloaded as a notebook or a script."
+toc: true
+listing:
+  - id: full
+    contents: "*.ipynb"
+    include: {categories: "Full example"}
+    template: ../_templates/gallery.ejs
+    sort: order
+    page-size: 100
+  - id: steps
+    contents: "*.ipynb"
+    include: {categories: "Step by step"}
+    template: ../_templates/gallery.ejs
+    sort: order
+    page-size: 100
+  - id: calibrate
+    contents: "*.ipynb"
+    include: {categories: "Calibration"}
+    template: ../_templates/gallery.ejs
+    sort: order
+    page-size: 100
+---
+
+The examples run on a small model of Mount Isa, Queensland, that comes with simpletour: an AequilibraE project whose
+`demand_model/` holds land use and a synthetic population by Census SA1, external traffic, and the model's settings and
+coefficients. It has no public transport. Its coefficients are transferred from a model of Toowoomba, Queensland,
+and are not calibrated, so read its numbers as illustrations. Each example unpacks it,
+opens the project and runs the model from its [run module](../setup.qmd):
+
+```python
+from aequilibrae.project.project import Project
+from simpletour.examples import create_example
+
+with Project.open(create_example("mount_isa")) as project:  # unpacks the project into mount_isa/
+    ctx = project.run["demand_model"]()
+```
+
+## Data and licences
+
+The road network is © OpenStreetMap contributors, with data from TomTom, through
+[Overture Maps](https://overturemaps.org), under the
+[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), not the licence of the package. The other
+data were processed from those of the Australian Bureau of Statistics and the State of Queensland, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The `README.md` of the unpacked folder lists every source.
+
+## Model application
+
+Running the model with a given set of coefficients.
+
+### Full runs
+
+::: {#full}
+:::
+
+### Step by step
+
+::: {#steps}
+:::
+
+## Calibration
+
+Calibration is separate from application. It runs the application steps on fixed skims, without changing them, and only
+adjusts coefficient values until the model matches base-year targets such as tour rates, mode shares, tour distances,
+departure and return hours, stop rates and car ownership.
+
+```{mermaid}
+flowchart LR
+  E["Estimation<br/>(outside simpletour)"] --> F[("Coefficient files")]
+  F --> A["Application:<br/>run the model"]
+  F --> C["Calibration: run the steps<br/>on fixed skims"]
+  S[("Saved skims<br/>of a run")] --> C
+  T[("Targets")] --> C
+  C -->|"adjust values until<br/>targets match"| W[("Calibrated<br/>coefficient files")]
+  W --> A
+```
+
+::: {#calibrate}
+:::
+
+## Estimation
+
+The coefficients are estimated outside the package, with Biogeme or larch for example, and simpletour applies the values
+in its files.

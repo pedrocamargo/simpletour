@@ -1,0 +1,237 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - "*.qmd"
+    - "concepts/*.qmd"
+    - "files/*.qmd"
+    - "examples/**/*.qmd"
+    - "examples/**/*.ipynb"
+    - "api/*.qmd"
+
+metadata-files:
+  - api/_sidebar.yml
+
+website:
+  title: "simpletour"
+  description: "A simple tour-based travel demand model designed to be highly performant, easy to estimate and calibrate, and to serve the planning needs of most small-to-medium cities."
+  site-url: https://pedrocamargo.github.io/simpletour/
+  repo-url: https://github.com/pedrocamargo/simpletour
+  page-navigation: true
+  navbar:
+    title: "simpletour"
+    search: true
+    left:
+      - text: "Concepts"
+        href: concepts/index.qmd
+      - text: "Model setup"
+        href: setup.qmd
+      - text: "Model files"
+        href: files/index.qmd
+      - text: "Examples"
+        href: examples/index.qmd
+      - text: "Benchmarks"
+        href: benchmarks.qmd
+      - text: "API reference"
+        href: api/index.qmd
+      - text: "Development"
+        href: development.qmd
+      - text: "References"
+        href: references.qmd
+    right:
+      - icon: github
+        href: https://github.com/pedrocamargo/simpletour
+        aria-label: GitHub repository
+  search:
+    location: navbar
+    type: overlay
+  sidebar:
+    - id: concepts
+      title: "Concepts"
+      style: docked
+      contents:
+        - concepts/index.qmd
+        - concepts/feedback.qmd
+        - concepts/error-terms.qmd
+        - concepts/destination-choice.qmd
+        - concepts/departure-time.qmd
+        - concepts/park-and-ride.qmd
+        - concepts/skims-memory.qmd
+        - concepts/performance.qmd
+        - concepts/parameters.qmd
+    - id: files
+      title: "Model files"
+      style: docked
+      contents:
+        - files/index.qmd
+        - section: "Input data"
+          contents:
+            - files/landuse.qmd
+            - files/households.qmd
+            - files/persons.qmd
+            - files/stations.qmd
+            - files/network.qmd
+            - files/skims.qmd
+            - files/background.qmd
+        - files/settings.qmd
+        - section: "Coefficient files"
+          contents:
+            - files/work-location.qmd
+            - files/school-location.qmd
+            - files/car-ownership.qmd
+            - files/tour-frequency.qmd
+            - files/tour-destination.qmd
+            - files/departure-mode.qmd
+            - files/detours.qmd
+            - files/person-type-departure.qmd
+        - files/calibration-targets.qmd
+  page-footer:
+    left: "© 2026 simpletour Developers"
+    right: "Built to run with [AequilibraE](https://www.aequilibrae.com)"
+
+bibliography: references.bib
+
+# quartodoc build writes the API pages, their sidebar and objects.json, which the interlinks filter reads to resolve
+# [](`~simpletour.data.skims.SkimStore`) references
+filters:
+  - interlinks
+
+interlinks:
+  autolink: false
+
+quartodoc:
+  package: simpletour
+  source_dir: ../src
+  dir: api
+  title: "API reference"
+  sidebar: api/_sidebar.yml
+  renderer:
+    style: markdown
+    display_name: relative
+  options:
+    include_inherited: false
+    include_private: false
+    signature_name: short
+  sections:
+    - title: "Running the model"
+      desc: "Loading the inputs of a run, the feedback loop with the supply, and the AequilibraE run module."
+      package: simpletour.model
+      contents:
+        - entry.load
+        - entry.run
+        - entry.demand_model
+        - entry.calibrate
+        - feedback.run
+        - feedback.load_state
+        - feedback.initial_skims
+        - feedback.Supply
+        - trips.build
+        - trips.demand
+    - title: "Example model"
+      desc: "The small model of Mount Isa that ships with the package."
+      package: simpletour.examples
+      contents:
+        - create_example
+    - title: "Calibration"
+      desc: "Base-year calibration on fixed skims."
+      package: simpletour.calibration
+      contents:
+        - calibrate
+        - write_coefficients
+        - main
+    - title: "Run state"
+      desc: "What the model steps read and write."
+      package: simpletour.context
+      contents:
+        - ModelContext
+    - title: "Settings and coefficients"
+      desc: "Loading and validating the YAML files."
+      package: simpletour.data.settings
+      contents:
+        - load_settings
+        - load_coefficients
+        - Settings
+        - Period
+        - Coefficients
+        - DepartureModeCoefficients
+    - title: "Inputs"
+      desc: "Zones, population and stations."
+      package: simpletour.data
+      contents:
+        - landuse.LandUse
+        - landuse.read_table
+        - population.Population
+        - stations.Stations
+    - title: "Skims and supply"
+      desc: "The skim store and the AequilibraE supply."
+      package: simpletour.data
+      contents:
+        - skims.SkimStore
+        - aequilibrae_io.AequilibraeSupply
+    - title: "Tours and trips"
+      desc: "Columnar outputs."
+      package: simpletour.data.containers
+      contents:
+        - Tours
+        - Trips
+    - title: "Model steps"
+      desc: "Each step's `run(ctx)` reads and writes fields of the model context."
+      package: simpletour.steps
+      contents:
+        - logsums.run
+        - location.run
+        - cars.run
+        - frequency.run
+        - destination.run
+        - departure_mode.run
+        - detours.run
+    - title: "Step helpers"
+      desc: "Grouped destination choice, size terms, shadow prices and attributes shared by the steps."
+      package: simpletour.steps
+      contents:
+        - destination.GroupedChoice
+        - destination.accessibility
+        - common.od_terms
+        - common.ln_size
+        - common.update_shadow_prices
+        - cars.log_income
+    - title: "Engine: keyed draws"
+      desc: "Random draws as a pure function of (seed, step, chooser, alternative), and the kernels' thread count."
+      package: simpletour._engine._rng
+      contents:
+        - chooser_keys
+        - alt_keys
+        - uniforms
+        - gumbels
+        - set_num_threads
+        - get_num_threads
+    - title: "Engine: multinomial and nested logit"
+      desc: "Simulation and logsums over small choice sets."
+      package: simpletour._engine._choice
+      contents:
+        - mnl_choose
+        - nl_choose
+    - title: "Engine: destination and stop location"
+      desc: "Choice over every zone."
+      # quartodoc names pages after `name`, and Quarto skips files that start with an underscore
+      contents:
+        - {package: simpletour._engine._destination, name: group_choosers}
+        - {package: simpletour._engine._destination, name: destination_choice}
+        - {package: simpletour._engine._detour, name: choose_stops}
+    - title: "Engine: departure time, mode and skims"
+      desc: "Destination logsums, tour simulation and skim averaging."
+      contents:
+        - {package: simpletour._engine._departure_mode, name: destination_logsums}
+        - {package: simpletour._engine._departure_mode, name: simulate_tours}
+        - {package: simpletour._engine._skims, name: blend_road}
+        - {package: simpletour._engine._skims, name: blend_transit}
+
+format:
+  html:
+    theme:
+      light: theme/light.scss
+      dark: theme/dark.scss
+    css: theme/site.css
+    respect-user-color-scheme: true
+    toc: true
+    code-copy: true

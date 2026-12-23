@@ -1,0 +1,566 @@
+---
+title: "Benchmarks"
+description: "Time and memory of each component of the model, from 250,000 to 20 million persons."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import json
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.ticker import FuncFormatter, LogLocator, MaxNLocator, NullFormatter
+from tabulate import tabulate
+
+results = json.loads(Path("benchmarks/results.json").read_text(encoding="utf-8"))
+runs, machine, tolerances = results["runs"], results["environment"], results["tolerances"]
+
+STEPS = {  # the parts of a feedback iteration, in the order they run
+    "logsums": "Destination logsums",
+    "location": "Work and school location",
+    "cars": "Car ownership",
+    "frequency": "Tour frequency",
+    "destination": "Tour destination",
+    "departure_mode": "Departure time and mode",
+    "detours": "Detours",
+    "trips": "Trips",
+    "demand": "Demand matrices",
+    "skim averaging": "Skim averaging",
+}
+SUPPLY = "assignment"  # the synthetic supply's part of an iteration
+ONCE = {"load": "Loading the inputs", "initial skims": "Initial skims (synthetic supply)", "outputs": "Outputs"}
+
+chain = [run for run in runs if run["kind"] == "chain"]
+calibrations = [run for run in runs if run["kind"] == "calibration"]
+threaded = sorted((run for run in runs if run["kind"] == "threads"), key=lambda run: run["threads"])
+sizes = sorted({run["persons"] for run in chain})
+repeats = {n: [run for run in chain if run["persons"] == n] for n in sizes}
+
+parts = pd.DataFrame(
+    [
+        (run["persons"], number, iteration, part, value, record["peak_gb"][part])
+        for number, run in enumerate(chain)
+        for iteration, record in enumerate(run["iterations"], start=1)
+        for part, value in record["seconds"].items()
+    ],
+    columns=["persons", "run", "iteration", "part", "seconds", "peak_gb"],
+)
+
+
+def per_size(values):
+    """A typical iteration: the median of those after the first, then of the repetitions"""
+    later = values[values.index.get_level_values("iteration") > 1]
+    return later.groupby(["persons", "run"]).median().groupby("persons").median()
+
+
+by_iteration = parts.set_index(["persons", "run", "iteration"])
+typical = pd.DataFrame({part: per_size(by_iteration.seconds[by_iteration.part == part]) for part in [*STEPS, SUPPLY]}).T
+model = parts[parts.part != SUPPLY].groupby(["persons", "run", "iteration"]).seconds.sum()
+total = per_size(model)
+first = model.xs(1, level="iteration").groupby("persons").median()
+
+BLUE, ORANGE = "#257de0", "#f47230"
+INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+RAMP = ["#84b9f3", "#519ced", "#2f85e6", "#2370cd", "#1757ac", "#0e3d7e"]  # ordered: smallest to largest size
+plt.rcParams.update(
+    {
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Segoe UI", "DejaVu Sans"],
+        "font.size": 8.5,
+        "text.color": INK,
+        "axes.labelcolor": MUTED,
+        "xtick.color": MUTED,
+        "ytick.color": MUTED,
+        "axes.edgecolor": AXIS,
+        "axes.titlesize": 9,
+        "axes.titlelocation": "left",
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": True,
+        "grid.color": GRID,
+        "grid.linewidth": 0.8,
+        "lines.linewidth": 2,
+        "lines.markersize": 6,
+        "lines.markeredgecolor": "white",
+        "legend.frameon": False,
+        "figure.constrained_layout.use": True,
+    }
+)
+
+
+def people(n):
+    return f"{n / 1e6:g}M" if n >= 1e6 else f"{n / 1e3:g}k"
+
+
+def seconds(value):
+    digits = 0 if value >= 100 else 1 if value >= 10 else 2 if value >= 0.1 else 3
+    return f"{value:.{digits}f}"
+
+
+def table(rows, header, values="right"):
+    align = ["left"] + [values] * (len(header) - 1)
+    print(tabulate(rows, header, tablefmt="pipe", colalign=align, disable_numparse=True))
+
+
+colours = {n: RAMP[i] for n, i in zip(sizes, np.linspace(0, len(RAMP) - 1, len(sizes)).round().astype(int), strict=True)}
+
+
+def size_axis(ax):
+    ax.set_xscale("log")
+    ax.set_xticks(sizes, [people(n) for n in sizes])
+    ax.minorticks_off()
+
+
+def log_axis(ax):
+    ax.set_yscale("log")
+    low, high = ax.get_ylim()
+    if high / low < 4:
+        low, high = low / 1.5, high * 1.5
+        ax.set_ylim(low, high)
+    ax.yaxis.set_major_locator(LogLocator(subs=(1, 2, 5) if high / low < 50 else (1,)))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
+    ax.yaxis.set_minor_formatter(NullFormatter())
+
+
+def reference(ax, value, label):
+    ax.axhline(value, color=MUTED, linewidth=1.5, linestyle=(0, (6, 4)), zorder=1.5)
+    ax.annotate(label, (0, value), xycoords=("axes fraction", "data"), va="bottom", color=MUTED, fontsize=8)
+```
+
+```{python}
+#| output: asis
+if results["grid"] == "smoke":
+    print(
+        '::: {.callout-important title="Smoke results: not a benchmark"}\n'
+        "The figures below come from the smoke grid: tiny sizes, run to test the benchmark code and this page. "
+        "They say nothing about how fast simpletour is. Run the full grid for results.\n:::"
+    )
+if len(runs) < results["configurations"]:
+    print(f"\n::: {{.callout-warning}}\nIncomplete: {len(runs)} of {results['configurations']} configurations have run.\n:::")
+```
+
+No open dataset reaches 20 million persons, so the inputs are generated, and used only for timing. Every region has 8
+periods and park-and-ride and kiss-and-ride stations. A closed-form supply stands in for network assignment, so no time
+here is an assignment time: the supply is reported apart. The [code](#the-benchmark-code) is at the end of the page.
+
+- Every configuration runs in a fresh process, started once other processes use less than 10% of the CPU.
+- A run of the model loads the inputs, computes the initial skims, does five feedback iterations, whether or not it has
+  converged, and writes the outputs. A **typical iteration** is the median of the second to fifth, then the median of
+  the repetitions.
+- Memory is the peak working set of the process, sampled every 10 ms. 1 GB is 1e9 bytes.
+
+```{python}
+#| output: asis
+rows = [
+    (
+        f"{n:,}",
+        f"{repeats[n][0]['zones']:,}",
+        f"{repeats[n][0]['stations']}",
+        f"{repeats[n][0]['tours']:,}",
+        f"{repeats[n][0]['trips']:,}",
+        f"{len(repeats[n])}",
+    )
+    for n in sizes
+]
+table(rows, ["Persons", "Zones", "Stations", "Tours", "Trips", "Runs"])
+```
+
+## Machine
+
+```{python}
+#| output: asis
+others = [run["background_cpu"] for run in runs]
+cores = f"{machine['cores']}"
+if "performance_cores" in machine:
+    cores += f" ({machine['performance_cores']} performance and {machine['efficiency_cores']} efficiency)"
+rows = [
+    ("Processor", machine["cpu"]),
+    ("Cores", f"{cores}, {machine['threads']} threads"),
+    ("Memory", f"{machine['ram_gb']} GB"),
+    ("Operating system", machine["os"]),
+    ("Python and numpy", f"{machine['python']}, {machine['numpy']}"),
+    ("simpletour", f"{machine['simpletour']}, commit {machine['commit']}"),
+    ("Run on", f"{results['date']}, for {results['minutes']:g} minutes"),
+    ("CPU used by other processes during a run", f"median {np.median(others):.0f}%, largest {max(others):.0f}%"),
+]
+table(rows, ["", ""], values="left")
+
+busy = sum(value > results["idle_cpu_percent"] for value in others)
+if busy:
+    print(
+        f"\n::: {{.callout-warning}}\nOther processes used more than {results['idle_cpu_percent']:g}% of the CPU during "
+        f"{busy} of the {len(runs)} runs, whose times are therefore too high.\n:::"
+    )
+```
+
+## Time per component
+
+Seconds of a typical feedback iteration against the number of persons. Zones and stations grow with the persons, so
+these are not scaling laws in the persons alone. Each panel has its own scale.
+
+```{python}
+#| fig-alt: "Log-log panels of the seconds per feedback iteration of each component against persons."
+panels = {"total": "Demand model, total", **STEPS, SUPPLY: "Synthetic supply"}
+fig, axes = plt.subplots(4, 3, figsize=(8, 9), sharex=True)
+for ax, (part, title) in zip(axes.flat, panels.items(), strict=True):
+    values = total if part == "total" else typical.loc[part]
+    ax.plot(sizes, values[sizes], "o-", color=MUTED if part == SUPPLY else BLUE)
+    ax.set_title(title)
+    size_axis(ax)
+    log_axis(ax)
+fig.supylabel("seconds per feedback iteration", color=MUTED, fontsize=9)
+fig.supxlabel("persons", color=MUTED, fontsize=9)
+plt.show()
+```
+
+```{python}
+#| output: asis
+header = ["Seconds", *[people(n) for n in sizes]]
+rows = [[title, *[seconds(typical.loc[part, n]) for n in sizes]] for part, title in STEPS.items()]
+rows.append(["**Demand model, typical iteration**", *[f"**{seconds(total[n])}**" for n in sizes]])
+rows.append(["Demand model, first iteration", *[seconds(first[n]) for n in sizes]])
+rows.append(["Synthetic supply, typical iteration", *[seconds(typical.loc[SUPPLY, n]) for n in sizes]])
+for name, title in ONCE.items():
+    values = [np.median([run["once"][name]["seconds"] for run in repeats[n]]) for n in sizes]
+    rows.append([f"{title}, once per run", *[seconds(value) for value in values]])
+table(rows, header)
+```
+
+## Share of each component
+
+Where the demand model's time goes in a typical iteration. Demand matrices are counted with the trips, and car
+ownership with skim averaging.
+
+```{python}
+#| fig-alt: "Stacked bars of the share of each component in the time of a feedback iteration, one bar per size."
+SHARES = {
+    "logsums": ("Destination logsums", "#257de0"),
+    "location": ("Work and school location", "#f47230"),
+    "frequency": ("Tour frequency", "#00b894"),
+    "destination": ("Tour destination", "#f2a600"),
+    "departure_mode": ("Departure time and mode", "#ee7fac"),
+    "detours": ("Detours", "#008a17"),
+    "trips": ("Trips and demand matrices", "#6a4ce2"),
+    "other": ("Car ownership and skim averaging", "#c2c2c2"),
+}
+merged = typical.drop(SUPPLY).rename(index={"demand": "trips", "cars": "other", "skim averaging": "other"})
+share = merged.groupby(level=0).sum()
+share = share / share.sum()
+
+fig, ax = plt.subplots(figsize=(8, 1.4 + 0.42 * len(sizes)))
+left = np.zeros(len(sizes))
+positions = np.arange(len(sizes))
+for part, (title, colour) in SHARES.items():
+    values = share.loc[part, sizes].to_numpy()
+    ax.barh(positions, values, left=left, height=0.7, color=colour, edgecolor="white", linewidth=1.5, label=title)
+    for y, start, value in zip(positions, left, values, strict=True):
+        if value >= 0.06:
+            ink = "#0b0b0b" if part in ("destination", "other") else "white"
+            ax.text(start + value / 2, y, f"{value:.0%}", ha="center", va="center", color=ink, fontsize=8)
+    left += values
+ax.set_yticks(positions, [people(n) for n in sizes])
+ax.invert_yaxis()
+ax.set_xlim(0, 1)
+ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.0%}"))
+ax.grid(axis="y", visible=False)
+ax.set_ylabel("persons")
+fig.legend(loc="outside lower center", ncols=3, fontsize=8)
+plt.show()
+```
+
+```{python}
+#| output: asis
+rows = [[title, *[f"{share.loc[part, n]:.1%}" for n in sizes]] for part, (title, _) in SHARES.items()]
+table(rows, ["Share", *[people(n) for n in sizes]])
+```
+
+## Memory
+
+```{python}
+#| fig-alt: "Peak working set against persons, for runs of the model and of calibration."
+highest = {
+    "Model: five iterations and outputs": {n: np.median([run["peak_gb"] for run in repeats[n]]) for n in sizes},
+    "Calibration": {run["persons"]: run["peak_gb"] for run in calibrations},
+}
+fig, ax = plt.subplots(figsize=(8, 3.2))
+for (title, values), colour in zip(highest.items(), (BLUE, ORANGE), strict=True):
+    if values:
+        xs, ys = zip(*sorted(values.items()), strict=True)
+        ax.plot(xs, ys, "o-", color=colour, label=title)
+        ax.annotate(f"{ys[-1]:.1f} GB", (xs[-1], ys[-1]), xytext=(6, 0), textcoords="offset points", va="center")
+size_axis(ax)
+ax.set_xlim(sizes[0] * 0.9, sizes[-1] * 1.25)
+ax.set_ylim(0)
+ax.set_xlabel("persons")
+ax.set_ylabel("peak working set, GB")
+ax.legend()
+plt.show()
+```
+
+The peak while each part runs is the working set of the whole process, so it includes what earlier parts still hold.
+
+```{python}
+#| output: asis
+peak = parts.groupby(["part", "persons", "run"]).peak_gb.max().groupby(["part", "persons"]).median()
+rows = [[title, *[f"{peak[part, n]:.2f}" for n in sizes]] for part, title in STEPS.items()]
+rows.append(["Synthetic supply", *[f"{peak[SUPPLY, n]:.2f}" for n in sizes]])
+for name, title in ONCE.items():
+    values = [np.median([run["once"][name]["peak_gb"] for run in repeats[n]]) for n in sizes]
+    rows.append([title, *[f"{value:.2f}" for value in values]])
+for title, values in zip(("Whole run", "Whole calibration"), highest.values(), strict=True):
+    rows.append([f"**{title}**", *[f"**{values[n]:.2f}**" if n in values else "-" for n in sizes]])
+table(rows, ["Peak GB", *[people(n) for n in sizes]])
+```
+
+## Iterative procedures
+
+### Shadow pricing of work and school locations {#shadow-pricing}
+
+[Shadow prices](concepts/destination-choice.qmd) make the expected choosers of each zone match its employment or
+enrolment. An iteration computes the expected choosers at the current prices and moves the prices; for work location,
+it redoes the work-from-home choice too. The first feedback iteration starts from zero prices and later ones from the
+previous iteration's. The error is the largest of any zone, |expected - target| / target.
+
+The trajectories of the first feedback iteration:
+
+```{python}
+#| fig-alt: "Error of each shadow pricing iteration of the work and school location choices, one line per size."
+fig, axes = plt.subplots(1, 2, figsize=(8, 3.2), sharey=True)
+for ax, choice, title in zip(axes, ("work", "school"), ("Work location", "School location"), strict=True):
+    for n in sizes:
+        records = repeats[n][0]["shadow_pricing"]
+        errors = [r["error"] for r in records if r["choice"] == choice and r["iteration"] == 1]
+        ax.plot(range(1, len(errors) + 1), errors, "o-", color=colours[n], label=people(n))
+    ax.set_title(title)
+    ax.set_xlabel("shadow pricing iteration")
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+for ax in axes:
+    ax.set_yscale("log")
+    reference(ax, tolerances["shadow_pricing"], f"tolerance {tolerances['shadow_pricing']:g}")
+axes[0].set_ylabel("largest error")
+axes[1].legend(title="persons")
+plt.show()
+```
+
+Shadow pricing iterations in each of the five feedback iterations, and the median seconds of one:
+
+```{python}
+#| output: asis
+rows = []
+for n in sizes:
+    row = [people(n)]
+    for choice in ("work", "school"):
+        records = repeats[n][0]["shadow_pricing"]
+        counts = [sum(r["choice"] == choice and r["iteration"] == k for r in records) for k in range(1, 6)]
+        each = [r["seconds"] for run in repeats[n] for r in run["shadow_pricing"] if r["choice"] == choice]
+        row += [", ".join(map(str, counts)), seconds(np.median(each))]
+    rows.append(row)
+table(rows, ["Persons", "Work: iterations", "Work: s each", "School: iterations", "School: s each"])
+```
+
+### Park-and-ride lot prices
+
+The capacity prices of the lots don't iterate within a step: departure time and mode moves them once, from the expected
+use of each lot, and the next feedback iteration reads them.
+
+```{python}
+#| output: asis
+lots = {n: repeats[n][0]["lots"] for n in sizes}
+if any(record["full"] for records in lots.values() for record in records):
+    rows = [
+        [
+            people(n),
+            f"{records[0]['lots']}",
+            ", ".join(f"{record['full']}" for record in records),
+            ", ".join(f"{record['excess_percent']:.0f}%" for record in records),
+        ]
+        for n, records in lots.items()
+    ]
+    table(rows, ["Persons", "Lots", "Over capacity, by feedback iteration", "Fullest lot's excess"])
+else:
+    print("No lot is over capacity in any feedback iteration of these runs, so every price stays at zero.")
+```
+
+### Feedback loop
+
+Each [feedback iteration](concepts/feedback.qmd) runs the model and the supply and averages the skims. The dashed lines
+are the thresholds of the runs' settings, below which a run would have stopped.
+
+```{python}
+#| fig-alt: "Seconds, skim change and demand change of each feedback iteration, one line per size."
+iterations = range(1, len(chain[0]["iterations"]) + 1)
+
+
+def of_iterations(n, value):
+    return [np.median([value(run["iterations"][k - 1]) for run in repeats[n]]) for k in iterations]
+
+
+def whole(record):
+    return sum(record["seconds"].values())
+
+
+fig, axes = plt.subplots(1, 3, figsize=(8, 3))
+for n in sizes:
+    colour = colours[n]
+    axes[0].plot(iterations, of_iterations(n, whole), "o-", color=colour, label=people(n))
+    axes[1].plot(iterations, of_iterations(n, lambda record: record["skim_change"]), "o-", color=colour)
+    changes = [repeats[n][0]["iterations"][k - 1]["demand_change"] for k in iterations[1:]]
+    axes[2].plot(iterations[1:], changes, "o-", color=colour)
+for ax, title in zip(axes, ("Seconds, with the supply", "Skim change", "Demand change"), strict=True):
+    ax.set_title(title)
+    ax.set_xlabel("feedback iteration")
+    ax.set_xticks(list(iterations))
+log_axis(axes[0])
+axes[1].set_yscale("log")
+axes[2].set_yscale("log")
+reference(axes[1], tolerances["skim_change"], f"{tolerances['skim_change']:g}")
+reference(axes[2], tolerances["demand_change"], f"{tolerances['demand_change']:g}")
+fig.legend(loc="outside lower center", ncols=len(sizes), title="persons")
+plt.show()
+```
+
+```{python}
+#| output: asis
+header = ["Persons", *[f"Iteration {k}" for k in iterations]]
+print("Seconds, with the supply:\n")
+table([[people(n), *map(seconds, of_iterations(n, whole))] for n in sizes], header)
+print("\nSkim change / demand change:\n")
+rows = []
+for n in sizes:
+    records = repeats[n][0]["iterations"]
+    changes = ["" if r["demand_change"] is None else f"{r['demand_change']:.2g}" for r in records]
+    rows.append(
+        [people(n), *[f"{r['skim_change']:.2g} / {d or '-'}" for r, d in zip(records, changes, strict=True)]]
+    )
+table(rows, header)
+```
+
+### Calibration
+
+[Calibration](concepts/parameters.qmd#calibration-targets) runs the model on fixed skims, here the free-flow ones of
+the synthetic supply, and adjusts the coefficients towards made-up targets, up to ten times or until every value is
+within 1% of its target. An iteration is one run of the model, after the first with one adjustment. The targets are the
+same at every size, so the errors show how calibration behaves, not how well the model fits.
+
+```{python}
+#| fig-alt: "Largest and median relative error of each calibration iteration, one line per size."
+if calibrations:
+    ordered = sorted(calibrations, key=lambda run: run["persons"])
+    fig, axes = plt.subplots(1, 2, figsize=(8, 3.2), sharey=True)
+    for ax, key, title in zip(axes, ("error", "median_error"), ("Largest error", "Median error"), strict=True):
+        for run in ordered:
+            records = run["calibration"]
+            xs, ys = [r["iteration"] for r in records], [r[key] for r in records]
+            ax.plot(xs, ys, "o-", color=colours[run["persons"]], label=people(run["persons"]))
+        ax.set_title(title)
+        ax.set_xlabel("calibration iteration")
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set_yscale("log")
+        reference(ax, tolerances["calibration"], f"tolerance {tolerances['calibration']:g}")
+    axes[0].set_ylabel("relative to the target")
+    axes[1].legend(title="persons")
+    plt.show()
+```
+
+```{python}
+#| output: asis
+if calibrations:
+    rows = []
+    for run in ordered:
+        records = run["calibration"]
+        last = records[-1]
+        rows.append(
+            [
+                people(run["persons"]),
+                f"{last['iteration']}",
+                seconds(np.median([r["seconds"] for r in records])),
+                f"{records[0]['error']:.2f} to {last['error']:.3f}",
+                f"{records[0]['median_error']:.2f} to {last['median_error']:.4f}",
+            ]
+        )
+    table(rows, ["Persons", "Adjustments", "s per iteration", "Largest error", "Median error"])
+    converged = sum(run["calibration"][-1]["error"] <= tolerances["calibration"] for run in ordered)
+    print(f"\nThe largest error reached the tolerance at {converged} of the {len(ordered)} sizes.")
+else:
+    print("Calibration has not run yet.")
+```
+
+## Thread scaling
+
+```{python}
+#| output: asis
+if threaded:
+    text = (
+        f"The model on {threaded[0]['persons']:,} persons and {threaded[0]['zones']:,} zones, with the second of two "
+        "feedback iterations. Threads are set with `OMP_NUM_THREADS` and `settings.threads`, and are not pinned to cores."
+    )
+    if "performance_cores" in machine:
+        text += (
+            f" The processor has {machine['performance_cores']} performance cores (the grey line) and "
+            f"{machine['efficiency_cores']} efficiency cores. More threads than performance cores need efficiency cores, "
+            "which are slower, so the ideal speed-up of alike cores (dashed) is out of reach."
+        )
+    print(text)
+else:
+    print("The thread scaling runs have not run yet.")
+```
+
+```{python}
+#| fig-alt: "Speed-up against threads for the whole model and its main components."
+if threaded:
+    counts = [run["threads"] for run in threaded]
+    times = {part: np.array([run["iterations"][-1]["seconds"][part] for run in threaded]) for part in [*STEPS, SUPPLY]}
+    times = {"total": sum(times[part] for part in STEPS), **times}
+    main = ["total", "logsums", "location", "frequency", "destination", "departure_mode", "detours", "trips"]
+
+    fig, axes = plt.subplots(2, 4, figsize=(8, 4.6), sharex=True, sharey=True)
+    for ax, part in zip(axes.flat, main, strict=True):
+        if "performance_cores" in machine:
+            ax.axvline(machine["performance_cores"], color=AXIS, linewidth=1.5)
+        ax.plot(counts, np.array(counts) / counts[0], color=MUTED, linewidth=1.5, linestyle=(0, (6, 4)))
+        ax.plot(counts, times[part][0] / times[part], "o-", color=BLUE, markersize=5)
+        ax.set_title("Demand model" if part == "total" else STEPS[part], fontsize=8.5)
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log", base=2)
+        ax.set_xticks(counts, [str(n) for n in counts])
+        ax.set_yticks(counts, [str(n) for n in counts])
+        ax.minorticks_off()
+    fig.supxlabel("threads", color=MUTED, fontsize=9)
+    fig.supylabel("speed-up over one thread", color=MUTED, fontsize=9)
+    plt.show()
+```
+
+```{python}
+#| output: asis
+if threaded:
+    titles = {"total": "**Demand model**", **STEPS, SUPPLY: "Synthetic supply"}
+    rows = []
+    for part, title in titles.items():
+        speedup = times[part][0] / times[part][-1]
+        rows.append([title, *map(seconds, times[part]), f"{speedup:.1f}x"])
+    table(rows, ["Seconds, by threads", *map(str, counts), f"Speed-up at {counts[-1]}"])
+```
+
+## The benchmark code
+
+```bash
+python benchmarks/components.py --grid full     # the sizes above, on an idle machine
+python benchmarks/components.py --grid smoke    # tiny sizes, to test the code
+python docs/scripts/build.py                    # rebuild these pages from the results
+```
+
+`tests/region.py` generates the regions, from the files in `tests/region_files/`, and they are written to the temporary
+folder, once. A run's outputs go there too and are deleted after it. `docs/benchmarks/results.json` is written when the
+whole grid has run.
+
+```{python}
+#| eval: false
+#| echo: true
+#| code-fold: true
+#| code-summary: "benchmarks/components.py"
+{{< include ../benchmarks/components.py >}}
+```

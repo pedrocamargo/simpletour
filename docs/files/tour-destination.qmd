@@ -1,0 +1,67 @@
+---
+title: "Tour destination"
+description: "tour_destination.yml: the destinations of tours without a usual location, and their accessibility."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code, load, merged, purposes, side_by_side
+```
+
+`tour_destination.yml` is read by [step 4](../concepts/index.qmd#daily-per-person), for the purposes without a usual
+location: escort, shopping, personal business and social (work and education tours go to the usual location). Its
+logsums over all zones are also the accessibilities of [car ownership](car-ownership.qmd) (shopping) and [tour
+frequency](tour-frequency.qmd).
+
+The file has sections `all` and by purpose, [merged key by key](../concepts/parameters.qmd#merging-purpose-entries).
+
+## Example
+
+```{python}
+code("coefficients/tour_destination.yml")
+```
+
+## Keys
+
+For a tour of a purpose from home zone $o$, zone $j$ has
+
+$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj})
++ \kappa\,[j = o] + \alpha_j$$
+
+| Key | Symbol | Meaning |
+| --- | --- | --- |
+| `size.<column>` | $\gamma_c$ | weight of a land-use column in the size term; required for every purpose, non-negative, at least one positive; a zone of size 0 is unavailable |
+| `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the purpose, for the person's logsum segment (car sufficiency, and whether under the driving age) |
+| `distance.linear` | $\beta_1$ | per km of road distance $d$ in the reference period |
+| `distance.log` | $\beta_2$ | of $\ln(1 + d)$ |
+| `intrazonal` | $\kappa$ | added for the home zone |
+| `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
+| `zone_constants.<zone id>` | $\alpha_j$ | constant of one zone, also added in stop location for stops of the purpose |
+
+There are no shadow prices. A tour that reaches no zone of positive size is dropped.
+
+Zone constants are for [special generators](calibration-targets.qmd#special-generators): calibration writes them, by
+purpose, to meet `zone_arrivals` targets. Those of `all` and of a purpose merge by zone id. A constant does not make a
+zone of size 0 available.
+
+```{.yaml filename="coefficients/tour_destination.yml (added to the example's)"}
+all:
+  zone_constants: {52: 1.24} # the mine, for every purpose
+```
+
+## By purpose
+
+The merged values that the example applies; a size column absent from a purpose's size term has weight 0.
+
+```{python}
+f = load("coefficients/tour_destination.yml")
+side_by_side({p: merged(f, p) for p in purposes() if p not in ("work", "education")}, missing=0.0)
+```
+
+## Where the values come from
+
+The example's file, shown above, is a copy of Toowoomba's estimates: a multinomial logit over all zones for each purpose, estimated with Biogeme. The land-use columns of each size term are
+those that attract the purpose, their weights relative to the first, and each kept specification is the one of lowest
+BIC with the logsum coefficient between 0 and 1.

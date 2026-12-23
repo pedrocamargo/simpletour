@@ -1,0 +1,82 @@
+name: Tests
+
+# Pushes to other branches are tested through their pull request, so that nothing runs twice
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AEQ_SHOW_PROGRESS: "0"
+
+jobs:
+  lint:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # No major-version tag exists for setup-uv
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies and lint tools
+        run: |
+          uv venv
+          uv pip install -r pyproject.toml --extra test --group lint
+
+      - run: uv run --no-project ruff check --output-format=github
+
+      - run: uv run --no-project ruff format --check
+
+      - run: uv run --no-project ty check --output-format=github
+
+  test:
+    needs: lint
+    name: Tests on ${{ matrix.os }}, Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python-version: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+
+      # No major-version tag exists for setup-uv
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install spatialite on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsqlite3-mod-spatialite
+
+      # Windows needs nothing here: AequilibraE downloads mod_spatialite on first use.
+      # AequilibraE has no macOS wheels, so it is compiled here with the same libomp as simpletour.
+      - name: Install libomp and spatialite on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install libomp libspatialite
+          echo "AEQ_SPATIALITE_DIR=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+
+      - name: Build and install
+        run: |
+          uv venv --python ${{ matrix.python-version }} --python-preference only-managed
+          uv pip install ".[test]"
+
+      - name: Test
+        run: uv run --no-project pytest

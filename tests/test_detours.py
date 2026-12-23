@@ -1,0 +1,167 @@
+from dataclasses import replace
+
+import numpy as np
+
+from simpletour import terms
+from simpletour.context import ModelContext
+from simpletour.data.containers import Tours
+from simpletour.steps import detours
+
+STOP_FIELDS = ("stop_out_purpose", "stop_out_zone", "stop_ret_purpose", "stop_ret_zone")
+ALL_MODES = tuple(range(len(terms.MODES)))
+
+
+def random_tours(ctx: ModelContext, n: int, modes: tuple[int, ...] = ALL_MODES) -> Tours:
+    """Tours between zones served by transit, one per (person, purpose, instance), stored in `ctx.tours`"""
+    rng = np.random.default_rng(1)
+    n_persons, n_purposes = len(ctx.population.person_id), len(ctx.settings.purposes)
+    served = np.flatnonzero((ctx.skims.transit[0, 3] > 0).any(axis=1))
+    tours = Tours.empty(n)
+    i = np.arange(n)
+    tours.person_index[:] = i % n_persons
+    tours.purpose[:] = i // n_persons % n_purposes
+    tours.instance[:] = i // (n_persons * n_purposes) + 1
+    tours.tour_id[:] = ctx.population.person_id[tours.person_index] * 100 + tours.purpose * 10 + tours.instance
+    tours.origin[:] = rng.choice(served, n)
+    tours.destination[:] = rng.choice(served, n)
+    tours.mode[:] = rng.choice(np.array(modes), n)
+    hours = np.sort(rng.integers(0, terms.HOURS, (n, 2)), axis=1)
+    tours.out_hour[:], tours.ret_hour[:] = hours.T
+    tours.out_period[:], tours.ret_period[:] = ctx.settings.hour_period[hours].T
+    tours.pnr_lot[tours.mode == terms.PNR] = 0
+    tours.knr_out_station[tours.mode == terms.KNR] = 1
+    tours.knr_ret_station[tours.mode == terms.KNR] = 2
+    ctx.tours = tours
+    return tours
+
+
+def stops(tours: Tours):
+    """Tour rows, start, stop, end and stop purpose of each leg's stops"""
+    for zone, purpose, start, end in (
+        (tours.stop_out_zone, tours.stop_out_purpose, tours.origin, tours.destination),
+        (tours.stop_ret_zone, tours.stop_ret_purpose, tours.destination, tours.origin),
+    ):
+        rows = np.flatnonzero(zone >= 0)
+        yield rows, start[rows], zone[rows], end[rows], purpose[rows]
+
+
+def test_frequency_and_purpose_follow_their_probabilities(ctx):
+    tours = random_tours(ctx, 60_000)
+    detours.run(ctx)
+    chosen = (tours.stop_out_zone >= 0) + 2 * (tours.stop_ret_zone >= 0)
+    no_stops = np.isin(tours.mode, (terms.PNR, terms.KNR))
+    assert (chosen[no_stops] == 0).all()
+
+    purposes = ctx.settings.purposes
+    coefficients = ctx.coefficients.detours
+    V = np.zeros((len(tours), 4))
+    for p, name in enumerate(purposes):
+        rows = tours.purpose == p
+        entry = {key: np.array(value) for key, value in coefficients["frequency"][name].items()}
+        V[rows] = entry["constant"] + np.outer(tours.ret_hour[rows] - tours.out_hour[rows], entry["duration"])
+        V[rows] += np.outer(tours.mode[rows] == terms.WALK_TRANSIT, entry["transit"])
+        V[rows] += np.outer(np.isin(tours.mode[rows], (terms.WALK, terms.BIKE)), entry["active"])
+    P = np.exp(V[~no_stops])
+    P /= P.sum(axis=1, keepdims=True)
+    count = np.bincount(chosen[~no_stops], minlength=4)
+    assert (np.abs(count - P.sum(axis=0)) < 4 * np.sqrt((P * (1 - P)).sum(axis=0))).all()
+
+    for leg, drawn in (("outbound", tours.stop_out_purpose), ("return", tours.stop_ret_purpose)):
+        for p, name in enumerate(purposes):
+            count = np.bincount(drawn[(tours.purpose == p) & (drawn >= 0)], minlength=len(purposes))
+            share = np.array([coefficients["purpose"][name][leg].get(s, 0.0) for s in purposes])
+            n = count.sum()
+            assert n > 500
+            assert (np.abs(count - n * share) <= 4 * np.sqrt(n * share * (1 - share))).all()
+
+
+def test_stop_zones_have_positive_weight(ctx):
+    tours = random_tours(ctx, 20_000)
+    detours.run(ctx)
+    size = ctx.coefficients.detours["location"]["size"]
+    weight = np.array([ctx.landuse.size(size.get(name, {})) for name in ctx.settings.purposes])
+    served = (ctx.skims.transit[0, 3] > 0) | np.eye(len(ctx.landuse.zone_ids), dtype=bool)  # or walked to
+    for rows, start, stop, end, purpose in stops(tours):
+        assert (weight[purpose, stop] > 0).all()
+        transit = tours.mode[rows] == terms.WALK_TRANSIT
+        assert transit.any()
+        assert served[start, stop][transit].all()
+        assert served[stop, end][transit].all()
+
+
+def test_walk_and_bike_stops_stay_within_the_distance_limits(ctx):
+    limits = {terms.WALK: 2.0, terms.BIKE: 4.0}
+    los = ctx.settings.los_params.copy()
+    los[terms.LOS_PARAMS.index("max_walk_km")] = limits[terms.WALK]
+    los[terms.LOS_PARAMS.index("max_bike_km")] = limits[terms.BIKE]
+    ctx.settings = replace(ctx.settings, los_params=los)
+    tours = random_tours(ctx, 20_000, modes=(terms.WALK, terms.BIKE))
+    detours.run(ctx)
+    for rows, start, stop, end, _ in stops(tours):
+        for distance, (mode, limit) in zip(ctx.skims.active, limits.items(), strict=True):
+            used = tours.mode[rows] == mode
+            assert used.any()
+            assert (distance[start, stop][used] <= limit).all()
+            assert (distance[stop, end][used] <= limit).all()
+
+
+def test_transit_tours_can_stop_in_their_origin_and_destination_zones(ctx):
+    for entry in ctx.coefficients.detours["frequency"].values():
+        entry.update(constant=[0, 0, 0, 100], duration=[0] * 4, transit=[0] * 4, active=[0] * 4)
+    tours = random_tours(ctx, 600, modes=(terms.WALK_TRANSIT,))
+    home, work = 0, 1
+    tours.origin[:], tours.destination[:] = home, work
+    ctx.skims.transit[:, 3] = 0  # transit between these two zones only
+    ctx.skims.transit[:, 3, home, work] = ctx.skims.transit[:, 3, work, home] = 1
+    detours.run(ctx)
+    for zone in (tours.stop_out_zone, tours.stop_ret_zone):
+        assert set(zone.tolist()) == {home, work}
+
+
+def test_stronger_impedance_shortens_detours(ctx):
+    tours = random_tours(ctx, 20_000, modes=(terms.CAR_DRIVER, terms.CAR_PASSENGER))
+    time = ctx.skims.road[0, 0].astype(float)  # free flow: the same in every period
+
+    def added_time() -> np.ndarray:
+        detours.run(ctx)
+        return np.concatenate([time[o, j] + time[j, d] - time[o, d] for _, o, j, d, _ in stops(tours)])
+
+    weak = added_time()
+    ctx.coefficients.detours["location"]["impedance"]["car"] *= 5
+    strong = added_time()
+    assert (strong <= weak + 1e-3).all()  # fixed errors: no stop moves further away
+    assert strong.mean() < 0.9 * weak.mean()
+
+
+def test_stops_use_the_skims_of_their_leg_and_period(ctx):
+    for entry in ctx.coefficients.detours["frequency"].values():
+        entry.update(constant=[0, 0, 0, 100], duration=[0] * 4, transit=[0] * 4, active=[0] * 4)
+    tours = random_tours(ctx, 600, modes=(terms.CAR_DRIVER,))
+    home, work, on_the_way_out, on_the_way_back = 0, 1, 2, 3
+    tours.origin[:], tours.destination[:] = home, work
+    tours.out_period[:], tours.ret_period[:] = 1, 5
+    tours.out_period[:100] = 2  # no road in that period: the outbound stop is dropped
+
+    road = ctx.skims.road
+    road[:, 0] = np.inf
+    road[1, 0, home, on_the_way_out] = road[1, 0, on_the_way_out, work] = 1.0
+    road[5, 0, work, on_the_way_back] = road[5, 0, on_the_way_back, home] = 1.0
+    detours.run(ctx)
+
+    np.testing.assert_array_equal(tours.stop_out_zone, np.where(tours.out_period == 1, on_the_way_out, -1))
+    np.testing.assert_array_equal(tours.stop_out_purpose >= 0, tours.out_period == 1)
+    np.testing.assert_array_equal(tours.stop_ret_zone, np.full(len(tours), on_the_way_back))
+
+
+def test_stops_depend_only_on_the_seed_and_the_tour(ctx):
+    tours = random_tours(ctx, 5_000)
+    detours.run(ctx)
+    subset = np.random.default_rng(2).permutation(len(tours))[:1_000]
+    ctx.tours = tours.take(subset)
+    detours.run(ctx)
+    for name in STOP_FIELDS:
+        np.testing.assert_array_equal(getattr(ctx.tours, name), getattr(tours, name)[subset])
+
+    ctx.settings = replace(ctx.settings, seed=ctx.settings.seed + 1)
+    detours.run(ctx)
+    assert (ctx.tours.stop_out_zone != tours.stop_out_zone[subset]).any()

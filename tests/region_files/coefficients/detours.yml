@@ -1,0 +1,44 @@
+# Detours: stop frequency per tour, stop purpose, stop location. Park-and-ride and kiss-and-ride tours make no stops.
+
+frequency: # MNL over [none, outbound only, return only, both]; `all` applies to every tour purpose
+  all:
+    constant: [0.0, -2.0, -1.7, -3.4]
+    duration: [0.0, 0.05, 0.05, 0.1] # tour duration in hours (return hour - outbound hour)
+    transit: [0.0, -0.4, -0.4, -0.8] # tour mode is walk-transit
+    active: [0.0, -0.6, -0.6, -1.2] # tour mode is walk or bike
+  work:
+    constant: [0.0, -2.2, -1.4, -3.2]
+  escort:
+    constant: [0.0, -2.6, -2.4, -4.0]
+
+purpose: # stop purpose weights by tour purpose and leg (normalised to shares)
+  work:
+    outbound: {escort: 0.4, shopping: 0.1, personal_business: 0.4, social: 0.1}
+    return: {escort: 0.2, shopping: 0.4, personal_business: 0.3, social: 0.1}
+  education:
+    outbound: {escort: 0.2, shopping: 0.2, personal_business: 0.3, social: 0.3}
+    return: {escort: 0.1, shopping: 0.3, personal_business: 0.2, social: 0.4}
+  escort:
+    outbound: {escort: 0.5, shopping: 0.2, personal_business: 0.2, social: 0.1}
+    return: {escort: 0.3, shopping: 0.4, personal_business: 0.2, social: 0.1}
+  shopping:
+    outbound: {escort: 0.1, shopping: 0.5, personal_business: 0.3, social: 0.1}
+    return: {escort: 0.1, shopping: 0.5, personal_business: 0.3, social: 0.1}
+  personal_business:
+    outbound: {escort: 0.1, shopping: 0.4, personal_business: 0.4, social: 0.1}
+    return: {escort: 0.1, shopping: 0.5, personal_business: 0.3, social: 0.1}
+  social:
+    outbound: {escort: 0.1, shopping: 0.4, personal_business: 0.2, social: 0.3}
+    return: {escort: 0.1, shopping: 0.3, personal_business: 0.2, social: 0.4}
+
+location:
+  impedance: # coefficient on the added impedance O->S + S->D by tour mode group
+    car: -0.08 # per minute of car time of the leg's period (car driver and car passenger)
+    transit: -0.04 # per minute of transit ivt + wait + walk of the leg's transit period
+    walk: -0.9 # per km of walk distance
+    bike: -0.35 # per km of bike distance
+  size: # size term per stop purpose: sum of coefficient * land-use column
+    escort: {households: 1.0, enrol_primary: 2.0, enrol_secondary: 1.0}
+    shopping: {emp_retail: 1.0, emp_service: 0.1}
+    personal_business: {emp_service: 1.0, emp_office: 0.3, emp_retail: 0.3}
+    social: {households: 1.0, emp_service: 0.3}

@@ -1,0 +1,26 @@
+# Usual work location: a binary choice of full-time work from home, then an MNL over all zones for commuters.
+
+work_from_home: # utility of working from home full time, against commuting (0)
+  constant: -2.8
+  part_time: 0.4 # part-time worker
+  income_100k: 0.3 # household income / 100,000
+  commute_logsum: -0.15 # logsum of the worker's commute destination choice
+  sector: {retail: -1.2, service: -0.2, office: 0.6, industrial: -1.5, other: -0.3} # by persons.industry
+  person_columns: {} # {person or household column: coefficient}
+
+commute: # destination choice over zones, by worker sector
+  logsum: 0.7 # departure-time and mode logsum of the work purpose
+  distance: {linear: -0.04, log: -0.45} # road distance in km of the reference period; log is ln(1 + km)
+  intrazonal: 0.3
+  sector_size: # size term ln(sum of coefficient * land-use column) per sector of settings.population.sectors
+    retail: {emp_retail: 1.0}
+    service: {emp_service: 1.0}
+    office: {emp_office: 1.0}
+    industrial: {emp_industrial: 1.0}
+    other: {emp_other: 1.0}
+  zone_columns: {} # {land-use column: coefficient}
+
+shadow_pricing: # size terms of each sector match the employment of its zones, scaled to the commuters
+  max_iterations: 20 # zones without employment in the sector are unavailable to its workers
+  tolerance: 0.01 # stop when no zone's expected workers differ from target by more than this share of the target
+  damping: 1.0 # step of each shadow price: damping * ln(target / expected), accelerated over the last iterations

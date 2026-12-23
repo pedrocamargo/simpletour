@@ -1,0 +1,153 @@
+---
+title: "Departure time and mode"
+description: "departure_mode.yml: the nested logit of period pairs and modes, and the utilities of every leg."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code, load, merged, purposes, side_by_side, table
+
+settings = load()
+f = load("coefficients/departure_mode.yml")
+```
+
+`departure_mode.yml` is read by [steps 5 and 6](../concepts/departure-time.qmd), where each tour chooses its outbound
+and return periods and its mode, and by the [destination
+logsums](../concepts/destination-choice.qmd#destination-logsums) that every destination choice, car ownership and tour
+frequency use.
+
+## Example
+
+```{python}
+code("coefficients/departure_mode.yml")
+```
+
+## Sections
+
+| Section | Contents | Merged by purpose |
+| --- | --- | --- |
+| [`nesting`](#nesting) | scales of the nested logit | yes |
+| [`utility`](#utility) | level of service coefficients | yes |
+| [`constants`](#constants) | mode constants by car sufficiency | yes |
+| [`person_columns`](#person-columns) | person and household terms by mode | no |
+| [`departure`](#departure) | hourly and duration terms | yes |
+| `person_type_departure` | `null`, or a [CSV file of shifts](person-type-departure.qmd) | no |
+
+The sections merged by purpose have `all` and purpose entries, [merged key by
+key](../concepts/parameters.qmd#merging-purpose-entries). Terms not listed are zero.
+
+## The utility of a leaf
+
+A tour of mode $m$ with outbound period $p$ and return period $q$ has
+
+$$V_{mpq} = \text{constant}_{ms} + \text{tour terms}_m + D_{pq} + \text{out}_{mp} + \text{ret}_{mq}$$
+
+with $s$ the household's car sufficiency, $D_{pq}$ the [departure terms](../concepts/departure-time.qmd) of the period
+pair, and $\text{out}_{mp}$ and $\text{ret}_{mq}$ the legs from origin to destination in $p$ and back in $q$.
+
+### Leg utility {#leg-utility}
+
+With the coefficients of `utility` and the constants of the settings' [`skims`](settings.qmd#skims) section:
+
+| Mode | Utility of one leg | Unavailable when |
+| --- | --- | --- |
+| `car_driver` | `car_time` × time + `cost` × (operating cost per km × distance + toll) | no road path |
+| `car_passenger` | `car_passenger_time` × time + `cost` × `passenger_cost_share` × (operating cost per km × distance + toll) | no road path |
+| `walk_transit` | `transit_ivt` × ivt + `transit_wait` × wait + `transit_walk` × walk + `transit_boarding` × (boardings − 1) + `cost` × fare | no boardings |
+| `walk`, `bike` | `walk_time` or `bike_time` × 60 × distance / speed | distance over `max_walk_km` or `max_bike_km` |
+| `pnr`, `knr` | car leg with `access_car_time` to or from a station, and the transit leg beyond it ([park-and-ride](../concepts/park-and-ride.qmd)) | no candidate station |
+
+The fare of a leg is `fare.base` + `fare.per_extra_boarding` × (boardings − 1) + `fare.per_km` × road distance.
+
+The tour terms are the car driver's parking, `cost` × `parking_share` × the parking cost of the destination, and the
+`person_columns`. Households without a car have no car driver or park-and-ride, and neither have persons under the
+driving age. Modes left out of the settings' `modes` are never available.
+
+## `nesting` {#nesting}
+
+| Key | Meaning |
+| --- | --- |
+| `nest_scale.car`, `.transit`, `.active` | scales of the car (`car_driver`, `car_passenger`), transit (`walk_transit`, `pnr`, `knr`) and active (`walk`, `bike`) nests |
+| `time_scale` | $\tau$, scale of the period pairs within a mode, and of their hour pairs |
+| `lot_scale` | scale of the lot or station choice of park-and-ride and kiss-and-ride |
+
+All scales are needed, with $0 <$ `lot_scale` $\le$ `time_scale` $\le$ every `nest_scale` $\le 1$.
+
+```{python}
+side_by_side({p: merged(f["nesting"], p) for p in purposes()})
+```
+
+## `utility` {#utility}
+
+| Term | Units |
+| --- | --- |
+| `car_time`, `car_passenger_time` | per minute in the car |
+| `cost` | per unit of currency: operating cost, tolls, parking, fares, lot cost |
+| `transit_ivt`, `transit_wait`, `transit_walk` | per minute in vehicle, waiting and walking |
+| `transit_boarding` | per boarding beyond the first |
+| `walk_time`, `bike_time` | per minute of the walk and bike modes |
+| `access_car_time` | per minute of car time to a lot or station |
+| `parking_share` | multiplier: share of the destination's parking cost that a tour pays |
+| `passenger_cost_share` | multiplier: share of the operating cost and tolls that a car passenger pays |
+
+The example's values by purpose, with the value of car time, `car_time` / `cost` × 60, in currency per hour:
+
+```{python}
+#| output: asis
+entries = {p: merged(f["utility"], p) for p in purposes()}
+vot = [f"{e.get('car_time', 0) / e['cost'] * 60:.1f}" if e.get("cost") else "–" for e in entries.values()]
+print(side_by_side(entries, "term", missing=0.0).data + "\n| value of car time, per hour | " + " | ".join(vot) + " |")
+```
+
+## `constants` {#constants}
+
+`<mode>: [no car, fewer cars than adults, a car per adult]`, three constants by [car
+sufficiency](households.qmd#columns). A purpose's list replaces that of `all`. The example's:
+
+```{python}
+by_purpose = {p: merged(f["constants"], p) for p in purposes()}
+rows = [[f"`{mode}`", *(e.get(mode, [0.0, 0.0, 0.0]) for e in by_purpose.values())] for mode in settings["modes"]]
+table(["mode", *by_purpose], rows)
+```
+
+## `person_columns` {#person-columns}
+
+`<mode>: {<column>: coefficient}` adds the coefficient times a column of the persons, or else of the households, to the
+utility of a mode, for every purpose. These terms apply to tours only: destination logsums are computed by origin,
+purpose and [logsum segment](../concepts/destination-choice.qmd#destination-logsums), without these terms.
+
+## `departure` {#departure}
+
+`out_hour`, `ret_hour` and `duration` are lists of 24 numbers, by purpose:
+
+- `out_hour[h]` and `ret_hour[h]` for leaving in hour $h$, counted from `day_start`: the first value is the hour that
+  starts at `day_start`;
+- `duration[n]` for a return $n$ whole hours after the outbound hour.
+
+An hour pair of outbound hour $h_1$ and return hour $h_2$ has $X = \text{out\_hour}[h_1] + \text{ret\_hour}[h_2]
++ \text{duration}[h_2 - h_1]$, and a period pair has $D_{pq} = \tau \ln \sum \exp (X / \tau)$ over its hour pairs
+([departure time](../concepts/departure-time.qmd)).
+
+The positions, clock hours and values of the example's work tours:
+
+```{python}
+work = merged(f["departure"], "work")
+rows = [
+    (i, f"{(settings['day_start'] + i) % 24:02d}:00", work["out_hour"][i], work["ret_hour"][i], i, work["duration"][i])
+    for i in range(24)
+]
+table(["position", "clock hour", "out_hour", "ret_hour", "hours away", "duration"], rows)
+```
+
+## Where the values come from
+
+The example's file, shown above, is a copy of Toowoomba's estimates, made with Biogeme from the surveyed tours and the skims:
+
+- the hourly terms are splines, the form of best fit among those compared;
+- walk and bike times, mode constants, the nest scales, and terms for drivers without a licence (`no_licence`) and for
+  cycling by women are estimated;
+- in-vehicle time, waiting, boarding, the value of time and parking shares are taken from published models, as the
+  survey can't identify them;
+- `time_scale` is tied to the car nest scale: the travel times barely differ between periods, so they don't identify it.

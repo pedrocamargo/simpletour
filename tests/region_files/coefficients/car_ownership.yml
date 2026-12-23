@@ -1,0 +1,16 @@
+# Household car ownership: MNL over 0, 1, 2 and 3+ cars. Each term has one coefficient per alternative.
+
+terms:
+  constant: [0.0, 1.2, 0.2, -1.4]
+  adults: [0.0, 0.3, 0.9, 1.2]
+  workers: [0.0, 0.2, 0.5, 0.7]
+  children: [0.0, 0.1, 0.25, 0.3]
+  log_income: [0.0, 0.6, 1.0, 1.25] # ln(household income / 10,000), income floored at 1,000
+  # Sum over the household's commuters of the work departure-time and mode logsum from home to the usual work zone,
+  # for the car sufficiency the alternative gives the household
+  work_accessibility: [0.0, 0.08, 0.12, 0.12]
+  # The home zone's shopping destination logsum for the alternative's car sufficiency
+  shopping_accessibility: [0.0, 0.05, 0.08, 0.08]
+household_columns: {} # {household column: [4 coefficients]}
+zone_columns: # {land-use column of the home zone: [4 coefficients]}
+  density: [0.0, -0.0001, -0.0003, -0.0005] # households per km2

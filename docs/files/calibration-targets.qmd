@@ -1,0 +1,116 @@
+---
+title: "Calibration targets"
+description: "calibration_targets.yml: the base year values that calibration matches."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code
+```
+
+The targets file is read by [calibration](../concepts/parameters.qmd#calibration-targets) only, never by a model run.
+It gives the values of the base year that the model should reproduce, from a travel survey or counts such as the
+Census.
+
+## Sections
+
+Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive; an unknown
+section, purpose, mode, person type, zone or period is an error.
+
+| Section | By purpose | Entries | Value |
+| --- | --- | --- | --- |
+| `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day |
+| `mode_shares` | yes | enabled modes | share of the purpose's tours |
+| `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) |
+| `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour |
+| `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour |
+| `stop_rates` | yes | `outbound`, `return` | stops per tour on the leg; a leg has at most one stop, so below 1 |
+| `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households |
+| `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone |
+
+Shares of mode, hour and car ownership targets add up to at most 1. The modes, hours or numbers of cars not listed
+share what the listed ones leave. Where none of those is available, such as modes of a model without transit, the
+listed shares are rescaled to add up to 1.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_rates:
+  work: 0.42
+  shopping: {all: 0.27, retired: 0.4}
+stop_rates:
+  work: {outbound: 0.15, return: 0.3}
+car_ownership: {0: 0.06, 1: 0.37, 2: 0.38, 3: 0.19}
+```
+
+## Special generators
+
+A hospital, university, airport, industrial estate or mine can attract far more (or fewer) trips than its size terms
+give. A `zone_arrivals` target sets the trips per day arriving at such a zone. Its value is a number, or a mapping:
+
+| Key | Meaning | Without it |
+| --- | --- | --- |
+| `trips` | trips per day arriving at the zone | required |
+| `purposes` | the purposes counted, among those without a usual location | all of them |
+| `mode` | the tour's mode, such as `car_driver` to match vehicle counts on the access roads | all modes |
+| `period` | the [demand period](settings.qmd) of the trips | the whole day |
+
+An arrival is a trip to the zone for one of the purposes, at a tour's primary destination or at a stop on the way out or
+back. Trips home, to work and to school are not counted: the [usual locations](work-location.qmd) already match jobs and
+enrolment. So take commuters and students off a count before using it as a target.
+
+Calibration adds a [zone constant](tour-destination.qmd#keys) for the target's purposes, in tour destination and stop
+location choice. The constant moves trips of every mode and period, so a target by mode or period fixes only its own
+part of them. Tours are drawn to the zone from other destinations; their number changes only through accessibility.
+
+Each zone has at most one target, and needs a size term above 0 for one of its purposes. Trips are simulated and whole,
+so a small target may not reach the tolerance.
+
+The figure below, for the mine of the example model (zone 52), is illustrative and not a count:
+
+```{.yaml filename="calibration_targets.yml (added to the example's)"}
+zone_arrivals:
+  52: {trips: 600, mode: car_driver}
+```
+
+## Example
+
+The example model's targets are the mode shares of the journey to work in the 2021 Census. It is not calibrated to them;
+the [calibration example](../examples/calibration.ipynb) does that.
+
+```{python}
+code("calibration_targets.yml")
+```
+
+Toowoomba's targets come from its travel survey, with car
+ownership from the Census. Hours and modes with few surveyed tours have no target.
+
+## Running calibration
+
+Calibration runs the model on fixed skims, those that a run saved to its output folder or the free-flow road skims of a
+project. The `calibrate` function of the example's [run module](../setup.qmd#run-module) calibrates on the skims of its
+last run:
+
+```bash
+aeq -p mount_isa run calibrate
+```
+
+It writes to `demand_model/calibrated/` a copy of the coefficient files with the calibrated values, and
+`calibration_report.csv` with the target and the initial and final model value of each. The command line of simpletour
+does the same for any settings file, here from the project folder:
+
+```bash
+python -m simpletour.calibration demand_model/settings.yml demand_model/calibration_targets.yml demand_model/calibrated \
+    --skims demand_model/output
+```
+
+`--max-iterations` (default 10) and `--tolerance` (default 0.01, relative to each target) set when it stops, and
+`--project` takes the skims from a project instead of `--skims`. From Python,
+[](`~simpletour.calibration.calibrate`) does the same on a loaded context.
+
+The files with calibrated values are rewritten and lose their comments. To run with them, point `coefficients` in the
+[settings file](settings.qmd) at this folder.
+
+A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier
+ones, so not every departure-hour profile of theirs can be reached. How each target moves the coefficients is in
+[calibration](../concepts/parameters.qmd#calibration-targets).

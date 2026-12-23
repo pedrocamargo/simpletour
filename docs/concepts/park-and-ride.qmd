@@ -1,0 +1,67 @@
+---
+title: "Park-and-ride and kiss-and-ride"
+description: "Stations as centroids, lot and station choice, lot capacity and driver trips."
+---
+
+Park-and-ride lots and kiss-and-ride drop-off points are **centroids of their own** in the road and transit skims. The
+legs to and from a station are skimmed directly, with no approximation by the station's zone, which matters most where
+zones are large.
+
+```{mermaid}
+flowchart LR
+  subgraph pnr["Park-and-ride: one lot"]
+    direction LR
+    O1(("home")) -->|"car, p"| L1{{"lot"}} -->|"transit, p"| D1(("work")) -->|"transit, q"| L2{{"lot"}} -->|"car, q"| H1(("home"))
+  end
+  subgraph knr["Kiss-and-ride"]
+    direction LR
+    O2(("home")) -->|"driven, p"| SA{{"A"}} -->|"transit, p"| D2(("work")) -->|"transit, q"| SB{{"B"}} -->|"driven, q"| H2(("home"))
+  end
+```
+
+## Station table
+
+One [station table](../files/stations.qmd) lists the lots and drop-off points, with their location, capacity, daily cost
+and the modes they serve.
+
+Each home zone has as candidates the nearest lots (`pnr_candidates`) and drop-off points (`knr_candidates`) by free-flow
+car time. They are fixed once per run, so the choice sets don't change between iterations.
+
+## Lot and station choice
+
+Both modes carry the logsum over their candidates as the utility of their leaf, with the scale `lot_scale`
+($\lambda \le$ `time_scale`). Once a mode and period pair is chosen, the lot or stations are drawn with keyed errors.
+
+**Park-and-ride.** The same lot serves both legs. For lot $l$, the utility of period pair $(p, q)$ is the car leg to the
+lot and the transit leg beyond it in $p$, the reverse in $q$, and the lot's daily cost and capacity price:
+
+$$V_{pq} = \lambda \ln \sum_l \exp \frac{\text{out}_{lp} + \text{ret}_{lq} + \beta_{cost}\, c_l + \mu_l}{\lambda}$$
+
+**Kiss-and-ride.** No car is left behind, so each leg chooses its station on its own, with no parking cost or capacity.
+The logsum of each leg is taken separately and the two are added. The driver is not simulated; the driver's car trips,
+from home to the station and back on each leg, are added to car demand. Escort tours are defined without drop-offs at
+stations, so the two don't double count.
+
+## Lot capacity
+
+A lot's price $\mu_l \le 0$ enters its utility. After each departure time and mode step, the price falls where the
+expected use of the lot exceeds its capacity and relaxes towards 0 where it doesn't:
+
+$$\mu_l \leftarrow \min\Big(\mu_l + \lambda \ln \frac{\text{capacity}_l}{\text{use}_l},\; 0\Big)$$
+
+The expected use is the sum over tours of the probability of parking at the lot, which, unlike a count of the simulated
+tours, changes smoothly with the price. The step is scaled by the lot scale (the smallest over the purposes) because the
+lot choice responds to price divided by that scale. It takes effect in the next feedback iteration.
+
+A lot with capacity 0 is closed: no tour parks there. Kiss-and-ride ignores capacity.
+
+## Networks
+
+- **Skims:** road and transit skims cover zones and stations together. The store keeps the zone to zone block, the
+  zone to station and station to zone blocks, and drops station to station.
+- **Road:** the graph is prepared with zones and stations as centroids, each station a node with connectors.
+- **Transit:** the [OMX skims](../files/skims.qmd#transit-omx-files) cover the station nodes too, so whatever builds
+  them connects each station to its stops.
+
+Park-and-ride and kiss-and-ride tours make no detours. A model without a station table, such as Toowoomba's, which has
+no rail, has neither mode.

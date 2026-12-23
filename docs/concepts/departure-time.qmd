@@ -1,0 +1,102 @@
+---
+title: "Departure time and mode"
+description: "Period pairs built from hourly elemental alternatives, the nested logit tree and time windows."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys
+
+sys.path.insert(0, "../files")
+from _model import subsection
+```
+
+Each tour chooses a pair of outbound and return periods, return not earlier than outbound, together with its mode. With
+$P$ periods there are $P(P+1)/2$ pairs: 36 for the 8 periods of the example model, which split the morning peak into
+single hours.
+
+```{python}
+subsection("settings.yml", "periods")
+```
+
+## Hourly elemental alternatives
+
+The elemental alternatives are hour pairs: outbound hour $h_1$ and return hour $h_2 \ge h_1$, with hourly constants
+$\alpha$ and a duration function $\delta$ in whole hours, so that
+
+$$X_{h_1 h_2} = \alpha^{out}_{h_1} + \alpha^{ret}_{h_2} + \delta(h_2 - h_1)$$
+
+The hour pairs are leaves of the mode node, as the period pairs that group them, so they have its scale $\tau$
+(`time_scale`). A period pair $(p, q)$ aggregates its hour pairs at that scale [@benakiva1985]:
+
+$$D_{pq} = \tau \ln \sum_{h_1 \in p} \sum_{\substack{h_2 \in q \\ h_2 \ge h_1}} \exp \frac{X_{h_1 h_2}}{\tau}$$
+
+Hours count from `day_start`, 03:00 in the example model, in the hourly terms of
+[`departure_mode.yml`](../files/departure-mode.qmd#departure). The table depends only on the hourly terms, the scale and
+the hours of the periods, so coefficients estimated by hour carry over to any period definition, including one with fewer
+periods. Where the skims don't differ between periods, every period definition gives the same shares: a test checks this
+with 1, 8 and 24 periods.
+
+Given the chosen pair, the outbound and return hours are drawn jointly, as the free hour pair with the largest
+$X_{h_1 h_2} / \tau$ plus a Gumbel error, for dynamic assignment and reporting.
+
+## One nested logit
+
+Mode and period pair are one nested logit, simulated as
+[one utility maximisation](error-terms.qmd#nested-logit). Modes sit above time:
+
+```{mermaid}
+flowchart TD
+  R(("root")) --> C["car"]
+  R --> T["transit"]
+  R --> A["active"]
+  C --> cd["car driver"] & cp["car passenger"]
+  T --> wt["walk-transit"] & pr["park-and-ride"] & kr["kiss-and-ride"]
+  A --> wk["walk"] & bk["bike"]
+  cd & cp & wt & pr & kr & wk & bk --> pq["period pairs (p, q)"]
+```
+
+The nest scales (`nest_scale`) and the scale of the period pairs within a mode (`time_scale`) satisfy
+`time_scale <= nest_scale <= 1`. Nesting time under mode lets destination logsums be computed by decomposition: for each
+mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all
+leaves is needed per zone. The example model's scales, estimated on Toowoomba, are:
+
+```{python}
+subsection("coefficients/departure_mode.yml", "nesting")
+```
+
+## Utility
+
+A leaf, mode $m$ with pair $(p, q)$, has
+
+$$V_{mpq} = \text{constant}_{ms} + \text{tour terms}_m + D_{pq} + \text{out}_{mp} + \text{ret}_{mq}$$
+
+where the outbound leg goes from origin to destination with the skims of period $p$ and the return leg back with those
+of $q$. Congested peaks therefore lose tours to their shoulders.
+
+| Mode | Leg utility in one period | Unavailable when |
+| --- | --- | --- |
+| Car driver | `car_time`, and `cost` on operating cost and toll | no road path on a leg |
+| Car passenger | `car_passenger_time`, and `cost` on the passenger's share of operating cost and toll | no road path on a leg |
+| Walk-transit | in-vehicle, waiting and walking time, boardings beyond the first, and `cost` on the fare | no boardings |
+| Walk, bike | time at the settings' speed | distance beyond the maximum |
+| Park-and-ride, kiss-and-ride | see [park-and-ride and kiss-and-ride](park-and-ride.qmd) | no candidate station |
+
+The fare is a base fare plus an amount per extra boarding and per road kilometre; fares aren't skimmed. The car driver
+also pays a share of the destination's parking cost. The person and household terms of `person_columns` apply at tour
+level.
+
+Households without a car have no car driver or park-and-ride, and neither do persons under the driving age.
+
+## Time windows
+
+A person's tours are placed one after the other, in the purpose order of the settings and then by instance. A tour must
+return by the hour a placed tour leaves, or leave from the hour it returns: beside a placed tour from $a$ to $b$, a tour
+from hour $h_1$ to $h_2$ needs $h_2 \le a$ or $h_1 \ge b$. So tours may meet at an hour but not overlap, and a tour
+that leaves and returns in one hour can't fall inside a longer one. The terms $D_{pq}$ sum only over the free hour
+pairs, and a period pair without any is unavailable to that tour.
+
+The destination logsums use the departure terms of the purpose. Tours may also shift them by person type
+(`person_type_departure`).

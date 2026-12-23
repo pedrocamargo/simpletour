@@ -1,0 +1,115 @@
+---
+title: "Road network"
+description: "The links, fields and centroids of the AequilibraE project that the model reads."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import centroids, excerpt, links, sample_links, summary, transposed
+```
+
+The model takes its road, walk and bike skims from an AequilibraE project and assigns the car demand on it. The
+`aequilibrae` section of the [settings](settings.qmd) says what to read; it is checked when the supply is built.
+
+## Settings of the road
+
+| Key of `aequilibrae.road` | Required | Meaning |
+| --- | --- | --- |
+| `mode` | yes | mode letter of the network that the car uses |
+| `time_field` | yes | link free-flow time, **minutes** |
+| `distance_field` | yes | link length, **metres**, as AequilibraE keeps it; skims are in km |
+| `capacity_field` | yes | link capacity, **vehicles per hour** per direction, times the period's `capacity_factor` |
+| `vdf` | yes | volume-delay function: `bpr`, `bpr2`, `conical`, `inrets` or `akcelik` |
+| `vdf_parameters` | yes | the function's parameters, each a number or a link field, such as `{alpha: b, beta: power}` |
+| `algorithm` | yes | AequilibraE assignment algorithm, such as `bfw`, `cfw`, `fw` or `msa` |
+| `max_iter`, `rgap` | yes | assignment stopping criteria |
+| `toll_field` | no | link toll, currency per crossing, or `null`; empty values are 0 |
+| `value_of_time` | with `toll_field` | currency per vehicle-hour, at which route choice weighs tolls against time |
+| `block_centroid_flows` | no, `true` | no paths through centroids; `false` where zone centroids are ordinary road nodes |
+| `background` | no | [fixed demand](background.qmd) assigned with the car trips, or `null` |
+| `link_types` | no | capacity, speed and `vdf_parameters` [by link type](#link-types) |
+
+`aequilibrae.walk_mode` and `bike_mode` name the modes of the walk and bike graphs, whose shortest distances give the
+walk and bike skims; with `null`, the free-flow road distance is used. `aequilibrae.transit` gives the
+[transit skims](skims.qmd#transit-omx-files).
+
+## Link fields
+
+A field is one column, or one per direction (`capacity_ab`, `capacity_ba`), as AequilibraE stores them. Each link
+carries the mode letters of the modes that may use it, in `modes`.
+
+The road skims are those of the paths of least time plus toll (at `value_of_time`): the free-flow paths at the start,
+and the congested paths of each period's equilibrium after it. Time is in minutes without the toll, distance in km and
+toll in currency.
+
+## Link types {#link-types}
+
+`link_types` adjusts the links by their `link_type`, so that calibrating the road supply needs no change to the project.
+Each entry may hold:
+
+| Key | Meaning |
+| --- | --- |
+| `capacity` | factor on `capacity_field` |
+| `speed` | factor on free-flow speed: `time_field` is divided by it, and distances stay |
+| a name in `vdf_parameters` | a number that replaces that number or link field, such as `alpha` or `beta` with `bpr` |
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+aequilibrae:
+  road:
+    vdf_parameters: {alpha: b, beta: power}
+    link_types:
+      primary: {speed: 0.9}
+      tertiary: {speed: 0.8, capacity: 0.9}
+      residential: {speed: 0.75, capacity: 0.5, alpha: 0.5}
+```
+
+The entries apply to the free-flow paths and to every assigned class, the [background demand](background.qmd) included.
+Link types that aren't listed keep their fields. Another key, or a link type that no link of `mode` has, is an error.
+
+## Centroids {#centroids}
+
+- Every `zone_id` of the [land use](landuse.qmd) is the node id of a centroid of the project, with connectors for the
+  car, walk and bike.
+- Every station `node_id` likewise, with car connectors ([stations](stations.qmd)).
+- External centroids of the background demand are also nodes of the project.
+
+## Example
+
+The `aequilibrae` section of the example model's settings:
+
+```{python}
+excerpt("settings.yml", "aequilibrae")
+```
+
+The example model has no toll. Toowoomba's tolled bypass is set with `toll_field` and `value_of_time`:
+
+```{.yaml filename="Toowoomba's settings.yml (excerpt)"}
+aequilibrae:
+  road:
+    toll_field: toll_car
+    value_of_time: 28.31 # AUD per vehicle-hour, 2019-20 (TMR, indexed)
+```
+
+The example's network is built from Overture Maps roads: free-flow speed is the posted limit times a share by road class, and
+capacities and BPR parameters come from the class.
+
+The example's centroids: one per zone, and the external ones of the background demand.
+
+```{python}
+centroids()
+```
+
+A few of its links:
+
+```{python}
+table_of_links = links()
+transposed(sample_links(table_of_links), "link")
+```
+
+The fields over all links:
+
+```{python}
+summary(table_of_links)
+```

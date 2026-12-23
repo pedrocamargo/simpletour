@@ -1,0 +1,285 @@
+"""A generated region for the tests and benchmarks: input tables, the files of `region_files`, and a closed-form supply
+in place of AequilibraE assignment and skimming. Also the share check of the simulation tests.
+"""
+
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+FILES = Path(__file__).with_name("region_files")  # settings, coefficients and calibration targets
+HOUSEHOLD_SIZES = (0.28, 0.34, 0.16, 0.14, 0.06, 0.02)  # shares of households with 1..6 persons
+# In the order of the settings' sectors: share of workers, decay of employment from the centres (of the region's radius)
+SECTORS = {
+    "retail": (0.12, 0.5),
+    "service": (0.34, 0.6),
+    "office": (0.27, 0.25),
+    "industrial": (0.17, 1.5),
+    "other": (0.10, 0.8),
+}
+LEVELS = ("primary", "secondary", "tertiary")
+# Land-use columns that the coefficient files of `region_files` read
+LANDUSE_COLUMNS = ("households", *(f"emp_{name}" for name in SECTORS), *(f"enrol_{name}" for name in LEVELS))
+LANDUSE_COLUMNS += ("parking_cost", "density")
+
+FIRST_RADIAL = 0.6  # angle of the radial line through the secondary centre
+MAX_ACCESS_KM = 1.5
+TRANSIT_KMH = 30.0
+HEADWAYS = {"am": 8.0, "pm": 8.0, "midday": 15.0, "offpeak": 30.0}
+
+ROAD_DETOUR, ACTIVE_DETOUR = 1.25, 1.2
+# Free-flow time: the first 3 km at 30 km/h, up to 10 km at 45 km/h, the rest at 70 km/h
+ROAD_KM = (0.0, 3.0, 10.0, 1000.0)
+ROAD_MINUTES = tuple(np.cumsum((0.0, 3 / 30 * 60, 7 / 45 * 60, 990 / 70 * 60)))
+CORDON_TOLL = 3.0
+TRIPS_PER_HOUSEHOLD_HOUR = 0.9  # regional road capacity, vehicle trips per hour; the busiest hour is at about 1.2 of it
+
+
+# Main centre, radius of the region and angles of the radial lines; the ring runs at half the radius
+def _transit_network(zone_xy: np.ndarray) -> tuple[np.ndarray, float, np.ndarray]:
+    low, high = zone_xy.min(axis=0), zone_xy.max(axis=0)
+    radius = (high - low).max() / 2
+    n_radials = int(np.clip(radius // 2, 4, 16))
+    return (low + high) / 2, radius, FIRST_RADIAL + 2 * np.pi * np.arange(n_radials) / n_radials
+
+
+def assert_shares(counts: np.ndarray, probabilities: np.ndarray) -> None:
+    """Every share within 5 standard errors and 2 draws of its probability, and nothing drawn where that is 0"""
+    n = counts.sum()
+    error = np.sqrt(probabilities * (1 - probabilities) / n)
+    assert np.all(np.abs(counts / n - probabilities) <= 5 * error + 2 / n * (probabilities > 0))
+
+
+def _direction(angle: np.ndarray | float) -> np.ndarray:
+    return np.stack([np.cos(angle), np.sin(angle)], axis=-1)
+
+
+def _distances(xy: np.ndarray) -> np.ndarray:
+    return np.hypot(xy[:, 0, None] - xy[:, 0], xy[:, 1, None] - xy[:, 1])
+
+
+def _population(n_persons: int, home_share: np.ndarray, rng: np.random.Generator) -> tuple[pd.DataFrame, pd.DataFrame]:
+    sizes = rng.choice(np.arange(1, 7), size=n_persons, p=HOUSEHOLD_SIZES)
+    total = sizes.cumsum()
+    n_households = int(np.searchsorted(total, n_persons)) + 1
+    sizes = sizes[:n_households]
+    sizes[-1] -= total[n_households - 1] - n_persons
+
+    hh = np.repeat(np.arange(n_households), sizes)
+    position = np.arange(n_persons) - (sizes.cumsum() - sizes)[hh]
+    # The first member is an adult; households with children have an adult of working age first
+    family = (sizes >= 3) | ((sizes == 2) & (rng.random(n_households) < 0.12))
+    head_age = np.where(family, rng.integers(25, 56, n_households), rng.integers(18, 90, n_households))
+    age = np.clip(head_age[hh] + rng.integers(-5, 6, n_persons), 18, 95)  # partners
+    age = np.where(position >= 2, rng.integers(18, 30, n_persons), age)  # adult children
+    child = ((position == 1) & (family & (sizes == 2))[hh]) | ((position >= 2) & (rng.random(n_persons) < 0.88))
+    age = np.where(child, rng.integers(0, 18, n_persons), age)
+    age = np.where(position == 0, head_age[hh], age).astype(np.int16)
+
+    u = rng.random(n_persons)
+    tertiary = ((age >= 18) & (age < 25) & (u < 0.45)) | ((age >= 25) & (age < 35) & (u < 0.05))
+    student = np.select([(age >= 6) & (age < 12), (age >= 12) & (age < 18), tertiary], [1, 2, 3], 0).astype(np.int8)
+
+    groups = [age < 16, age < 18, tertiary, age < 65, age < 75]
+    full_time = np.select(groups, [0.0, 0.0, 0.05, 0.66, 0.08], 0.0)
+    part_time = np.select(groups, [0.0, 0.2, 0.35, 0.15, 0.10], 0.0)
+    u = rng.random(n_persons)
+    worker = np.select([u < full_time, u < full_time + part_time], [1, 2], 0).astype(np.int8)
+    shares = [share for share, _ in SECTORS.values()]
+    industry = np.where(worker > 0, rng.choice(len(SECTORS), n_persons, p=shares), -1).astype(np.int8)
+
+    n_adults = np.bincount(hh[age >= 18], minlength=n_households)
+    n_workers = np.bincount(hh[worker > 0], minlength=n_households)
+    income = np.round(rng.lognormal(np.log(30_000), 0.5, n_households) * (1 + 0.6 * n_workers))
+    car_per_adult = 1 / (1 + np.exp(-(0.5 + 1.2 * np.log(income / 50_000))))
+    households = pd.DataFrame(
+        {
+            "household_id": np.arange(1, n_households + 1),
+            "home_zone": rng.choice(len(home_share), n_households, p=home_share) + 1,
+            "income": income,
+            "cars": np.minimum(rng.binomial(n_adults, car_per_adult), 3).astype(np.int8),
+        }
+    )
+    persons = pd.DataFrame(
+        {
+            "person_id": np.arange(1, n_persons + 1),
+            "household_id": hh + 1,
+            "age": age,
+            "sex": rng.integers(0, 2, n_persons, dtype=np.int8),
+            "worker": worker,
+            "student": student,
+            "industry": industry,
+        }
+    )
+    return households, persons
+
+
+def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: int, seed: int = 1) -> Path:
+    """Write the input tables, settings and coefficient files of a region, and return the settings file.
+
+    Zones are about 1 km2 on a jittered grid, their columns ``x`` and ``y`` in km, as are the stations' ``lon`` and
+    ``lat``. Park-and-ride and kiss-and-ride stations lie along the radial transit lines.
+    """
+    rng = np.random.default_rng(seed)
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+
+    columns = int(np.ceil(np.sqrt(n_zones)))
+    cell = np.arange(n_zones)
+    xy = np.column_stack([cell % columns, cell // columns]) + rng.uniform(0.15, 0.85, (n_zones, 2))
+    centre, radius, angles = _transit_network(xy)
+    to_main = np.hypot(*(xy - centre).T)
+    to_second = np.hypot(*(xy - centre - 0.5 * radius * _direction(FIRST_RADIAL)).T)
+
+    # Positive zone weights falling with the distance from the main and secondary centres
+    def attraction(decay: float) -> np.ndarray:
+        main, second = np.exp(-to_main / (decay * radius)), np.exp(-to_second / (0.5 * decay * radius))
+        return (main + 0.4 * second + 0.05) * rng.lognormal(0.0, 0.3, n_zones)
+
+    # The weight of n zones drawn in proportion to it, zero elsewhere
+    def pick(weight: np.ndarray, n: int) -> np.ndarray:
+        chosen = rng.choice(n_zones, n, replace=False, p=weight / weight.sum())
+        return np.where(np.isin(cell, chosen), weight, 0.0)
+
+    home = attraction(0.7)
+    households, persons = _population(n_persons, home / home.sum(), rng)
+
+    n_households = np.bincount(households.home_zone - 1, minlength=n_zones).astype(float)
+    land = {"zone_id": cell + 1, "x": xy[:, 0], "y": xy[:, 1], "households": n_households}
+    for i, (sector, (_, decay)) in enumerate(SECTORS.items()):
+        weight = attraction(decay)
+        land[f"emp_{sector}"] = (persons.industry == i).sum() * weight / weight.sum()
+    schools = (home, pick(home, max(1, n_zones // 5)), pick(attraction(0.2), max(1, n_zones // 50)))
+    for i, (level, weight) in enumerate(zip(LEVELS, schools, strict=True), start=1):
+        land[f"enrol_{level}"] = (persons.student == i).sum() * weight / weight.sum()
+    spread = max(1.0, 0.2 * radius)
+    land["parking_cost"] = np.round(
+        10 * np.exp(-((to_main / spread) ** 2)) + 4 * np.exp(-((to_second / spread) ** 2)), 2
+    )
+    land["density"] = n_households  # zones are 1 km2
+
+    on_line = np.arange(n_stations) % len(angles)
+    per_line = -(-n_stations // len(angles))
+    out = (np.arange(n_stations) // len(angles) + 1) / (per_line + 1)  # relative position along the line
+    station_xy = centre + (radius * (0.3 + 0.7 * out))[:, None] * _direction(angles[on_line])
+    pnr = np.arange(n_stations) % 4 != 3
+    capacity = np.ceil(rng.uniform(0.5, 1.5, n_stations) * 0.03 * len(households) / max(1, n_stations))
+    station_id = n_zones + 1 + np.arange(n_stations)
+    stations = pd.DataFrame(
+        {
+            "station_id": station_id,
+            "node_id": station_id,
+            "lon": station_xy[:, 0],
+            "lat": station_xy[:, 1],
+            "capacity": np.where(pnr, capacity, 0).astype(int),
+            "daily_cost": np.where(pnr, np.round(2 + 6 * (1 - out), 1), 0.0),
+            "pnr": pnr.astype(int),
+            "knr": 1,
+        }
+    )
+
+    pd.DataFrame(land).to_parquet(folder / "landuse.parquet", index=False)
+    households.to_parquet(folder / "households.parquet", index=False)
+    persons.to_parquet(folder / "persons.parquet", index=False)
+    stations.to_csv(folder / "stations.csv", index=False)
+
+    shutil.copytree(FILES / "coefficients", folder / "coefficients", dirs_exist_ok=True)
+    return Path(shutil.copy(FILES / "settings.yml", folder))
+
+
+class SyntheticSupply:
+    """Closed-form road, transit and active level of service of a region written by :func:`make_region`.
+
+    Matrices cover zones (in ``zone_id`` order) followed by stations (in file order). Transit runs on radial lines
+    and a ring, and road congestion follows the period's total demand, more strongly near the centre.
+    """
+
+    def __init__(self, folder: str | Path):
+        folder = Path(folder)
+        settings = yaml.safe_load((folder / "settings.yml").read_text(encoding="utf-8"))
+        inputs = settings["inputs"]
+        land = pd.read_parquet(folder / inputs["landuse"]).sort_values("zone_id")
+        zone_xy = land[["x", "y"]].to_numpy()
+        self.n_zones = len(zone_xy)
+        stations = pd.read_csv(folder / inputs["stations"])
+        self.xy = np.vstack([zone_xy, stations[["lon", "lat"]].to_numpy(float)])
+        self.capacity_factor = [period["capacity_factor"] for period in settings["periods"]]
+        self.headway = [HEADWAYS[name] for name in settings["transit_periods"]]
+        self.walk_speed = settings["skims"]["walk_speed_kmh"]
+        self.capacity = TRIPS_PER_HOUSEHOLD_HOUR * land["households"].sum()
+
+        centre, radius, angles = _transit_network(zone_xy)
+        relative = self.xy - centre
+        distance = np.hypot(*relative.T)
+        self.central = distance <= max(1.0, 0.2 * radius)
+        self.centrality = 0.5 + 1.5 * np.exp(-distance / (0.4 * radius))
+
+        # Nearest line of every centroid: the radials, then the ring
+        self.ring_radius = 0.5 * radius
+        unit = _direction(angles)
+        along = np.clip(relative @ unit.T, 0.0, radius)
+        off_radials = np.linalg.norm(relative[:, None, :] - along[:, :, None] * unit, axis=2)
+        off_lines = np.column_stack([off_radials, np.abs(distance - self.ring_radius)])
+        line = off_lines.argmin(axis=1)
+        row = np.arange(len(line))
+        own_angle = np.arctan2(relative[:, 1], relative[:, 0])
+        self.line = line
+        self.ring = line == len(angles)
+        self.access = off_lines[row, line]
+        # Where the centroid joins its line: distance from the centre and angle
+        self.line_radius = np.column_stack([along, np.full(len(line), self.ring_radius)])[row, line]
+        self.line_angle = np.column_stack([np.tile(angles, (len(line), 1)), own_angle])[row, line] % (2 * np.pi)
+
+    def free_flow_road(self) -> np.ndarray:
+        """Uncongested time, distance and toll, float64 (3, N, N)"""
+        n = len(self.xy)
+        road = np.empty((3, n, n))
+        road[1] = ROAD_DETOUR * _distances(self.xy)
+        road[0] = np.interp(road[1], ROAD_KM, ROAD_MINUTES)
+        road[2] = CORDON_TOLL * (~self.central[:, None] & self.central)
+        return road
+
+    def assign_road(self, period: int, demand: np.ndarray) -> np.ndarray:
+        """Congested road skims of a period from its (N, N) vehicle trips"""
+        road = self.free_flow_road()
+        saturation = demand.sum() / (self.capacity_factor[period] * self.capacity)
+        road[0] *= 1 + 0.15 * saturation**4 * (self.centrality[:, None] + self.centrality) / 2
+        return road
+
+    def transit_skims(self, tperiod: int) -> np.ndarray:
+        """In-vehicle, waiting and walking time and boardings of a transit period, float64 (4, N, N); inf: none"""
+        n = len(self.xy)
+        s, ring, radial = self.line_radius, self.ring, ~self.ring
+        same_line = self.line[:, None] == self.line
+        skims = np.empty((4, n, n))
+        ivt, wait, walk, boardings = skims
+
+        # Distance ridden: along the ring, using the radials to reach it
+        ivt[:] = np.abs(self.line_angle[:, None] - self.line_angle)
+        np.minimum(ivt, 2 * np.pi - ivt, out=ivt)
+        ivt *= self.ring_radius
+        ivt += np.abs(s - self.ring_radius)
+        ivt += np.abs(s - self.ring_radius)[:, None]
+        boardings[:] = np.where(ring[:, None] | ring, 2, 3)
+        # Between two radials, through the centre if shorter
+        through = radial[:, None] & radial & ~same_line & (s[:, None] + s < ivt)
+        np.copyto(ivt, s[:, None] + s, where=through)
+        boardings[through] = 2
+        np.copyto(ivt, np.abs(s[:, None] - s), where=same_line & radial[:, None])
+        boardings[same_line] = 1
+
+        ivt *= 60 / TRANSIT_KMH
+        wait[:] = boardings * self.headway[tperiod] / 2
+        walk[:] = (self.access[:, None] + self.access) * 60 / self.walk_speed
+        near = self.access <= MAX_ACCESS_KM
+        available = near[:, None] & near
+        np.fill_diagonal(available, False)
+        np.copyto(skims, np.inf, where=~available)
+        return skims
+
+    def active_distances(self) -> np.ndarray:
+        """Walk and bike distance between zones, float64 (2, Z, Z)"""
+        distance = ACTIVE_DETOUR * _distances(self.xy[: self.n_zones])
+        return np.stack([distance, distance])

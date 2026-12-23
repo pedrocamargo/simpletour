@@ -1,0 +1,109 @@
+---
+title: "Parameters"
+description: "The settings and coefficient files, the checks at load, how purpose entries merge and what calibration moves."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import sys
+
+sys.path.insert(0, "../files")
+from _model import load, merged, side_by_side, subsection
+```
+
+A run is described by YAML files, like AequilibraE's `parameters.yml`:
+
+- **one settings file**: periods, purposes, modes, population vocabulary, skim constants, stations, feedback and file
+  locations;
+- **one coefficient file per step**, with values only. Each step has a fixed vocabulary of terms implemented in code, so
+  there is no expression language. A missing term is zero.
+
+Regional variables need no code: linear terms on any numeric column of the land-use, household or person tables can be
+added in the files. New interactions and functional forms are code changes. CSV is used only for tables that are
+genuinely large, referenced by name from the YAML.
+
+The [Model files](../files/index.qmd) section documents every file, key by key, with an example of each.
+[](`~simpletour.data.settings.load_settings`) and [](`~simpletour.data.settings.load_coefficients`) read them.
+
+## Checks at load
+
+Files are checked once, when loaded, so that the steps don't check again:
+
+- unknown keys, purposes, modes, person types, sectors, school levels and columns are errors;
+- the land-use, household and person columns that the files name exist and have no missing or infinite values;
+- numbers are finite, and integers are whole;
+- walk and bike speeds are positive;
+- the impedance coefficients of stop locations are not positive;
+- the scales of departure time and mode satisfy `0 < lot_scale <= time_scale <= nest_scale <= 1`.
+
+The `aequilibrae` section, where unknown keys are errors too, is checked when the AequilibraE supply is built.
+
+## Merging purpose entries
+
+Sections with an `all` entry and entries by purpose (`tour_frequency.yml`, `tour_destination.yml`, the frequency section
+of `detours.yml` and the sections of `departure_mode.yml`) merge the two: **a purpose's entry replaces values of `all`
+key by key, one level deep**. A mapping such as `distance` merges by key; numbers and lists replace.
+
+In the example model's [departure time and mode](../files/departure-mode.qmd) file, for example, work tours change some
+of the utility coefficients of `all`:
+
+```{python}
+subsection("coefficients/departure_mode.yml", "utility", "all")
+```
+
+```{python}
+subsection("coefficients/departure_mode.yml", "utility", "work")
+```
+
+so work tours are chosen with
+
+```{python}
+utility = load("coefficients/departure_mode.yml")["utility"]
+side_by_side({"all": utility["all"], "work": utility["work"], "applied to work": merged(utility, "work")}, "term")
+```
+
+## Estimation, calibration and application
+
+Estimating the coefficients, with Biogeme or larch for example, happens outside the package.
+Each term of a file is a coefficient that standard tools estimate from a household travel survey. Calibration then
+adjusts a few of them to the base year, and application runs the model.
+
+## Calibration targets
+
+Base-year calibration runs the application steps on fixed skims, without changing them and without assignment, and
+adjusts coefficient values until the model matches the [targets](../files/calibration-targets.qmd). It leaves the road
+supply alone: adjust that by hand, against counts and travel times, with the [settings by link
+type](../files/network.qmd#link-types) and the [intrazonal ratio](../files/skims.qmd#intrazonal).
+
+| Target | Meaning | Adjusts |
+| --- | --- | --- |
+| `tour_rates` | tours per person and day, for all persons or by person type | tour frequency constants or person-type terms |
+| `mode_shares` | share of a purpose's tours by mode | mode constants of the purpose |
+| `tour_distances` | mean road km, in the reference period, from home to the primary destination | destination distance terms; for work and education, those of the usual location |
+| `departure_hours`, `return_hours` | share of a purpose's outbound departures and returns by clock hour | outbound and return hour terms |
+| `stop_rates` | stops per tour on the way out (`outbound`) and back (`return`), below 1 | stop frequency constants |
+| `car_ownership` | share of households with 0, 1, 2 and 3 or more cars; not by purpose | car ownership constants, relative to no car |
+| `zone_arrivals` | trips per day arriving at a zone ([special generators](../files/calibration-targets.qmd#special-generators)) | zone constants of tour destination and stop location |
+
+Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive, and shares add
+up to at most 1. The modes, hours or numbers of cars not listed share what the listed ones leave; where none of them is
+available, for example without transit and stations, the listed shares are rescaled to add up to 1.
+
+A model can calibrate from its [run module](../setup.qmd#run-module), as the example does. simpletour's command line takes
+its skims from the output folder of a run, or the free-flow road skims of an AequilibraE project:
+
+```bash
+python -m simpletour.calibration SETTINGS TARGETS OUTPUT_FOLDER (--skims RUN_OUTPUT | --project AEQUILIBRAE_PROJECT)
+    [--max-iterations 10] [--tolerance 0.01]
+```
+
+With `--skims`, calibration runs on the run's [saved skims, shadow prices and station
+candidates](feedback.qmd#saved-state-and-warm-starts), and the stations must be the same. It stops once every model value
+is within `tolerance` of its target, relative to the target, or after `max-iterations` adjustments. It writes a copy of
+the coefficient files with the calibrated values, and `calibration_report.csv`. The files with calibrated values are
+rewritten and lose their comments; to run with them, point the settings' `coefficients` at the new folder. From Python,
+[](`~simpletour.calibration.calibrate`) takes a run's output folder as `skims`, or a context with skims already filled.
+
+The [calibration examples](../examples/index.qmd#calibration) show both.

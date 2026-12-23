@@ -1,0 +1,75 @@
+# simpletour settings of the test region. Paths are relative to this file.
+seed: 20261222
+threads: 0 # OpenMP threads; 0 = all cores
+
+inputs:
+  landuse: landuse.parquet # one row per zone: zone_id plus the columns the coefficient files name
+  households: households.parquet
+  persons: persons.parquet
+  stations: stations.csv # optional; remove the line for a region without park-and-ride or kiss-and-ride
+coefficients: coefficients # folder with one YAML file per step
+output: output
+
+day_start: 3 # hour of day at which the model day starts; hour indices run 0..23 from here
+periods: # in order; each runs until the next one starts, the last until day_start
+  - {name: early, start: 3, capacity_factor: 2.0, transit_period: offpeak}
+  - {name: am1, start: 6, capacity_factor: 1.0, transit_period: am}
+  - {name: am2, start: 7, capacity_factor: 1.0, transit_period: am}
+  - {name: am3, start: 8, capacity_factor: 1.0, transit_period: am}
+  - {name: midday, start: 9, capacity_factor: 5.0, transit_period: midday}
+  - {name: pm1, start: 15, capacity_factor: 2.0, transit_period: pm}
+  - {name: pm2, start: 17, capacity_factor: 2.0, transit_period: pm}
+  - {name: night, start: 19, capacity_factor: 4.0, transit_period: offpeak}
+transit_periods: [am, midday, pm, offpeak] # service periods of the transit skims
+
+purposes: # order is the tour frequency and scheduling order; work and education go to usual locations
+  work: {max_tours: 2}
+  education: {max_tours: 1}
+  escort: {max_tours: 3}
+  shopping: {max_tours: 3}
+  personal_business: {max_tours: 3}
+  social: {max_tours: 2}
+modes: [car_driver, car_passenger, walk_transit, pnr, knr, walk, bike] # enabled modes (subset of the fixed seven)
+
+population:
+  driving_age: 16
+  sectors: [retail, service, office, industrial, other] # persons.industry indexes this list; land use has emp_<sector>
+  school_levels: [primary, secondary, tertiary] # persons.student 1..3; land use has enrol_<level>
+
+skims:
+  reference_period: midday # distance terms of the location choices read this period's road distance
+  operating_cost_per_km: 0.15
+  walk_speed_kmh: 4.8
+  bike_speed_kmh: 15.0
+  max_walk_km: 5.0
+  max_bike_km: 20.0
+  fare: {base: 2.0, per_extra_boarding: 0.5, per_km: 0.05} # per_km applies to the road distance
+  parking_cost_column: parking_cost # land-use column, cost per tour before the purpose's parking_share
+
+stations:
+  pnr_candidates: 5 # lots per home zone, nearest by free-flow car time, fixed for the scenario
+  knr_candidates: 3
+
+feedback:
+  max_iterations: 5
+  skim_change: 0.01 # demand-weighted mean relative change in car time between iterations
+  demand_change: 0.005 # sum of |change| of car trips per OD pair and period, as a share of the previous trips
+
+aequilibrae: # used by the AequilibraE supply only; link times are minutes and distances metres
+  road:
+    mode: c
+    time_field: free_flow_time # minutes
+    distance_field: distance # metres
+    toll_field: null # a link field with the toll in currency, or null
+    value_of_time: null # currency per hour at which route choice weighs tolls against time; needed with toll_field
+    capacity_field: capacity
+    algorithm: bfw
+    max_iter: 100
+    rgap: 0.0001
+    vdf: BPR
+    vdf_parameters: {alpha: b, beta: power} # numbers or link field names
+    block_centroid_flows: true # false where zone centroids are ordinary road nodes, as in Sioux Falls
+    background: null
+  walk_mode: null # AequilibraE mode for walk distance; null uses the road distance
+  bike_mode: null
+  transit: null # {skims: {am: am.omx, ...}}: transit skims from OMX files, needed with transit modes

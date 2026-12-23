@@ -3,7 +3,7 @@
 # title: "Keyed draws: explicit error terms"
 # description: "A new shopping centre moves only the tours it attracts, because every error term is fixed."
 # categories: [Step by step]
-# order: 11
+# order: 10
 # ---
 
 # %% [markdown]

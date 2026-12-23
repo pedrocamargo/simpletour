@@ -3,7 +3,7 @@
 # title: "Trips and demand matrices"
 # description: "Turn tours into trips and trips into the demand matrices of each period."
 # categories: [Step by step]
-# order: 9
+# order: 8
 # ---
 
 # %% [markdown]

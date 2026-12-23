@@ -76,7 +76,7 @@ def read_centroids(path: Path | None, zone_ids: np.ndarray) -> tuple[np.ndarray,
     """
     if path is None:
         return zone_ids, Stations.empty(len(zone_ids))
-    table = read_table(path, ("centroid_id",))
+    table = read_table(path, ("centroid_id",), "inputs.centroids")
     ids = table["centroid_id"]
     repeated = ids[ids.duplicated() | ids.isin(zone_ids)]
     if len(repeated):

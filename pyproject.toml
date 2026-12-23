@@ -78,7 +78,7 @@ known-first-party = ["simpletour"]  # compiled modules have no .py for ruff to f
 "docs/examples/*.py" = ["B018"]  # a last expression is shown in the page
 
 [tool.ty.environment]
-extra-paths = ["tests"]  # benchmarks/ imports the region of the tests
+extra-paths = ["tests", "docs/files"]  # benchmarks/ imports the tests' region, docs/explore/ the charts
 
 [tool.ty.analysis]
 # Cython extension modules have no stubs, and AequilibraE sets many attributes dynamically

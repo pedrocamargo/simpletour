@@ -46,6 +46,8 @@ EXPECTED = {"mode_shares": "mode", "departure_hours": "out_hour", "return_hours"
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
+# Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
+OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("detours.yml", "frequency")}
 MAX_STEP = 2.0  # largest step of one adjustment, in logs of the share, rate or odds
 MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
 
@@ -96,7 +98,7 @@ def write_coefficients(ctx: ModelContext, folder: str | Path) -> None:
 def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     """The coefficient files by name as YAML data with the current values, and the names of the changed ones"""
     settings, new = ctx.settings, ctx.coefficients
-    old = load_coefficients(settings, ctx.landuse)
+    old = load_coefficients(settings, ctx.landuse, population=False)  # checked when the model loaded
     changes = []  # (file, keys down to the value, value)
 
     def compare(file: str, keys: tuple, value: object, before: object) -> None:
@@ -134,6 +136,8 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     }
     for file, path, value in changes:
         node = files[file.removesuffix(".yml")]
+        if (file, path[0]) in OPTIONAL_PURPOSE_SECTIONS and not node.get(path[0]):
+            node[path[0]] = {"all": {}}  # a new section: `all` keeps the defaults of the purposes it doesn't list
         for key in path[:-1]:
             node[key] = node = dict(node.get(key) or {})
         node[path[-1]] = value

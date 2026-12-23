@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import yaml
+from _charts import PAGES, by_column, text  # noqa: F401, the pages import PAGES from here
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from IPython.display import Markdown
 
@@ -31,6 +32,10 @@ def example() -> Path:
 
 def _model_file(file: str, root: Path | None = None) -> Path:
     return (root or example() / "demand_model") / file
+
+
+def settings_file() -> Path:
+    return _model_file("settings.yml")
 
 
 def load(file: str = "settings.yml") -> dict:
@@ -78,18 +83,6 @@ def purposes() -> list[str]:
 # Tables
 
 
-def text(value) -> str:
-    if value is None:
-        return "–"
-    if isinstance(value, list):
-        return ", ".join(text(v) for v in value)
-    if isinstance(value, float | np.floating):
-        if np.isnan(value):
-            return "–"
-        return f"{value:.0f}" if value.is_integer() or abs(value) >= 10_000 else f"{value:.4g}"
-    return str(value)
-
-
 def table(header: list, rows: list, labels: int = 1) -> Markdown:
     """A Markdown table whose first `labels` columns are names and the others numbers"""
     lines = [
@@ -100,20 +93,10 @@ def table(header: list, rows: list, labels: int = 1) -> Markdown:
     return Markdown("\n".join(lines))
 
 
-def flatten(node: dict, prefix: str = ""):
-    for key, value in node.items():
-        if isinstance(value, dict):
-            yield from flatten(value, f"{prefix}{key}.")
-        else:
-            yield f"{prefix}{key}", value
-
-
 def side_by_side(columns: dict[str, dict], label: str = "parameter", missing=None) -> Markdown:
     """One row per parameter and one column per nested mapping; `missing` for a parameter a column lacks"""
-    flat = {name: dict(flatten(node)) for name, node in columns.items()}
-    keys = list(dict.fromkeys(key for values in flat.values() for key in values))
-    rows = [[f"`{key}`", *(values.get(key, missing) for values in flat.values())] for key in keys]
-    return table([label, *flat], rows)
+    rows = [[f"`{key}`", *values] for key, *values in by_column(columns, missing)]
+    return table([label, *columns], rows)
 
 
 def frame_table(frame: pd.DataFrame) -> Markdown:

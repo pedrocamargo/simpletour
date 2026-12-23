@@ -10,11 +10,16 @@ import pandas as pd
 from pandas.api.types import is_numeric_dtype
 
 
-def read_table(path: Path, required: tuple[str, ...]) -> pd.DataFrame:
-    """Read a Parquet or CSV table, by extension, whose `required` columns are numeric and complete"""
+def read_table(path: Path, required: tuple[str, ...], key: str) -> pd.DataFrame:
+    """Read a Parquet or CSV table, by extension, whose `required` columns are numeric and complete
+
+    `key` is the entry of the settings that names the file.
+    """
     readers = {".parquet": pd.read_parquet, ".csv": pd.read_csv}
     if path.suffix.lower() not in readers:
         raise ValueError(f"{path.name}: expected a .parquet or .csv file")
+    if not path.is_file():
+        raise ValueError(f"{path.name}: no file {path} ({key})")
     table = readers[path.suffix.lower()](path)
     for column in required:
         if column not in table:
@@ -34,7 +39,7 @@ class LandUse:
     @classmethod
     def read(cls, path: Path) -> LandUse:
         """Read `zone_id` and the numeric columns of a Parquet or CSV table"""
-        table = read_table(path, ("zone_id",)).sort_values("zone_id")
+        table = read_table(path, ("zone_id",), "inputs.landuse").sort_values("zone_id")
         zone_ids = table.pop("zone_id").to_numpy(np.int64)
         if len(np.unique(zone_ids)) != len(zone_ids):
             raise ValueError(f"{path.name}: duplicated zone_id")

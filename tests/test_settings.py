@@ -33,6 +33,13 @@ def edit(path, keys, value):
     path.write_text(yaml.safe_dump(data, sort_keys=False))
 
 
+def test_paths_written_on_windows_read_everywhere(folder):
+    (folder / "inputs").mkdir()
+    (folder / "landuse.parquet").rename(folder / "inputs" / "landuse.parquet")
+    edit(folder / "settings.yml", ["inputs", "landuse"], "inputs\\landuse.parquet")
+    assert load_settings(folder / "settings.yml").landuse_path.is_file()
+
+
 def test_periods_and_derived_arrays(folder):
     settings = load_settings(folder / "settings.yml")
     np.testing.assert_array_equal(settings.hour_period, np.repeat(np.arange(8), [3, 1, 1, 1, 6, 2, 2, 8]))

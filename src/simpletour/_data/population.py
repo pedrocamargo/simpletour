@@ -10,11 +10,11 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from simpletour import terms
-from simpletour.data.landuse import LandUse, read_table
+from simpletour import _terms as terms
+from simpletour._data.landuse import LandUse, read_table
 
 if TYPE_CHECKING:
-    from simpletour.data.settings import Settings
+    from simpletour._data.settings import Settings
 
 # Household columns counted from the persons; they replace table columns of the same name
 DERIVED_COLUMNS = ("hh_size", "adults", "children", "workers")

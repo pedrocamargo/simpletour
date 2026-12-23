@@ -6,7 +6,7 @@ inputs:
   landuse: landuse.parquet # one row per zone: zone_id plus the columns the coefficient files name
   households: households.parquet
   persons: persons.parquet
-  stations: stations.csv # optional; remove the line for a region without park-and-ride or kiss-and-ride
+  centroids: centroids.csv # optional: the centroids beyond the zones, such as park-and-ride stations
 coefficients: coefficients # folder with one YAML file per step
 output: output
 
@@ -46,30 +46,6 @@ skims:
   fare: {base: 2.0, per_extra_boarding: 0.5, per_km: 0.05} # per_km applies to the road distance
   parking_cost_column: parking_cost # land-use column, cost per tour before the purpose's parking_share
 
-stations:
+transit_access:
   pnr_candidates: 5 # lots per home zone, nearest by free-flow car time, fixed for the scenario
   knr_candidates: 3
-
-feedback:
-  max_iterations: 5
-  skim_change: 0.01 # demand-weighted mean relative change in car time between iterations
-  demand_change: 0.005 # sum of |change| of car trips per OD pair and period, as a share of the previous trips
-
-aequilibrae: # used by the AequilibraE supply only; link times are minutes and distances metres
-  road:
-    mode: c
-    time_field: free_flow_time # minutes
-    distance_field: distance # metres
-    toll_field: null # a link field with the toll in currency, or null
-    value_of_time: null # currency per hour at which route choice weighs tolls against time; needed with toll_field
-    capacity_field: capacity
-    algorithm: bfw
-    max_iter: 100
-    rgap: 0.0001
-    vdf: BPR
-    vdf_parameters: {alpha: b, beta: power} # numbers or link field names
-    block_centroid_flows: true # false where zone centroids are ordinary road nodes, as in Sioux Falls
-    background: null
-  walk_mode: null # AequilibraE mode for walk distance; null uses the road distance
-  bike_mode: null
-  transit: null # {skims: {am: am.omx, ...}}: transit skims from OMX files, needed with transit modes

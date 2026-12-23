@@ -46,14 +46,13 @@ flowchart LR
   X --> U["uniform u"] --> E["Gumbel error"]
 ```
 
-The keys and draws are exposed as [](`~simpletour._engine._rng.chooser_keys`) and
-[](`~simpletour._engine._rng.gumbels`). A draw depends on nothing else: chunking, thread count, processing order, running a subset of the population and adding
+A draw depends on nothing else: chunking, thread count, processing order, running a subset of the population and adding
 zones all leave it unchanged.
 
 ### Keys
 
-Step ids are fixed integers in `simpletour.keys` that are never renumbered. Chooser keys come from
-the population's own ids, and alternative keys are zone and station ids (not indices) or fixed codes.
+Step ids are fixed integers that are never renumbered. Chooser keys come from the population's own ids, and
+alternative keys are zone and centroid ids (not indices) or fixed codes.
 
 | Step | Chooser | Alternatives |
 | --- | --- | --- |
@@ -61,7 +60,7 @@ the population's own ids, and alternative keys are zone and station ids (not ind
 | Car ownership | household | 0 to 3 cars |
 | Tour frequency | person, purpose, instance | 0/1 |
 | Tour destination | person, purpose, instance | zone id |
-| Departure time and mode, lot, stations, hours | person, purpose, instance | leaf of (mode, period pair); station id; hour pair |
+| Departure time and mode, lot, stations, hours | person, purpose, instance | leaf of (mode, period pair); centroid id; hour pair |
 | Stop frequency | person, purpose, instance | 0 to 3 |
 | Stop purpose and location | person, purpose, instance, leg | purpose code; zone id |
 
@@ -72,7 +71,8 @@ A choice that flips upstream only changes that person's later draws.
 Improving one alternative only moves choosers to it. In the design benchmark, raising one zone's size term by 0.5 moved
 0.68% of one million choosers with keyed errors, all of them to that zone. Inverse-CDF sampling with the same random
 numbers moved 21%, and 20.3% switched between zones the change never touched. The
-[keyed draws example](../examples/keyed_draws.ipynb) repeats the experiment on a small scale.
+[keyed draws example](../examples/keyed_draws.ipynb) adds a shopping centre to the example model, and compares that with
+redrawing the errors.
 
 ## The bound test {#bound-test}
 

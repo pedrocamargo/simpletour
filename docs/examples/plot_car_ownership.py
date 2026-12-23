@@ -15,16 +15,16 @@ import tempfile
 
 import maps
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
+import yaml
 from aequilibrae.project.project import Project
 
+from simpletour import DemandModel
 from simpletour.examples import create_example
-from simpletour.steps import cars
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## Coefficients
@@ -32,17 +32,18 @@ model = root / "demand_model"  # the model's files
 # One value for each of 0, 1, 2 and 3+ cars.
 
 # %%
-print((model / "coefficients" / "car_ownership.yml").read_text(encoding="utf-8"))
+print((files / "coefficients" / "car_ownership.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Run
 #
 # The model runs from the run module of its project ([setting up a model](../setup.qmd)), which returns the
-# model context with what every step filled.
+# `DemandModel`. Its `households` are each household's cars and car sufficiency segment.
 
 # %%
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
+    model = project.run["demand_model"]()
+model.households.head()
 
 # %% [markdown]
 # ## Households by cars
@@ -51,15 +52,17 @@ with Project.open(root) as project:
 # step.
 
 # %%
-population = ctx.population
+inputs = pd.read_parquet(files / "inputs" / "households.parquet")
+persons = pd.read_parquet(files / "inputs" / "persons.parquet")
+households = inputs.merge(model.households, on="household_id", suffixes=("_synthetic", ""))
 labels = ["0", "1", "2", "3+"]
 table = pd.DataFrame(
     {
-        "model": np.bincount(ctx.cars, minlength=4) / len(ctx.cars),
-        "synthetic population": np.bincount(population.cars_synthetic, minlength=4) / len(ctx.cars),
-    },
-    index=pd.Index(labels, name="cars"),
-)
+        "model": households.cars.value_counts(normalize=True),
+        "synthetic population": households.cars_synthetic.clip(upper=3).value_counts(normalize=True),
+    }
+).sort_index()
+table.index = pd.Index(labels, name="cars")
 table.round(3)
 
 # %% [markdown]
@@ -68,13 +71,14 @@ table.round(3)
 # Shares by the number of adults and by income quintile.
 
 # %%
-adults = np.clip(population.adults, 1, 3)
-ranks = pd.Series(population.income).rank(method="first")
-quintile = pd.qcut(ranks, 5, labels=["lowest", "second", "middle", "fourth", "highest"])
+adults = (persons.age >= 18).groupby(persons.household_id).sum()
+households["adults"] = adults.loc[households.household_id].clip(1, 3).to_numpy()
+ranks = households.income.rank(method="first")
+households["quintile"] = pd.qcut(ranks, 5, labels=["lowest", "second", "middle", "fourth", "highest"])
 fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
-for ax, group, title in ((left, adults, "adults"), (right, quintile, "income quintile")):
-    shares = pd.crosstab(group, ctx.cars, normalize="index").rename(columns=dict(enumerate(labels)))
-    shares.plot.bar(stacked=True, ax=ax, width=0.8, colormap="viridis")
+for ax, group, title in ((left, "adults", "adults"), (right, "quintile", "income quintile")):
+    shares = pd.crosstab(households[group], households.cars, normalize="index")
+    shares.rename(columns=dict(enumerate(labels))).plot.bar(stacked=True, ax=ax, width=0.8, colormap="viridis")
     ax.set(title=f"Cars by {title}", xlabel="", ylabel="share of households")
     ax.legend(title="cars", fontsize=8, loc="lower right")
 fig.tight_layout()
@@ -83,23 +87,33 @@ fig.tight_layout()
 # ## Households without a car
 
 # %%
-n_zones = len(ctx.landuse.zone_ids)
-households = np.bincount(population.home_zone, minlength=n_zones)
-without = np.bincount(population.home_zone[ctx.cars == 0], minlength=n_zones)
-share = np.divide(without, households, out=np.full(n_zones, np.nan), where=households > 0)
+share = (households.cars == 0).groupby(households.home_zone).mean().reindex(model.zone_ids)
 fig, ax = plt.subplots(figsize=(7, 6), layout="constrained")
-maps.zone_map(ax, root, ctx.landuse.zone_ids, share, "Share of households without a car", cmap="magma_r")
+maps.zone_map(ax, root, model.zone_ids, share.to_numpy(), "Share of households without a car", cmap="magma_r")
 
 # %% [markdown]
 # ## A rise in income
 #
-# Raise every income by 10% and run the step again. The errors are keyed by household, so the only households that
-# change are those whose best alternative changed.
+# Raise every income by 10% and run the model again on the same skims, those that the run saved. The errors are keyed by
+# household, so the only households that change cars are those whose best alternative changed.
 
 # %%
-before = ctx.cars.copy()
-population.income = population.income * 1.1
-cars.run(ctx)
-moved = before != ctx.cars
+inputs.assign(income=inputs.income * 1.1).to_parquet(files / "inputs" / "households_richer.parquet")
+settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
+settings["inputs"]["households"] = "inputs/households_richer.parquet"
+_ = (files / "settings_richer.yml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+
+
+def run(settings_file):
+    """A run of the demand model on the skims of the run above"""
+    demand_model = DemandModel(files / settings_file)
+    demand_model.load_state(files / "output")
+    demand_model.run()
+    return demand_model
+
+
+before = run("settings.yml").households.cars
+after = run("settings_richer.yml").households.cars
+moved = before != after
 print(f"{moved.sum():,} of {len(before):,} households change")
-pd.crosstab(pd.Series(before[moved], name="cars before"), pd.Series(ctx.cars[moved], name="after"))
+pd.crosstab(before[moved].rename("cars before"), after[moved].rename("after"))

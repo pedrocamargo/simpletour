@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from simpletour.data.landuse import LandUse
+from simpletour._data.landuse import LandUse
 
 
 def read(tmp_path, text):

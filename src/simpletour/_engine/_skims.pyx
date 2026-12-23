@@ -4,13 +4,13 @@
 
 cdef extern from "skims.hpp" nogil:
     void c_blend_road "simpletour::blend_road"(
-        float*, const double*, Py_ssize_t, Py_ssize_t, Py_ssize_t, int, int, int, int, bint, double,
+        float*, const double*, Py_ssize_t, Py_ssize_t, Py_ssize_t, int, int, int, double, bint, double,
         const double*, Py_ssize_t, Py_ssize_t, double*) except +
     void c_blend_transit "simpletour::blend_transit"(
-        float*, const double*, Py_ssize_t, Py_ssize_t, Py_ssize_t, int, int, int, int, bint) except +
+        float*, const double*, Py_ssize_t, Py_ssize_t, Py_ssize_t, int, int, int, double, bint) except +
 
 
-def blend_road(float[:, :, ::1] out, const double[:, :, :] new, int k, bint intrazonal, double ratio,
+def blend_road(float[:, :, ::1] out, const double[:, :, :] new, double k, bint intrazonal, double ratio,
                const double[:, :] demand=None):
     """Blend road or active fields into `out` with MSA weight 1/k, in place
 
@@ -20,8 +20,8 @@ def blend_road(float[:, :, ::1] out, const double[:, :, :] new, int k, bint intr
         Stored fields, inf where unavailable
     new : float64[F, R, C]
         Incoming fields, not finite where unavailable
-    k : int
-        Feedback iteration; 1 replaces
+    k : float
+        The new fields get weight 1/k; 1 replaces
     intrazonal : bool
         The block is zones by zones: the diagonal of `new` is replaced by `ratio` times the row's smallest other value
     ratio : float
@@ -51,7 +51,7 @@ def blend_road(float[:, :, ::1] out, const double[:, :, :] new, int k, bint intr
     return totals[0], totals[1]
 
 
-def blend_transit(float[:, :, ::1] out, const double[:, :, :] new, int k, bint intrazonal):
+def blend_transit(float[:, :, ::1] out, const double[:, :, :] new, double k, bint intrazonal):
     """Blend transit fields into `out` with MSA weight 1/k, in place
 
     Parameters
@@ -60,8 +60,8 @@ def blend_transit(float[:, :, ::1] out, const double[:, :, :] new, int k, bint i
         Stored in-vehicle, waiting and walking times and boardings, all 0 where unavailable
     new : float64[4, R, C]
         Incoming fields. A pair is available when boardings > 0 and every field is finite
-    k : int
-        Feedback iteration; 1 replaces, as does a pair that was unavailable
+    k : float
+        The new fields get weight 1/k; 1 replaces, as does a pair that was unavailable
     intrazonal : bool
         The block is zones by zones, and its diagonal is unavailable
     """

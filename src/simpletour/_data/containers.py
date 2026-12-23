@@ -70,7 +70,7 @@ class Tours(_Columns):
 
 @dataclass
 class Trips(_Columns):
-    """Trips of the tours; origins and destinations are centroid indices (zones, then stations)."""
+    """Trips of the tours; origins and destinations are centroid indices (positions in the model's centroid ids)."""
 
     trip_id: np.ndarray = field(metadata=_INT64)  # tour_id * 10 + sequence within the tour
     tour_index: np.ndarray = field(metadata=_INT32)

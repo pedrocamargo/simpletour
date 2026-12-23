@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour import keys
+from simpletour import _keys as keys
+from simpletour._data.settings import USUAL_LOCATION
 from simpletour._engine import _destination, _rng
-from simpletour.data.settings import USUAL_LOCATION
-from simpletour.steps.common import ln_size, od_terms, zone_constants
-from simpletour.terms import N_LOGSUM_SEGMENTS
+from simpletour._steps.common import ln_size, od_terms, zone_constants
+from simpletour._terms import N_LOGSUM_SEGMENTS
 
 if TYPE_CHECKING:
-    from simpletour.context import ModelContext
+    from simpletour._context import ModelContext
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +110,7 @@ class GroupedChoice:
 
 
 def distance_terms(ctx: ModelContext) -> np.ndarray:
-    """`common.od_terms` of this feedback iteration, computed once: the skims only change at its end"""
+    """`common.od_terms` of the current skims, computed once"""
     if ctx.od_terms is None:
         ctx.od_terms = od_terms(ctx)
     return ctx.od_terms

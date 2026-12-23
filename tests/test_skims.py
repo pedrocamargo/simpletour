@@ -5,10 +5,25 @@ import sys
 import numpy as np
 import pytest
 
-from simpletour.data.skims import SkimStore
+from simpletour._data.skims import _ARRAYS, SkimStore
 
 Z, S = 5, 2
 N = Z + S
+
+
+def skim_store(z: int = Z, s: int = S, periods: int = 1, transit_period_of=(0,), ratio: float = 0.5) -> SkimStore:
+    names = [f"p{i}" for i in range(periods)]
+    transit = [f"t{i}" for i in range(max(transit_period_of) + 1)]
+    return SkimStore(z, z + s, np.arange(z, z + s), names, transit, transit_period_of, ratio)
+
+
+def set_road(store: SkimStore, new: np.ndarray, period: int = 0, k: int = 1, demand=None) -> float:
+    return store.set_road(f"p{period}", time=new[0], distance=new[1], toll=new[2], weight=1 / k, demand=demand)
+
+
+def set_transit(store: SkimStore, new: np.ndarray, tperiod: int = 0, k: int = 1) -> None:
+    ivt, wait, walk, boardings = new
+    store.set_transit(f"t{tperiod}", ivt=ivt, wait=wait, walk=walk, boardings=boardings, weight=1 / k)
 
 
 def constant(value: float, n_fields: int = 3) -> np.ndarray:
@@ -22,23 +37,29 @@ def random_skims(rng: np.random.Generator, n_fields: int = 3, n: int = N) -> np.
 
 
 def test_road_msa():
-    store = SkimStore(Z, S, 1, np.array([0]))
+    store = skim_store()
     first = constant(10.0)
     first[:, 0, 1] = np.inf
-    store.update_road(0, first, 1)
+    set_road(store, first)
     assert np.all(store.road[0, :, 0, 1] == np.inf) and np.all(store.road[0, :, 0, 2] == 10)
 
     second = constant(20.0)
     second[:, 1, 2] = np.nan
-    store.update_road(0, second, 2)
+    set_road(store, second, k=2)
     assert np.all(store.road[0, :, 0, 1] == 20)  # only the new value is finite
     assert np.all(store.road[0, :, 1, 2] == np.inf)  # the new value is not
     assert np.all(store.road[0, :, 2, 3] == 15)
     assert np.all(store.road[0, :, 0, 0] == 7.5)  # intrazonal values 5 and 10
     assert np.all(store.road_zs[0] == 15) and np.all(store.road_sz[0] == 15)
 
-    store.update_road(0, first, 1)
+    set_road(store, first)
     assert np.all(store.road[0, :, 0, 1] == np.inf) and np.all(store.road[0, :, 1, 2] == 10)
+
+
+def test_no_toll_by_default():
+    store = skim_store()
+    store.set_road("p0", time=np.full((N, N), 10.0), distance=np.full((N, N), 4.0))
+    assert np.all(store.road[0, 2] == 0) and np.all(store.road_zs[0, 2] == 0)
 
 
 @pytest.mark.parametrize("ratio", [0.5, 0.25])
@@ -47,9 +68,9 @@ def test_intrazonal_is_a_ratio_of_the_nearest_zone_of_the_row(ratio):
     new[:, :Z, Z:] = 0.1  # stations don't count
     new[:, np.arange(N), np.arange(N)] = 0.0
     new[0, 2] = np.inf  # a zone with no way out stays unavailable
-    store = SkimStore(Z, S, 1, np.array([0]), ratio)
-    store.update_road(0, new, 1)
-    store.set_active(new[:2, :Z, :Z])
+    store = skim_store(ratio=ratio)
+    set_road(store, new)
+    store.set_active(walk_distance=new[0], bike_distance=new[1])
 
     zones = new[:, :Z, :Z].copy()
     zones[:, np.eye(Z, dtype=bool)] = np.inf
@@ -58,12 +79,13 @@ def test_intrazonal_is_a_ratio_of_the_nearest_zone_of_the_row(ratio):
     np.testing.assert_array_equal(np.diagonal(store.active, axis1=1, axis2=2), expected[:2])
 
 
-def test_station_blocks_come_from_the_centroid_space():
+def test_station_blocks_come_from_the_centroids():
     rng = np.random.default_rng(2)
-    road, transit = rng.uniform(1.0, 50.0, (3, N, N)), rng.uniform(1.0, 50.0, (4, N, N))
-    store = SkimStore(Z, S, 2, np.array([1, 0]))
-    store.update_road(1, road, 1)
-    store.update_transit(0, transit, 1)
+    road, transit = rng.uniform(1.0, 50.0, (3, N + 1, N + 1)), rng.uniform(1.0, 50.0, (4, N + 1, N + 1))
+    stations = np.array([Z, Z + 2])  # a centroid between them is no station
+    store = SkimStore(Z, N + 1, stations, ["p0", "p1"], ["t0", "t1"], [1, 0])
+    set_road(store, road, period=1)
+    set_transit(store, transit)
 
     off = ~np.eye(Z, dtype=bool)
     for new, zz, zs, sz in (
@@ -72,15 +94,15 @@ def test_station_blocks_come_from_the_centroid_space():
     ):
         new = new.astype(np.float32)
         np.testing.assert_array_equal(zz[:, off], new[:, :Z, :Z][:, off])
-        np.testing.assert_array_equal(zs, new[:, :Z, Z:])
-        np.testing.assert_array_equal(sz, new[:, Z:, :Z])
+        np.testing.assert_array_equal(zs, new[:, :Z][:, :, stations])
+        np.testing.assert_array_equal(sz, new[:, stations][:, :, :Z])
     assert np.all(store.road[0] == np.inf) and not store.transit[1].any()
 
 
 def test_region_without_stations():
-    store = SkimStore(Z, 0, 1, np.array([0]))
-    store.update_road(0, np.full((3, Z, Z), 4.0), 1, np.ones((Z, Z)))
-    store.update_transit(0, np.full((4, Z, Z), 1.0), 1)
+    store = skim_store(s=0)
+    set_road(store, np.full((3, Z, Z), 4.0), demand=np.ones((Z, Z)))
+    set_transit(store, np.full((4, Z, Z), 1.0))
     assert store.road_zs.shape == (1, 3, Z, 0) and store.transit_sz.shape == (1, 4, 0, Z)
     assert store.road[0, 0, 0, 1] == 4 and store.transit[0, 0, 0, 1] == 1
 
@@ -91,15 +113,15 @@ def test_transit_availability_and_msa():
     first[3, 0, 1] = 0.0
     first[1, 0, 2] = np.inf
     first[2, 0, 3] = np.nan
-    store = SkimStore(Z, S, 1, np.array([0]))
-    store.update_transit(0, first, 1)
+    store = skim_store()
+    set_transit(store, first)
     assert not store.transit[0][:, 0, :4].any()  # intrazonal, no boardings, not finite
     np.testing.assert_array_equal(store.transit[0][:, 0, 4], [10, 10, 10, 1])
 
     second = constant(20.0, 4)
     second[3] = 2.0
     second[3, 1, 2] = 0.0
-    store.update_transit(0, second, 2)
+    set_transit(store, second, k=2)
     np.testing.assert_array_equal(store.transit[0][:, 0, 1], [20, 20, 20, 2])  # only the new pair is available
     np.testing.assert_array_equal(store.transit[0][:, 1, 2], 0)  # the new pair is not
     np.testing.assert_array_equal(store.transit[0][:, 2, 3], [15, 15, 15, 1.5])
@@ -124,21 +146,30 @@ def test_change_is_the_demand_weighted_relative_change_of_car_time():
     finite = np.isfinite(a) & np.isfinite(b)
     expected = (demand[finite] * np.abs(b[finite] - a[finite])).sum() / (demand[finite] * a[finite]).sum()
 
-    store = SkimStore(Z, S, 1, np.array([0]))
-    assert store.update_road(0, old, 1, demand) == 0.0  # nothing was finite before
-    np.testing.assert_allclose(store.update_road(0, new, 4, demand), expected, rtol=1e-12)
+    store = skim_store()
+    assert set_road(store, old, demand=demand) == 0.0  # nothing was finite before
+    np.testing.assert_allclose(set_road(store, new, k=4, demand=demand), expected, rtol=1e-12)
+
+
+def test_unknown_period_and_shape():
+    store = skim_store()
+    with pytest.raises(ValueError, match="unknown period 'am'; expected one of p0"):
+        store.set_road("am", time=constant(1.0)[0], distance=constant(1.0)[0])
+    with pytest.raises(ValueError, match=r"expected an array of shape \(7, 7\)"):
+        store.set_road("p0", time=np.ones((Z, Z)), distance=np.ones((Z, Z)))
 
 
 def _run_updates(path: str) -> None:
     rng = np.random.default_rng(4)
     z, s = 300, 20
     n = z + s
-    store = SkimStore(z, s, 1, np.array([0]))
-    store.update_road(0, random_skims(rng, n=n), 1)
-    change = store.update_road(0, random_skims(rng, n=n), 3, rng.uniform(0.0, 5.0, (n, n)))
-    store.update_transit(0, random_skims(rng, 4, n), 1)
-    store.set_active(random_skims(rng, 2, z))
-    np.savez(path, change=change, **vars(store))
+    store = skim_store(z, s)
+    set_road(store, random_skims(rng, n=n))
+    change = set_road(store, random_skims(rng, n=n), k=3, demand=rng.uniform(0.0, 5.0, (n, n)))
+    set_transit(store, random_skims(rng, 4, n))
+    active = random_skims(rng, 2, n)
+    store.set_active(walk_distance=active[0], bike_distance=active[1])
+    np.savez(path, change=change, **{name: getattr(store, name) for name in _ARRAYS})
 
 
 def test_results_do_not_depend_on_the_thread_count(tmp_path):

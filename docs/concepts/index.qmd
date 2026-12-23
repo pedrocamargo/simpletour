@@ -11,7 +11,7 @@ population is simulated.
 
 ```{mermaid}
 flowchart TD
-  IN[("Land use, households, persons,<br/>stations, settings, coefficients")] --> LS["Destination logsums"]
+  IN[("Land use, households, persons,<br/>centroids, settings, coefficients")] --> LS["Destination logsums"]
   SK[("Skims: road, transit,<br/>walk and bike")] --> LS
   LS --> long
   subgraph long["Long term"]
@@ -25,24 +25,24 @@ flowchart TD
     S4 --> S56["5 and 6 Departure<br/>time and mode"] --> S7["7 Detours"]
   end
   daily --> TR["Trips and demand<br/>matrices per period"]
-  TR --> AS["Assignment<br/>and skimming"]
+  TR --> AS["Assignment and skimming,<br/>outside the package"]
   AS --> NX["Averaged into the skims<br/>of the next iteration"]
 ```
 
-Each step is a `run` function that reads and writes a [](`~simpletour.context.ModelContext`), and the whole chain
-reruns in every [feedback iteration](feedback.qmd). The [error terms](error-terms.qmd) are fixed, so a
-choice only moves when its utilities move. The [Model files](../files/index.qmd) section documents each input.
+Each step is a method of [](`~simpletour.DemandModel`), and [`run`](`~simpletour.DemandModel.run`) calls them all in
+order. The whole chain reruns in every [feedback iteration](feedback.qmd). The [error terms](error-terms.qmd) are fixed,
+so a choice only moves when its utilities move. The [Model files](../files/index.qmd) section documents each input.
 
-| Step | Choice model | Coefficient file | Module | Writes to `ModelContext` |
+| Step | Choice model | Coefficient file | Method | Gives |
 | --- | --- | --- | --- | --- |
-| Destination logsums | Root logsum of departure time and mode | [`departure_mode`](../files/departure-mode.qmd) | `steps.logsums` | `logsums` |
-| 1 Usual location | Work from home: binary logit. Work and school zone: MNL over all zones | [`work_location`](../files/work-location.qmd), [`school_location`](../files/school-location.qmd) | `steps.location` | `work_zone`, `school_zone` |
-| 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `steps.cars` | `cars`, `segment`, `shopping_accessibility` |
-| 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `steps.frequency` | `tours` |
-| 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `steps.destination` | `tours.destination` |
-| 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `steps.departure_mode` | mode, periods, hours, stations of `tours` |
-| 7 Detours | MNL: number of stops, their purpose and zone | [`detours`](../files/detours.qmd) | `steps.detours` | stops of `tours` |
-| Trips | None: trips follow from the tours | none | `model.trips` | `trips` |
+| Destination logsums | Root logsum of departure time and mode | [`departure_mode`](../files/departure-mode.qmd) | `compute_logsums` | read by the choices |
+| 1 Usual location | Work from home: binary logit. Work and school zone: MNL over all zones | [`work_location`](../files/work-location.qmd), [`school_location`](../files/school-location.qmd) | `long_term_decisions` | `persons` |
+| 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `choose_car_ownership` | `households` |
+| 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `choose_tour_frequency` | `tours` |
+| 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `choose_tour_destinations` | destinations of `tours` |
+| 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `choose_departure_and_mode` | mode, periods, hours, lots and stations of `tours` |
+| 7 Detours | MNL: number of stops, their purpose and zone | [`detours`](../files/detours.qmd) | `choose_stops` | stops of `tours` |
+| Trips | None: trips follow from the tours | none | `build_trips` | `trips` |
 
 ## Long term
 
@@ -87,6 +87,10 @@ road assignment and a transit matrix.
 | Kiss-and-ride | transit beyond the station, plus the car trips of the driver, who is not simulated |
 
 ## Vocabulary
+
+Centroids
+: The zones, then the other centroids (P&R stations, traffic generators, external stations, etc.), in the order of the
+  [centroids table](../files/centroids.qmd). Skims and trip matrices are over them.
 
 Purposes
 : Any of `work`, `education`, `escort`, `shopping`, `personal_business` and `social`, in the order the settings list

@@ -1,4 +1,4 @@
-"""State shared by the model steps within one run."""
+"""State shared by the model steps of one demand model."""
 
 from __future__ import annotations
 
@@ -7,15 +7,15 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour.data.containers import Tours, Trips
-from simpletour.terms import N_SEGMENTS
+from simpletour._data.containers import Tours, Trips
+from simpletour._terms import N_SEGMENTS
 
 if TYPE_CHECKING:
-    from simpletour.data.landuse import LandUse
-    from simpletour.data.population import Population
-    from simpletour.data.settings import Coefficients, Settings
-    from simpletour.data.skims import SkimStore
-    from simpletour.data.stations import Stations
+    from simpletour._data.centroids import Stations
+    from simpletour._data.landuse import LandUse
+    from simpletour._data.population import Population
+    from simpletour._data.settings import Coefficients, Settings
+    from simpletour._data.skims import SkimStore
 
 
 def _empty(dtype: type = np.int32, shape: int | tuple[int, ...] = 0) -> np.ndarray:
@@ -24,7 +24,7 @@ def _empty(dtype: type = np.int32, shape: int | tuple[int, ...] = 0) -> np.ndarr
 
 @dataclass
 class ModelContext:
-    """A run's settings, coefficients, inputs, skims and stations, and the choices the steps add to them"""
+    """A model's settings, coefficients, inputs, skims and stations, and the choices the steps add to them"""
 
     settings: Settings
     coefficients: Coefficients
@@ -32,12 +32,12 @@ class ModelContext:
     population: Population
     skims: SkimStore
     stations: Stations
-    iteration: int = 1  # feedback iteration, from 1
+    centroid_ids: np.ndarray  # int64[N]: the zones, then the other centroids
 
     # What the steps fill; empty until then
-    # Destination logsums of this iteration, float32 (zones, purposes, logsum segments, zones): steps.logsums
+    # Destination logsums of the current skims, float32 (zones, purposes, logsum segments, zones): _steps.logsums
     logsums: np.ndarray = _empty(np.float32)
-    # Distance terms of the location choices, float32 (2, zones, zones), of this iteration: steps.destination
+    # Distance terms of the location choices, float32 (2, zones, zones), of the current skims: _steps.destination
     od_terms: np.ndarray | None = None
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
     work_zone: np.ndarray = _empty()
@@ -49,14 +49,11 @@ class ModelContext:
     # Steps 3-7 and the trip builder
     tours: Tours = field(default_factory=lambda: Tours.empty(0))
     trips: Trips = field(default_factory=lambda: Trips.empty(0))
-    # For calibration, from steps.departure_mode.run(ctx, expected=True): sums of the tours' probabilities by purpose,
+    # For calibration, from _steps.departure_mode.run(ctx, expected=True): sums of the tours' probabilities by purpose,
     # "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, hours from day_start)
     expected_departure: dict[str, np.ndarray] = field(default_factory=dict)
-    # Carried across feedback iterations as warm starts: "work" (sectors, zones), "school" (levels, zones)
+    # Carried between runs as warm starts: "work" (sectors, zones), "school" (levels, zones)
     shadow_prices: dict[str, np.ndarray] = field(default_factory=dict)
-
-    def __repr__(self) -> str:  # `aeq run` prints what a run function returns
-        return f"ModelContext({len(self.tours):,} tours, {len(self.trips):,} trips)"
 
     def location_segment(self) -> np.ndarray:
         """Car sufficiency per household for the location choices: synthetic cars until step 2 has run once"""

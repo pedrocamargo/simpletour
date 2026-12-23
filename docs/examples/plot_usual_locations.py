@@ -19,41 +19,35 @@ import maps
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import yaml
 from aequilibrae.project.project import Project
 
 from simpletour.examples import create_example
-from simpletour.steps import location
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## Coefficients
 
 # %%
-print((model / "coefficients" / "work_location.yml").read_text(encoding="utf-8"))
+print((files / "coefficients" / "work_location.yml").read_text(encoding="utf-8"))
 
 # %%
-print((model / "coefficients" / "school_location.yml").read_text(encoding="utf-8"))
+print((files / "coefficients" / "school_location.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Run
 #
 # The model runs from the run module of its project ([setting up a model](../setup.qmd)). In every feedback
 # iteration, the location step follows the destination logsums of departure time and mode.
-
-# %%
-with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
-
-# %% [markdown]
+#
 # ## Shadow pricing
 #
 # Each update moves the price of a zone by ln(target / expected workers) and extrapolates from the previous updates, on
-# expected values, without simulating anyone. The step logs the largest relative error over the zones at every update;
-# `damping`, `tolerance` and `max_iterations` are in the coefficient files. To follow the pricing, the step runs
-# again here, on the skims of the run, from zero prices.
+# expected values, without simulating anyone. The step logs the largest relative error over the zones at every update,
+# which a handler collects during the run; `damping`, `tolerance` and `max_iterations` are in the coefficient files.
 
 
 # %%
@@ -70,43 +64,42 @@ class Pricing(logging.Handler):
 
 
 pricing = Pricing()
-log = logging.getLogger("simpletour.steps.location")
+log = logging.getLogger("simpletour")
 log.setLevel(logging.DEBUG)
 log.addHandler(pricing)
-ctx.shadow_prices.clear()  # of the run
-location.run(ctx)
+with Project.open(root) as project:
+    model = project.run["demand_model"]()
 trajectory = pd.DataFrame(pricing.rows, columns=["location", "iteration", "error"])
+trajectory["feedback"] = (trajectory.iteration == 1).groupby(trajectory.location).cumsum()
+
+# %% [markdown]
+# The first feedback iteration starts from zero prices:
 
 # %%
 # thumbnail: 1
 fig, ax = plt.subplots(figsize=(8, 4))
-for name, rows in trajectory.groupby("location", sort=False):
+for name, rows in trajectory[trajectory.feedback == 1].groupby("location", sort=False):
     ax.semilogy(rows.iteration, rows.error, marker="o", label=name)
-tolerance = ctx.coefficients.work_location["shadow_pricing"]["tolerance"]
-ax.axhline(tolerance, color="grey", linestyle=":", label="tolerance")
+work = yaml.safe_load((files / "coefficients" / "work_location.yml").read_text(encoding="utf-8"))
+ax.axhline(work["shadow_pricing"]["tolerance"], color="grey", linestyle=":", label="tolerance")
 ax.set(title="Shadow pricing from zero", xlabel="update", ylabel="largest |expected / target - 1|")
 _ = ax.legend()
 
 # %% [markdown]
-# The prices stay in the context, and every feedback iteration starts from them. Running the step again shows how little
-# is left to do:
+# The prices stay with the model, so later feedback iterations start from them and need few updates:
 
 # %%
-pricing.rows.clear()
-location.run(ctx)
-pd.DataFrame(pricing.rows, columns=["location", "iteration", "error"])
+trajectory.groupby(["feedback", "location"]).iteration.max().unstack()
 
 # %% [markdown]
 # ## Working from home
-#
-# `work_zone` is -2 for those who work from home full time.
 
 # %%
-population, config = ctx.population, ctx.settings
-workers = population.worker > 0
-home_based = pd.Series(ctx.work_zone[workers] == -2)
-by_sector = home_based.groupby(np.array(config.sectors)[population.industry[workers]]).mean()
-print(f"{workers.sum():,} workers, {home_based.mean():.1%} from home")
+config = model.settings
+persons = pd.read_parquet(files / "inputs" / "persons.parquet").merge(model.persons, on="person_id")
+workers = persons[persons.worker > 0]
+by_sector = workers.works_from_home.groupby(np.array(config.sectors)[workers.industry]).mean()
+print(f"{len(workers):,} workers, {workers.works_from_home.mean():.1%} from home")
 by_sector.reindex(config.sectors).round(3)
 
 # %% [markdown]
@@ -116,20 +109,20 @@ by_sector.reindex(config.sectors).round(3)
 # its students.
 
 # %%
-commuters = np.flatnonzero(ctx.work_zone >= 0)
-students = np.flatnonzero(ctx.school_zone >= 0)
-n_zones = len(ctx.landuse.zone_ids)
+landuse = pd.read_parquet(files / "inputs" / "landuse.parquet").set_index("zone_id").loc[model.zone_ids]
+commuters = persons[persons.work_zone_id >= 0]
+students = persons[persons.school_zone_id >= 0]
 fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.8))
-for ax, names, prefix, chosen, kind, zone in (
-    (left, config.sectors, "emp", commuters, population.industry, ctx.work_zone),
-    (right, config.school_levels, "enrol", students, population.student - 1, ctx.school_zone),
+for ax, names, prefix, kind, chosen, zone in (
+    (left, config.sectors, "emp", commuters.industry, commuters, "work_zone_id"),
+    (right, config.school_levels, "enrol", students.student - 1, students, "school_zone_id"),
 ):
     for k, name in enumerate(names):
-        of_kind = chosen[kind[chosen] == k]
-        capacity = ctx.landuse.column(f"{prefix}_{name}")
+        of_kind = chosen[zone][kind == k]
+        capacity = landuse[f"{prefix}_{name}"]
         if len(of_kind):
             target = capacity * len(of_kind) / capacity.sum()
-            ax.scatter(target, np.bincount(zone[of_kind], minlength=n_zones), s=12, label=name)
+            ax.scatter(target, of_kind.value_counts().reindex(model.zone_ids, fill_value=0), s=12, label=name)
     top = max(ax.get_xlim()[1], ax.get_ylim()[1])
     ax.plot([0, top], [0, top], color="grey", linewidth=1)
     ax.set(xlabel="target of the zone", ylabel="choose the zone", xscale="symlog", yscale="symlog")
@@ -141,19 +134,19 @@ fig.tight_layout()
 # %% [markdown]
 # ## Prices on a map
 #
-# For the two sectors with most jobs. A positive price makes a zone more attractive than its jobs alone would, a
-# negative one less.
+# The run saves the shadow prices in `state.npz`. For the two sectors with most jobs: a positive price makes a zone more
+# attractive than its jobs alone would, a negative one less.
 
 # %%
-jobs = {sector: ctx.landuse.column(f"emp_{sector}") for sector in config.sectors}
+with np.load(config.output_folder / "state.npz") as state:
+    prices = state["work"]  # (sectors, zones)
+jobs = {sector: landuse[f"emp_{sector}"].to_numpy() for sector in config.sectors}
 largest = sorted(config.sectors, key=lambda sector: -jobs[sector].sum())[:2]
 fig, axes = plt.subplots(1, 2, figsize=(11, 5.5), layout="constrained")
 for ax, sector in zip(axes, largest, strict=True):
-    price = np.where(jobs[sector] > 0, ctx.shadow_prices["work"][config.sectors.index(sector)], np.nan)
+    price = np.where(jobs[sector] > 0, prices[config.sectors.index(sector)], np.nan)
     limit = np.nanmax(np.abs(price))
-    maps.zone_map(
-        ax, root, ctx.landuse.zone_ids, price, f"Shadow price, {sector}", cmap="RdBu_r", vmin=-limit, vmax=limit
-    )
+    maps.zone_map(ax, root, model.zone_ids, price, f"Shadow price, {sector}", cmap="RdBu_r", vmin=-limit, vmax=limit)
 
 # %% [markdown]
 # ## Distances
@@ -161,12 +154,13 @@ for ax, sector in zip(axes, largest, strict=True):
 # Road distance of the reference period from home to the usual location.
 
 # %%
-road_km = ctx.skims.road[config.reference_period, 1]
-home = population.home_zone[population.household_index]
-distances = {
-    "work": road_km[home[commuters], ctx.work_zone[commuters]],
-    "education": road_km[home[students], ctx.school_zone[students]],
-}
+road_km = model.skims.road[config.reference_period, 1]
+households = pd.read_parquet(files / "inputs" / "households.parquet").set_index("household_id")
+zone_index = pd.Index(model.zone_ids)
+distances = {}
+for purpose, chosen, zone in (("work", commuters, "work_zone_id"), ("education", students, "school_zone_id")):
+    home = zone_index.get_indexer(households.home_zone.loc[chosen.household_id])
+    distances[purpose] = road_km[home, zone_index.get_indexer(chosen[zone])]
 fig, ax = plt.subplots(figsize=(8, 4))
 upper = np.quantile(np.concatenate(list(distances.values())), 0.99)
 for purpose, distance in distances.items():

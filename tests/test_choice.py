@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from region import assert_shares
 
-from simpletour import keys
+from simpletour import _keys as keys
 from simpletour._engine import _choice, _rng
 
 N = 200_000

@@ -1,5 +1,5 @@
 """A generated region for the tests and benchmarks: input tables, the files of `region_files`, and a closed-form supply
-in place of AequilibraE assignment and skimming. Also the share check of the simulation tests.
+of skims in place of assignment and skimming. Also the share check of the simulation tests.
 """
 
 import shutil
@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+
+from simpletour import DemandModel
 
 FILES = Path(__file__).with_name("region_files")  # settings, coefficients and calibration targets
 HOUSEHOLD_SIZES = (0.28, 0.34, 0.16, 0.14, 0.06, 0.02)  # shares of households with 1..6 persons
@@ -119,8 +121,8 @@ def _population(n_persons: int, home_share: np.ndarray, rng: np.random.Generator
 def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: int, seed: int = 1) -> Path:
     """Write the input tables, settings and coefficient files of a region, and return the settings file.
 
-    Zones are about 1 km2 on a jittered grid, their columns ``x`` and ``y`` in km, as are the stations' ``lon`` and
-    ``lat``. Park-and-ride and kiss-and-ride stations lie along the radial transit lines.
+    Zones are about 1 km2 on a jittered grid, their columns ``x`` and ``y`` in km, as are the centroids' ``lon`` and
+    ``lat``. The centroids beyond the zones are park-and-ride and kiss-and-ride stations along the radial transit lines.
     """
     rng = np.random.default_rng(seed)
     folder = Path(folder)
@@ -166,11 +168,9 @@ def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: in
     station_xy = centre + (radius * (0.3 + 0.7 * out))[:, None] * _direction(angles[on_line])
     pnr = np.arange(n_stations) % 4 != 3
     capacity = np.ceil(rng.uniform(0.5, 1.5, n_stations) * 0.03 * len(households) / max(1, n_stations))
-    station_id = n_zones + 1 + np.arange(n_stations)
     stations = pd.DataFrame(
         {
-            "station_id": station_id,
-            "node_id": station_id,
+            "centroid_id": n_zones + 1 + np.arange(n_stations),
             "lon": station_xy[:, 0],
             "lat": station_xy[:, 1],
             "capacity": np.where(pnr, capacity, 0).astype(int),
@@ -183,17 +183,30 @@ def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: in
     pd.DataFrame(land).to_parquet(folder / "landuse.parquet", index=False)
     households.to_parquet(folder / "households.parquet", index=False)
     persons.to_parquet(folder / "persons.parquet", index=False)
-    stations.to_csv(folder / "stations.csv", index=False)
+    stations.to_csv(folder / "centroids.csv", index=False)
 
     shutil.copytree(FILES / "coefficients", folder / "coefficients", dirs_exist_ok=True)
     return Path(shutil.copy(FILES / "settings.yml", folder))
 
 
+def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
+    """Set the free-flow road skims in every period, the transit skims and the walk and bike distances of a supply"""
+    road = supply.free_flow_road()
+    for period in model.settings.periods:
+        model.skims.set_road(period.name, time=road[0], distance=road[1], toll=road[2])
+    for tperiod, name in enumerate(model.settings.transit_periods):
+        ivt, wait, walk, boardings = supply.transit_skims(tperiod)
+        model.skims.set_transit(name, ivt=ivt, wait=wait, walk=walk, boardings=boardings)
+    walk, bike = supply.active_distances()
+    model.skims.set_active(walk_distance=walk, bike_distance=bike)
+
+
 class SyntheticSupply:
     """Closed-form road, transit and active level of service of a region written by :func:`make_region`.
 
-    Matrices cover zones (in ``zone_id`` order) followed by stations (in file order). Transit runs on radial lines
-    and a ring, and road congestion follows the period's total demand, more strongly near the centre.
+    Matrices cover the centroids: the zones (in ``zone_id`` order) followed by the centroids table (in file order).
+    Transit runs on radial lines and a ring, and road congestion follows the period's total demand, more strongly near
+    the centre.
     """
 
     def __init__(self, folder: str | Path):
@@ -202,9 +215,8 @@ class SyntheticSupply:
         inputs = settings["inputs"]
         land = pd.read_parquet(folder / inputs["landuse"]).sort_values("zone_id")
         zone_xy = land[["x", "y"]].to_numpy()
-        self.n_zones = len(zone_xy)
-        stations = pd.read_csv(folder / inputs["stations"])
-        self.xy = np.vstack([zone_xy, stations[["lon", "lat"]].to_numpy(float)])
+        centroids = pd.read_csv(folder / inputs["centroids"])
+        self.xy = np.vstack([zone_xy, centroids[["lon", "lat"]].to_numpy(float)])
         self.capacity_factor = [period["capacity_factor"] for period in settings["periods"]]
         self.headway = [HEADWAYS[name] for name in settings["transit_periods"]]
         self.walk_speed = settings["skims"]["walk_speed_kmh"]
@@ -280,6 +292,6 @@ class SyntheticSupply:
         return skims
 
     def active_distances(self) -> np.ndarray:
-        """Walk and bike distance between zones, float64 (2, Z, Z)"""
-        distance = ACTIVE_DETOUR * _distances(self.xy[: self.n_zones])
+        """Walk and bike distance between centroids, float64 (2, N, N)"""
+        distance = ACTIVE_DETOUR * _distances(self.xy)
         return np.stack([distance, distance])

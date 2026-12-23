@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour import keys
+from simpletour import _keys as keys
 from simpletour._engine import _choice, _rng
-from simpletour.steps.common import ln_size, update_shadow_prices
-from simpletour.steps.destination import GroupedChoice, distance_terms
+from simpletour._steps.common import ln_size, update_shadow_prices
+from simpletour._steps.destination import GroupedChoice, distance_terms
 
 if TYPE_CHECKING:
-    from simpletour.context import ModelContext
+    from simpletour._context import ModelContext
 
 # `work_zone` of a worker who works from home full time
 HOME = -2

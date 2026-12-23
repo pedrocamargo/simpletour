@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour.terms import ROAD_FIELDS
+from simpletour._terms import ROAD_FIELDS
 
 if TYPE_CHECKING:
-    from simpletour.context import ModelContext
-    from simpletour.data.landuse import LandUse
+    from simpletour._context import ModelContext
+    from simpletour._data.landuse import LandUse
 
 # Distance given to zone pairs without a road path, km
 UNREACHABLE_KM = 10_000.0

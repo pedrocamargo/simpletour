@@ -3,9 +3,10 @@
 import numpy as np
 import pytest
 
-from simpletour import keys, terms
+from simpletour import _keys as keys
+from simpletour import _terms as terms
 from simpletour._engine import _rng
-from simpletour.steps import destination, frequency
+from simpletour._steps import destination, frequency
 
 
 @pytest.fixture

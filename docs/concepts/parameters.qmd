@@ -15,8 +15,8 @@ from _model import load, merged, side_by_side, subsection
 
 A run is described by YAML files, like AequilibraE's `parameters.yml`:
 
-- **one settings file**: periods, purposes, modes, population vocabulary, skim constants, stations, feedback and file
-  locations;
+- **one settings file**: periods, purposes, modes, population vocabulary, skim constants, park-and-ride and
+  kiss-and-ride candidates and file locations;
 - **one coefficient file per step**, with values only. Each step has a fixed vocabulary of terms implemented in code, so
   there is no expression language. A missing term is zero.
 
@@ -25,11 +25,10 @@ added in the files. New interactions and functional forms are code changes. CSV 
 genuinely large, referenced by name from the YAML.
 
 The [Model files](../files/index.qmd) section documents every file, key by key, with an example of each.
-[](`~simpletour.data.settings.load_settings`) and [](`~simpletour.data.settings.load_coefficients`) read them.
 
 ## Checks at load
 
-Files are checked once, when loaded, so that the steps don't check again:
+[](`~simpletour.DemandModel`) checks the files once, when it loads, so that the steps don't check again:
 
 - unknown keys, purposes, modes, person types, sectors, school levels and columns are errors;
 - the land-use, household and person columns that the files name exist and have no missing or infinite values;
@@ -37,8 +36,6 @@ Files are checked once, when loaded, so that the steps don't check again:
 - walk and bike speeds are positive;
 - the impedance coefficients of stop locations are not positive;
 - the scales of departure time and mode satisfy `0 < lot_scale <= time_scale <= nest_scale <= 1`.
-
-The `aequilibrae` section, where unknown keys are errors too, is checked when the AequilibraE supply is built.
 
 ## Merging purpose entries
 
@@ -72,10 +69,11 @@ adjusts a few of them to the base year, and application runs the model.
 
 ## Calibration targets
 
-Base-year calibration runs the application steps on fixed skims, without changing them and without assignment, and
-adjusts coefficient values until the model matches the [targets](../files/calibration-targets.qmd). It leaves the road
-supply alone: adjust that by hand, against counts and travel times, with the [settings by link
-type](../files/network.qmd#link-types) and the [intrazonal ratio](../files/skims.qmd#intrazonal).
+Base-year calibration, [`calibrate`](`~simpletour.DemandModel.calibrate`), runs the application steps on the current
+skims, without changing them and without assignment, and adjusts coefficient values until the model matches the
+[targets](../files/calibration-targets.qmd). It leaves the road supply alone: adjust that by hand, against counts and
+travel times, with the [settings by link type](../files/assignment.qmd#link-types) and the [intrazonal
+ratio](../files/skims.qmd#intrazonal).
 
 | Target | Meaning | Adjusts |
 | --- | --- | --- |
@@ -91,19 +89,19 @@ Every section, purpose and entry is optional: what is not listed is not calibrat
 up to at most 1. The modes, hours or numbers of cars not listed share what the listed ones leave; where none of them is
 available, for example without transit and stations, the listed shares are rescaled to add up to 1.
 
-A model can calibrate from its [run module](../setup.qmd#run-module), as the example does. simpletour's command line takes
-its skims from the output folder of a run, or the free-flow road skims of an AequilibraE project:
+The skims are those of a run's [saved state](feedback.qmd#saved-state-and-warm-starts), or any set on the model:
 
-```bash
-python -m simpletour.calibration SETTINGS TARGETS OUTPUT_FOLDER (--skims RUN_OUTPUT | --project AEQUILIBRAE_PROJECT)
-    [--max-iterations 10] [--tolerance 0.01]
+```python
+model = DemandModel("demand_model/settings.yml")
+model.load_state("demand_model/output")
+report = model.calibrate("demand_model/calibration_targets.yml", max_iterations=30)
+model.write_coefficients("demand_model/calibrated")
 ```
 
-With `--skims`, calibration runs on the run's [saved skims, shadow prices and station
-candidates](feedback.qmd#saved-state-and-warm-starts), and the stations must be the same. It stops once every model value
-is within `tolerance` of its target, relative to the target, or after `max-iterations` adjustments. It writes a copy of
-the coefficient files with the calibrated values, and `calibration_report.csv`. The files with calibrated values are
-rewritten and lose their comments; to run with them, point the settings' `coefficients` at the new folder. From Python,
-[](`~simpletour.calibration.calibrate`) takes a run's output folder as `skims`, or a context with skims already filled.
+The example's [run module](../setup.qmd#run-module) does this in its `calibrate`. Calibration stops once every model
+value is within `tolerance` of its target, relative to the target, or after `max_iterations` adjustments. The model keeps
+the calibrated coefficients, and [`write_coefficients`](`~simpletour.DemandModel.write_coefficients`) writes a copy of
+the coefficient files with them. The files with calibrated values are rewritten and lose their comments; to run with
+them, point the settings' `coefficients` at the new folder.
 
-The [calibration examples](../examples/index.qmd#calibration) show both.
+The [calibration example](../examples/calibration.ipynb) shows it.

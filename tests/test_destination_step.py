@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from simpletour import keys
+from simpletour import _keys as keys
+from simpletour._data.containers import Tours
 from simpletour._engine import _rng
-from simpletour.data.containers import Tours
-from simpletour.steps import destination, location
-from simpletour.terms import ROAD_FIELDS
+from simpletour._steps import destination, location
+from simpletour._terms import ROAD_FIELDS
 
 
 @pytest.fixture

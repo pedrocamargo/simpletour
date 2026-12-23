@@ -1,16 +1,11 @@
-"""Calibration of a base year on fixed skims: tour rates, mode shares, tour distances, departure and return hours,
-stop rates, car ownership and the trips arriving at chosen zones (special generators).
+"""Calibration of a base year on fixed skims, behind `DemandModel.calibrate` and `DemandModel.write_coefficients`.
 
-The model chain runs without assignment, on the skims that a converged run saved or on the free-flow road skims of an
-AequilibraE project. Mode and departure and return hour shares are expected values, from the tours' probabilities. The
-other measures are simulated; the keyed errors make them deterministic, so they serve as their own expectations.
-
-    python -m simpletour.calibration SETTINGS TARGETS OUTPUT_FOLDER (--skims RUN_OUTPUT | --project PROJECT)
+Mode and departure and return hour shares are expected values, from the tours' probabilities. The other measures are
+simulated; the keyed errors make them deterministic, so they serve as their own expectations.
 """
 
 from __future__ import annotations
 
-import argparse
 import logging
 import math
 import shutil
@@ -19,23 +14,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-from aequilibrae.project.project import Project
 
-from simpletour import terms
-from simpletour._engine import _rng
-from simpletour.context import ModelContext
-from simpletour.data.aequilibrae_io import AequilibraeSupply
-from simpletour.data.settings import (
+from simpletour import _terms as terms
+from simpletour import _trips as trips
+from simpletour._context import ModelContext
+from simpletour._data.settings import (
     USUAL_LOCATION,
     Coefficients,
     check_mapping,
     check_number,
     load_coefficients,
 )
-from simpletour.model import entry, trips
-from simpletour.model.feedback import STEPS, initial_skims, load_state
-from simpletour.steps import departure_mode
-from simpletour.steps.cars import N_CARS
+from simpletour._engine import _rng
+from simpletour._steps import cars, departure_mode, destination, detours, frequency, location, logsums
+from simpletour._steps.cars import N_CARS
 
 MEASURES = (
     "tour_rates",
@@ -60,68 +52,14 @@ MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
 logger = logging.getLogger(__name__)
 
 
-def calibrate(
-    ctx: ModelContext,
-    targets_path: str | Path,
-    max_iterations: int = 10,
-    tolerance: float = 0.01,
-    skims: str | Path | None = None,
-) -> pd.DataFrame:
-    """Adjust the context's coefficients until the model reproduces the targets on fixed skims
-
-    Each iteration runs the model chain, then adjusts the coefficients of every target:
-
-    - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
-    - mode constants by the nest scale times ln(target / model), less the same for the modes without a target;
-    - outbound and return hour terms likewise, with the time scale in place of the nest scale;
-    - car ownership constants by the same logit update, relative to no car, whose constant stays;
-    - stop frequency constants of a leg by the change of the log-odds of a stop on it;
-    - the zone constants of a zone target's purposes, in the tour destination and stop location choices, by
-      ln(target / model);
-    - destination distance terms (for work and education: those of the usual location) are multiplied by
-      (model / target) squared, because the mean distance responds weakly to them: the mode logsum also deters
-      distance. In large regions it responds more strongly and the square overshoots, so a purpose's exponent is
-      halved when its mean distance crosses the target, and doubled back up to 2 while it stays on one side.
-
-    No step is longer than MAX_STEP, as a rate near saturation or a value near zero would call for one that overshoots.
-    A mode or hour share of exactly zero, which no tour can take, is left alone.
-
-    The alternatives without a target take the share that the targets leave. Where they have none, as with modes that
-    are not available, the targets of the others are rescaled to add up to 1.
-
-    Parameters
-    ----------
-    ctx : ModelContext
-        Loaded inputs; its coefficients are changed in place.
-    targets_path : str or Path
-        YAML file of targets, as in the Model files section of the documentation
-        (https://pedrocamargo.github.io/simpletour/).
-    max_iterations : int
-        Largest number of adjustments of the coefficients.
-    tolerance : float
-        Stop once every model value is within this share of its target.
-    skims : str or Path, optional
-        Output folder of a run, whose skims, shadow prices and station candidates the context takes. Without it, the
-        context must hold skims already.
-
-    Returns
-    -------
-    pd.DataFrame
-        One row per target: measure, purpose ("all" for car ownership, and for a zone target that names none),
-        category (person type or "all", mode, clock hour, leg, number of cars or zone id), target, and the initial
-        and final model values.
-    """
-    if skims is not None:
-        load_state(ctx, skims)
-    elif not np.isfinite(ctx.skims.road[0]).any():
-        raise ValueError("calibration needs skims: give the output folder of a run, or fill them from a project")
-    ctx.od_terms = None  # of earlier skims
+def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, tolerance: float) -> pd.DataFrame:
+    """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes"""
     targets, zones = _read_targets(Path(targets_path), ctx)
     _rng.set_num_threads(ctx.settings.threads)
     history = []  # model values with the coefficients of each iteration
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
     while True:
-        for step in STEPS:
+        for step in (logsums, location, cars, frequency, destination, departure_mode, detours):
             if step is departure_mode:
                 departure_mode.run(ctx, expected=True)
             else:
@@ -140,18 +78,23 @@ def calibrate(
         _adjust(ctx, targets, zones, goal, history[-1], exponent)
 
 
+def coefficient_files(ctx: ModelContext) -> dict[str, dict]:
+    """`DemandModel.coefficients` of a context"""
+    return _current_files(ctx)[0]
+
+
 def write_coefficients(ctx: ModelContext, folder: str | Path) -> None:
-    """Write a copy of the coefficient files that holds the context's calibrated values
+    """`DemandModel.write_coefficients` of a context"""
+    files, changed = _current_files(ctx)
+    folder = Path(folder)
+    shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
+    for name in changed:
+        text = yaml.safe_dump(files[name], sort_keys=False, default_flow_style=None, width=120)
+        (folder / f"{name}.yml").write_text(text, encoding="utf-8")
 
-    Values that differ from the context's own files become entries of their purpose; files with such values lose
-    their comments.
 
-    Parameters
-    ----------
-    ctx : ModelContext
-    folder : str or Path
-        Output folder, created if missing; not the context's coefficients folder.
-    """
+def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
+    """The coefficient files by name as YAML data with the current values, and the names of the changed ones"""
     settings, new = ctx.settings, ctx.coefficients
     old = load_coefficients(settings, ctx.landuse)
     changes = []  # (file, keys down to the value, value)
@@ -185,30 +128,28 @@ def write_coefficients(ctx: ModelContext, folder: str | Path) -> None:
     constant, before = new.car_ownership["terms"]["constant"], old.car_ownership["terms"]["constant"]
     compare("car_ownership.yml", ("terms", "constant"), constant, before)
 
-    folder = Path(folder)
-    shutil.copytree(settings.coefficients_folder, folder, dirs_exist_ok=True)
-    for file in {file for file, _, _ in changes}:
-        data = yaml.safe_load((folder / file).read_text(encoding="utf-8")) or {}
-        for _, path, value in (change for change in changes if change[0] == file):
-            node = data
-            for key in path[:-1]:
-                node[key] = node = dict(node.get(key) or {})
-            node[path[-1]] = value
-        text = yaml.safe_dump(data, sort_keys=False, default_flow_style=None, width=120)
-        (folder / file).write_text(text, encoding="utf-8")
+    files = {
+        path.stem: yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for path in sorted(settings.coefficients_folder.glob("*.yml"))
+    }
+    for file, path, value in changes:
+        node = files[file.removesuffix(".yml")]
+        for key in path[:-1]:
+            node[key] = node = dict(node.get(key) or {})
+        node[path[-1]] = value
+    return files, {file.removesuffix(".yml") for file, _, _ in changes}
 
 
 # The targets, and by zone id the purposes, mode index and period index (None: any) that each zone target counts
 def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple]]:
     settings, file = ctx.settings, path.name
     raw = check_mapping(yaml.safe_load(path.read_text(encoding="utf-8")), file, MEASURES, what="section")
-    modes = [mode for mode, enabled in zip(terms.MODES, settings.modes_enabled, strict=True) if enabled]
     rows, zones = [], {}
     for measure, section in raw.items():
         if measure == "zone_arrivals":
             where = f"{file}: {measure}"
             for zone, value in check_mapping(section, where).items():
-                label, trips_wanted, zones[zone] = _read_zone(zone, value, f"{where}.{zone}", ctx, modes)
+                label, trips_wanted, zones[zone] = _read_zone(zone, value, f"{where}.{zone}", ctx)
                 rows.append((measure, label, zone, trips_wanted))
             continue
         if measure == "car_ownership":  # of households, not by purpose
@@ -222,7 +163,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 entries = check_mapping(value, where, ("all", *terms.PERSON_TYPES), what="person type")
                 entries = dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
             elif measure == "mode_shares":
-                entries = check_mapping(value, where, modes, what="mode")
+                entries = check_mapping(value, where, settings.modes, what="mode")
             elif measure == "tour_distances":
                 entries = {"all": value}
             elif measure == "stop_rates":
@@ -248,7 +189,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
 
 
 # A zone target: the report's purpose, the trips per day, and the (purposes, mode, period) of the trips counted
-def _read_zone(zone: object, value: object, where: str, ctx: ModelContext, modes: list) -> tuple[str, float, tuple]:
+def _read_zone(zone: object, value: object, where: str, ctx: ModelContext) -> tuple[str, float, tuple]:
     settings, landuse = ctx.settings, ctx.landuse
     if zone not in landuse.zone_ids.tolist():
         raise ValueError(f"{where}: unknown zone id {zone!r}")
@@ -262,8 +203,8 @@ def _read_zone(zone: object, value: object, where: str, ctx: ModelContext, modes
     if not isinstance(purposes, list) or not purposes or any(name not in others for name in purposes):
         raise ValueError(f"{where}.purposes: expected a list of purposes among {', '.join(others)}")
     mode, period = value.get("mode"), value.get("period")
-    if mode is not None and mode not in modes:
-        raise ValueError(f"{where}.mode: expected one of {', '.join(modes)}")
+    if mode is not None and mode not in settings.modes:
+        raise ValueError(f"{where}.mode: expected one of {', '.join(settings.modes)}")
     periods = [p.name for p in settings.periods]
     if period is not None and period not in periods:
         raise ValueError(f"{where}.period: expected one of {', '.join(periods)}")
@@ -435,37 +376,3 @@ def _sensitivity(ctx: ModelContext, purpose: str, category: str) -> float:
     counts = np.bincount(tours.instance[of_purpose])[1:]  # tours of each instance
     taking = counts / np.maximum(np.concatenate([[np.count_nonzero(eligible)], counts[:-1]]), 1)
     return float(np.sum(counts * np.cumsum(1 - taking)) / max(counts.sum(), 1))
-
-
-def _calibrate_and_write(ctx: ModelContext, targets_path: Path, output: Path, **options) -> pd.DataFrame:
-    # What the command line and entry.calibrate do with a loaded context; the options are those of calibrate
-    report = calibrate(ctx, targets_path, **options)
-    write_coefficients(ctx, output)
-    report.to_csv(output / "calibration_report.csv", index=False)
-    return report
-
-
-def main(argv: list[str] | None = None) -> None:
-    """Calibrate the base year of a settings file and write the coefficient files and calibration_report.csv"""
-    parser = argparse.ArgumentParser(prog="python -m simpletour.calibration", description=main.__doc__)
-    parser.add_argument("settings", type=Path, help="settings file of the base year")
-    parser.add_argument("targets", type=Path, help="YAML file of calibration targets")
-    parser.add_argument("output", type=Path, help="folder for the calibrated coefficient files and the report")
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--skims", type=Path, help="output folder of a run, to calibrate on its skims")
-    source.add_argument("--project", type=Path, help="AequilibraE project, to calibrate on its free-flow road skims")
-    parser.add_argument("--max-iterations", type=int, default=10, help="default: %(default)s")
-    parser.add_argument("--tolerance", type=float, default=0.01, help="relative to each target; default: %(default)s")
-    args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-
-    ctx = entry.load(args.settings)
-    if args.project is not None:
-        with Project.open(args.project) as project:
-            initial_skims(ctx, AequilibraeSupply(project, ctx.settings, ctx.landuse.zone_ids, ctx.stations))
-    options = {"max_iterations": args.max_iterations, "tolerance": args.tolerance, "skims": args.skims}
-    _calibrate_and_write(ctx, args.targets, args.output, **options)
-
-
-if __name__ == "__main__":
-    main()

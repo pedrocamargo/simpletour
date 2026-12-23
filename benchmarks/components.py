@@ -6,19 +6,18 @@
 
 Each configuration runs in a fresh process, once other processes use less than 10% of the CPU:
 
-- the chain: loading, initial skims, five feedback iterations and the outputs, with `SyntheticSupply` in place of
-  network assignment; three times at the smaller sizes;
+- the chain: loading, initial skims, five feedback iterations and the outputs, the loop of a run module with
+  `SyntheticSupply` in place of network assignment; three times at the smaller sizes;
 - calibration on the free-flow skims, with up to ten adjustments of the coefficients;
 - the chain with fewer threads, two feedback iterations, at one size.
 
-Times and errors come from simpletour's log records. Memory is the process's working set, sampled every 10 ms; 1 GB is
-1e9 bytes. The regions are written once and reused. The results go to docs/benchmarks/results.json, which the
-documentation's Benchmarks page reads, after every configuration.
+Times and errors of the model come from simpletour's log records. Memory is the process's working set, sampled every
+10 ms; 1 GB is 1e9 bytes. The regions are written once and reused. The results go to docs/benchmarks/results.json,
+which the documentation's Benchmarks page reads, after every configuration.
 """
 
 import argparse
 import ctypes
-import dataclasses
 import hashlib
 import json
 import logging
@@ -31,6 +30,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
+from collections.abc import Callable
 from datetime import datetime
 from importlib import metadata
 from pathlib import Path
@@ -40,13 +40,11 @@ import numpy as np
 import psutil
 import yaml
 
-from simpletour import calibration
-from simpletour._engine import _rng
-from simpletour.model import entry, feedback
+from simpletour import DemandModel
 
 # The generator of the regions and its stand-in supply are the tests', outside the package
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
-from region import FILES, SyntheticSupply, make_region
+from region import FILES, SyntheticSupply, make_region, set_skims
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -72,6 +70,7 @@ GRIDS: dict[str, dict[str, Any]] = {
 }
 THREADS = (1, 2, 4, 8, 16, 24)  # of the thread scaling runs, and all of the machine's
 ITERATIONS = 5  # feedback iterations of the chain runs
+SKIM_CHANGE, DEMAND_CHANGE = 0.01, 0.005  # convergence criteria of the loop, reported: every run does all iterations
 CALIBRATION_ITERATIONS = 10  # largest number of adjustments
 CALIBRATION_TOLERANCE = 0.01
 IDLE_CPU = 10.0  # % of all cores: the machine is busy above this
@@ -133,6 +132,25 @@ class Recorder(logging.Handler):
         self.current["seconds"][name] = self.current["seconds"].get(name, 0.0) + seconds
         self.current["peak_gb"][name] = max(self.current["peak_gb"].get(name, 0.0), peak)
 
+    def time(self, name: str, function: Callable, *args: object, **kwargs: object) -> Any:
+        """Call a part of the loop that simpletour doesn't time itself"""
+        start = time.perf_counter()
+        result = function(*args, **kwargs)
+        self.timed(name, time.perf_counter() - start)
+        return result
+
+    def iteration(self, car_trips: float, skim_change: float, demand_change: float) -> None:
+        """Close a feedback iteration"""
+        convergence = {
+            "car_trips": car_trips,
+            "skim_change": skim_change,
+            "demand_change": None if math.isnan(demand_change) else demand_change,
+            "background_cpu": background(self.since),
+        }
+        self.iterations.append(self.current | convergence)
+        self.current = {"seconds": {}, "peak_gb": {}}
+        self.mark()
+
     def emit(self, record: logging.LogRecord) -> None:
         message, args = str(record.msg), record.args
         values: Any = args
@@ -141,17 +159,6 @@ class Recorder(logging.Handler):
             print(record.getMessage(), flush=True)
         elif message == "%s: %.2f s":
             self.timed(*values)
-        elif message.startswith("iteration %d:"):
-            _, car_trips, skim_change, demand_change = values
-            convergence = {
-                "car_trips": car_trips,
-                "skim_change": skim_change,
-                "demand_change": None if math.isnan(demand_change) else demand_change,
-                "background_cpu": background(self.since),
-            }
-            self.iterations.append(self.current | convergence)
-            self.current = {"seconds": {}, "peak_gb": {}}
-            self.mark()
         elif "shadow pricing iteration %d" in message:
             choice, step, error, seconds = values
             entry_ = {"iteration": iteration, "choice": choice, "step": step, "error": error, "seconds": seconds}
@@ -174,6 +181,36 @@ class Recorder(logging.Handler):
             self.mark()
 
 
+def chain(model: DemandModel, supply: SyntheticSupply, iterations: int, recorder: Recorder, scratch: Path) -> None:
+    """The demand and supply loop with successive averages, and the outputs"""
+    periods = model.settings.periods
+    previous, previous_total = [None] * len(periods), math.nan  # float32 car demand of the iteration before
+    recorder.time("initial skims", set_skims, model, supply)
+    for k in range(1, iterations + 1):
+        model.run()
+        skim_change = total = moved = 0.0
+        for p, period in enumerate(periods):
+            car = recorder.time("demand", model.trip_matrices, period.name)["car"]
+            times, distance, toll = recorder.time("assignment", supply.assign_road, p, car)
+            road = {"time": times, "distance": distance, "toll": toll, "weight": 1 / k, "demand": car}
+            change = recorder.time("skim averaging", model.skims.set_road, period.name, **road)
+            skim_change = max(skim_change, change)
+            total += float(car.sum())
+            demand = car.astype(np.float32)
+            if previous[p] is not None:
+                moved += float(np.abs(demand - previous[p]).sum(dtype=np.float64))
+            previous[p] = demand
+        demand_change = moved / max(previous_total, 1.0) if k > 1 else math.nan
+        recorder.iteration(total, skim_change, demand_change)
+        previous_total = total
+
+    def outputs() -> None:
+        model.write_outputs(scratch)
+        model.save_state(scratch)
+
+    recorder.time("outputs", outputs)
+
+
 def measure(kind: str, folder: Path, threads: int, iterations: int, scratch: Path) -> dict:
     """One configuration, in this process"""
     recorder = Recorder()
@@ -181,36 +218,27 @@ def measure(kind: str, folder: Path, threads: int, iterations: int, scratch: Pat
     logger.addHandler(recorder)
     logger.setLevel(logging.DEBUG)
 
+    # the region's settings with a thread count: their 0, all cores, would override OMP_NUM_THREADS
+    settings = yaml.safe_load((folder / "settings.yml").read_text(encoding="utf-8")) | {"threads": threads}
+    path = folder / f"settings_{threads}_threads.yml"
+    path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+
     since = cpu_seconds()
-    start = time.perf_counter()
-    ctx = entry.load(folder / "settings.yml")
-    recorder.timed("load", time.perf_counter() - start)
-    ctx.settings = dataclasses.replace(
-        ctx.settings,
-        threads=threads,  # 0, the region's, would override OMP_NUM_THREADS
-        max_iterations=iterations,
-        skim_change=0.0,  # so that every run has all its iterations
-        demand_change=0.0,
-        output_folder=scratch,
-    )
+    model = recorder.time("load", DemandModel, path)
     supply = SyntheticSupply(folder)
     if kind == "calibration":
-        _rng.set_num_threads(threads)
-        start = time.perf_counter()
-        feedback.initial_skims(ctx, supply)
-        recorder.timed("initial skims", time.perf_counter() - start)
-        targets = FILES / "calibration_targets.yml"
-        calibration.calibrate(ctx, targets, CALIBRATION_ITERATIONS, CALIBRATION_TOLERANCE)
+        recorder.time("initial skims", set_skims, model, supply)
+        model.calibrate(FILES / "calibration_targets.yml", CALIBRATION_ITERATIONS, CALIBRATION_TOLERANCE)
     else:
-        feedback.run(ctx, supply)
+        chain(model, supply, iterations, recorder, scratch)
 
     recorder.peak()
-    memory = psutil.Process().memory_info()
+    peak = getattr(psutil.Process().memory_info(), "peak_wset", recorder.top)  # before the tables below
     return {
         "background_cpu": background(since),
-        "peak_gb": getattr(memory, "peak_wset", recorder.top) / 1e9,
-        "tours": len(ctx.tours),
-        "trips": len(ctx.trips),
+        "peak_gb": peak / 1e9,
+        "tours": len(model.tours),
+        "trips": len(model.trips),
         "once": recorder.once,
         "iterations": recorder.iterations,
         "shadow_pricing": recorder.shadow_pricing,
@@ -304,12 +332,11 @@ def environment() -> dict:
 
 
 def tolerances() -> dict[str, float]:
-    """The convergence criteria of the regions' settings, and of calibration"""
-    settings = yaml.safe_load((FILES / "settings.yml").read_text(encoding="utf-8"))
+    """The convergence criteria of the loop, of shadow pricing and of calibration"""
     work = yaml.safe_load((FILES / "coefficients" / "work_location.yml").read_text(encoding="utf-8"))
     return {
-        "skim_change": settings["feedback"]["skim_change"],
-        "demand_change": settings["feedback"]["demand_change"],
+        "skim_change": SKIM_CHANGE,
+        "demand_change": DEMAND_CHANGE,
         "shadow_pricing": work["shadow_pricing"]["tolerance"],
         "calibration": CALIBRATION_TOLERANCE,
     }

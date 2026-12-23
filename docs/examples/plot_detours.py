@@ -3,7 +3,7 @@
 # title: "Detours"
 # description: "Stops on the way to and from the primary destination: how many, what for and where."
 # categories: [Step by step]
-# order: 7
+# order: 8
 # ---
 
 # %% [markdown]
@@ -20,18 +20,18 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour import terms
+from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## Coefficients
 
 # %%
-print((model / "coefficients" / "detours.yml").read_text(encoding="utf-8"))
+print((files / "coefficients" / "detours.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Run
@@ -41,11 +41,11 @@ print((model / "coefficients" / "detours.yml").read_text(encoding="utf-8"))
 
 # %%
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
+    model = project.run["demand_model"]()
 
-tours, config = ctx.tours, ctx.settings
-purposes = np.array(config.purposes)
-modes = np.array(terms.MODES)
+tours = model.tours
+purposes = np.array(model.settings.purposes)
+modes = np.array(MODES)
 
 # %% [markdown]
 # ## Stops per tour
@@ -77,7 +77,7 @@ pd.crosstab(stops.tour, stops["stop"], normalize="index").reindex(purposes).roun
 # Road distance from the start of the leg to the stop and on to its end, less the direct distance.
 
 # %%
-road_km = ctx.skims.road[config.reference_period, 1]
+road_km = model.skims.road[model.settings.reference_period, 1]  # between zones
 added = []
 for zone, start, end in (
     (tours.stop_out_zone, tours.origin, tours.destination),
@@ -85,7 +85,8 @@ for zone, start, end in (
 ):
     chosen = zone >= 0
     via = road_km[start[chosen], zone[chosen]] + road_km[zone[chosen], end[chosen]]
-    added.append(pd.DataFrame({"mode": modes[tours.mode[chosen]], "km": via - road_km[start[chosen], end[chosen]]}))
+    km = via - road_km[start[chosen], end[chosen]]
+    added.append(pd.DataFrame({"mode": modes[tours["mode"][chosen]], "km": km}))
 added = pd.concat(added)
 fig, ax = plt.subplots(figsize=(8, 4))
 limits = (0, added.km.quantile(0.98))
@@ -103,24 +104,23 @@ added.groupby("mode").km.agg(["size", "mean", "median"]).round(2)
 
 # %%
 # thumbnail: 2
-visited = (tours.origin, tours.stop_out_zone, tours.destination, tours.stop_ret_zone)
-apart = (tours.stop_out_zone >= 0) & (tours.stop_ret_zone >= 0) & (tours.mode == terms.CAR_DRIVER)
-for i, first in enumerate(visited):
-    for second in visited[i + 1 :]:
-        apart &= first != second
+columns = ["origin", "stop_out_zone", "destination", "stop_ret_zone"]
+apart = (tours.stop_out_zone >= 0) & (tours.stop_ret_zone >= 0) & (modes[tours["mode"]] == "car_driver")
+apart &= tours[columns].nunique(axis=1) == 4
 candidates = np.flatnonzero(apart)
 length = road_km[tours.origin[candidates], tours.destination[candidates]]
 one = candidates[np.argsort(length)[int(0.9 * len(candidates))]]
-route = [zone[one] for zone in visited] + [tours.origin[one]]
+tour = tours.iloc[one]
+route = [tour[column] for column in columns] + [tour.origin]
 labels = [
     "home",
-    f"stop: {purposes[tours.stop_out_purpose[one]]}",
-    f"{purposes[tours.purpose[one]]} (primary)",
-    f"stop: {purposes[tours.stop_ret_purpose[one]]}",
+    f"stop: {purposes[tour.stop_out_purpose]}",
+    f"{purposes[tour.purpose]} (primary)",
+    f"stop: {purposes[tour.stop_ret_purpose]}",
 ]
 
 fig, ax = plt.subplots(figsize=(8, 8), layout="constrained")
-xy = maps.base_map(ax, root, ctx.landuse.zone_ids, "Straight lines between the zones visited")
+xy = maps.base_map(ax, root, model.zone_ids, "Straight lines between the zones visited")
 ax.plot(*xy[route].T, "-o", color="tab:blue")
 for zone, label in zip(route[:-1], labels, strict=True):
     ax.annotate(label, xy[zone], xytext=(6, 6), textcoords="offset points", fontsize=9)

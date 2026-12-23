@@ -1,8 +1,8 @@
 // MSA blending of incoming float64 skim blocks into the float32 skim store, in place, parallel over rows.
 //
 // `out` is a contiguous [fields, rows, cols] block of the store. `in` points at the first element of a strided view of
-// the same shape, with strides in elements. k is the feedback iteration: the new skims get weight 1/k, and k = 1
-// replaces. `intrazonal` marks a zone x zone block, whose diagonal follows its own rules.
+// the same shape, with strides in elements. The new skims get weight 1/k (k is the iteration of successive averages),
+// and k = 1 replaces. `intrazonal` marks a zone x zone block, whose diagonal follows its own rules.
 #pragma once
 
 #include <cmath>
@@ -16,7 +16,7 @@ namespace simpletour {
 // its smallest off-diagonal value. With demand (a strided [rows, cols] view, or null), totals receives
 // sum(demand * |new - old|) and sum(demand * old) of field 0 over the pairs finite in both.
 inline void blend_road(float* out, const double* in, std::ptrdiff_t in_field, std::ptrdiff_t in_row,
-                       std::ptrdiff_t in_col, int n_fields, int n_rows, int n_cols, int k, bool intrazonal,
+                       std::ptrdiff_t in_col, int n_fields, int n_rows, int n_cols, double k, bool intrazonal,
                        double ratio, const double* demand, std::ptrdiff_t demand_row, std::ptrdiff_t demand_col,
                        double* totals) {
     const float inf = std::numeric_limits<float>::infinity();
@@ -66,7 +66,7 @@ inline void blend_road(float* out, const double* in, std::ptrdiff_t in_field, st
 // Transit, whose availability is per pair: boardings (the last field) > 0 and every field finite, never intrazonally.
 // Unavailable pairs are stored as zeros.
 inline void blend_transit(float* out, const double* in, std::ptrdiff_t in_field, std::ptrdiff_t in_row,
-                          std::ptrdiff_t in_col, int n_fields, int n_rows, int n_cols, int k, bool intrazonal) {
+                          std::ptrdiff_t in_col, int n_fields, int n_rows, int n_cols, double k, bool intrazonal) {
     const std::ptrdiff_t plane = static_cast<std::ptrdiff_t>(n_rows) * n_cols;
     const int boardings = n_fields - 1;
 #pragma omp parallel for

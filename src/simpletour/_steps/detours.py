@@ -6,11 +6,12 @@ from itertools import pairwise
 
 import numpy as np
 
-from simpletour import keys, terms
+from simpletour import _keys as keys
+from simpletour import _terms as terms
+from simpletour._context import ModelContext
+from simpletour._data.containers import Tours
 from simpletour._engine import _choice, _detour, _rng
-from simpletour.context import ModelContext
-from simpletour.data.containers import Tours
-from simpletour.steps.common import zone_constants
+from simpletour._steps.common import zone_constants
 
 _LEGS = ("outbound", "return")
 # Rows of the impedance factor stack, and the row of each tour mode (-1: park-and-ride and kiss-and-ride make no stops)

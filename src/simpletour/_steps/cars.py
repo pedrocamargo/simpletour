@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from simpletour import keys
+from simpletour import _keys as keys
+from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
-from simpletour.context import ModelContext
 
 N_CARS = 4
 
@@ -18,7 +18,7 @@ def log_income(income: np.ndarray) -> np.ndarray:
 
 def run(ctx: ModelContext) -> None:
     """Choose the cars of every household; sets `ctx.cars`, `ctx.segment` and `ctx.shopping_accessibility`"""
-    from simpletour.steps import destination
+    from simpletour._steps import destination
 
     population, purposes = ctx.population, ctx.settings.purposes
     coefficients = ctx.coefficients.car_ownership

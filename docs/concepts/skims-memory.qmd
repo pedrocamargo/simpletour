@@ -11,29 +11,26 @@ description: "What is skimmed, how skims are stored and averaged, and the memory
 | Transit, per transit period | in-vehicle, waiting and walking time, boardings | 32 |
 | Walk and bike graphs, once | distance | 2 |
 
-Road skims come from `TrafficAssignment.skim_congested`, which skims the converged network once. Skimming through
-`TrafficClass(skimming=...)` would instead keep an array per assignment state at every iteration.
+The sources are those of the example's run module. Its road skims come from `TrafficAssignment.skim_congested`, which
+skims the converged network once. Skimming through `TrafficClass(skimming=...)` would instead keep an array per
+assignment state at every iteration.
 
-Transit skims can map to fewer service periods than demand periods. In the `aequilibrae.transit` section of the settings:
-
-- `null`: no transit;
-- `{skims: {am: am.omx, ...}}`: one OMX file per transit period, with cores `ivt`, `wait`, `walk` and `boardings`.
-
-Walking time is the sum of access, egress and transfer walking. The fields, units and files are on the
+Transit skims can map to fewer service periods than demand periods. The fields, units and files are on the
 [skims](../files/skims.qmd) page.
 
 ## The store
 
 ```{mermaid}
 flowchart LR
-  A["float64 matrices<br/>over zones and stations"] --> B["Convert to float32 and<br/>split into blocks"]
+  A["float64 arrays<br/>over the centroids"] --> B["Convert to float32 and<br/>split into blocks"]
   B --> C["Blend in place<br/>(MSA)"]
-  C --> D[("SkimStore:<br/>zone x zone,<br/>zone x station,<br/>station x zone")]
+  C --> D[("SkimStore:<br/>zone x zone,<br/>zone x P&R and K&R,<br/>P&R and K&R x zone")]
   D -->|"no copies"| E["Kernels"]
 ```
 
-[](`~simpletour.data.skims.SkimStore`) keeps one float32 array per group, shared with the kernels without copies.
-Station to station is dropped.
+[](`~simpletour.SkimStore`), a model's `skims`, keeps one float32 array per group, shared with the kernels without
+copies. The rest is dropped: what is between park-and-ride and kiss-and-ride centroids, and to or from the other
+centroids.
 
 - A road or walk and bike value is infinite where unavailable. Intrazonal values, which AequilibraE leaves at zero, are
   [`skims.intrazonal_ratio`](../files/skims.qmd#intrazonal) (half unless set) times the smallest value to another zone,
@@ -61,7 +58,7 @@ The design budget for 4,000 zones, 8 periods and 5 million persons, where one fl
 | Python and libraries | 1 GB |
 | **Total** | **about 13 to 15 GB** |
 
-The loop also keeps each period's car demand of the previous iteration, in float32, for its demand change: about
+The run module's loop also keeps each period's car demand of the previous iteration, in float32, for its demand change: about
 0.6 GB more.
 
 This is the design budget. Toowoomba, with 350 zones, needs 12 MB for its road skims and 8 MB for its transit skims.
@@ -69,7 +66,7 @@ This is the design budget. Toowoomba, with 350 zones, needs 12 MB for its road s
 The [benchmarks](../benchmarks.qmd#memory) measure the peak working set of whole runs of the demand model, with 8
 periods and a closed-form stand-in for assignment that returns each period's skims as AequilibraE does:
 
-| Persons | Zones | Stations | Tours | Trips | Peak |
+| Persons | Zones | P&R and K&R | Tours | Trips | Peak |
 | --- | --- | --- | --- | --- | --- |
 | 2.5 million | 2,000 | 100 | 6.0 million | 13.8 million | 3.1 GB |
 | 5 million | 3,000 | 150 | 12.2 million | 28.1 million | 6.4 GB |

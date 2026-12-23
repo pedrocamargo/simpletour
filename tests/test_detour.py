@@ -1,6 +1,6 @@
 import numpy as np
 
-from simpletour import keys
+from simpletour import _keys as keys
 from simpletour._engine import _detour, _rng
 
 

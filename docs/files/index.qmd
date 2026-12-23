@@ -3,10 +3,10 @@ title: "Model files"
 description: "Every file a run reads, what it controls, and the example model's as the example."
 ---
 
-A run of simpletour is a [settings file](settings.qmd) and the files it names, in the `demand_model/` folder of the
-model's AequilibraE project ([setting up a model](../setup.qmd)). The pages of this section give the keys or columns of
-each one, with their types, units and allowed values, say which step reads it and how its terms enter the choices, and
-show the example model's.
+A demand model is a [settings file](settings.qmd) and the files it names, in the `demand_model/` folder of the model's
+AequilibraE project ([setting up a model](../setup.qmd)), with the [run module's settings](assignment.qmd) beside it.
+The pages of this section give the keys or columns of each one, with their types, units and allowed values, say which
+step reads it and how its terms enter the choices, and show the example model's.
 
 ## The example models
 
@@ -15,10 +15,11 @@ The files shown on these pages are those of the **example model** of Mount Isa, 
 
 ```text
 demand_model/
-├── settings.yml            periods, purposes, modes, skim constants, feedback and file locations
+├── settings.yml            periods, purposes, modes, skim constants and file locations
+├── assignment.yml          road assignment, walk and bike skims, feedback
 ├── calibration_targets.yml
 ├── coefficients/           the values that the model applies
-├── inputs/                 land use, households and persons
+├── inputs/                 land use, households, persons and centroids
 └── external/               external trips, one OMX file per period
 ```
 
@@ -40,11 +41,12 @@ data were processed from those of the Australian Bureau of Statistics and the St
 | --- | --- | --- |
 | [Land use](landuse.qmd) | zones, jobs, enrolments, parking cost | every step |
 | [Households](households.qmd) and [persons](persons.qmd) | the synthetic population | every step |
-| [Stations](stations.qmd), optional | park-and-ride lots, kiss-and-ride points | destination logsums, departure time and mode |
-| [Road network](network.qmd) | free-flow and congested car skims, walk and bike distances | initial skims, assignment |
+| [Centroids](centroids.qmd), optional | centroids beyond the zones (P&R stations, traffic generators, etc.) | skims and trip matrices; park-and-ride and kiss-and-ride |
+| [Road network](network.qmd) | free-flow and congested car skims, walk and bike distances | run module |
 | [Skims](skims.qmd) | transit times and boardings; what the store holds | every choice with a logsum |
-| [Background demand](background.qmd), optional | fixed trips assigned with the car trips, such as external ones | assignment |
+| [Background demand](background.qmd), optional | fixed trips assigned with the car trips, such as external ones | run module |
 | [`settings.yml`](settings.qmd) | structure of the model, constants and file locations | everything |
+| [`assignment.yml`](assignment.qmd) | road assignment, walk, bike and transit skims, feedback | run module |
 
 ## Coefficient files
 
@@ -65,7 +67,7 @@ The [calibration targets](calibration-targets.qmd) are read by calibration only.
 
 ## Rules common to all files
 
-- Paths in the settings are relative to the settings file's folder.
+- Paths in a settings file are relative to its folder.
 - Tables are Parquet or CSV, by file extension. The columns that the model reads are numeric and complete.
 - Every file is [checked once, at load](../concepts/parameters.qmd#checks-at-load): an unknown key, purpose, mode or
   column name is an error.

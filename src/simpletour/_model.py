@@ -1,0 +1,467 @@
+"""The demand model of a region: its inputs and skims, its choices and trips, and their outputs."""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from simpletour import _calibration
+from simpletour import _terms as terms
+from simpletour import _trips as trips
+from simpletour._context import ModelContext
+from simpletour._data.centroids import read_centroids
+from simpletour._data.containers import Trips
+from simpletour._data.landuse import LandUse
+from simpletour._data.population import Population
+from simpletour._data.settings import Settings, load_coefficients, load_settings
+from simpletour._data.skims import SkimStore, _index
+from simpletour._engine import _rng
+from simpletour._steps import cars, departure_mode, destination, detours, frequency, location, logsums
+
+logger = logging.getLogger("simpletour")
+
+
+class DemandModel:
+    """The demand model of a region: its inputs and skims, and the choices and trips of its synthetic population.
+
+    Loading it reads and checks the settings file, the coefficient files, the land use, the households, the persons and
+    the optional centroids table. Set the level of service with the setters of `skims`, or take that of a saved state
+    with `load_state`, then `run` the model. It can run again after the skims change, as in every iteration of a
+    demand-supply feedback loop: the shadow prices of the usual locations and of the park-and-ride lots carry over.
+
+    Skim arrays and trip matrices are over `centroid_ids`: the zones, then the other centroids (P&R stations, traffic
+    generators, etc.), in the order of the centroids table.
+    Each zone's park-and-ride and kiss-and-ride candidates are fixed the first time the model uses its skims, by the car
+    time of the first period, so set free-flow road skims before the first run.
+
+    Parameters
+    ----------
+    settings_path : str or Path
+        The YAML settings file; relative paths in it resolve from its folder.
+    """
+
+    def __init__(self, settings_path: str | Path) -> None:
+        settings = load_settings(settings_path)
+        landuse = LandUse.read(settings.landuse_path)
+        coefficients = load_coefficients(settings, landuse)
+        population = Population.read(settings.households_path, settings.persons_path, landuse, settings)
+        centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids)
+        for mode in ("pnr", "knr"):
+            if mode in settings.modes and not getattr(stations, mode).any():
+                raise ValueError(f"settings: modes: {mode} needs a centroid with {mode} = 1 in inputs.centroids")
+        skims = SkimStore(
+            len(landuse.zone_ids),
+            len(centroid_ids),
+            stations.index,
+            [period.name for period in settings.periods],
+            settings.transit_periods,
+            settings.transit_period_of,
+            settings.intrazonal_ratio,
+        )
+        self._context = ModelContext(settings, coefficients, landuse, population, skims, stations, centroid_ids)
+        _rng.set_num_threads(settings.threads)
+
+    def __repr__(self) -> str:
+        return f"DemandModel({len(self._context.tours):,} tours, {len(self._context.trips):,} trips)"
+
+    @property
+    def settings(self) -> Settings:
+        """The checked settings, of which run modules use `periods`, `modes`, `transit_periods` and `output_folder`
+
+        Each of `periods` has a `name` and a `capacity_factor`. The settings.yml page of the documentation
+        (https://pedrocamargo.github.io/simpletour/files/settings.html) describes them all.
+        """
+        return self._context.settings
+
+    @property
+    def zone_ids(self) -> np.ndarray:
+        """int64[Z], the zone ids in ascending order"""
+        return self._context.landuse.zone_ids
+
+    @property
+    def centroid_ids(self) -> np.ndarray:
+        """int64[N], the zones, then the other centroids (P&R stations, traffic generators, etc.) in table order"""
+        return self._context.centroid_ids
+
+    @property
+    def transit_access_ids(self) -> np.ndarray:
+        """int64[S], the park-and-ride and kiss-and-ride centroid ids, which transit skims must cover besides the zones
+
+        Those of the centroids with `pnr` or `knr` = 1 (park-and-ride lots and kiss-and-ride stations), in centroid
+        order.
+        """
+        return self._context.stations.centroid_id
+
+    @property
+    def skims(self) -> SkimStore:
+        """The level of service between centroids, which its setters fill"""
+        return self._context.skims
+
+    @property
+    def landuse(self) -> pd.DataFrame:
+        """The numeric columns of the land use table, by zone id"""
+        landuse = self._context.landuse
+        return pd.DataFrame(landuse.columns, index=pd.Index(landuse.zone_ids, name="zone_id"))
+
+    @property
+    def coefficients(self) -> dict[str, dict]:
+        """The coefficient files by name, as YAML data with the model's current values
+
+        After `calibrate`, the calibrated values, as `write_coefficients` would write them.
+        """
+        return _calibration.coefficient_files(self._context)
+
+    @property
+    def logsums(self) -> np.ndarray:
+        """The destination logsums of departure time and mode on the current skims, read only
+
+        float32 (origin zone, purpose, logsum segment, destination zone), with the zones in `zone_ids` order and the
+        purposes in the order of the settings. The logsum segments: 0 no car, 1 fewer cars than adults, 2 at least one
+        car per adult, then 3 and 4 as 1 and 2 for persons under the driving age. Empty until `compute_logsums`.
+        """
+        logsums = self._context.logsums.view()
+        logsums.flags.writeable = False
+        return logsums
+
+    def run(self) -> None:
+        """Make every choice and build the trips, on the current skims"""
+        self.compute_logsums()
+        self.long_term_decisions()
+        self.choose_car_ownership()
+        self.choose_tour_frequency()
+        self.choose_tour_destinations()
+        self.choose_departure_and_mode()
+        self.choose_stops()
+        self.build_trips()
+
+    def compute_logsums(self) -> None:
+        """Destination logsums of the departure time and mode choice on the current skims, which the choices read
+
+        The first step of `run`; needs road skims in every period.
+        """
+        self._prepare()
+        self._step("logsums", logsums.run)
+
+    def long_term_decisions(self) -> None:
+        """Who works from home, and the usual work and school zones, shadow priced to employment and enrolment
+
+        `compute_logsums` must run first on the current skims, or call `run()`.
+        """
+        self._step("location", location.run)
+
+    def choose_car_ownership(self) -> None:
+        """The number of cars of every household
+
+        `compute_logsums` must run first on the current skims, or call `run()`.
+        """
+        self._step("cars", cars.run)
+
+    def choose_tour_frequency(self) -> None:
+        """The tours of every person, by purpose
+
+        `compute_logsums` must run first on the current skims, or call `run()`.
+        """
+        self._step("frequency", frequency.run)
+
+    def choose_tour_destinations(self) -> None:
+        """The destination of every tour, dropping the tours that find none
+
+        `compute_logsums` must run first on the current skims, or call `run()`.
+        """
+        self._step("destination", destination.run)
+
+    def choose_departure_and_mode(self) -> None:
+        """The departure periods and hours, the mode, and the park-and-ride lot or kiss-and-ride stations of every tour
+
+        Drops the tours without an available mode, and prices the lots over capacity for the next choices.
+        `compute_logsums` must run first on the current skims, or call `run()`.
+        """
+        self._step("departure_mode", departure_mode.run)
+
+    def choose_stops(self) -> None:
+        """The stops of every tour, on the way out and back
+
+        `compute_logsums` must run first on the current skims, or call `run()`.
+        """
+        self._step("detours", detours.run)
+
+    def build_trips(self) -> None:
+        """The trips of the tours"""
+        self._step("trips", trips.build)
+
+    @property
+    def tours(self) -> pd.DataFrame:
+        """The tours, with the columns of tours.parquet: the model's indices, then ids and clock hours"""
+        return pd.DataFrame(vars(self._context.tours) | self._tour_columns())
+
+    @property
+    def trips(self) -> pd.DataFrame:
+        """The trips, with the columns of trips.parquet: the model's indices, then ids and clock hours"""
+        return pd.DataFrame(vars(self._context.trips) | self._trip_columns())
+
+    @property
+    def households(self) -> pd.DataFrame:
+        """The cars of every household, and its car sufficiency segment, filled by `run()`"""
+        ctx = self._context
+        return pd.DataFrame({"household_id": ctx.population.household_id, "cars": ctx.cars, "segment": ctx.segment})
+
+    @property
+    def persons(self) -> pd.DataFrame:
+        """The usual work and school zone ids of every person (-1: none), and who works from home, filled by `run()`"""
+        ctx, zone_ids = self._context, self.zone_ids
+        return pd.DataFrame(
+            {
+                "person_id": ctx.population.person_id,
+                "work_zone_id": _ids(zone_ids, ctx.work_zone),
+                "school_zone_id": _ids(zone_ids, ctx.school_zone),
+                "works_from_home": ctx.work_zone == location.HOME,
+            }
+        )
+
+    def trip_matrices(self, period: str, transit: bool = True) -> dict[str, np.ndarray]:
+        """Trip matrices of one period, float64 (N, N) over `centroid_ids`
+
+        Parameters
+        ----------
+        period : str
+            A period of the settings.
+        transit : bool
+            False to build the car matrix only.
+
+        Returns
+        -------
+        dict of str to np.ndarray
+            "car": vehicle trips, including the two trips (home to station and back) of the unsimulated driver of each
+            kiss-and-ride leg. "transit": person trips, only if `transit`.
+        """
+        return trips.demand(self._context, _index(self.skims.periods, period, "period"), transit)
+
+    def write_outputs(self, folder: str | Path | None = None) -> None:
+        """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
+
+        `run()` fills what they hold.
+
+        Parameters
+        ----------
+        folder : str or Path, optional
+            Created if missing; the output folder of the settings by default.
+        """
+        folder = self.settings.output_folder if folder is None else Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        self._context.tours.to_parquet(folder / "tours.parquet", **self._tour_columns())
+        self._context.trips.to_parquet(folder / "trips.parquet", **self._trip_columns())
+        self.households.to_parquet(folder / "household_choices.parquet", index=False)
+        self.persons.to_parquet(folder / "person_choices.parquet", index=False)
+
+    def save_state(self, folder: str | Path) -> None:
+        """Write the skims, the shadow prices and the park-and-ride and kiss-and-ride candidates, for `load_state`
+
+        Call it after the skims are set.
+
+        Parameters
+        ----------
+        folder : str or Path
+            Created if missing. It gets state.npz and the skims folder.
+        """
+        folder = Path(folder)
+        self._set_candidates()
+        stations = self._context.stations
+        self.skims._save(folder / "skims")
+        arrays: dict[str, Any] = {
+            "zone_id": self.zone_ids,
+            "station_id": stations.centroid_id,
+            "lot_price": stations.shadow_price,
+            "pnr_candidates": stations.pnr_candidates,
+            "knr_candidates": stations.knr_candidates,
+            **self._context.shadow_prices,
+        }
+        np.savez(folder / "state.npz", **arrays)
+
+    def load_state(self, folder: str | Path, warm_start: bool = False) -> None:
+        """Take the skims and shadow prices that `save_state` wrote
+
+        Parameters
+        ----------
+        folder : str or Path
+            Folder of the saved state, of a model with the same zones and periods.
+        warm_start : bool
+            False: take all its skims and candidates, to calibrate on; the park-and-ride and kiss-and-ride centroids
+            must be the same. True: keep this model's skims but take the road skims, which depend on demand, and the
+            shadow prices, as a scenario does from its base. Stations are matched by centroid id, and new ones keep
+            their own skims; set this model's free-flow skims first.
+        """
+        folder = Path(folder)
+        ctx, skims, stations = self._context, self.skims, self._context.stations
+        saved = skims._read(folder / "skims")
+        with np.load(folder / "state.npz") as state:
+            same_zones = np.array_equal(state["zone_id"], self.zone_ids)
+            if not same_zones or any(saved[name].shape != getattr(skims, name).shape for name in ("road", "transit")):
+                raise ValueError(f"{folder}: its zones or periods are not those of this model")
+            position = pd.Index(state["station_id"]).get_indexer(stations.centroid_id)  # -1: a new station
+            known = position >= 0
+            if warm_start:
+                self._set_candidates()  # from this model's own skims, before the saved ones replace them
+                skims.road[:] = saved["road"]
+                skims.road_zs[..., known] = saved["road_zs"][..., position[known]]
+                skims.road_sz[:, :, known] = saved["road_sz"][:, :, position[known]]
+            elif np.array_equal(state["station_id"], stations.centroid_id):
+                for name, values in saved.items():
+                    setattr(skims, name, values)
+                stations.pnr_candidates, stations.knr_candidates = state["pnr_candidates"], state["knr_candidates"]
+            else:
+                raise ValueError(f"{folder}: its park-and-ride and kiss-and-ride centroids are not those of this model")
+            stations.shadow_price[known] = state["lot_price"][position[known]]
+            ctx.shadow_prices = {name: state[name] for name in ("work", "school") if name in state}
+
+    def calibrate(self, targets_path: str | Path, max_iterations: int = 10, tolerance: float = 0.01) -> pd.DataFrame:
+        """Adjust the coefficients until the model reproduces the targets on the current skims
+
+        Each iteration makes every choice, then adjusts the coefficients of every target:
+
+        - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
+        - mode constants by the nest scale times ln(target / model), less the same for the modes without a target;
+        - outbound and return hour terms likewise, with the time scale in place of the nest scale;
+        - car ownership constants by the same logit update, relative to no car, whose constant stays;
+        - stop frequency constants of a leg by the change of the log-odds of a stop on it;
+        - the zone constants of a zone target's purposes, in the tour destination and stop location choices, by
+          ln(target / model);
+        - destination distance terms (for work and education: those of the usual location) are multiplied by
+          (model / target) squared, because the mean distance responds weakly to them: the mode logsum also deters
+          distance. In large regions it responds more strongly and the square overshoots, so a purpose's exponent is
+          halved when its mean distance crosses the target, and doubled back up to 2 while it stays on one side.
+
+        No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
+        overshoots. A mode or hour share of exactly zero, which no tour can take, is left alone.
+
+        The alternatives without a target take the share that the targets leave. Where they have none, as with modes
+        that are not available, the targets of the others are rescaled to add up to 1.
+
+        The model keeps the calibrated coefficients, which `write_coefficients` writes, and the choices of the last
+        iteration; `run` it again for their trips.
+
+        Parameters
+        ----------
+        targets_path : str or Path
+            YAML file of targets, as in the Model files section of the documentation
+            (https://pedrocamargo.github.io/simpletour/).
+        max_iterations : int
+            Largest number of adjustments of the coefficients.
+        tolerance : float
+            Stop once every model value is within this share of its target.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per target: measure, purpose ("all" for car ownership, and for a zone target that names none),
+            category (person type or "all", mode, clock hour, leg, number of cars or zone id), target, and the initial
+            and final model values.
+        """
+        self._prepare()
+        return _calibration.calibrate(self._context, targets_path, max_iterations, tolerance)
+
+    def write_coefficients(self, folder: str | Path) -> None:
+        """Write a copy of the coefficient files that holds the model's current values
+
+        Values that differ from the files of the settings become entries of their purpose; files with such values lose
+        their comments.
+
+        Parameters
+        ----------
+        folder : str or Path
+            Created if missing; not the coefficients folder of the settings.
+        """
+        _calibration.write_coefficients(self._context, folder)
+
+    def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
+        _rng.set_num_threads(self.settings.threads)
+        start = time.perf_counter()
+        step(self._context)
+        logger.info("%s: %.2f s", name, time.perf_counter() - start)
+
+    def _prepare(self) -> None:
+        # Before the logsums of new skims
+        skims = self.skims
+        missing = [name for name, road in zip(skims.periods, skims.road, strict=True) if not np.isfinite(road[0]).any()]
+        if missing:
+            raise ValueError(f"no road skims for {', '.join(missing)}: set them with skims.set_road, or load_state")
+        self._set_candidates()
+        ctx = self._context
+        ctx.od_terms, ctx.trips = None, Trips.empty(0)  # of earlier skims
+
+    def _set_candidates(self) -> None:
+        # Once, when the model has skims: fixed, so that the choice sets don't change between runs
+        stations, settings = self._context.stations, self.settings
+        if stations.pnr_candidates is None and np.isfinite(self.skims.road[0, 0]).any():
+            stations.set_candidates(self.skims.road_zs[0, 0], settings.pnr_candidates, settings.knr_candidates)
+
+    def _tour_columns(self) -> dict[str, np.ndarray]:
+        ctx, tours = self._context, self._context.tours
+        population, zone_ids, station_ids = ctx.population, self.zone_ids, ctx.stations.centroid_id
+        return {
+            "person_id": population.person_id[tours.person_index],
+            "household_id": population.household_id[tours.household_index],
+            "origin_id": zone_ids[tours.origin],
+            "destination_id": zone_ids[tours.destination],
+            "stop_out_zone_id": _ids(zone_ids, tours.stop_out_zone),
+            "stop_ret_zone_id": _ids(zone_ids, tours.stop_ret_zone),
+            "pnr_lot_id": _ids(station_ids, tours.pnr_lot),
+            "knr_out_station_id": _ids(station_ids, tours.knr_out_station),
+            "knr_ret_station_id": _ids(station_ids, tours.knr_ret_station),
+            "out_clock_hour": _clock_hours(self.settings, tours.out_hour),
+            "ret_clock_hour": _clock_hours(self.settings, tours.ret_hour),
+        }
+
+    def _trip_columns(self) -> dict[str, np.ndarray]:
+        ctx, tours, trip = self._context, self._context.tours, self._context.trips
+        return {
+            "person_id": ctx.population.person_id[tours.person_index[trip.tour_index]],
+            "household_id": ctx.population.household_id[tours.household_index[trip.tour_index]],
+            "origin_id": self.centroid_ids[trip.origin],
+            "destination_id": self.centroid_ids[trip.destination],
+            "clock_hour": _clock_hours(self.settings, trip.hour),
+        }
+
+
+def read_person_types(
+    settings_path: str | Path, households_path: str | Path, persons_path: str | Path, zone_ids: np.ndarray
+) -> pd.Series:
+    """The person type that a model with these settings gives every person of a synthetic population
+
+    Reads and checks the household and person tables as `DemandModel` does, without coefficients or land use, so that a
+    population can be looked at while its model is being built.
+
+    Parameters
+    ----------
+    settings_path : str or Path
+        The settings file, whose school levels and industry sectors the persons are checked against.
+    households_path, persons_path : str or Path
+        The population tables, Parquet or CSV.
+    zone_ids : array of int
+        The zones that households may live in.
+
+    Returns
+    -------
+    pandas.Series
+        Categorical, with the categories `PERSON_TYPES`, indexed by person_id.
+    """
+    landuse = LandUse(np.asarray(zone_ids, np.int64), {})
+    settings = load_settings(settings_path)
+    population = Population.read(Path(households_path), Path(persons_path), landuse, settings)
+    types = pd.Categorical.from_codes(population.person_type, categories=terms.PERSON_TYPES)
+    return pd.Series(types, index=pd.Index(population.person_id, name="person_id"), name="person_type")
+
+
+def _clock_hours(settings: Settings, hour: np.ndarray) -> np.ndarray:
+    """Clock hours 0..23 of hour indices, which count from `day_start`"""
+    return ((hour.astype(np.int16) + settings.day_start) % terms.HOURS).astype(np.int8)
+
+
+def _ids(ids: np.ndarray, index: np.ndarray) -> np.ndarray:
+    # The id of each index, -1 where the index is negative
+    return np.where(index >= 0, np.append(ids, -1)[index], -1)

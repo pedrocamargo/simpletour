@@ -1,4 +1,4 @@
-"""Trips of the tours, and the demand they put on each period's assignment."""
+"""Trips of the tours, and each period's trip matrices."""
 
 from __future__ import annotations
 
@@ -7,10 +7,10 @@ from dataclasses import fields
 
 import numpy as np
 
-from simpletour import terms
+from simpletour import _terms as terms
+from simpletour._context import ModelContext
+from simpletour._data.containers import Tours, Trips
 from simpletour._engine import _rng
-from simpletour.context import ModelContext
-from simpletour.data.containers import Tours, Trips
 
 _NONE, _CAR, _TRANSIT = terms.NOT_ASSIGNED, terms.CAR_CLASS, terms.TRANSIT_CLASS
 # Assignment class, by tour mode, of the up to four trips of a tour: the two parts of each leg, out and back
@@ -34,30 +34,33 @@ _CLASSES = np.array(
 def build(ctx: ModelContext) -> Trips:
     """Build the trips of `ctx.tours`, store them in `ctx.trips` and return them
 
-    A leg is one trip, or two through its stop, park-and-ride lot or kiss-and-ride station. Trips are in tour order,
+    A leg is one trip, or two through its stop, park-and-ride lot or kiss-and-ride station, whose trips start or end at
+    the station's centroid. Trips are in tour order,
     then travel order; `trip_id` numbers them from 1 within the tour. A trip to a lot or station has the
     `dest_purpose` of the end of its leg (the tour purpose outbound, -1 on the return).
     """
     tours = ctx.tours
-    n_zones, threads = len(ctx.landuse.zone_ids), _rng.get_num_threads()
+    station_centroid = np.append(ctx.stations.index, np.int32(-1))  # by station index; -1 for none
+    threads = _rng.get_num_threads()
     # Over chunks of tours, as numpy releases the GIL: several times faster than all at once on one core
     edges = np.linspace(0, len(tours), 4 * threads + 1, dtype=np.int64)
     with ThreadPoolExecutor(threads) as pool:
-        chunks = list(pool.map(lambda i, j: _of_tours(tours.take(slice(i, j)), i, n_zones), edges[:-1], edges[1:]))
+        parts = pool.map(lambda i, j: _of_tours(tours.take(slice(i, j)), i, station_centroid), edges[:-1], edges[1:])
+        chunks = list(parts)
         columns = pool.map(lambda f: np.concatenate([getattr(chunk, f.name) for chunk in chunks]), fields(Trips))
         ctx.trips = Trips(*columns)
     return ctx.trips
 
 
 # Trips of consecutive tours, the first of which is tour `first_tour`
-def _of_tours(tours: Tours, first_tour: int, n_zones: int) -> Trips:
+def _of_tours(tours: Tours, first_tour: int, station_centroid: np.ndarray) -> Trips:
     n = len(tours)
     pnr, knr = tours.mode == terms.PNR, tours.mode == terms.KNR
 
     def via(stop: np.ndarray, knr_station: np.ndarray) -> np.ndarray:
         # The centroid between the ends of a leg, -1 if it is direct
         station = np.where(pnr, tours.pnr_lot, knr_station)
-        return np.where(pnr | knr, n_zones + station, stop)
+        return np.where(pnr | knr, station_centroid[station], stop)
 
     out = via(tours.stop_out_zone, tours.knr_out_station)
     ret = via(tours.stop_ret_zone, tours.knr_ret_station)
@@ -94,24 +97,12 @@ def _of_tours(tours: Tours, first_tour: int, n_zones: int) -> Trips:
 
 
 def demand(ctx: ModelContext, period: int, transit: bool = True) -> dict[str, np.ndarray]:
-    """Demand of one period from `ctx.trips`
+    """float64 (N, N) "car" vehicle trips and, with `transit`, "transit" person trips of a period index over centroids
 
-    Parameters
-    ----------
-    ctx : ModelContext
-    period : int
-        Demand period index.
-    transit : bool
-        False to build the car matrix only.
-
-    Returns
-    -------
-    dict of str to np.ndarray
-        float64 (N, N) over zones then stations. "car": vehicle trips, including the two trips (home to station and
-        back) of the unsimulated driver of each kiss-and-ride leg. "transit": person trips.
+    The car trips include the two trips (home to station and back) of the unsimulated driver of each kiss-and-ride leg.
     """
     trips = ctx.trips
-    n = sum(ctx.skims.road_zs.shape[-2:])  # zones and stations
+    n = len(ctx.centroid_ids)
     now = np.flatnonzero(trips.period == period)
     origin, destination, assign_class = trips.origin[now], trips.destination[now], trips.assign_class[now]
     car = np.zeros((n, n))

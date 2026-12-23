@@ -5,6 +5,7 @@ The order of every tuple here is part of the kernels' interface: never reorder, 
 
 # Modes and nests are fixed in the kernels; settings can only disable modes
 MODES = ("car_driver", "car_passenger", "walk_transit", "pnr", "knr", "walk", "bike")
+"""The modes: the `mode` of a tour or trip is its position here"""
 CAR_DRIVER, CAR_PASSENGER, WALK_TRANSIT, PNR, KNR, WALK, BIKE = range(7)
 NESTS = ("car", "transit", "active")
 MODE_NEST = (0, 0, 1, 1, 1, 2, 2)
@@ -27,6 +28,7 @@ PERSON_TYPES = (
     "school_child",
     "preschool",
 )
+"""The person types that tour frequency and departure time shifts are by"""
 
 # Utility terms of the departure-time and mode choice, one row per purpose (float64[n_purposes, len(MODE_TERMS)])
 MODE_TERMS = (

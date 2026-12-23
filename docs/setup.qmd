@@ -1,6 +1,6 @@
 ---
 title: "Setting up a model"
-description: "A model is its AequilibraE project: its code in the run module, the entry in parameters.yml and its files."
+description: "A model is its AequilibraE project: its code in the run module, and the demand model's files in demand_model/."
 jupyter: python3
 execute:
   echo: false
@@ -13,46 +13,61 @@ sys.path.insert(0, "files")
 from _model import code, example, excerpt
 ```
 
-A model is its [AequilibraE](https://www.aequilibrae.com) project. All of it lives in the project folder: the network,
-the code that runs the model in `run/__init__.py`, the entry that lists that code in `parameters.yml`, and the model's
-files in a folder such as `demand_model/`. Copying the folder copies the model.
+The regular setup keeps a model in its [AequilibraE](https://www.aequilibrae.com) project. All of it lives in the
+project folder: the network, the code that runs the model in `run/`, the entry that lists that code in `parameters.yml`,
+and the demand model's files in `demand_model/`. Copying the folder copies the model.
 
 ## The project folder
 
 That of the example model of Mount Isa, which [](`~simpletour.examples.create_example`) unpacks:
 
 ```text
-mount_isa/                        the AequilibraE project
-├── project_database.sqlite       network and zone centroids
-├── parameters.yml                AequilibraE's parameters; `run` lists the model's functions
+mount_isa/                          the AequilibraE project
+├── project_database.sqlite         network and centroids
+├── parameters.yml                  AequilibraE's parameters; `run` lists the model's functions
 ├── run/
-│   └── __init__.py               the model's code
+│   ├── __init__.py                 imports the functions that parameters.yml lists
+│   └── simpletour_aequilibrae.py   the run module: skims, assignment, feedback and calibration
 ├── demand_model/
-│   ├── settings.yml              periods, purposes, modes, skim constants, feedback and file locations
+│   ├── settings.yml                periods, purposes, modes, skim constants and file locations
+│   ├── assignment.yml              road assignment, walk, bike and transit skims, feedback
 │   ├── calibration_targets.yml
-│   ├── coefficients/             one file per model step
-│   ├── inputs/                   land use, households and persons
-│   ├── external/                 background demand, one OMX file per period
-│   └── output/                   written by a run
-└── README.md                     sources and licences of the data
+│   ├── coefficients/               one file per model step
+│   ├── inputs/                     land use, households, persons and centroids
+│   ├── external/                   background demand, one OMX file per period
+│   └── output/                     written by a run
+└── README.md                       sources and licences of the data
 ```
 
-The settings file names the other files, with paths relative to its own folder, so the layout inside `demand_model/` is
-the model's choice. [Model files](files/index.qmd) documents each file.
+The settings file names the other files of the demand model, with paths relative to its own folder, so the layout inside
+`demand_model/` is the model's choice. [Model files](files/index.qmd) documents each file.
 
 ## The run module {#run-module}
 
-AequilibraE imports `run/__init__.py` and calls its functions with the open project as `project`. The example's has the
-model run and its calibration:
+simpletour takes skims and gives trips. The code around it is the model's own: AequilibraE imports `run/__init__.py` and
+calls its functions with the open project as `project`. The example's imports them from the run module beside it:
 
 ```{python}
 code("run/__init__.py", example(), "python")
 ```
 
-Whatever else the model does, such as preparing its inputs or summarising its results, goes here too. The package
-has [](`~simpletour.model.entry.demand_model`) and [](`~simpletour.model.entry.calibrate`), so a model with nothing of
-its own needs one line, `from simpletour.model.entry import calibrate, demand_model`, and the two listed under `run`
-with their arguments, as below.
+`simpletour_aequilibrae.py` puts simpletour in a [feedback loop](concepts/feedback.qmd) with AequilibraE's assignment.
+Copy it into your project and adapt it:
+
+| Function | What it does |
+| --- | --- |
+| `demand_model(project, settings_path, warm_start=None)` | runs the demand model and the assignment until they converge, writes the outputs and returns the [](`~simpletour.DemandModel`) |
+| `calibrate(project, settings_path, targets_path, output_path, max_iterations)` | calibrates on the skims of the last run, and writes the coefficients and a report |
+
+Whatever else the model does, such as preparing its inputs or summarising its results, goes here too.
+
+::: {.callout-note collapse="true" title="run/simpletour_aequilibrae.py"}
+
+```{python}
+code("run/simpletour_aequilibrae.py", example(), "python")
+```
+
+:::
 
 ## parameters.yml
 
@@ -72,7 +87,7 @@ The rest of the file is AequilibraE's. Every name under `run` must be a function
 from aequilibrae.project.project import Project
 
 with Project.open("mount_isa") as project:
-    ctx = project.run["demand_model"]()  # a ModelContext, with the tours and trips
+    model = project.run["demand_model"]()  # a DemandModel, with its tours and trips
     report = project.run["calibrate"]()
 ```
 
@@ -92,8 +107,8 @@ aeq -p mount_isa run demand_model demand_model/settings_2031.yml --warm_start de
 aeq -p mount_isa run calibrate
 ```
 
-The [full run](examples/aequilibrae_project.ipynb) and [command-line
-calibration](examples/calibration_command_line.ipynb) examples show what these print and write.
+The [full run](examples/aequilibrae_project.ipynb) and [calibration](examples/calibration.ipynb) examples show what
+these print and write.
 
 ## Outputs
 
@@ -106,13 +121,22 @@ to `demand_model/calibrated/`. Neither writes to the project's database, matrice
 
 1. Build or open the AequilibraE project, with the [network and centroids](files/network.qmd) that the model reads.
 2. Put the [model's files](files/index.qmd) in `demand_model/`.
-3. Add the functions to `run/__init__.py` and their entries under `run` in `parameters.yml`. A project without a
+3. Copy the example's `run/` folder and list its functions under `run` in `parameters.yml`. A project without a
    `parameters.yml` gets AequilibraE's defaults with `project.project_parameters.write_back()`.
 
-::: {.callout-note}
-## All from Python
+## Without AequilibraE {#without-aequilibrae}
 
-A script that creates the project and the model's files can write `run/__init__.py` and `parameters.yml` as well. It
-doesn't need them to run the model: `simpletour.model.entry.run(settings, project=project)` runs any settings file on
-an open project, as `python -m simpletour.model.entry SETTINGS PROJECT` does from the command line.
-:::
+The demand model needs no project. Give it skims as arrays over `model.centroid_ids`, the zones, then the other
+[centroids](files/centroids.qmd) (P&R stations, traffic generators, etc.), and run it:
+
+```python
+from simpletour import DemandModel
+
+model = DemandModel("demand_model/settings.yml")
+for period in model.settings.periods:
+    model.skims.set_road(period.name, time=car_minutes, distance=car_km)
+model.skims.set_active(walk_distance=walk_km, bike_distance=bike_km)  # set_transit too, for the transit modes
+model.run()
+model.trip_matrices("am1")["car"]  # for the assignment of a period
+model.write_outputs()
+```

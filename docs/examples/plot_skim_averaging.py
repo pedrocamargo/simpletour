@@ -3,15 +3,17 @@
 # title: "Skim averaging in the feedback loop"
 # description: "The loop written out: assign each period, average the new road times into the skims, follow the change."
 # categories: [Step by step]
-# order: 9
+# order: 10
 # ---
 
 # %% [markdown]
-# `feedback.run` alternates demand and assignment. After each assignment the skim store blends the new road times into
-# the old ones with weight 1/k at iteration k, the method of successive averages (MSA). Here the model runs from the
-# run module of its project ([setting up a model](../setup.qmd)), and then the loop is written out to look inside it.
+# The [feedback loop](../concepts/feedback.qmd) alternates demand and assignment. After each assignment the model's skim
+# store blends the new road times into the old ones with weight 1/k at iteration k, the method of successive averages
+# (MSA). Here the model runs from the run module of its project ([setting up a model](../setup.qmd)), and then the loop
+# is written out, with the run module's road network, to look inside it.
 
 # %%
+import sys
 import tempfile
 
 import maps
@@ -20,62 +22,62 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour.data.aequilibrae_io import AequilibraeSupply
+from simpletour import DemandModel
 from simpletour.examples import create_example
-from simpletour.model import entry, feedback, trips
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
+sys.path.insert(0, str(root / "run"))  # the run module
+from simpletour_aequilibrae import RoadNetwork, read_assignment, set_initial_skims  # noqa: E402  # ty: ignore
 
 # %% [markdown]
 # ## The run
 #
-# `demand_model` calls `feedback.run`, which records how much the car times and demand change in every iteration.
+# The run module's `demand_model` records how much the car times and demand change in every iteration.
 
 # %%
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
-pd.read_csv(ctx.settings.output_folder / "convergence.csv").set_index("iteration").round(5)
+    model = project.run["demand_model"]()
+pd.read_csv(model.settings.output_folder / "convergence.csv").set_index("iteration").round(5)
 
 # %% [markdown]
 # ## Free flow
 #
-# `initial_skims` fills the store with free-flow road times, the transit skims if the settings have any, and the walk
-# and bike distances. The supply is the project.
+# `set_initial_skims` fills the model's skims with free-flow road times, the transit skims if the assignment settings
+# name any, and the walk and bike distances.
 
 # %%
-ctx = entry.load(model / "settings.yml")
+model = DemandModel(files / "settings.yml")
+assignment = read_assignment(files / "assignment.yml")
 project = Project.open(root)
-supply = AequilibraeSupply(project, ctx.settings, ctx.landuse.zone_ids, ctx.stations)
-feedback.initial_skims(ctx, supply)
-periods = [period.name for period in ctx.settings.periods]
-free_flow = ctx.skims.road[:, 0].copy()
-ctx.skims.road.shape, ctx.skims.transit.shape, ctx.skims.active.shape
+road = RoadNetwork(project, assignment["road"], model.centroid_ids, model.settings.periods, files)
+set_initial_skims(model, road, assignment, files)
+periods = [period.name for period in model.settings.periods]
+free_flow = model.skims.road[:, 0].copy()  # car minutes between zones, by period
+model.skims.road.shape, model.skims.transit.shape, model.skims.active.shape
 
 # %% [markdown]
 # ## The loop
 #
-# Each iteration runs the demand steps on the current skims, then for every period builds the car matrix, assigns it
-# with any external traffic and blends the congested skims in. `update_road` returns the change of the car times,
-# weighted by demand. The times that each assignment returned are kept as well.
+# Each iteration runs the demand model on the current skims, then for every period assigns the car trips with any
+# external traffic and blends the congested skims in. `set_road` returns the change of the car times, weighted by
+# demand. The times that each assignment returned are kept as well.
 
 # %%
+n_zones = len(model.zone_ids)
 changes, assigned, averaged = [], [], []
 for iteration in range(1, 5):
-    ctx.iteration, ctx.od_terms = iteration, None
-    for step in feedback.STEPS:
-        step.run(ctx)
-    trips.build(ctx)
+    model.run()
     change, times = {}, []
-    for period, name in enumerate(periods):
-        demand = trips.demand(ctx, period, transit=False)["car"]
-        new = supply.assign_road(period, demand)
-        change[name] = ctx.skims.update_road(period, new, iteration, demand)
-        times.append(new[0].astype(np.float32))
+    for period in periods:
+        demand = model.trip_matrices(period, transit=False)["car"]
+        new = road.assign(model.settings.periods[periods.index(period)], demand)
+        change[period] = model.skims.set_road(period, **new, weight=1 / iteration, demand=demand)
+        times.append(new["time"][:n_zones, :n_zones].astype(np.float32))
     changes.append(change)
     assigned.append(times)
-    averaged.append(ctx.skims.road[:, 0].copy())
+    averaged.append(model.skims.road[:, 0].copy())
 project.close()
 
 changes = pd.DataFrame(changes, index=pd.Index(range(1, 5), name="iteration"))
@@ -106,7 +108,7 @@ pair = pd.DataFrame(
     index=changes.index,
 )
 pair["mean of the assignments"] = pair.assignment.expanding().mean()
-zones = ctx.landuse.zone_ids
+zones = model.zone_ids
 print(f"{periods[peak]}: zone {zones[o]} to {zones[d]}, free flow {free_flow[peak, o, d]:.2f} minutes")
 pair.round(3)
 

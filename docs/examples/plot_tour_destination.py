@@ -23,13 +23,13 @@ from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## Coefficients
 
 # %%
-print((model / "coefficients" / "tour_destination.yml").read_text(encoding="utf-8"))
+print((files / "coefficients" / "tour_destination.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Run
@@ -39,17 +39,16 @@ print((model / "coefficients" / "tour_destination.yml").read_text(encoding="utf-
 
 # %%
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
+    model = project.run["demand_model"]()
 
-tours, config = ctx.tours, ctx.settings
-zone_ids = ctx.landuse.zone_ids
-purposes = np.array(config.purposes)
+tours = model.tours
+purposes = np.array(model.settings.purposes)
 pd.DataFrame(
     {
         "tour_id": tours.tour_id,
         "purpose": purposes[tours.purpose],
-        "from": zone_ids[tours.origin],
-        "to": zone_ids[tours.destination],
+        "from": tours.origin_id,
+        "to": tours.destination_id,
     }
 ).iloc[:: len(tours) // 8]
 
@@ -59,7 +58,7 @@ pd.DataFrame(
 # Road distance of the reference period from home to the primary destination.
 
 # %%
-distance = ctx.skims.road[config.reference_period, 1][tours.origin, tours.destination]
+distance = model.skims.road[model.settings.reference_period, 1][tours.origin, tours.destination]
 pd.Series(distance).groupby(purposes[tours.purpose]).describe().reindex(purposes).round(2)
 
 # %%
@@ -78,17 +77,18 @@ fig.tight_layout()
 # Shopping and social tours arriving in each zone, next to the retail jobs that draw shoppers.
 
 # %%
-n_zones = len(zone_ids)
+landuse = pd.read_parquet(files / "inputs" / "landuse.parquet").set_index("zone_id").loc[model.zone_ids]
 
 
 def arrivals(purpose):
-    return np.bincount(tours.destination[tours.purpose == config.purposes.index(purpose)], minlength=n_zones)
+    of_purpose = tours.destination_id[purposes[tours.purpose] == purpose]
+    return of_purpose.value_counts().reindex(model.zone_ids, fill_value=0).to_numpy()
 
 
 fig, axes = plt.subplots(1, 3, figsize=(12, 4.5), layout="constrained")
 for ax, values, title in (
-    (axes[0], ctx.landuse.column("emp_retail"), "Retail jobs"),
+    (axes[0], landuse.emp_retail.to_numpy(), "Retail jobs"),
     (axes[1], arrivals("shopping"), "Shopping tours arriving"),
     (axes[2], arrivals("social"), "Social tours arriving"),
 ):
-    maps.zone_map(ax, root, zone_ids, np.log10(1 + values), f"{title}, log10(1 + n)", cmap="magma_r")
+    maps.zone_map(ax, root, model.zone_ids, np.log10(1 + values), f"{title}, log10(1 + n)", cmap="magma_r")

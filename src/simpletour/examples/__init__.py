@@ -19,8 +19,10 @@ def create_example(folder: str | Path) -> Path:
     ----------
     folder : str or Path
         The project folder, created if missing. It gets the network (`project_database.sqlite`), `parameters.yml`, the
-        model's code (`run/__init__.py`), `demand_model/` (settings, coefficients, calibration targets, input tables and
-        external trips) and `README.md`, the sources and licences of the data. Files of the same names are overwritten.
+        model's code (`run/__init__.py`, and `run/simpletour_aequilibrae.py`, the run module that puts simpletour and
+        AequilibraE's assignment in a feedback loop), `demand_model/` (model and assignment settings, coefficients,
+        calibration targets, input tables and external trips) and `README.md`, the sources and licences of the data.
+        Files of the same names are overwritten.
 
     Returns
     -------

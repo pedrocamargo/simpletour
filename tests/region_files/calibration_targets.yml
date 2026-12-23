@@ -1,4 +1,4 @@
-# Base-year calibration targets of the test region, for `python -m simpletour.calibration`.
+# Base-year calibration targets of the test region, for `DemandModel.calibrate`.
 # Every section, purpose and entry is optional; what is not listed is not calibrated. All targets are positive.
 # Shares add up to at most 1: the modes, hours or numbers of cars not listed share what the listed ones leave. Where
 # none of those is available (say, a region without transit), the listed shares are rescaled to add up to 1.

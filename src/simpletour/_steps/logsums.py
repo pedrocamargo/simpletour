@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour import terms
+from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 
 if TYPE_CHECKING:
-    from simpletour.context import ModelContext
+    from simpletour._context import ModelContext
 
 
 def run(ctx: ModelContext) -> None:

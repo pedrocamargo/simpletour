@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from simpletour import keys, terms
+from simpletour import _keys as keys
+from simpletour import _terms as terms
+from simpletour._context import ModelContext
+from simpletour._data.containers import Tours
 from simpletour._engine import _choice, _rng
-from simpletour.context import ModelContext
-from simpletour.data.containers import Tours
-from simpletour.steps.cars import log_income
+from simpletour._steps.cars import log_income
 
 
 def run(ctx: ModelContext) -> None:
     """Choose the tours of every person; sets `ctx.tours`, sorted by person, purpose and instance"""
-    from simpletour.steps import destination
+    from simpletour._steps import destination
 
     settings, population = ctx.settings, ctx.population
     n = len(population.person_id)

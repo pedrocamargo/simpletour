@@ -1,8 +1,8 @@
 import pytest
-from region import SyntheticSupply, make_region
+from region import SyntheticSupply, make_region, set_skims
 
-from simpletour.context import ModelContext
-from simpletour.model import entry, feedback
+from simpletour import DemandModel
+from simpletour._context import ModelContext
 
 
 @pytest.fixture(scope="session")
@@ -12,8 +12,15 @@ def region(tmp_path_factory):
 
 
 @pytest.fixture
-def ctx(region) -> ModelContext:
-    """A model context on the small generated region, with free-flow skims and station candidates"""
-    ctx = entry.load(region)
-    feedback.initial_skims(ctx, SyntheticSupply(region.parent))
-    return ctx
+def demand_model(region) -> DemandModel:
+    """A model of the small generated region, with free-flow skims"""
+    model = DemandModel(region)
+    set_skims(model, SyntheticSupply(region.parent))
+    return model
+
+
+@pytest.fixture
+def ctx(demand_model) -> ModelContext:
+    """The context of that model for the steps, with station candidates"""
+    demand_model._prepare()
+    return demand_model._context

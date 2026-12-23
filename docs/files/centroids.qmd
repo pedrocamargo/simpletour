@@ -1,0 +1,83 @@
+---
+title: "Centroids"
+description: "The centroids table: the centroids beyond the zones (P&R stations, traffic generators, etc.)."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import frame_table, input_table, summary
+
+table = input_table("centroids")
+```
+
+The model works over centroids: the zones, then the other centroids of the network (P&R stations, traffic generators,
+external stations, etc.), in the order of their table. [`DemandModel.centroid_ids`](`~simpletour.DemandModel`) holds
+their ids, and skim arrays and trip matrices are over them.
+
+The centroids table, `inputs.centroids` in the [settings](settings.qmd), is optional, Parquet or CSV, with one row per
+centroid beyond the zones.
+
+## Columns
+
+| Column | Type and units | Meaning |
+| --- | --- | --- |
+| `centroid_id` | integer, unique, unlike any zone id | its centroid node in the network; keys the lot and station error terms |
+| `pnr` | 0 or 1, optional (0) | serves park-and-ride |
+| `knr` | 0 or 1, optional (0) | serves kiss-and-ride |
+| `capacity` | park-and-ride spaces, required where `pnr` is 1 | [lot capacity](../concepts/park-and-ride.qmd#lot-capacity); 0 closes the lot |
+| `daily_cost` | currency per tour, required where `pnr` is 1 | parking at the lot, times the `cost` coefficient |
+
+Other columns are ignored.
+
+Centroids that serve neither mode, such as traffic generators and external stations, have no role in the demand model.
+They are listed so that skims and trip matrices share one index with the network's centroids; their rows and columns of
+the trip matrices are zero.
+
+## Park-and-ride and kiss-and-ride
+
+- `pnr` or `knr` in the settings' `modes` needs at least one centroid with that flag.
+- Each home zone's candidates are its `pnr_candidates` nearest lots and `knr_candidates` nearest drop-off points by
+  free-flow car time ([settings](settings.qmd#transit-access)). They are fixed when the model first has skims.
+- The [road network](network.qmd#centroids) needs each of them as a centroid with car connectors.
+- The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every centroid with `pnr` or `knr`
+  ([`DemandModel.transit_access_ids`](`~simpletour.DemandModel`)). Other centroids may be missing and get no transit.
+- Lot and station choices carry the logsum over the candidates, with the scale `lot_scale` of
+  [`departure_mode.yml`](departure-mode.qmd#nesting).
+
+A model with park-and-ride or kiss-and-ride:
+
+```{.yaml filename="settings.yml (format only)"}
+inputs:
+  landuse: landuse.parquet
+  households: households.parquet
+  persons: persons.parquet
+  centroids: centroids.csv
+modes: [car_driver, car_passenger, walk_transit, pnr, knr, walk, bike]
+transit_access:
+  pnr_candidates: 5 # lots per home zone, nearest by free-flow car time
+  knr_candidates: 3
+```
+
+```{.text filename="centroids.csv (format only)"}
+centroid_id,pnr,knr,capacity,daily_cost,kind
+2001,1,1,200,0.0,station
+2002,0,1,,,station
+3001,0,0,,,external station
+```
+
+## Example
+
+The example model's centroids beyond its zones are the external stations of its [background
+demand](background.qmd), with neither park-and-ride nor kiss-and-ride:
+
+```{python}
+frame_table(table.head())
+```
+
+The columns over all of them:
+
+```{python}
+summary(table)
+```

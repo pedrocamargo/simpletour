@@ -9,7 +9,7 @@ nesting:
     time_scale: 0.5 # scale of the period-pair level within each mode, at most the smallest nest scale
     lot_scale: 0.4 # scale of lot and station choice under park-and-ride and kiss-and-ride, at most time_scale
 
-utility: # names from simpletour.terms.MODE_TERMS
+utility: # names from simpletour._terms.MODE_TERMS
   all:
     car_time: -0.030
     car_passenger_time: -0.034

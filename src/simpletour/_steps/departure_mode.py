@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour import terms
+from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 
 if TYPE_CHECKING:
-    from simpletour.context import ModelContext
-    from simpletour.data.containers import Tours
-    from simpletour.data.stations import Stations
+    from simpletour._context import ModelContext
+    from simpletour._data.centroids import Stations
+    from simpletour._data.containers import Tours
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +22,8 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
     """Choose the mode, departure periods and hours, and stations of every tour, and price the full lots.
 
     Takes `ctx.tours` sorted by person, purpose and instance, the order in which a person's tours are scheduled, and
-    drops those that have no available mode. Updates `ctx.stations.shadow_price`, which the choices of the next
-    feedback iteration read, from the expected use of each lot.
+    drops those that have no available mode. Updates `ctx.stations.shadow_price`, which the choices of the next run
+    read, from the expected use of each lot.
 
     Parameters
     ----------

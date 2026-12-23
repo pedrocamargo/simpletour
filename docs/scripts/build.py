@@ -17,7 +17,6 @@ import time
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1]
-ENGINE = ("_rng", "_choice", "_destination", "_detour", "_departure_mode", "_skims")
 
 
 def examples() -> None:
@@ -75,39 +74,29 @@ def examples() -> None:
             image.convert("RGB").save(notebook.with_suffix(".jpg"), quality=85)
             front_matter[-1:-1] = [f"image: {notebook.stem}.jpg"]
         nb.cells[0].source = "\n".join(front_matter)
+        for cell in nb.cells:  # Quarto draws Mermaid from a {mermaid} fence, Jupyter and GitHub from a mermaid one
+            for output in cell.get("outputs", []):
+                text = output.get("data", {}).get("text/markdown", "")
+                if text.startswith("```mermaid"):
+                    output["data"]["text/markdown"] = text.replace("```mermaid", "```{mermaid}", 1)
         nbformat.write(nb, notebook)
         print(f"{time.perf_counter() - start:6.1f} s  {script.name}", flush=True)
 
 
 def api() -> None:
     """Write the API reference pages, their sidebar and objects.json with quartodoc"""
-    import griffe
     from quartodoc import Builder
 
-    load = griffe.GriffeLoader.load
-
-    # griffe cannot read the Cython sources of the engine, so their compiled modules are inspected instead
-    def load_with_engine(self, *args, **kwargs):
-        module = load(self, *args, **kwargs)
-        engine = self.modules_collection["simpletour._engine"]
-        for name in ENGINE:
-            if name in engine.members:
-                continue
-            compiled = griffe.inspect(name, docstring_parser=griffe.Parser.numpy, parent=engine)
-            for function_name, member in compiled.members.items():
-                # Cython puts the signature on the first line of the docstring
-                if not function_name.startswith("_") and member.kind.value == "function" and member.docstring:
-                    member.docstring.value = member.docstring.value.removeprefix(function_name).partition("\n\n")[2]
-            engine.set_member(name, compiled)
-        return module
-
-    griffe.GriffeLoader.load = load_with_engine
     os.chdir(DOCS)
     shutil.rmtree("api", ignore_errors=True)
     Builder.from_quarto_config("_quarto.yml").build()
     # Quarto names a page without a title after its file: title the browser tab after the first heading instead
     for page in Path("api").glob("*.qmd"):
         text = page.read_text(encoding="utf-8")
+        # quartodoc links an attribute's table row to a section that it doesn't write: anchor the row itself
+        for name, anchor in re.findall(r"^\| \[(\w+)\]\(#([\w.]+)\)", text, re.MULTILINE):
+            if f"{{ #{anchor} }}" not in text:
+                text = text.replace(f"[{name}](#{anchor})", f"[{name}]{{#{anchor}}}")
         heading = text.partition("\n")[0].removeprefix("# ").partition(" {")[0]
         page.write_text(f'---\npagetitle: "{heading}"\n---\n\n{text}', encoding="utf-8")
 

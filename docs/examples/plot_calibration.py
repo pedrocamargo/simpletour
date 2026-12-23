@@ -1,9 +1,9 @@
 # %% [raw]
 # ---
 # title: "Calibrating a base year"
-# description: "Run the base year, calibrate on its skims to the example's targets and save the coefficients."
+# description: "Calibrate on the skims of a base run, save the coefficients and run the calibrated model."
 # categories: [Calibration]
-# order: 12
+# order: 13
 # ---
 
 # %% [markdown]
@@ -12,27 +12,24 @@
 # and the calibration are both functions of the project's run module ([setting up a model](../setup.qmd)).
 
 # %%
-import dataclasses
 import logging
 import tempfile
 
-import numpy as np
 import pandas as pd
+import yaml
 from aequilibrae.project.project import Project
 
-from simpletour import terms
-from simpletour.data.settings import load_coefficients
+from simpletour import MODES
 from simpletour.examples import create_example
-from simpletour.model import entry
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## The base run
 #
-# A run saves its averaged skims, shadow prices and station candidates in its output folder.
+# A run saves its averaged skims, shadow prices and park-and-ride and kiss-and-ride candidates in its output folder.
 
 # %%
 with Project.open(root) as project:
@@ -59,16 +56,26 @@ with Project.open(root) as project:
 # The example's targets are the mode shares of the journey to work in the 2021 Census.
 
 # %%
-targets = model / "calibration_targets.yml"
+targets = files / "calibration_targets.yml"
 print(targets.read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Calibrate
 #
-# The run module's `calibrate` takes the skims, shadow prices and station candidates of the last run, calls
-# [](`~simpletour.calibration.calibrate`) and writes the calibrated coefficients and the report to
-# `demand_model/calibrated/`. The calibration iterates until every value is within 1% of its target, at most
-# `max_iterations` times (30 in `parameters.yml`), and logs the errors of each iteration.
+# The run module's `calibrate` loads the state of the last run, calls
+# [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`) and writes the calibrated coefficients and the report
+# to `demand_model/calibrated/`:
+#
+# ```python
+# model = DemandModel(folder / settings_path)
+# model.load_state(model.settings.output_folder)
+# report = model.calibrate(folder / targets_path, max_iterations=max_iterations)
+# model.write_coefficients(folder / output_path)
+# report.to_csv(folder / output_path / "calibration_report.csv", index=False)
+# ```
+#
+# Calibration iterates until every value is within 1% of its target, at most `max_iterations` times (30 in
+# `parameters.yml`), and logs the errors of each iteration.
 
 
 # %%
@@ -85,7 +92,7 @@ class Errors(logging.Handler):
 
 
 errors = Errors()
-log = logging.getLogger("simpletour.calibration")
+log = logging.getLogger("simpletour")
 log.setLevel(logging.INFO)
 log.addHandler(errors)
 
@@ -120,29 +127,53 @@ _ = ax.set(title="Targets, and the model before and after", ylabel="")
 # calibrated values; the files with such values are rewritten and lose their comments.
 
 # %%
-sorted(path.name for path in (model / "calibrated").iterdir())
+sorted(path.name for path in (files / "calibrated").iterdir())
 
 # %% [markdown]
-# The mode constants of households with a car per adult, for the purposes with mode share targets:
+# The mode constants of households with a car per adult, the third of each mode's three, for the purposes with mode
+# share targets:
 
 # %%
-ctx = entry.load(model / "settings.yml")  # with the original coefficients
-calibrated = dataclasses.replace(ctx.settings, coefficients_folder=model / "calibrated")
-before = ctx.coefficients.departure_mode.asc
-after = load_coefficients(calibrated, ctx.landuse).departure_mode.asc
-purposes = list(report.purpose[report.measure == "mode_shares"].unique())
-rows = [ctx.settings.purposes.index(purpose) for purpose in purposes]
-enabled = np.flatnonzero(ctx.settings.modes_enabled)
-pd.concat(
-    {
-        name: pd.DataFrame(asc[rows, 2][:, enabled], index=purposes, columns=np.array(terms.MODES)[enabled])
-        for name, asc in (("before", before), ("after", after))
-    }
-).round(3)
+constants = {}
+for name, folder in (("before", "coefficients"), ("after", "calibrated")):
+    section = yaml.safe_load((files / folder / "departure_mode.yml").read_text(encoding="utf-8"))["constants"]
+    for purpose in report.purpose[report.measure == "mode_shares"].unique():
+        entry = section.get("all", {}) | section.get(purpose, {})
+        constants[purpose, name] = {mode: entry.get(mode, [0.0, 0.0, 0.0])[2] for mode in entry}
+pd.DataFrame(constants).T.round(3)
 
 # %% [markdown]
 # ## Running with them
 #
-# Point `coefficients` in the settings at the new folder. The calibrated model makes other tours than the one the skims
-# came from, so its congestion differs. Running it with the feedback and calibrating again on the new skims closes that
-# gap. The [command-line version](calibration_command_line.ipynb) calibrates and then runs the result.
+# A copy of the settings points at the calibrated coefficients, and the run starts from the road skims and shadow prices
+# of the base run. The calibrated model makes other tours than the one the skims came from, so its congestion differs.
+# Running it with the feedback, and calibrating again on the new skims, closes that gap.
+
+# %%
+settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
+_ = (files / "settings_calibrated.yml").write_text(
+    yaml.safe_dump(settings | {"coefficients": "calibrated", "output": "output_calibrated"}, sort_keys=False),
+    encoding="utf-8",
+)
+with Project.open(root) as project:
+    model = project.run["demand_model"](
+        settings_path="demand_model/settings_calibrated.yml", warm_start="demand_model/output"
+    )
+
+# %% [markdown]
+# Mode shares of the run's tours, for the purposes with targets:
+
+# %%
+goals = yaml.safe_load(targets.read_text(encoding="utf-8"))["mode_shares"]
+tours = model.tours
+purpose = pd.Series(model.settings.purposes).to_numpy()[tours.purpose]
+shares = pd.crosstab(purpose, pd.Series(MODES).to_numpy()[tours["mode"]], normalize="index")
+shares = shares.reindex(columns=list(MODES), fill_value=0)
+both = pd.DataFrame({"run": shares.stack(), "target": pd.DataFrame(goals).T.stack()}).dropna()
+both.index = both.index.map(": ".join)
+both.round(3)
+
+# %%
+ax = both.plot.barh(figsize=(8, 1 + 0.35 * len(both)), width=0.8)
+ax.invert_yaxis()
+_ = ax.set(title="Mode shares of the calibrated run", xlabel="share of the purpose's tours", ylabel="")

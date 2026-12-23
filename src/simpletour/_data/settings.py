@@ -15,9 +15,10 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from simpletour import keys, terms
-from simpletour.data.landuse import LandUse
-from simpletour.data.population import check_columns
+from simpletour import _keys as keys
+from simpletour import _terms as terms
+from simpletour._data.landuse import LandUse
+from simpletour._data.population import check_columns
 
 USUAL_LOCATION = ("work", "education")
 DEPARTURE_TERMS = ("out_hour", "ret_hour", "duration")
@@ -52,7 +53,7 @@ class Settings:
     landuse_path: Path
     households_path: Path
     persons_path: Path
-    stations_path: Path | None
+    centroids_path: Path | None
     coefficients_folder: Path
     output_folder: Path
     day_start: int
@@ -71,13 +72,14 @@ class Settings:
     parking_cost_column: str
     pnr_candidates: int
     knr_candidates: int
-    max_iterations: int
-    skim_change: float
-    demand_change: float
-    aequilibrae: dict
     hour_period: np.ndarray
     pairs: np.ndarray
     transit_period_of: np.ndarray
+
+    @property
+    def modes(self) -> tuple[str, ...]:
+        """The enabled modes"""
+        return tuple(mode for mode, enabled in zip(terms.MODES, self.modes_enabled, strict=True) if enabled)
 
 
 @dataclass
@@ -221,9 +223,8 @@ def load_settings(path: str | Path) -> Settings:
         "modes",
         "population",
         "skims",
-        "feedback",
     )
-    cfg = check_mapping(_read_yaml(path), file, (*top, "transit_periods", "stations", "aequilibrae"), top)
+    cfg = check_mapping(_read_yaml(path), file, (*top, "transit_periods", "transit_access"), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
         return check_mapping(value, f"{file}: {where}", (*required, *optional), required)
@@ -231,12 +232,11 @@ def load_settings(path: str | Path) -> Settings:
     def number(value: Any, where: str, kind: type = float) -> Any:
         return check_number(value, f"{file}: {where}", kind)
 
-    inputs = section(cfg["inputs"], "inputs", ("landuse", "households", "persons"), ("stations",))
+    inputs = section(cfg["inputs"], "inputs", ("landuse", "households", "persons"), ("centroids",))
     population = section(cfg["population"], "population", ("driving_age", "sectors", "school_levels"))
     los_keys = [name for name in terms.LOS_PARAMS if not name.startswith("fare_")]
     skim_keys = (*los_keys, "reference_period", "parking_cost_column")
     skims = section(cfg["skims"], "skims", skim_keys, ("fare", "intrazonal_ratio"))
-    feedback = section(cfg["feedback"], "feedback", ("max_iterations", "skim_change", "demand_change"))
 
     modes = cfg["modes"]
     unknown = [mode for mode in modes if mode not in terms.MODES]
@@ -245,13 +245,9 @@ def load_settings(path: str | Path) -> Settings:
     fare = dict.fromkeys(("base", "per_extra_boarding", "per_km"), 0.0)
     if "fare" in skims or set(modes) & set(terms.TRANSIT_MODES):
         fare = section(skims.get("fare"), "skims.fare", tuple(fare))
-    has_stations = bool(inputs.get("stations"))
-    if has_stations and not set(modes) & {"pnr", "knr"}:
-        raise ValueError(f"{file}: inputs.stations: a station table needs pnr or knr in modes")
     candidate_keys = ("pnr_candidates", "knr_candidates")
-    stations = check_mapping(
-        cfg.get("stations"), f"{file}: stations", candidate_keys, candidate_keys if has_stations else ()
-    )
+    needed = [key for key in candidate_keys if key.removesuffix("_candidates") in modes]
+    access = check_mapping(cfg.get("transit_access"), f"{file}: transit_access", candidate_keys, needed)
 
     day_start = number(cfg["day_start"], "day_start", int)
     period_keys = ("name", "start", "capacity_factor")
@@ -300,9 +296,6 @@ def load_settings(path: str | Path) -> Settings:
     seed = number(cfg["seed"], "seed", int)
     if not 0 <= seed < 2**64:
         raise ValueError(f"{file}: seed: must be from 0 to 2^64 - 1")
-    max_iterations = number(feedback["max_iterations"], "feedback.max_iterations", int)
-    if max_iterations < 1:
-        raise ValueError(f"{file}: feedback.max_iterations: must be at least 1")
     return Settings(
         folder=folder,
         seed=seed,
@@ -310,7 +303,7 @@ def load_settings(path: str | Path) -> Settings:
         landuse_path=folder / inputs["landuse"],
         households_path=folder / inputs["households"],
         persons_path=folder / inputs["persons"],
-        stations_path=folder / inputs["stations"] if has_stations else None,
+        centroids_path=folder / inputs["centroids"] if inputs.get("centroids") else None,
         coefficients_folder=folder / cfg["coefficients"],
         output_folder=folder / cfg["output"],
         day_start=day_start,
@@ -327,12 +320,8 @@ def load_settings(path: str | Path) -> Settings:
         intrazonal_ratio=intrazonal_ratio,
         los_params=los_params,
         parking_cost_column=skims["parking_cost_column"],
-        pnr_candidates=number(stations.get("pnr_candidates", 0), "stations.pnr_candidates", int),
-        knr_candidates=number(stations.get("knr_candidates", 0), "stations.knr_candidates", int),
-        max_iterations=max_iterations,
-        skim_change=number(feedback["skim_change"], "feedback.skim_change"),
-        demand_change=number(feedback["demand_change"], "feedback.demand_change"),
-        aequilibrae=cfg.get("aequilibrae") or {},
+        pnr_candidates=number(access.get("pnr_candidates", 0), "transit_access.pnr_candidates", int),
+        knr_candidates=number(access.get("knr_candidates", 0), "transit_access.knr_candidates", int),
         hour_period=np.repeat(np.arange(len(periods), dtype=np.int8), lengths),
         pairs=np.column_stack(np.triu_indices(len(periods))).astype(np.int8),
         transit_period_of=np.array([period.transit_period for period in periods], np.int32),

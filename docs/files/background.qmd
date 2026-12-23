@@ -14,7 +14,7 @@ from _model import background_samples, get, load, subsection
 background = get(load(), "aequilibrae", "road", "background")
 ```
 
-Demand that the model doesn't make, such as external and freight trips, can be assigned with the car trips of each
+Demand that the model doesn't make, such as external and commercial vehicle trips, can be assigned with the car trips of each
 period. It is set in `aequilibrae.road.background` and is optional.
 
 ## Settings

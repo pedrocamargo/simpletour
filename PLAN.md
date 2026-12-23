@@ -131,7 +131,7 @@ choice only moves when its utilities move.
   with connectors. The transit OMX skims list the stations with the zones.
 
 **Output:** tours, and one row per trip (person, tour, leg, origin, destination, period, departure hour, mode,
-purpose). Car driver trips are vehicle trips, so no occupancy factors; the other modes are person trips. Freight,
+purpose). Car driver trips are vehicle trips, so no occupancy factors; the other modes are person trips. Commercial Vehicles,
 external and visitor demand stay outside the model: fixed matrices, which can be assigned with the model's cars, or
 models of their own.
 

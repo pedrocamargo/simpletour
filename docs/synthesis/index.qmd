@@ -1,17 +1,45 @@
 ---
 title: "Synthetic populations"
-description: "How to build the population, by the data you have."
+description: "Start at the top. Stop at the first yes."
 ---
 
-The model simulates every person of a synthetic population, given as a [households](../files/households.qmd) and a
-[persons](../files/persons.qmd) table. How to build them depends on the data you have:
+The model simulates every person in a [households](../files/households.qmd) and a [persons](../files/persons.qmd)
+table. Here is how to build them.
 
-1. **All the data**, a local sample, such as a travel survey or census microdata, and controls for every zone: use
-   PopulationSim [@populationsim], as the Toowoomba example does.
-2. **Some of the data**, a local sample, with some controls only for larger areas: use PopulationSim with controls at
-   several levels of geography [@paul2018].
-3. **Data from a similar area**, such as another city's travel survey, IPUMS International [@ipums2025], the US
-   PUMS [@acspums] or a DHS survey [@dhs]: use PopulationSim with that borrowed sample, as the Mount Isa example does
-   with Toowoomba's.
-4. **Only control totals**, zone totals and census tables: use simpletour's own method,
-   **[the generator](generator.qmd)**, which needs no sample.
+::: {.decision}
+
+::: {.step}
+[1]{.step-number}
+
+[Got a travel survey or census microdata?]{.question}
+
+[PopulationSim]{.answer} [@populationsim]. Reweight your sample to each zone's controls. Controls only for larger
+areas work too [@paul2018].
+:::
+
+[No]{.step-no}
+
+::: {.step}
+[2]{.step-number}
+
+[Can you borrow a sample from a similar place?]{.question}
+
+[PopulationSim]{.answer}, on the borrowed sample: another city's survey,
+[IPUMS International](https://international.ipums.org), [US PUMS](https://www.census.gov/programs-surveys/acs/microdata.html)
+or [DHS](https://dhsprogram.com). Mount Isa runs on Toowoomba's.
+:::
+
+[No]{.step-no}
+
+::: {.step .step-last}
+[3]{.step-number}
+
+[Nothing but zone totals and census tables?]{.question}
+
+[simpletour's generator]{.answer}. Households and persons from census tables alone, no sample needed.
+
+[Use the generator →](generator.qmd){.btn .btn-primary .btn-lg} [How it compares](mount-isa.qmd){.btn
+.btn-outline-primary .btn-lg}
+:::
+
+:::

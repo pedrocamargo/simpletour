@@ -3,7 +3,7 @@
 # title: "Skim averaging in the feedback loop"
 # description: "The loop written out: assign each period, average the new road times into the skims, follow the change."
 # categories: [Step by step]
-# order: 10
+# order: 9
 # ---
 
 # %% [markdown]

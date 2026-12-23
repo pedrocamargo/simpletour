@@ -18,3 +18,17 @@
 
 /* Names in the first column of a table stay whole: Quarto lets links in tables break between any two letters */
 .table td:first-child a { word-break: normal; }
+
+/* Explore page: charts on white, as on the other pages, side by side where they fit, their text in the page's font */
+#explore-map { overflow-x: auto; }
+/* On a phone the map scrolls sideways, so that its labels stay readable */
+#explore-map svg { display: block; margin: 0 auto; min-width: 56rem; max-width: 100%; height: auto; }
+#explore-panel { scroll-margin-top: 4rem; }
+/* The alerts have a light background in both themes */
+#explore-error pre { color: inherit; white-space: pre-wrap; }
+#explore-warnings code, #explore-panel .alert code { color: inherit; background: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.explore-charts { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 2rem; }
+.explore-charts figure { max-width: 100%; }
+.explore-charts svg { max-width: 100%; height: auto; }
+.explore-charts svg text { font-family: var(--bs-body-font-family) !important; }
+.explore-tree svg { max-width: 100%; height: auto; }

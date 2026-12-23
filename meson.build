@@ -3,7 +3,7 @@ project(
     'cpp',
     'cython',
     default_options: ['cpp_std=c++17', 'cython_language=cpp', 'buildtype=release', 'b_ndebug=if-release'],
-    version: '0.2.0',
+    version: '0.3.0',
     license: 'LicenseRef-simpletour',
     license_files: ['LICENSE'],
 )

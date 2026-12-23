@@ -141,6 +141,60 @@ rows = [
 table(["position", "clock hour", "out_hour", "ret_hour", "hours away", "duration"], rows)
 ```
 
+## Parameter views
+
+### Choice tree
+
+The nested logit of work tours, as [](`~simpletour.choice_tree`) draws it: each mode sits under its nest, which gives
+the nest's scale, and ends in its period pairs and hour pairs, with the time scale.
+
+```{python}
+#| output: asis
+from _model import settings_file
+
+from simpletour import choice_tree
+
+print(f"```{{mermaid}}\n{choice_tree(settings_file(), 'work')}\n```")
+```
+
+### Departure and return hours
+
+Each cell is the share of a purpose's tours that would leave home in the hour of its row and start back in the hour of
+its column if travel times and costs were the same all day
+([](`~simpletour.departure_surface`) with `shares=True`). Read the darkest cells as the hours that the departure terms
+prefer; the colours of each panel run up to its largest share, given in its title.
+
+```{python}
+from _charts import departure_hours
+
+_ = departure_hours(settings_file())
+```
+
+### Values of time
+
+Each time coefficient over the cost coefficient, in the model's currency per hour
+([](`~simpletour.values_of_time`)). They are the same for every purpose in the example. The last row is a boarding
+beyond the first, in minutes of in-vehicle time.
+
+```{python}
+from _charts import time_values
+
+values = time_values(settings_file())["work"]
+table(["term", "value"], [(f"`{t}`", v) for t, v in values.items()])
+```
+
+### Mode constants
+
+The constant of each mode by purpose and car sufficiency. Car driver, at 0, is the reference: with everything else
+equal, a blue mode is preferred to it and an orange one is not. Households without a car can't choose car driver, so
+compare their other modes with one another.
+
+```{python}
+from _charts import mode_constants
+
+_ = mode_constants(settings_file())
+```
+
 ## Where the values come from
 
 The example's file, shown above, is a copy of Toowoomba's estimates, made with Biogeme from the surveyed tours and the skims:

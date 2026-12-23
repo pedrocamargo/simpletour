@@ -1,12 +1,31 @@
 ---
 title: "Model files"
 description: "Every file a run reads, what it controls, and the example model's as the example."
+jupyter: python3
+execute:
+  echo: false
 ---
 
 A demand model is a [settings file](settings.qmd) and the files it names, in the `demand_model/` folder of the model's
 AequilibraE project ([setting up a model](../setup.qmd)), with the [run module's settings](assignment.qmd) beside it.
 The pages of this section give the keys or columns of each one, with their types, units and allowed values, say which
 step reads it and how its terms enter the choices, and show the example model's.
+
+## Map of the model
+
+The steps of the example model and the files that feed them, drawn by [](`~simpletour.model_diagram`). Click a step or
+an input to open its page. [Explore your model](../explore/index.qmd) draws the map of your own model, with its
+parameters and checks.
+
+```{python}
+#| output: asis
+from _model import PAGES, settings_file
+
+from simpletour import model_diagram
+
+links = {node: f"{page}.html" for node, page in PAGES.items()} | {"trips": "../examples/trips_demand.html"}
+print(f"```{{mermaid}}\n{model_diagram(settings_file(), links)}\n```")
+```
 
 ## The example models
 
@@ -73,3 +92,5 @@ The [calibration targets](calibration-targets.qmd) are read by calibration only.
   column name is an error.
 - Coefficient values are utility per unit of the variable. A term that a file leaves out is zero.
 - Sections with `all` and purpose entries [merge](../concepts/parameters.qmd#merging-purpose-entries) them key by key.
+
+[Checking a model](checks.qmd) lists what else is an error and which implausible values are warned of.

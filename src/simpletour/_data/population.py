@@ -49,7 +49,8 @@ def check_columns(households: Path, persons: Path, named: Iterable[tuple[str, tu
             if table == "household" and name in DERIVED_COLUMNS:
                 break
             if table not in columns:
-                columns[table] = _numeric_columns(read_table(paths[table], ID_COLUMNS[table]), ID_COLUMNS[table])
+                rows = read_table(paths[table], ID_COLUMNS[table], f"inputs.{table}s")
+                columns[table] = _numeric_columns(rows, ID_COLUMNS[table])
             if name in columns[table]:
                 if not np.isfinite(columns[table][name]).all():
                     where = paths[table].name
@@ -97,8 +98,9 @@ class Population:
             `hh_columns` holds every numeric household column plus `hh_size`, `adults`, `children` and `workers`
             derived from the persons; `person_columns` every numeric person column.
         """
-        hh = read_table(households, ("household_id", "home_zone", "income", "cars"))
-        pp = read_table(persons, ("person_id", "household_id", "age", "sex", "worker", "student", "industry"))
+        hh = read_table(households, ("household_id", "home_zone", "income", "cars"), "inputs.households")
+        person_columns = ("person_id", "household_id", "age", "sex", "worker", "student", "industry")
+        pp = read_table(persons, person_columns, "inputs.persons")
         hh = hh.sort_values("household_id", ignore_index=True)
         pp = pp.sort_values(["household_id", "person_id"], ignore_index=True)
 

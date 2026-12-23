@@ -22,6 +22,10 @@ flowchart LR
   B --> D[("Tours, trips,<br/>demand matrices")]
 ```
 
+A [map of the model](files/index.qmd#map-of-the-model) shows its steps, each linked to the file that sets it. [Explore
+your model](explore/index.qmd) draws the same map of your own model folder, in the browser, with its parameters and
+checks.
+
 ## When to use it
 
 Use simpletour when you want

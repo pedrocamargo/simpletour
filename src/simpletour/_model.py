@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from simpletour import _calibration
+from simpletour import _calibration, _checks
 from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
@@ -31,9 +31,10 @@ class DemandModel:
     """The demand model of a region: its inputs and skims, and the choices and trips of its synthetic population.
 
     Loading it reads and checks the settings file, the coefficient files, the land use, the households, the persons and
-    the optional centroids table. Set the level of service with the setters of `skims`, or take that of a saved state
-    with `load_state`, then `run` the model. It can run again after the skims change, as in every iteration of a
-    demand-supply feedback loop: the shadow prices of the usual locations and of the park-and-ride lots carry over.
+    the optional centroids table, and logs the warnings of [](`~simpletour.check_model`). Set the level of service with
+    the setters of `skims`, or take that of a saved state with `load_state`, then `run` the model. It can run again
+    after the skims change, as in every iteration of a demand-supply feedback loop: the shadow prices of the usual
+    locations and of the park-and-ride lots carry over.
 
     Skim arrays and trip matrices are over `centroid_ids`: the zones, then the other centroids (P&R stations, traffic
     generators, etc.), in the order of the centroids table.
@@ -55,6 +56,9 @@ class DemandModel:
         for mode in ("pnr", "knr"):
             if mode in settings.modes and not getattr(stations, mode).any():
                 raise ValueError(f"settings: modes: {mode} needs a centroid with {mode} = 1 in inputs.centroids")
+        warnings = _checks._warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
+        for warning in warnings.itertuples(index=False):
+            logger.warning("%s: %s = %s: %s", *warning)
         skims = SkimStore(
             len(landuse.zone_ids),
             len(centroid_ids),

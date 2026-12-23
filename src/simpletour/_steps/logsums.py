@@ -1,4 +1,4 @@
-"""Destination logsums of the departure-time and mode choice, for every origin, purpose and logsum segment."""
+"""Destination logsums of the departure-time and mode choice, and the shopping accessibility that they give."""
 
 from __future__ import annotations
 
@@ -8,13 +8,17 @@ import numpy as np
 
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
+from simpletour._steps import destination
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
 
 
 def run(ctx: ModelContext) -> None:
-    """Fill `ctx.logsums`, float32 (zones, purposes, logsum segments, zones), keeping the array between iterations."""
+    """Fill `ctx.logsums`, float32 (zones, purposes, logsum segments, zones), keeping the array between iterations.
+
+    With a shopping purpose, also set `ctx.shopping_accessibility`, which car ownership and tour frequency read.
+    """
     zones = len(ctx.landuse.zone_ids)
     shape = (zones, len(ctx.settings.purposes), terms.N_LOGSUM_SEGMENTS, zones)
     if ctx.logsums.shape != shape:
@@ -27,3 +31,5 @@ def run(ctx: ModelContext) -> None:
         ctx.landuse.column(ctx.settings.parking_cost_column),
         ctx.logsums,
     )
+    if "shopping" in ctx.settings.purposes:
+        ctx.shopping_accessibility = destination.accessibility(ctx, ctx.settings.purposes.index("shopping"))

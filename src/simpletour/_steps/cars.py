@@ -17,9 +17,7 @@ def log_income(income: np.ndarray) -> np.ndarray:
 
 
 def run(ctx: ModelContext) -> None:
-    """Choose the cars of every household; sets `ctx.cars`, `ctx.segment` and `ctx.shopping_accessibility`"""
-    from simpletour._steps import destination
-
+    """Choose the cars of every household; sets `ctx.cars` and `ctx.segment`"""
     population, purposes = ctx.population, ctx.settings.purposes
     coefficients = ctx.coefficients.car_ownership
     term = coefficients["terms"]
@@ -44,9 +42,7 @@ def run(ctx: ModelContext) -> None:
     work = purposes.index("work") if "work" in purposes else None
     commuter = np.flatnonzero(ctx.work_zone >= 0)
     household = population.household_index[commuter]
-    shopping = None
-    if "shopping" in purposes:
-        shopping = ctx.shopping_accessibility = destination.accessibility(ctx, purposes.index("shopping"))
+    shopping = ctx.shopping_accessibility if "shopping" in purposes else None
     for cars in range(N_CARS):
         segment = population.car_sufficiency(np.full(n, cars, np.int8))
         access = []

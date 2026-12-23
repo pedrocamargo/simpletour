@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from region import FILES, SyntheticSupply, set_skims
@@ -103,6 +104,25 @@ def test_shares_are_rescaled_when_no_other_mode_is_available(demand_model, tmp_p
     path.write_text(yaml.safe_dump({"mode_shares": {"shopping": shares}}), encoding="utf-8")
     report = demand_model.calibrate(path)
     np.testing.assert_allclose(report["final"], report["target"] / 0.9, rtol=0.01)
+
+
+def test_calibration_with_fixed_long_term_decisions(demand_model, tmp_path):
+    demand_model.run()
+    demand_model.write_outputs(tmp_path)
+    demand_model.load_long_term_decisions(tmp_path / "household_choices.parquet", tmp_path / "person_choices.parquet")
+    households, persons = demand_model.households, demand_model.persons
+
+    path = tmp_path / "targets.yml"
+    targets = {"car_ownership": {0: 0.05}, "tour_distances": {"work": 3.0, "education": 2.7, "shopping": 3.0}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match="car_ownership, tour_distances.education, tour_distances.work:"):
+        demand_model.calibrate(path)
+
+    path.write_text(yaml.safe_dump({"mode_shares": {"work": {"walk": 0.2}}}), encoding="utf-8")
+    report = demand_model.calibrate(path)
+    assert report["final"].item() == pytest.approx(0.2, rel=0.01)
+    pd.testing.assert_frame_equal(demand_model.households, households)
+    pd.testing.assert_frame_equal(demand_model.persons, persons)
 
 
 def test_calibration_on_saved_skims_with_the_region_targets(region, tmp_path):

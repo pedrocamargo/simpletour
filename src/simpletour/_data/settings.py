@@ -55,7 +55,7 @@ class Settings:
     persons_path: Path
     centroids_path: Path | None
     coefficients_folder: Path
-    output_folder: Path
+    long_term_paths: tuple[Path, Path] | None  # households and persons of the fixed decisions
     day_start: int
     periods: tuple[Period, ...]
     transit_periods: tuple[str, ...]
@@ -251,7 +251,6 @@ def load_settings(path: str | Path) -> Settings:
         "threads",
         "inputs",
         "coefficients",
-        "output",
         "day_start",
         "periods",
         "purposes",
@@ -259,7 +258,8 @@ def load_settings(path: str | Path) -> Settings:
         "population",
         "skims",
     )
-    cfg = check_mapping(_read_yaml(path), file, (*top, "transit_periods", "transit_access"), top)
+    optional = ("transit_periods", "transit_access", "long_term_decisions")
+    cfg = check_mapping(_read_yaml(path), file, (*top, *optional), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
         return check_mapping(value, f"{file}: {where}", (*required, *optional), required)
@@ -280,6 +280,13 @@ def load_settings(path: str | Path) -> Settings:
     los_keys = [name for name in terms.LOS_PARAMS if not name.startswith("fare_")]
     skim_keys = (*los_keys, "reference_period", "parking_cost_column")
     skims = section(cfg["skims"], "skims", skim_keys, ("fare", "intrazonal_ratio"))
+
+    long_term = None
+    if "long_term_decisions" in cfg:
+        tables = ("households", "persons")
+        entry = section(cfg["long_term_decisions"], "long_term_decisions", tables)
+        households, persons = (file_path(entry[name], f"long_term_decisions.{name}") for name in tables)
+        long_term = households, persons
 
     modes = names(cfg["modes"], "modes")
     unknown = [mode for mode in modes if mode not in terms.MODES]
@@ -354,7 +361,7 @@ def load_settings(path: str | Path) -> Settings:
         persons_path=file_path(inputs["persons"], "inputs.persons"),
         centroids_path=file_path(inputs["centroids"], "inputs.centroids") if inputs.get("centroids") else None,
         coefficients_folder=file_path(cfg["coefficients"], "coefficients"),
-        output_folder=file_path(cfg["output"], "output"),
+        long_term_paths=long_term,
         day_start=day_start,
         periods=tuple(periods),
         transit_periods=transit_periods,

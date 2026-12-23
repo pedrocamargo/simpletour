@@ -34,6 +34,9 @@ Shares of mode, hour and car ownership targets add up to at most 1. The modes, h
 share what the listed ones leave. Where none of those is available, such as modes of a model without transit, the
 listed shares are rescaled to add up to 1.
 
+With [fixed long-term decisions](settings.qmd#long-term-decisions), calibration makes the short-term choices only, and
+targets of `car_ownership`, and of `tour_distances` for work and education, are errors.
+
 ```{.yaml filename="calibration_targets.yml (format only)"}
 tour_rates:
   work: 0.42
@@ -100,7 +103,7 @@ It writes to `demand_model/calibrated/` a copy of the coefficient files with the
 
 ```python
 model = DemandModel("demand_model/settings.yml")
-model.load_state("demand_model/output")
+model.load_state("demand_results")
 report = model.calibrate("demand_model/calibration_targets.yml", max_iterations=30)
 model.write_coefficients("demand_model/calibrated")
 ```

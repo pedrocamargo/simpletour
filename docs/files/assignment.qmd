@@ -119,12 +119,11 @@ Link types that aren't listed keep their fields. A link type that no link of `mo
 
 ### `feedback` {#feedback}
 
-All three are required.
-
-| Key | Meaning |
-| --- | --- |
-| `max_iterations` | largest number of demand and assignment iterations |
-| `skim_change` | stop when the demand-weighted mean relative change of car time between iterations is below this |
-| `demand_change` | and the sum of the absolute changes of car trips by OD pair and period, as a share of the previous trips, below this |
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `max_iterations` | yes | largest number of demand and assignment iterations |
+| `skim_change` | yes | stop when the demand-weighted mean relative change of car time between iterations is below this |
+| `demand_change` | yes | and the sum of the absolute changes of car trips by OD pair and period, as a share of the previous trips, below this |
+| `last_iteration_only` | no, `false` | keep only the last iteration's assignments and demand [results](../concepts/feedback.qmd#outputs), not those of every iteration |
 
 The [measures](../concepts/feedback.qmd#convergence) are compared from the second iteration on.

@@ -21,7 +21,7 @@ def model(ctx, monkeypatch):
     ctx.segment = population.car_sufficiency(population.cars_synthetic)
     accessibility = rng.uniform(-2, 2, (n_purposes, n_zones, 5))
     shopping = ctx.settings.purposes.index("shopping")
-    ctx.shopping_accessibility = accessibility[shopping]  # from the car ownership step, not to be computed again
+    ctx.shopping_accessibility = accessibility[shopping]  # from the logsums step, not to be computed again
 
     def computed(_, purpose):
         assert purpose != shopping

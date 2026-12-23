@@ -7,11 +7,11 @@ import pytest
 
 from simpletour import _keys as keys
 from simpletour._engine import _rng
-from simpletour._steps import cars, destination
+from simpletour._steps import cars
 
 
 @pytest.fixture
-def model(ctx, monkeypatch):
+def model(ctx):
     rng = np.random.default_rng(1)
     n_zones, n_purposes = len(ctx.landuse.zone_ids), len(ctx.settings.purposes)
     n_persons = len(ctx.population.person_id)
@@ -20,7 +20,7 @@ def model(ctx, monkeypatch):
     work_zone = np.where(ctx.population.worker > 0, rng.integers(0, n_zones, n_persons), -1)
     ctx.work_zone = np.where((work_zone >= 0) & (rng.random(n_persons) < 0.1), -2, work_zone).astype(np.int32)
     accessibility = rng.uniform(-2, 2, (n_purposes, n_zones, 5))
-    monkeypatch.setattr(destination, "accessibility", lambda _, purpose: accessibility[purpose], raising=False)
+    ctx.shopping_accessibility = accessibility[ctx.settings.purposes.index("shopping")]
     # Large accessibility effects, so that a wrong zone or segment changes choices
     coefficients = ctx.coefficients.car_ownership
     coefficients["terms"]["work_accessibility"] = [0.0, 0.3, 0.6, 0.7]
@@ -72,7 +72,6 @@ def test_choices_follow_the_logit(model):
     chooser = _rng.chooser_keys(ctx.settings.seed, keys.CAR_OWNERSHIP, ctx.population.household_id)
     assert (ctx.cars == (utility + _rng.gumbels(chooser, _rng.alt_keys(np.arange(4)))).argmax(axis=1)).all()
     adults = ctx.population.adults
-    np.testing.assert_array_equal(ctx.shopping_accessibility, accessibility[ctx.settings.purposes.index("shopping")])
     assert (ctx.segment == np.select([ctx.cars == 0, ctx.cars < adults], [0, 1], 2)).all()
 
 

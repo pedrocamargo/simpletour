@@ -57,11 +57,15 @@ logger = logging.getLogger(__name__)
 def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, tolerance: float) -> pd.DataFrame:
     """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes"""
     targets, zones = _read_targets(Path(targets_path), ctx)
+    if ctx.fixed_long_term and (names := _long_term_targets(targets)):
+        where = f"{Path(targets_path).name}: {', '.join(names)}"
+        raise ValueError(f"{where}: the long-term decisions are fixed, so these targets can't be calibrated")
+    long_term = () if ctx.fixed_long_term else (location, cars)
     _rng.set_num_threads(ctx.settings.threads)
     history = []  # model values with the coefficients of each iteration
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
     while True:
-        for step in (logsums, location, cars, frequency, destination, departure_mode, detours):
+        for step in (logsums, *long_term, frequency, destination, departure_mode, detours):
             if step is departure_mode:
                 departure_mode.run(ctx, expected=True)
             else:
@@ -78,6 +82,17 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
         _adjust(ctx, targets, zones, goal, history[-1], exponent)
+
+
+# The targets that the long-term decisions make: of car ownership, and of the distances to work and school
+def _long_term_targets(targets: pd.DataFrame) -> list[str]:
+    names = []
+    for measure, purpose in zip(targets["measure"], targets["purpose"], strict=True):
+        if measure == "car_ownership":
+            names.append(measure)
+        elif measure == "tour_distances" and purpose in USUAL_LOCATION:
+            names.append(f"{measure}.{purpose}")
+    return list(dict.fromkeys(names))
 
 
 def coefficient_files(ctx: ModelContext) -> dict[str, dict]:

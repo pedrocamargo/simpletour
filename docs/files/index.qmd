@@ -64,6 +64,7 @@ data were processed from those of the Australian Bureau of Statistics and the St
 | [Road network](network.qmd) | free-flow and congested car skims, walk and bike distances | run module |
 | [Skims](skims.qmd) | transit times and boardings; what the store holds | every choice with a logsum |
 | [Background demand](background.qmd), optional | fixed trips assigned with the car trips, such as external ones | run module |
+| [Long-term decisions](settings.qmd#long-term-decisions), optional | cars and usual locations of another run, kept fixed | short-term choices |
 | [`settings.yml`](settings.qmd) | structure of the model, constants and file locations | everything |
 | [`assignment.yml`](assignment.qmd) | road assignment, walk, bike and transit skims, feedback | run module |
 

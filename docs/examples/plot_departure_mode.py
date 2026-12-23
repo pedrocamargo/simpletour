@@ -136,7 +136,7 @@ _ = (files / "settings_charged.yml").write_text(yaml.safe_dump(settings, sort_ke
 def run(settings_file):
     """A run of the demand model on the skims of the run above"""
     demand_model = DemandModel(files / settings_file)
-    demand_model.load_state(files / "output")
+    demand_model.load_state(root / "demand_results")
     demand_model.run()
     return demand_model.tours
 

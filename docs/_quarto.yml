@@ -62,6 +62,7 @@ website:
         - concepts/skims-memory.qmd
         - concepts/performance.qmd
         - concepts/parameters.qmd
+        - concepts/populations.qmd
     - id: files
       title: "Model files"
       style: docked
@@ -134,11 +135,13 @@ quartodoc:
         - values_of_time
         - distance_decay
     - title: "Population"
-      desc: "The vocabulary of modes and person types, and the person types of a population before there is a model."
+      desc: "The vocabulary of modes and person types, the person types of a population before there is a model, and a population drawn from zone totals and tables."
       contents:
         - MODES
         - PERSON_TYPES
         - read_person_types
+        - synthesise_population
+        - SyntheticPopulation
     - title: "Example model"
       desc: "The small model of Mount Isa that ships with the package."
       package: simpletour.examples

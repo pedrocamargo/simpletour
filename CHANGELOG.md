@@ -9,6 +9,12 @@ values of time and distance decay as DataFrames.
 `simpletour.check_model` warns of parameters that load but are implausible, such as a positive time coefficient or
 farther destinations that are more attractive, and `DemandModel` logs the warnings when it loads a model.
 
+`simpletour.synthesise_population` draws a synthetic population without a sample, for regions with only zone totals
+and regional tables: households and persons per zone, matched exactly, from tables of household size, age and sex,
+work and study by age and sex, industry, cars and income, each per zone or for the whole region, with keyed draws and a
+fit report. The new Concepts page "Populations when data are scarce" says what to use with what data, and what the
+generator costs on the Mount Isa example; a new example shows it.
+
 A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
 loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,
 and a purpose without values in a section that has no `all` (mode constants aside). Paths in `settings.yml` written

@@ -157,9 +157,10 @@ class DemandModel:
     def long_term_decisions(self) -> None:
         """Who works from home, the usual work and school zones, and the cars of every household
 
-        The zones are shadow priced to employment and enrolment. `compute_logsums` must run first on the current skims,
-        or call `run()`.
+        The zones are shadow priced to employment and enrolment. Simulating them undoes `load_long_term_decisions`, so
+        `run` simulates them again. `compute_logsums` must run first on the current skims, or call `run()`.
         """
+        self._context.fixed_long_term = False
         self._step("location", location.run)
         self._step("cars", cars.run)
 
@@ -183,10 +184,11 @@ class DemandModel:
         ----------
         households : str or Path
             A household_choices file, Parquet or CSV: the `household_id` and `cars` of every household of this model and
-            no other. Car sufficiency follows from the cars; `segment` is not read.
+            no other, with cars from 0 to 3. Car sufficiency follows from the cars; `segment` is not read.
         persons : str or Path
             A person_choices file: the `person_id`, `work_zone_id` and `school_zone_id` (-1: none) and `works_from_home`
-            of every person of this model and no other.
+            of every person of this model and no other. Only workers have a work zone or work from home, and where work
+            is a purpose every worker does; only students have a school zone.
         """
         ctx, population = self._context, self._context.population
         households, persons = Path(households), Path(persons)
@@ -200,7 +202,21 @@ class DemandModel:
             unknown = ids[(zones[column] < 0) & (ids != -1)]
             if unknown.size:
                 raise ValueError(f"{persons.name}: unknown {column} {unknown[0]}")
-        ctx.cars = household["cars"].to_numpy(np.int8)
+        cars_ = household["cars"].to_numpy()
+        if (bad := ~np.isin(cars_, np.arange(cars.N_CARS))).any():
+            raise ValueError(f"{households.name}: cars must be 0 to {cars.N_CARS - 1}, got {cars_[bad][0]}")
+        worker = population.worker > 0
+        works = (zones["work_zone_id"] >= 0) | person["works_from_home"].to_numpy(bool)
+        wrong = {
+            "has a work zone or works from home but isn't a worker": works & ~worker,
+            "has a school zone but isn't a student": (zones["school_zone_id"] >= 0) & (population.student == 0),
+        }
+        if "work" in ctx.settings.purposes:
+            wrong["is a worker without a work zone who doesn't work from home"] = worker & ~works
+        for problem, persons_ in wrong.items():
+            if persons_.any():
+                raise ValueError(f"{persons.name}: person {population.person_id[persons_][0]} {problem}")
+        ctx.cars = cars_.astype(np.int8)
         ctx.segment = population.car_sufficiency(ctx.cars)
         ctx.work_zone = np.where(person["works_from_home"], location.HOME, zones["work_zone_id"]).astype(np.int32)
         ctx.school_zone = zones["school_zone_id"]

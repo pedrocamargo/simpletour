@@ -58,8 +58,9 @@ choices only. Both keys are required, each the path of a Parquet or CSV file as
 | `households` | `household_choices` | `household_id`, `cars` |
 | `persons` | `person_choices` | `person_id`, `work_zone_id` and `school_zone_id` (-1 none), `works_from_home` |
 
-The files must hold the households and persons of the model, each once, and no zone it doesn't have. Car sufficiency
-follows from the cars.
+The files must hold the households and persons of the model, each once, with cars from 0 to 3 and only zones it has.
+Only workers may have a work zone or work from home, and where work is a purpose every worker must; only students may
+have a school zone. Car sufficiency follows from the cars.
 
 Take them from another scenario's results: the run module clears the `_iter_` files of a run's own `demand_results` when
 the run starts. A scenario of the AequilibraE project keeps its own `demand_model/` and `demand_results/` in

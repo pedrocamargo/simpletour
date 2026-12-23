@@ -161,8 +161,9 @@ def test_settings_fix_the_long_term_decisions(demand_model, region, tmp_path):
         ("household_choices", {"household_id": 999_999}, "household_choices.parquet: this model has no household_id"),
         ("person_choices", None, "person_choices.parquet: no row for person_id"),
         ("person_choices", {"school_zone_id": 999}, "person_choices.parquet: unknown school_zone_id 999"),
+        ("household_choices", {"cars": -1}, "household_choices.parquet: cars must be 0 to 3, got -1"),
     ],
-    ids=["another_household", "a_person_short", "unknown_zone"],
+    ids=["another_household", "a_person_short", "unknown_zone", "negative_cars"],
 )
 def test_long_term_decisions_of_another_model(demand_model, tmp_path, file, change, message):
     demand_model.run()
@@ -174,6 +175,18 @@ def test_long_term_decisions_of_another_model(demand_model, tmp_path, file, chan
         table.loc[0, list(change)] = list(change.values())
     table.to_parquet(tmp_path / f"{file}.parquet")
     with pytest.raises(ValueError, match=message):
+        demand_model.load_long_term_decisions(
+            tmp_path / "household_choices.parquet", tmp_path / "person_choices.parquet"
+        )
+
+
+def test_long_term_decisions_of_other_persons(demand_model, tmp_path):
+    demand_model.run()
+    demand_model.write_outputs(tmp_path)
+    persons = pd.read_parquet(tmp_path / "person_choices.parquet")  # in the model's order
+    persons.loc[np.argmax(demand_model._context.population.worker == 0), "works_from_home"] = True
+    persons.to_parquet(tmp_path / "person_choices.parquet")
+    with pytest.raises(ValueError, match="works from home but isn't a worker"):
         demand_model.load_long_term_decisions(
             tmp_path / "household_choices.parquet", tmp_path / "person_choices.parquet"
         )

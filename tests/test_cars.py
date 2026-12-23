@@ -5,9 +5,9 @@ import dataclasses
 import numpy as np
 import pytest
 
-from simpletour import keys
+from simpletour import _keys as keys
 from simpletour._engine import _rng
-from simpletour.steps import cars, destination
+from simpletour._steps import cars, destination
 
 
 @pytest.fixture

@@ -87,26 +87,25 @@ ownership from the Census. Hours and modes with few surveyed tours have no targe
 
 ## Running calibration
 
-Calibration runs the model on fixed skims, those that a run saved to its output folder or the free-flow road skims of a
-project. The `calibrate` function of the example's [run module](../setup.qmd#run-module) calibrates on the skims of its
-last run:
+[`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`) runs the model on its current skims, such as those of a
+run's [saved state](../concepts/feedback.qmd#saved-state-and-warm-starts). The `calibrate` function of the example's
+[run module](../setup.qmd#run-module) calibrates on the skims of its last run:
 
 ```bash
 aeq -p mount_isa run calibrate
 ```
 
 It writes to `demand_model/calibrated/` a copy of the coefficient files with the calibrated values, and
-`calibration_report.csv` with the target and the initial and final model value of each. The command line of simpletour
-does the same for any settings file, here from the project folder:
+`calibration_report.csv` with the target and the initial and final model value of each. From Python, on a model:
 
-```bash
-python -m simpletour.calibration demand_model/settings.yml demand_model/calibration_targets.yml demand_model/calibrated \
-    --skims demand_model/output
+```python
+model = DemandModel("demand_model/settings.yml")
+model.load_state("demand_model/output")
+report = model.calibrate("demand_model/calibration_targets.yml", max_iterations=30)
+model.write_coefficients("demand_model/calibrated")
 ```
 
-`--max-iterations` (default 10) and `--tolerance` (default 0.01, relative to each target) set when it stops, and
-`--project` takes the skims from a project instead of `--skims`. From Python,
-[](`~simpletour.calibration.calibrate`) does the same on a loaded context.
+`max_iterations` (default 10) and `tolerance` (default 0.01, relative to each target) set when it stops.
 
 The files with calibrated values are rewritten and lose their comments. To run with them, point `coefficients` in the
 [settings file](settings.qmd) at this folder.

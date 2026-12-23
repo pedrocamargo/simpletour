@@ -11,7 +11,8 @@ from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t
 
 import numpy as np
 
-from simpletour import keys, terms
+from simpletour import _keys as keys
+from simpletour import _terms as terms
 
 cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
     cdef struct Skims:
@@ -260,7 +261,7 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
     draws.step_hours = keys.DEPARTURE_HOURS
     draws.purpose_code = <const int64_t*>_data(keep, settings.purpose_codes, np.int64)
     draws.mode_code = <const int64_t*>_data(keep, [keys.MODES[m] for m in terms.MODES], np.int64)
-    draws.station_id = <const int64_t*>_data(keep, stations.station_id, np.int64)
+    draws.station_id = <const int64_t*>_data(keep, stations.centroid_id, np.int64)
     draws.node_base = keys.NODE_BASE
 
     cdef Choices choices

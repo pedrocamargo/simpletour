@@ -7,7 +7,7 @@
 
 namespace simpletour {
 
-// Order of simpletour.terms
+// Order of simpletour._terms
 enum Mode { CAR_DRIVER, CAR_PASSENGER, WALK_TRANSIT, PNR, KNR, WALK, BIKE, N_MODES };
 constexpr int N_NESTS = 3;
 constexpr int N_SEGMENTS = 3;

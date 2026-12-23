@@ -1,6 +1,6 @@
 ---
 title: "Skims"
-description: "The road, transit, walk and bike skims: fields, units, the transit OMX files and the saved store."
+description: "The road, transit, walk and bike skims: fields, units, setting them, transit OMX files and saved skims."
 jupyter: python3
 execute:
   echo: false
@@ -15,14 +15,15 @@ settings, zones = load(), len(input_table("landuse"))
 periods = len(settings["periods"])
 ```
 
-Skims are the times, distances and costs between zones, and to and from stations, that the choices see. A run takes them
-from its [supply](../concepts/feedback.qmd#the-supply), on a project from AequilibraE:
+Skims are the times, distances and costs between centroids that the choices see. A model keeps them in
+[`skims`](`~simpletour.SkimStore`), which its setters fill with arrays over `centroid_ids`, not finite where
+unavailable:
 
-| Skim | Fields | Units | From |
+| Setter | Arrays | Units | In the example's run module, from |
 | --- | --- | --- | --- |
-| Road, per period | `time`, `distance`, `toll` | minutes, km, currency | assignment on the [road network](network.qmd) |
-| Transit, per transit period | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | OMX files |
-| Walk and bike, once | distance | km | the walk and bike graphs of the project |
+| [`set_road`](`~simpletour.SkimStore.set_road`), per period | `time`, `distance`, `toll` | minutes, km, currency | assignment on the [road network](network.qmd) |
+| [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | OMX files |
+| [`set_active`](`~simpletour.SkimStore.set_active`), once | `walk_distance`, `bike_distance` | km | the walk and bike graphs of the project |
 
 Demand periods map to transit periods by `transit_period` of the [periods](settings.qmd#periods). Walking time is the
 sum of access, egress and transfer walking. [Intrazonal values](#intrazonal) and unavailable pairs follow [the store's
@@ -33,6 +34,9 @@ each leg; transit skims in-vehicle, waiting and walking time, boardings and the 
 the settings' speeds. [Departure time and mode](departure-mode.qmd#leg-utility) has the formulas. The road distance of
 the reference period is the distance of the [destination choices](../concepts/destination-choice.qmd#utility), and
 [detours](detours.qmd) use road time, transit time and walk and bike distance.
+
+A model needs road skims in every period before it runs. Road skims that change with demand can be averaged over
+iterations, with `set_road`'s `weight` ([feedback](../concepts/feedback.qmd#the-loop)).
 
 ## Intrazonal values {#intrazonal}
 
@@ -47,26 +51,28 @@ skims:
 
 ## Transit OMX files
 
-`aequilibrae.transit.skims` in the settings names one OMX file per transit period:
+The example's run module reads transit skims from OMX files, one per transit period, named by `transit.skims` of
+[`assignment.yml`](assignment.qmd):
 
-```{.yaml filename="Toowoomba's settings.yml (excerpt)"}
-aequilibrae:
-  transit:
-    skims:
-      am: ../matrices/transit_am.omx
-      midday: ../matrices/transit_midday.omx
-      pm: ../matrices/transit_pm.omx
-      offpeak: ../matrices/transit_offpeak.omx
+```{.yaml filename="Toowoomba's assignment.yml (excerpt)"}
+transit:
+  skims:
+    am: ../matrices/transit_am.omx
+    midday: ../matrices/transit_midday.omx
+    pm: ../matrices/transit_pm.omx
+    offpeak: ../matrices/transit_offpeak.omx
 ```
 
 Each file has
 
 - the cores `ivt`, `wait` and `walk` in minutes, and `boardings`;
-- a mapping `main_index` of centroid ids that holds every zone id and station node id (others are left out).
+- a mapping `main_index` of centroid ids that holds every zone and every centroid with `pnr` or `knr` = 1
+  ([`transit_access_ids`](`~simpletour.DemandModel`)). The model's other centroids may be missing and get no transit;
+  ids that aren't the model's are left out.
 
 A pair is available where `boardings` is positive and every core finite; a transit period without a file has no
-transit. Without transit, set `aequilibrae.transit` to `null` and leave `walk_transit`, `pnr` and `knr` out of the
-[`modes`](settings.qmd#purposes): enabling any of them without skim files is an error.
+transit. Without transit, leave `walk_transit`, `pnr` and `knr` out of the [`modes`](settings.qmd#purposes): the run
+module stops where one of them is enabled without skim files.
 
 Toowoomba's files come from Translink's bus timetable.
 
@@ -88,19 +94,18 @@ else:
 
 ## Saved skims
 
-A run writes its averaged skims to `skims/` in its output folder, and calibration and warm starts read them back
-([saved state](../concepts/feedback.qmd#saved-state-and-warm-starts)). They keep the [link
-types](network.qmd#link-types) and intrazonal ratio of that run, so run the model again after changing either before
+[`save_state`](`~simpletour.DemandModel.save_state`) writes the skims to `skims/`, and calibration and warm starts read
+them back ([saved state](../concepts/feedback.qmd#saved-state-and-warm-starts)). They keep the [link
+types](assignment.qmd#link-types) and intrazonal ratio of that run, so run the model again after changing either before
 calibrating on them.
 
-| File | float32 array, with $P$ periods, $T$ transit periods, $Z$ zones and $S$ stations |
+| File | float32 array, with $P$ periods, $T$ transit periods, $Z$ zones and $S$ park-and-ride and kiss-and-ride centroids |
 | --- | --- |
 | `road.npy` | $(P, 3, Z, Z)$: time, distance, toll |
 | `transit.npy` | $(T, 4, Z, Z)$: ivt, wait, walk, boardings |
 | `active.npy` | $(2, Z, Z)$: walk and bike distance |
-| `road_zs.npy`, `road_sz.npy` | zone to station and station to zone, as `road.npy` |
+| `road_zs.npy`, `road_sz.npy` | from zones to lots and stations and back, as `road.npy` |
 | `transit_zs.npy`, `transit_sz.npy` | as `transit.npy` |
-| `skims.json` | the transit period of each period and the intrazonal ratio |
 
 With `{python} periods` periods and `{python} zones` zones, the example model's road skims take
-`{python} f"{periods * 3 * zones**2 * 4 / 1e6:.1f}"` MB. [](`~simpletour.data.skims.SkimStore`) reads the folder.
+`{python} f"{periods * 3 * zones**2 * 4 / 1e6:.1f}"` MB.

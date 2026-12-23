@@ -6,9 +6,9 @@ import pytest
 import yaml
 from region import FILES, LANDUSE_COLUMNS
 
-from simpletour import terms
-from simpletour.data.landuse import LandUse
-from simpletour.data.settings import load_coefficients, load_settings
+from simpletour import _terms as terms
+from simpletour._data.landuse import LandUse
+from simpletour._data.settings import load_coefficients, load_settings
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def test_bad_periods(folder):
 
 def test_keys_that_dont_apply_are_optional(folder):
     data = yaml.safe_load((folder / "settings.yml").read_text())
-    del data["transit_periods"], data["stations"], data["skims"]["fare"], data["inputs"]["stations"]
+    del data["transit_periods"], data["transit_access"], data["skims"]["fare"], data["inputs"]["centroids"]
     data["modes"] = ["car_driver", "walk"]
     for period in data["periods"]:
         del period["transit_period"]

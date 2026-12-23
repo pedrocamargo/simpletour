@@ -35,7 +35,7 @@ the kernels: `v2` (the default), `v3` (AVX2 and FMA) or `none` for the compiler'
 python -m pytest
 ```
 
-Tests that create or open an AequilibraE project need mod_spatialite and are marked `spatialite`.
+The tests run the model on a generated region, `tests/region.py`, and need no AequilibraE.
 
 ## Lint and type check
 
@@ -55,14 +55,15 @@ scripts\dev.bat python docs/scripts/build.py
 ```
 
 On Linux and macOS, `python docs/scripts/build.py`. The dependencies are in the `docs` group:
-`uv pip install --group docs`.
+`uv pip install --group docs`. The pages run the example model in its AequilibraE project, so they need AequilibraE,
+which the group brings, and mod_spatialite (`libsqlite3-mod-spatialite` on Ubuntu; on Windows AequilibraE downloads it).
 
 The command has three steps, which can be run alone, for example `build.py api`:
 
 | Step | What it does |
 | --- | --- |
 | `examples` | Converts every `docs/examples/plot_*.py` to a notebook, executes it and saves its gallery thumbnail |
-| `api` | Writes the API reference from the docstrings. The `.pyx` engine modules are read from their compiled modules |
+| `api` | Writes the API reference from the docstrings |
 | `render` | Renders the site with Quarto |
 
 Pages come from:
@@ -112,8 +113,8 @@ publishing settings:
 2. Tag that commit and push the tag:
 
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v0.2.0
+   git push origin v0.2.0
    ```
 
 3. Publish a GitHub release for the tag, with the changelog entry as its notes.

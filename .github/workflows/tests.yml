@@ -13,9 +13,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  AEQ_SHOW_PROGRESS: "0"
-
 jobs:
   lint:
     name: Lint and type check
@@ -59,19 +56,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install spatialite on Linux
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libsqlite3-mod-spatialite
-
-      # Windows needs nothing here: AequilibraE downloads mod_spatialite on first use.
-      # AequilibraE has no macOS wheels, so it is compiled here with the same libomp as simpletour.
-      - name: Install libomp and spatialite on macOS
+      - name: Install libomp on macOS
         if: runner.os == 'macOS'
-        run: |
-          brew install libomp libspatialite
-          echo "AEQ_SPATIALITE_DIR=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+        run: brew install libomp
 
       - name: Build and install
         run: |

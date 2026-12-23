@@ -3,10 +3,10 @@ import pandas as pd
 import pytest
 from region import FILES
 
-from simpletour import terms
-from simpletour.data.landuse import LandUse
-from simpletour.data.population import Population
-from simpletour.data.settings import load_settings
+from simpletour import _terms as terms
+from simpletour._data.landuse import LandUse
+from simpletour._data.population import Population
+from simpletour._data.settings import load_settings
 
 SETTINGS = load_settings(FILES / "settings.yml")
 LANDUSE = LandUse(np.array([100, 200]), {})

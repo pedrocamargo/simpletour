@@ -3,10 +3,10 @@ import dataclasses
 import numpy as np
 import pytest
 
-from simpletour import terms
+from simpletour import _terms as terms
+from simpletour._data.containers import Tours
 from simpletour._engine import _rng
-from simpletour.data.containers import Tours
-from simpletour.steps import cars, departure_mode, destination, frequency, location, logsums
+from simpletour._steps import cars, departure_mode, destination, frequency, location, logsums
 
 
 @pytest.fixture

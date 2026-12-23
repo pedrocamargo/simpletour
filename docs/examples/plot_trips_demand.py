@@ -3,7 +3,7 @@
 # title: "Trips and demand matrices"
 # description: "Turn tours into trips and trips into the demand matrices of each period."
 # categories: [Step by step]
-# order: 8
+# order: 9
 # ---
 
 # %% [markdown]
@@ -21,13 +21,12 @@ from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from aequilibrae.project.project import Project
 from matplotlib.collections import LineCollection
 
-from simpletour import terms
+from simpletour import MODES
 from simpletour.examples import create_example
-from simpletour.model import trips
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## Run
@@ -36,55 +35,55 @@ model = root / "demand_model"  # the model's files
 
 # %%
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
+    model = project.run["demand_model"]()
 
 # %% [markdown]
 # ## Trips
 #
-# The run builds them into `ctx.trips` with `trips.build`. These are the trips of one tour with a stop on the way
+# `run` ends with `build_trips`, and `model.trips` holds them. These are the trips of one tour with a stop on the way
 # back.
 
 # %%
-built, tours, config = ctx.trips, ctx.tours, ctx.settings
-zone_ids = ctx.landuse.zone_ids
-purposes = np.array(config.purposes + ("home",))  # -1 is home
-modes = np.array(terms.MODES)
-periods = np.array([p.name for p in config.periods])
+tours, trips = model.tours, model.trips
+purposes = np.array([*model.settings.purposes, "home"])  # -1 is home
+modes = np.array(MODES)
+periods = np.array([p.name for p in model.settings.periods])
 with_stop = (tours.stop_ret_zone >= 0) & (tours.stop_out_zone < 0) & (tours.destination != tours.origin)
-rows = built.take(built.tour_index == np.flatnonzero(with_stop)[0])
+rows = trips[trips.tour_index == np.flatnonzero(with_stop)[0]]
 pd.DataFrame(
     {
         "trip_id": rows.trip_id,
-        "from": zone_ids[rows.origin],
-        "to": zone_ids[rows.destination],
+        "from": rows.origin_id,
+        "to": rows.destination_id,
         "period": periods[rows.period],
-        "mode": modes[rows.mode],
+        "mode": modes[rows["mode"]],
         "to do": purposes[rows.dest_purpose],
     }
 )
 
 # %%
-print(f"{len(tours):,} tours make {len(built):,} trips")
-table = pd.crosstab(periods[built.period], modes[built.mode], margins=True, margins_name="all")
+print(f"{len(tours):,} tours make {len(trips):,} trips")
+table = pd.crosstab(periods[trips.period], modes[trips["mode"]], margins=True, margins_name="all")
 table.reindex([*periods, "all"]).rename_axis(index="period", columns="mode")
 
 # %% [markdown]
 # ## Demand matrices
 #
-# `trips.demand` gives one period's car and transit matrices over the zones, followed by the stations of park-and-ride
-# and kiss-and-ride if the model has any. Mount Isa has no public transport, so its transit matrices are empty.
+# `trip_matrices` gives one period's car and transit matrices over the centroids: the zones, then the others, here the
+# external stations, whose rows and columns are empty, as the external traffic is assigned beside them. Mount Isa has no
+# public transport, so its transit matrices are empty.
 
 # %%
-demand = {name: trips.demand(ctx, p) for p, name in enumerate(periods)}
+demand = {name: model.trip_matrices(name) for name in periods}
 totals = pd.DataFrame({name: {core: m.sum() for core, m in matrices.items()} for name, matrices in demand.items()}).T
 totals.astype(int)
 
 # %% [markdown]
-# The run writes them as OMX files to its output folder, which AequilibraE reads:
+# The run module writes them as OMX files to the output folder, which AequilibraE reads:
 
 # %%
 busiest = totals.car.idxmax()
-AequilibraeMatrix.from_omx(model / "output" / f"demand_{busiest}.omx")["car"].sum()
+AequilibraeMatrix.from_omx(files / "output" / f"demand_{busiest}.omx")["car"].sum()
 
 # %% [markdown]
 # ## Desire lines
@@ -92,14 +91,16 @@ AequilibraeMatrix.from_omx(model / "output" / f"demand_{busiest}.omx")["car"].su
 # The busiest pairs of zones for car trips in the period with most of them, both directions together.
 
 # %%
-both = np.triu(demand[busiest]["car"] + demand[busiest]["car"].T, k=1)
+n_zones = len(model.zone_ids)
+car = demand[busiest]["car"][:n_zones, :n_zones]
+both = np.triu(car + car.T, k=1)
 top = np.argsort(both, axis=None)[-min(300, np.count_nonzero(both)) :]
-origin, destination_zone = np.unravel_index(top, both.shape)
-flow = both[origin, destination_zone]
+origin, destination = np.unravel_index(top, both.shape)
+flow = both[origin, destination]
 
 fig, ax = plt.subplots(figsize=(8, 8), layout="constrained")
-xy = maps.base_map(ax, root, zone_ids, f"Car trips between pairs of zones, {busiest}")
-lines = np.stack([xy[origin], xy[destination_zone]], axis=1)
+xy = maps.base_map(ax, root, model.zone_ids, f"Car trips between pairs of zones, {busiest}")
+lines = np.stack([xy[origin], xy[destination]], axis=1)
 collection = LineCollection(list(lines), linewidths=3 * flow / flow.max(), array=flow, cmap="plasma_r")
 ax.add_collection(collection)
 _ = fig.colorbar(collection, ax=ax, shrink=0.6, label="trips")

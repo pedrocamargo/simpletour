@@ -17,7 +17,7 @@ import yaml
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from IPython.display import Markdown
 
-from simpletour.data.settings import _merge_purpose as merged  # noqa: F401, the pages import it from here
+from simpletour._data.settings import _merge_purpose as merged  # noqa: F401, the pages import it from here
 from simpletour.examples import create_example
 
 TEMPORARY = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the page's kernel exits
@@ -186,8 +186,8 @@ def _database(query: str) -> pd.DataFrame:
 
 
 def links() -> pd.DataFrame:
-    """The links of the example's project, with the fields that the model reads"""
-    road = load()["aequilibrae"]["road"]
+    """The links of the example's project, with the fields that the run module reads"""
+    road = load("assignment.yml")["road"]
     wanted = ["link_id", "a_node", "b_node", "direction", "modes", "link_type", "name"]
     wanted += [road["distance_field"], road["time_field"], road["capacity_field"]]
     wanted += [v for v in road["vdf_parameters"].values() if isinstance(v, str)]
@@ -203,7 +203,7 @@ def links() -> pd.DataFrame:
 def sample_links(table_of_links: pd.DataFrame) -> pd.DataFrame:
     """One link of each of a few kinds, where the network has it"""
     kind, one_way, named = table_of_links.link_type, table_of_links.direction != 0, table_of_links.name.notna()
-    toll = load()["aequilibrae"]["road"].get("toll_field")
+    toll = load("assignment.yml")["road"].get("toll_field")
     masks = [
         ~one_way & named & (kind == "residential"),
         ~one_way & named & (kind == "primary"),
@@ -239,7 +239,7 @@ def od_rows(index: np.ndarray, matrices: dict, cells: list) -> Markdown:
 
 def transit_files() -> dict[str, Path]:
     """The example's transit skim file of each transit period, where it has one"""
-    skims = get(load(), "aequilibrae", "transit", "skims") or {}
+    skims = get(load("assignment.yml"), "transit", "skims") or {}
     return {period: _model_file(file) for period, file in skims.items() if _model_file(file).is_file()}
 
 
@@ -271,7 +271,7 @@ def transit_samples(period: str) -> tuple[Markdown, Markdown]:
 def background_samples() -> tuple[str, Markdown, Markdown]:
     """The busiest period's name, rows of its background trips, and the totals of every period"""
     settings = load()
-    background = settings["aequilibrae"]["road"]["background"]
+    background = load("assignment.yml")["road"]["background"]
     cores = list(background["cores"])
     zones = input_table("landuse").zone_id
     totals, files = [], {}

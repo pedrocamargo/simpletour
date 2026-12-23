@@ -20,12 +20,12 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour import terms
+from simpletour import PERSON_TYPES, read_person_types
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## Coefficients
@@ -33,7 +33,7 @@ model = root / "demand_model"  # the model's files
 # The values under `all` apply to every purpose unless the purpose has its own.
 
 # %%
-print((model / "coefficients" / "tour_frequency.yml").read_text(encoding="utf-8"))
+print((files / "coefficients" / "tour_frequency.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Run
@@ -43,30 +43,30 @@ print((model / "coefficients" / "tour_frequency.yml").read_text(encoding="utf-8"
 
 # %%
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
+    model = project.run["demand_model"]()
 
-tours, population = ctx.tours, ctx.population
-purposes = np.array(ctx.settings.purposes)
-print(f"{len(tours):,} tours, {len(tours) / len(population.person_id):.2f} per person")
-pd.DataFrame(
-    {
-        "tour_id": tours.tour_id,
-        "person_id": population.person_id[tours.person_index],
-        "purpose": purposes[tours.purpose],
-        "instance": tours.instance,
-    }
-).head(8)
+tours = model.tours
+purposes = np.array(model.settings.purposes)
+print(f"{len(tours):,} tours, {len(tours) / len(model.persons):.2f} per person")
+tours.assign(purpose=purposes[tours.purpose])[["tour_id", "person_id", "purpose", "instance"]].head(8)
 
 # %% [markdown]
 # ## Rates by person type
 #
-# Tours per person and day.
+# Tours per person and day. [`read_person_types`](`~simpletour.read_person_types`) gives the type that the model gives
+# each person.
 
 # %%
-kind = np.array(terms.PERSON_TYPES)[population.person_type]
-persons = pd.Series(kind).value_counts()
-rates = pd.crosstab(kind[tours.person_index], purposes[tours.purpose]).div(persons, axis=0)
-rates = rates.reindex(index=list(terms.PERSON_TYPES), columns=list(purposes)).fillna(0)
+types = read_person_types(
+    files / "settings.yml",
+    files / "inputs" / "households.parquet",
+    files / "inputs" / "persons.parquet",
+    model.zone_ids,
+).astype(str)
+kind = types.loc[tours.person_id].to_numpy()
+persons = types.value_counts()
+rates = pd.crosstab(kind, purposes[tours.purpose]).div(persons, axis=0)
+rates = rates.reindex(index=list(PERSON_TYPES), columns=list(purposes)).fillna(0)
 rates = rates.rename_axis(index="person type", columns="purpose")
 rates.assign(persons=persons).round(3)
 
@@ -80,8 +80,8 @@ _ = ax.legend(title="", fontsize=8)
 # ## Tours per person
 
 # %%
-count = np.bincount(tours.person_index, minlength=len(population.person_id))
-daily = pd.crosstab(kind, np.minimum(count, 4), normalize="index").reindex(list(terms.PERSON_TYPES))
+count = tours.person_id.value_counts().reindex(types.index, fill_value=0)
+daily = pd.crosstab(types.to_numpy(), np.minimum(count.to_numpy(), 4), normalize="index").reindex(list(PERSON_TYPES))
 daily = daily.rename(columns={4: "4+"})
 ax = daily.plot.barh(stacked=True, figsize=(9, 4.5), width=0.8, colormap="viridis")
 ax.invert_yaxis()

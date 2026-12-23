@@ -34,7 +34,7 @@ from aequilibrae.project.project import Project
 from simpletour.examples import create_example
 
 with Project.open(create_example("mount_isa")) as project:  # unpacks the project into mount_isa/
-    ctx = project.run["demand_model"]()
+    model = project.run["demand_model"]()
 ```
 
 ## Data and licences

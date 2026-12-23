@@ -20,13 +20,12 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour import terms
+from simpletour import MODES, DemandModel
 from simpletour.examples import create_example
-from simpletour.steps import departure_mode
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-model = root / "demand_model"  # the model's files
+files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
 # ## Coefficients
@@ -35,7 +34,7 @@ model = root / "demand_model"  # the model's files
 # coefficient file, then the hourly constants and duration term of work tours in its `departure` section.
 
 # %%
-coefficients = yaml.safe_load((model / "coefficients" / "departure_mode.yml").read_text(encoding="utf-8"))
+coefficients = yaml.safe_load((files / "coefficients" / "departure_mode.yml").read_text(encoding="utf-8"))
 for section in ("nesting", "utility", "constants"):
     print(yaml.safe_dump({section: coefficients[section]}, sort_keys=False, default_flow_style=None, width=110))
 
@@ -45,54 +44,45 @@ print(yaml.safe_dump({"work": coefficients["departure"]["work"]}, sort_keys=Fals
 # %% [markdown]
 # ## Run
 #
-# The model runs from the run module of its project ([setting up a model](../setup.qmd)). Departure time
-# and mode then runs once more, on the skims of the run, with `expected=True`, which also sums the probabilities of the
-# tours by purpose, as calibration compares them with its targets.
+# The model runs from the run module of its project ([setting up a model](../setup.qmd)).
 
 # %%
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
-departure_mode.run(ctx, expected=True)
+    model = project.run["demand_model"]()
 
-tours, config = ctx.tours, ctx.settings
-purposes = np.array(config.purposes)
-modes = np.array(terms.MODES)
-periods = np.array([p.name for p in config.periods])
-
-
-def clock(hour):
-    return (config.day_start + hour.astype(int)) % 24
-
-
+tours = model.tours
+purposes = np.array(model.settings.purposes)
+modes = np.array(MODES)
+periods = np.array([p.name for p in model.settings.periods])
 pd.DataFrame(
     {
         "tour_id": tours.tour_id,
         "purpose": purposes[tours.purpose],
-        "mode": modes[tours.mode],
+        "mode": modes[tours["mode"]],
         "out": periods[tours.out_period],
         "back": periods[tours.ret_period],
-        "leaves": clock(tours.out_hour),
-        "returns": clock(tours.ret_hour),
+        "leaves": tours.out_clock_hour,
+        "returns": tours.ret_clock_hour,
     }
 ).iloc[:: len(tours) // 8]
 
 # %% [markdown]
 # ## Mode shares
 #
-# Expected shares of the modes that the settings enable: Mount Isa has no public transport.
+# Shares of the modes that the settings enable: Mount Isa has no public transport.
 
 # %%
-expected = ctx.expected_departure["mode"]
-shares = pd.DataFrame(expected / expected.sum(axis=1, keepdims=True), index=purposes, columns=modes)
-enabled = modes[config.modes_enabled.astype(bool)]
-shares[enabled].round(3)
+shares = pd.crosstab(purposes[tours.purpose], modes[tours["mode"]], normalize="index")
+shares = shares.reindex(index=purposes, columns=list(model.settings.modes), fill_value=0)
+shares = shares.rename_axis(index="purpose", columns="mode")
+shares.round(3)
 
 # %% [markdown]
 # Work tours next to the journey to work of the 2021 Census. The coefficients were estimated on Toowoomba and nothing is
 # calibrated, so the two differ: [calibration](calibration.ipynb) closes the gap.
 
 # %%
-targets = yaml.safe_load((model / "calibration_targets.yml").read_text(encoding="utf-8"))
+targets = yaml.safe_load((files / "calibration_targets.yml").read_text(encoding="utf-8"))
 census = pd.Series(targets["mode_shares"]["work"])
 pd.DataFrame({"model": shares.loc["work", census.index], "Census": census}).round(3)
 
@@ -100,14 +90,11 @@ pd.DataFrame({"model": shares.loc["work", census.index], "Census": census}).roun
 # ## Departure and return hours
 
 # %%
-hours = (config.day_start + np.arange(24)) % 24
-order = np.argsort(hours)
 fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), sharex=True, sharey=True)
 for ax, purpose in zip(axes, ("work", "education", "shopping"), strict=True):
-    row = config.purposes.index(purpose)
-    for measure, label in (("out_hour", "leaves home"), ("ret_hour", "leaves the destination")):
-        sums = ctx.expected_departure[measure][row]
-        ax.plot(hours[order], (sums / sums.sum())[order], label=label)
+    of_purpose = tours[purposes[tours.purpose] == purpose]
+    for column, label in (("out_clock_hour", "leaves home"), ("ret_clock_hour", "leaves the destination")):
+        ax.plot(range(24), np.bincount(of_purpose[column], minlength=24) / len(of_purpose), label=label)
     ax.set(title=purpose, xlabel="hour of day")
 axes[0].set_ylabel("share of tours")
 axes[0].legend(fontsize=8)
@@ -117,8 +104,8 @@ fig.tight_layout()
 # Work tours by the periods in which they leave and return:
 
 # %%
-of_work = tours.purpose == config.purposes.index("work")
-pairs = pd.crosstab(tours.out_period[of_work], tours.ret_period[of_work], normalize="all")
+work = tours[purposes[tours.purpose] == "work"]
+pairs = pd.crosstab(work.out_period, work.ret_period, normalize="all")
 pairs = pairs.reindex(index=range(len(periods)), columns=range(len(periods)), fill_value=0)
 fig, ax = plt.subplots(figsize=(6, 4.5))
 image = ax.imshow(pairs, cmap="viridis")
@@ -130,32 +117,47 @@ _ = fig.colorbar(image, ax=ax, label="share")
 # %% [markdown]
 # ## A parking charge
 #
-# Add 10, in the model's currency, to the daily parking cost of the five zones with most jobs, and choose departure time
-# and mode again. Destinations stay, as in the short run; a full run would also pass the change through the logsums to
-# destinations, tours and cars. The errors are keyed, so every change comes from the charge: tours to the charged
-# zones, and a few other tours of the same persons, whose hours may not overlap the new ones.
+# Add 10, in the model's currency, to the daily parking cost of the five zones with most jobs, and run the model again
+# on the same skims, those that the run saved. The errors are keyed, so every change comes from the charge: in mode and
+# time of day, and through the logsums in destinations, tour frequency and car ownership.
 
 # %%
-jobs = ctx.landuse.size({f"emp_{sector}": 1.0 for sector in config.sectors})
-charged = np.zeros(len(jobs), bool)
-charged[np.argsort(jobs)[-5:]] = True
-to_charged = charged[tours.destination]
-before = tours.mode.copy()
-ctx.landuse.columns[config.parking_cost_column] = ctx.landuse.column(config.parking_cost_column) + 10 * charged
-departure_mode.run(ctx)
-after = ctx.tours.mode
+landuse = pd.read_parquet(files / "inputs" / "landuse.parquet")
+jobs = landuse[[f"emp_{sector}" for sector in model.settings.sectors]].sum(axis=1)
+charged = landuse.zone_id[jobs.nlargest(5).index]
+column = model.settings.parking_cost_column
+landuse[column] = landuse[column] + 10 * landuse.zone_id.isin(charged)
+landuse.to_parquet(files / "inputs" / "landuse_charged.parquet")
+settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
+settings["inputs"]["landuse"] = "inputs/landuse_charged.parquet"
+_ = (files / "settings_charged.yml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
 
-moved = before != after
-print(f"{to_charged.sum():,} tours go to the charged zones, {moved[to_charged].sum():,} of them change mode")
-print(f"{moved[~to_charged].sum()} tours to other zones change mode")
-table = pd.DataFrame(
+
+def run(settings_file):
+    """A run of the demand model on the skims of the run above"""
+    demand_model = DemandModel(files / settings_file)
+    demand_model.load_state(files / "output")
+    demand_model.run()
+    return demand_model.tours
+
+
+before, after = run("settings.yml"), run("settings_charged.yml")
+pd.DataFrame(
     {
-        "before": pd.Series(modes[before[to_charged]]).value_counts(),
-        "after": pd.Series(modes[after[to_charged]]).value_counts(),
+        name: pd.Series(modes[t["mode"][t.destination_id.isin(charged)]]).value_counts()
+        for name, t in (("before", before), ("after", after))
     }
-).reindex(enabled)
-table = table.fillna(0).astype(int).assign(change=lambda t: t.after - t.before)
-table
+).reindex(list(model.settings.modes)).fillna(0).astype(int).assign(change=lambda t: t.after - t.before)
+
+# %% [markdown]
+# Of the tours to the charged zones, those that still go there change mode or not, and the others go elsewhere:
 
 # %%
-pd.crosstab(pd.Series(modes[before[moved]], name="from"), pd.Series(modes[after[moved]], name="to"))
+both = before.merge(after, on="tour_id", suffixes=("_before", "_after"))
+charged_before = both[both.destination_id_before.isin(charged)]
+stay = charged_before[charged_before.destination_id_after == charged_before.destination_id_before]
+print(f"{len(charged_before):,} tours went to the charged zones: {len(stay):,} still do")
+print(f"{(stay.mode_before != stay.mode_after).sum():,} of those change mode")
+elsewhere = both[~both.destination_id_before.isin(charged)]
+print(f"{(elsewhere.mode_before != elsewhere.mode_after).sum():,} of {len(elsewhere):,} other tours change mode")
+pd.crosstab(modes[stay.mode_before], modes[stay.mode_after], rownames=["from"], colnames=["to"])

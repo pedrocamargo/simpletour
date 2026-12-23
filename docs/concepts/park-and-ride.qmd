@@ -1,6 +1,6 @@
 ---
 title: "Park-and-ride and kiss-and-ride"
-description: "Stations as centroids, lot and station choice, lot capacity and driver trips."
+description: "Lots and drop-off points as centroids, lot and station choice, lot capacity and driver trips."
 ---
 
 Park-and-ride lots and kiss-and-ride drop-off points are **centroids of their own** in the road and transit skims. The
@@ -19,13 +19,14 @@ flowchart LR
   end
 ```
 
-## Station table
+## Lots and stations
 
-One [station table](../files/stations.qmd) lists the lots and drop-off points, with their location, capacity, daily cost
-and the modes they serve.
+The [centroids table](../files/centroids.qmd) lists the lots and drop-off points among the other centroids, with the
+modes they serve and, for a lot, its capacity and daily cost.
 
-Each home zone has as candidates the nearest lots (`pnr_candidates`) and drop-off points (`knr_candidates`) by free-flow
-car time. They are fixed once per run, so the choice sets don't change between iterations.
+Each home zone has as candidates the nearest lots (`transit_access.pnr_candidates` of the settings) and drop-off points
+(`transit_access.knr_candidates`) by free-flow car time. They are fixed when the model first has skims, so the choice
+sets don't change between iterations.
 
 ## Lot and station choice
 
@@ -57,11 +58,11 @@ A lot with capacity 0 is closed: no tour parks there. Kiss-and-ride ignores capa
 
 ## Networks
 
-- **Skims:** road and transit skims cover zones and stations together. The store keeps the zone to zone block, the
-  zone to station and station to zone blocks, and drops station to station.
-- **Road:** the graph is prepared with zones and stations as centroids, each station a node with connectors.
-- **Transit:** the [OMX skims](../files/skims.qmd#transit-omx-files) cover the station nodes too, so whatever builds
-  them connects each station to its stops.
+- **Skims:** road skims cover all the centroids, and transit skims at least the zones, lots and stations. The store keeps
+  the zone to zone block, and the blocks from zones to lots and stations and back; what is between them is dropped.
+- **Road:** each lot and station is a centroid of the network, with car connectors.
+- **Transit:** the [OMX skims](../files/skims.qmd#transit-omx-files) cover the lots and stations too, so whatever builds
+  them connects each one to its stops.
 
-Park-and-ride and kiss-and-ride tours make no detours. A model without a station table, such as Toowoomba's, which has
+Park-and-ride and kiss-and-ride tours make no detours. A model without lots or stations, such as Toowoomba's, which has
 no rail, has neither mode.

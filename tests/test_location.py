@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from simpletour.steps import location
-from simpletour.steps.common import update_shadow_prices
-from simpletour.terms import ROAD_FIELDS
+from simpletour._steps import location
+from simpletour._steps.common import update_shadow_prices
+from simpletour._terms import ROAD_FIELDS
 
 
 @pytest.fixture

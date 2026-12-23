@@ -1,15 +1,15 @@
 ---
 title: "simpletour"
-description: "A simple tour-based travel demand model: highly performant, easy to estimate and calibrate, and made for the planning needs of small-to-medium cities."
+description: "A simple tour-based travel demand model designed to be highly performant, easy to estimate and calibrate, and to serve the planning needs of most small-to-medium cities."
 toc-depth: 2
 ---
 
 simpletour is a simple tour-based travel demand model, designed to be highly performant, easy to estimate and calibrate,
 and to serve the planning needs of most small-to-medium cities. Every person of a synthetic population makes discrete
 choices with explicit error terms: where to work or study, how many cars the household owns, how many tours to make,
-and for each tour its destination, departure time, mode and stops. The trips are assigned to a road network, and the congested skims feed back into the choices.
-simpletour works well with [AequilibraE](https://www.aequilibrae.com) [@aequilibrae], whose projects it can use for
-assignment and skims.
+and for each tour its destination, departure time, mode and stops. simpletour is the demand model and its calibration: it
+takes skims and gives trips. It works well with [AequilibraE](https://www.aequilibrae.com) [@aequilibrae], the preferred
+tool for the skims, assignment and demand and supply loop around it.
 
 Its structure is not too dissimilar from that of the Dutch LMS and Sydney's STM: home-based tours with one primary
 destination, plus detours. The kernels are written in C++ with OpenMP, behind Cython.
@@ -29,11 +29,11 @@ Use simpletour when you want
 - disaggregate demand from logit models, with results that can be examined person by person;
 - scenario differences that come from policy and not from simulation noise;
 - time-of-day choice that responds to congestion, tolls and service levels;
-- large zone systems on one workstation, inside an AequilibraE project.
+- large zone systems on one workstation.
 
 It is not an activity-based model. There is no daily activity pattern, household interaction, joint tour, escorting
 arrangement, subtour or activity scheduling; for those, use a model such as CT-RAMP [@davidson2010] or ActivitySim
-[@activitysim]. Freight, external and visitor demand stay outside: they are fixed matrices or models of their own.
+[@activitysim]. Commercial vehicles, external and visitor demand stay outside: they are fixed matrices or models of their own.
 
 ## Design requirements
 
@@ -42,13 +42,13 @@ arrangement, subtour or activity scheduling; for those, use a model such as CT-R
 | Discrete choice | Multinomial and nested logit throughout; [destination choice](concepts/destination-choice.qmd) over every zone, not gravity |
 | Explicit error terms | Gumbel errors from a [keyed hash](concepts/error-terms.qmd): never stored, never redrawn |
 | Full microsimulation | Every person of the synthetic population is simulated |
-| AequilibraE integration | A model is its [project](setup.qmd) and runs as `project.run["demand_model"]()`; skims come from AequilibraE's assignment in memory, and demand goes back as `AequilibraeMatrix` |
+| Skims in, trips out | The demand model is a Python object, [](`~simpletour.DemandModel`): skims go in as arrays, trip matrices come out. In an [AequilibraE project](setup.qmd) it runs in feedback with the assignment |
 | Scale | Designed for 4,000 zones and 8 time periods in under 20 GB including assignment ([memory budget](concepts/skims-memory.qmd#memory)). The [Benchmarks](benchmarks.qmd) page shows the runs measured, with their sizes |
 | Easy to set up | A few [files](files/index.qmd) with every key documented; coefficients can be estimated with standard tools, and [calibration](concepts/parameters.qmd#calibration-targets) is built in |
 
 ## Installation
 
-simpletour needs Python 3.11 to 3.14, and pip installs AequilibraE 2.0, numpy (2.4.6 or newer) and pandas 3 with it:
+simpletour needs Python 3.11 to 3.14, and pip installs numpy (2.4.6 or newer), pandas 3, pyarrow and PyYAML with it:
 
 ```bash
 pip install simpletour
@@ -56,8 +56,14 @@ pip install simpletour
 
 There are wheels for Windows (x86_64), Linux (x86_64 and aarch64, glibc 2.28 or newer) and macOS (arm64).
 
-On macOS, first run `brew install libomp`: simpletour uses Homebrew's OpenMP runtime, and AequilibraE, which is
-compiled during the installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
+AequilibraE is not a dependency; the example model needs it:
+
+```bash
+pip install "aequilibrae>=2.0,<3"
+```
+
+On macOS, first run `brew install libomp`: simpletour uses Homebrew's OpenMP runtime, and AequilibraE, which is compiled
+during its installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
 
 ### From source
 
@@ -85,12 +91,12 @@ from aequilibrae.project.project import Project
 from simpletour.examples import create_example
 
 with Project.open(create_example("mount_isa")) as project:  # unpacks the project into mount_isa/
-    ctx = project.run["demand_model"]()
-ctx.tours, ctx.trips  # also written to mount_isa/demand_model/output
+    model = project.run["demand_model"]()
+model.tours, model.trips  # also written to mount_isa/demand_model/output
 ```
 
-[Setting up a model](setup.qmd) shows how the project holds the model and how to set up your own, and [Model
-files](files/index.qmd) explains each of its files.
+[Setting up a model](setup.qmd) shows how the project holds the model, how to set up your own, and how to run the demand
+model [without AequilibraE](setup.qmd#without-aequilibrae). [Model files](files/index.qmd) explains each of its files.
 
 ## Where next
 

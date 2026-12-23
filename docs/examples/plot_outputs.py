@@ -3,7 +3,7 @@
 # title: "Reading the outputs"
 # description: "Tours, trips, long-term choices, demand matrices, link flows, convergence, skims and shadow prices."
 # categories: [Step by step]
-# order: 11
+# order: 12
 # ---
 
 # %% [markdown]
@@ -16,21 +16,20 @@ import tempfile
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import yaml
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from aequilibrae.project.project import Project
 
-from simpletour import terms
-from simpletour.data.containers import Tours
-from simpletour.data.skims import SkimStore
+from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
 
 with Project.open(root) as project:
-    ctx = project.run["demand_model"]()
+    model = project.run["demand_model"]()
     links = project.tables.links.data.set_index("link_id")
-config = ctx.settings
+config = model.settings
 output = config.output_folder
 periods = [period.name for period in config.periods]
 sorted(path.name for path in output.iterdir())
@@ -38,8 +37,8 @@ sorted(path.name for path in output.iterdir())
 # %% [markdown]
 # ## Tours
 #
-# One row per tour. Besides the indices the model works with, the file carries person, household, zone and station ids
-# (-1 where there is no stop or station) and clock hours.
+# One row per tour, the columns of `model.tours`. Besides the indices the model works with, the file carries person,
+# household, zone and centroid ids (-1 where there is no stop, lot or station) and clock hours.
 
 # %%
 tours = pd.read_parquet(output / "tours.parquet")
@@ -49,19 +48,12 @@ tours[["tour_id", "person_id", "purpose", "origin_id", "destination_id", "mode",
 tours[["stop_out_zone_id", "stop_ret_zone_id", "pnr_lot_id", "knr_out_station_id", "knr_ret_station_id"]].head()
 
 # %% [markdown]
-# Purposes and periods are positions in the settings, modes positions in `terms.MODES`:
+# Purposes and periods are positions in the settings, modes positions in `MODES`:
 
 # %%
 purpose = np.array(config.purposes)[tours.purpose]
-mode = np.array(terms.MODES)[tours["mode"]]
+mode = np.array(MODES)[tours["mode"]]
 pd.crosstab(purpose, mode).rename_axis(index="purpose", columns="mode")
-
-# %% [markdown]
-# `Tours.from_parquet` reads the model's own columns back, with their types.
-
-# %%
-columns = Tours.from_parquet(output / "tours.parquet")
-len(columns), columns.destination.dtype
 
 # %% [markdown]
 # ## Trips
@@ -86,8 +78,8 @@ persons.head()
 # %% [markdown]
 # ## Demand matrices
 #
-# One OMX file per period over the zones and stations, with a `car` core of vehicle trips and a `transit` core of
-# person trips, which is empty without public transport.
+# One OMX file per period over the centroids, written by the run module from `model.trip_matrices(period)`, with a `car`
+# core of vehicle trips and a `transit` core of person trips, which is empty without public transport.
 
 # %%
 demand = {}
@@ -103,7 +95,8 @@ pd.DataFrame(demand).T.astype(int)
 # classes), congested times and volume over capacity. The busiest named roads of the day:
 
 # %%
-classes = ["car", *config.aequilibrae["road"].get("background", {}).get("cores", {})]
+assignment = yaml.safe_load((root / "demand_model" / "assignment.yml").read_text(encoding="utf-8"))
+classes = ["car", *assignment["road"].get("background", {}).get("cores", {})]
 flows = {name: pd.read_parquet(output / f"link_flows_{name}.parquet") for name in periods}
 links["vehicles"] = sum(frame[[f"{c}_tot" for c in classes]].sum(axis=1) for frame in flows.values())
 links["max V/C"] = pd.concat([frame.VOC_max for frame in flows.values()], axis=1).max(axis=1)
@@ -120,19 +113,19 @@ pd.read_csv(output / "convergence.csv").set_index("iteration").round(5)
 # %% [markdown]
 # ## Skims and shadow prices
 #
-# The averaged skims of the last iteration and the shadow prices, which a calibration runs on and a scenario can start
-# from (`--warm-start`).
+# The averaged skims of the last iteration and the shadow prices, which `load_state` reads back: a calibration runs on
+# them and a scenario can start from them (`warm_start`).
 
 # %%
-skims = SkimStore.load(output / "skims")
-print(f"road {skims.road.shape}, transit {skims.transit.shape}, active {skims.active.shape}")
+road = np.load(output / "skims" / "road.npy")  # (periods, time, distance and toll, zones, zones)
+print(f"road skims {road.shape}")
 with np.load(output / "state.npz") as state:
     for name in state.files:
         print(f"{name}: {state[name].shape}")
 
 # %%
 peak = trips.period.value_counts().idxmax()
-time = skims.road[peak, 0]
+time = road[peak, 0]
 fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4))
 left.hist(time[np.isfinite(time)], bins=30)
 left.set(title=f"Car times between zones, {periods[peak]}", xlabel="minutes", ylabel="pairs")

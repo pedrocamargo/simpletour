@@ -10,7 +10,9 @@ execute:
 import sys
 
 sys.path.insert(0, "../files")
-from _model import subsection
+from _model import example, subsection
+
+from simpletour import choice_tree
 ```
 
 Each tour chooses a pair of outbound and return periods, return not earlier than outbound, together with its mode. With
@@ -45,18 +47,17 @@ $X_{h_1 h_2} / \tau$ plus a Gumbel error, for dynamic assignment and reporting.
 ## One nested logit
 
 Mode and period pair are one nested logit, simulated as
-[one utility maximisation](error-terms.qmd#nested-logit). Modes sit above time:
+[one utility maximisation](error-terms.qmd#nested-logit). Modes sit above time. This is the example model's tree for
+work tours, drawn from its files by [](`~simpletour.choice_tree`):
 
-```{mermaid}
-flowchart TD
-  R(("root")) --> C["car"]
-  R --> T["transit"]
-  R --> A["active"]
-  C --> cd["car driver"] & cp["car passenger"]
-  T --> wt["walk-transit"] & pr["park-and-ride"] & kr["kiss-and-ride"]
-  A --> wk["walk"] & bk["bike"]
-  cd & cp & wt & pr & kr & wk & bk --> pq["period pairs (p, q)"]
+```{python}
+#| output: asis
+print(f"```{{mermaid}}\n{choice_tree(example() / 'demand_model' / 'settings.yml', 'work')}\n```")
 ```
+
+The example has no public transport. Where a model has it, the transit nest holds walk-transit, park-and-ride and
+kiss-and-ride, and the last two end in their candidate lots or drop-off points with the scale `lot_scale`
+([Park-and-ride](park-and-ride.qmd)).
 
 The nest scales (`nest_scale`) and the scale of the period pairs within a mode (`time_scale`) satisfy
 `time_scale <= nest_scale <= 1`. Nesting time under mode lets destination logsums be computed by decomposition: for each

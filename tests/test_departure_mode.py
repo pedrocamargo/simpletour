@@ -10,12 +10,12 @@ import pytest
 import yaml
 from region import FILES, LANDUSE_COLUMNS, assert_shares
 
-from simpletour import terms
+from simpletour import _terms as terms
+from simpletour._data.centroids import Stations
+from simpletour._data.landuse import LandUse
+from simpletour._data.settings import load_coefficients, load_settings
+from simpletour._data.skims import SkimStore
 from simpletour._engine import _departure_mode, _rng
-from simpletour.data.landuse import LandUse
-from simpletour.data.settings import load_coefficients, load_settings
-from simpletour.data.skims import SkimStore
-from simpletour.data.stations import Stations
 
 PERIODS = (("early", 3, "offpeak"), ("am", 7, "peak"), ("midday", 10, "offpeak"), ("pm", 15, "peak"))
 NEST = np.array(terms.MODE_NEST)
@@ -44,7 +44,7 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     for term in ("out_hour", "ret_hour", "duration"):  # person types differ from the purpose level
         getattr(coefficients, f"{term}_pt")[:] += rng.uniform(-0.5, 0.5, getattr(coefficients, f"{term}_pt").shape)
 
-    skims = SkimStore(n_zones, n_stations, len(periods), settings.transit_period_of)
+    skims = empty_skims(settings, n_zones, n_stations)
 
     def fill_road(block):
         shape = block.shape[:1] + block.shape[2:]
@@ -69,8 +69,8 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     stations = Stations.empty(n_zones)
     if n_stations:
         stations = Stations(
-            station_id=np.arange(n_stations, dtype=np.int64) + 1001,
-            node_id=np.arange(n_stations, dtype=np.int64) + 1001,
+            centroid_id=np.arange(n_stations, dtype=np.int64) + 1001,
+            index=np.arange(n_zones, n_zones + n_stations, dtype=np.int32),
             capacity=np.full(n_stations, 100.0),
             daily_cost=rng.uniform(1, 6, n_stations),
             pnr=np.arange(n_stations) != 2,  # one station is kiss-and-ride only, so lot candidates are padded
@@ -82,6 +82,12 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     return SimpleNamespace(
         settings=settings, coefficients=coefficients, skims=skims, stations=stations, parking=parking, landuse=landuse
     )
+
+
+def empty_skims(settings, n_zones: int, n_stations: int) -> SkimStore:
+    names = [period.name for period in settings.periods]
+    index = np.arange(n_zones, n_zones + n_stations)
+    return SkimStore(n_zones, n_zones + n_stations, index, names, settings.transit_periods, settings.transit_period_of)
 
 
 # ---- Reference: the utility definitions, one (purpose, origin, destination) at a time ----
@@ -457,7 +463,7 @@ def test_threads_availability_and_consistency(case):
 
 def test_no_available_mode(case):
     unreachable = SimpleNamespace(**vars(case))
-    unreachable.skims = SkimStore(5, 3, 4, case.settings.transit_period_of)  # nothing connected
+    unreachable.skims = empty_skims(case.settings, 5, 3)  # nothing connected
     result = simulate(unreachable, (0, 3), 10, expected=True)
     for name, values in result.items():
         assert np.all(values == (0 if name.startswith("expected") else -1)), name

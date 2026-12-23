@@ -2,8 +2,8 @@
 
 A simple tour-based travel demand model, designed to be highly performant, easy to estimate and calibrate, and to serve
 the planning needs of most small-to-medium cities. Every person of a synthetic population makes discrete choices with
-explicit error terms. simpletour works well with [AequilibraE](https://www.aequilibrae.com) 2.0, whose projects it can use
-for assignment and skims.
+explicit error terms. simpletour is the demand model and its calibration: it takes skims and gives trips. The preferred
+tool around it is [AequilibraE](https://www.aequilibrae.com) 2.0, for skims, assignment and the demand and supply loop.
 
 The [documentation](https://pedrocamargo.github.io/simpletour/) covers the concepts, every model file, a gallery of
 examples on a small Mount Isa (Queensland) model that ships with the package, and the API reference. The example's
@@ -27,8 +27,10 @@ it, building from source for x86-64-v3 makes the destination logsums about 20% f
 pip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3
 ```
 
+AequilibraE is not a dependency; the example needs it: `pip install "aequilibrae>=2.0,<3"`.
+
 On macOS, first run `brew install libomp`: simpletour uses Homebrew's OpenMP runtime, and AequilibraE, which is compiled
-during the installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
+during its installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
 
 ## Quick start
 
@@ -37,11 +39,26 @@ from aequilibrae.project.project import Project
 from simpletour.examples import create_example
 
 with Project.open(create_example("mount_isa")) as project:  # unpacks the example's AequilibraE project
-    ctx = project.run["demand_model"]()
+    project.run["demand_model"]()
 ```
 
-A model is its AequilibraE project, with its code in `run/__init__.py`, listed in `parameters.yml`, and its files in
-`demand_model/`: see [setting up a model](https://pedrocamargo.github.io/simpletour/setup.html).
+The example's run module is the loop between the model and AequilibraE's assignment. The model itself needs no
+AequilibraE: give it skims as arrays over `model.centroid_ids`, the zones, then the other centroids (P&R stations,
+traffic generators, etc.), and run it.
+
+```python
+from simpletour import DemandModel
+
+model = DemandModel("demand_model/settings.yml")
+for period in model.settings.periods:
+    model.skims.set_road(period.name, time=car_minutes, distance=car_km)
+model.skims.set_active(walk_distance=walk_km, bike_distance=bike_km)  # set_transit too, for the transit modes
+model.run()
+model.trip_matrices("am1")["car"]  # for the assignment of a period
+model.write_outputs()
+```
+
+See [setting up a model](https://pedrocamargo.github.io/simpletour/setup.html).
 
 ## Development
 
@@ -64,9 +81,7 @@ uv pip install --no-build-isolation -e ".[test]"
 source .venv/bin/activate
 ```
 
-The extension modules rebuild on import. Tests that create or open an AequilibraE project need mod_spatialite and must
-be marked `@pytest.mark.spatialite`: the Linux and macOS wheel builds leave them out, as their Python can't load SQLite
-extensions.
+The extension modules rebuild on import. The tests don't need AequilibraE.
 
 The [development page](https://pedrocamargo.github.io/simpletour/development.html) has more on building, the
 documentation and releases.

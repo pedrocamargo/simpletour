@@ -11,17 +11,17 @@ from IPython.display import display
 
 from _model import background_samples, get, load, subsection
 
-background = get(load(), "aequilibrae", "road", "background")
+background = get(load("assignment.yml"), "road", "background")
 ```
 
-Demand that the model doesn't make, such as external and freight trips, can be assigned with the car trips of each
-period. It is set in `aequilibrae.road.background` and is optional.
+Demand that the model doesn't make, such as external and commercial vehicle trips, can be assigned with the car trips of each
+period. It is set in `road.background` of [`assignment.yml`](assignment.qmd) and is optional.
 
 ## Settings
 
 | Key | Meaning |
 | --- | --- |
-| `path` | OMX file of each period, relative to the settings file, with `{period}` for the period's name |
+| `path` | OMX file of each period, relative to `assignment.yml`, with `{period}` for the period's name |
 | `cores` | the matrices to assign, none named `car`, each with a passenger-car equivalent or a mapping |
 | `cores.<core>.pce` | passenger-car equivalent, positive |
 | `cores.<core>.toll_field` | its own toll field; by default the road's |
@@ -34,7 +34,7 @@ time. A core with a `toll_field` needs a value of time, its own or the road's.
 
 - One file per period, with the cores of the settings and a mapping `main_index` of centroid ids.
 - Trips are vehicles per period.
-- Ids that are neither zones nor station nodes are external centroids, which must be nodes of the project.
+- Ids that are not among the model's centroids are added to the road network's, and must be nodes of the project.
 
 Each core is a traffic class of the multi-class assignment, with the car's mode and cost field. The link flows have
 `<core>_ab`, `<core>_ba` and `<core>_tot` beside the car's, and `PCE_tot` totals all classes. Skims, demand outputs and
@@ -43,7 +43,7 @@ convergence measures leave the background out.
 ## Example
 
 ```{python}
-subsection("settings.yml", "aequilibrae", "road", "background")
+subsection("assignment.yml", "road", "background")
 ```
 
 Toowoomba's model builds its light and heavy vehicle trips through, into and out of the study area from traffic counts at its external

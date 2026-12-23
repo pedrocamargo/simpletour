@@ -1,0 +1,130 @@
+---
+title: "Assignment settings"
+description: "assignment.yml: road assignment, walk, bike and transit skims and the feedback loop, read by the run module."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import code
+```
+
+`assignment.yml`, next to the settings file, holds what the [run module](../setup.qmd#run-module) needs beyond the
+demand model: the road assignment, the walk, bike and transit skims, and the stopping rules of the [feedback
+loop](../concepts/feedback.qmd). The run module reads and checks it, and unknown keys of the file, `road` and `feedback`
+are errors. simpletour itself doesn't read it. Paths in it are relative to its folder.
+
+## Example
+
+```{python}
+code("assignment.yml")
+```
+
+The example model has no toll and no transit. Toowoomba's assignment settings have both:
+
+```{.yaml filename="Toowoomba's assignment.yml (excerpt)"}
+road:
+  mode: c
+  time_field: free_flow_time
+  distance_field: distance
+  toll_field: toll_car
+  value_of_time: 28.31 # AUD per vehicle-hour, 2019-20 (TMR, indexed)
+  capacity_field: capacity
+  algorithm: bfw
+  max_iter: 5000
+  rgap: 0.00001
+  vdf: akcelik
+  vdf_parameters: {alpha: 0.015, tau: 6.4, length: distance}
+  link_types:
+    motorway: {capacity: 1.0, speed: 1.0, tau: 1.6}
+    trunk: {capacity: 0.5, speed: 0.85, tau: 51.2}
+    primary: {capacity: 0.6, speed: 0.85, tau: 51.2}
+    secondary: {capacity: 0.5, speed: 0.85, tau: 51.2}
+    tertiary: {capacity: 0.6429, speed: 0.85, tau: 51.2}
+    unclassified: {capacity: 0.5, speed: 0.85, tau: 102.4}
+    residential: {capacity: 0.5, speed: 0.85, tau: 102.4}
+    living_street: {capacity: 0.5, speed: 0.85, tau: 102.4}
+    service: {capacity: 0.5, speed: 0.85, tau: 102.4}
+  block_centroid_flows: true
+  background: # external trips and commercial vehicles
+    path: background/background_{period}.omx
+    cores:
+      light: 1.0
+      heavy: {pce: 2.03, toll_field: toll_heavy, value_of_time: 66.62}
+      lcv: {pce: 1.00, toll_field: toll_car, value_of_time: 69.01}
+      mcv: {pce: 1.40, toll_field: toll_heavy, value_of_time: 50.35}
+      hcv: {pce: 3.21, toll_field: toll_heavy, value_of_time: 96.70}
+walk_mode: w
+bike_mode: b
+transit:
+  skims:
+    am: ../matrices/transit_am.omx
+    midday: ../matrices/transit_midday.omx
+    pm: ../matrices/transit_pm.omx
+    offpeak: ../matrices/transit_offpeak.omx
+```
+
+## Keys
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| [`road`](#road) | yes | the road network and its assignment |
+| `walk_mode`, `bike_mode` | no | modes of the walk and bike graphs, whose shortest distances are the walk and bike skims; without one, the free-flow road distance is used |
+| `transit` | with a transit mode | `skims`: the [transit skim OMX file](skims.qmd#transit-omx-files) of each transit period, or `null` without transit |
+| [`feedback`](#feedback) | yes | when the demand and assignment loop stops |
+
+### `road` {#road}
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `mode` | yes | mode letter of the network that the car uses |
+| `time_field` | yes | link free-flow time, **minutes** |
+| `distance_field` | yes | link length, **metres**, as AequilibraE keeps it; skims are in km |
+| `capacity_field` | yes | link capacity, **vehicles per hour** per direction, times the period's `capacity_factor` |
+| `vdf` | yes | volume-delay function: `bpr`, `bpr2`, `conical`, `inrets` or `akcelik` |
+| `vdf_parameters` | yes | the function's parameters, each a number or a link field, such as `{alpha: b, beta: power}` |
+| `algorithm` | yes | AequilibraE assignment algorithm, such as `bfw`, `cfw`, `fw` or `msa` |
+| `max_iter`, `rgap` | yes | assignment stopping criteria |
+| `toll_field` | no | link toll, currency per crossing, or `null`; empty values are 0 |
+| `value_of_time` | with `toll_field` | currency per vehicle-hour, at which route choice weighs tolls against time |
+| `block_centroid_flows` | no, `true` | no paths through centroids; `false` where zone centroids are ordinary road nodes |
+| `background` | no | [fixed demand](background.qmd) assigned with the car trips, or `null` |
+| `link_types` | no | capacity, speed and `vdf_parameters` [by link type](#link-types) |
+
+The [road network](network.qmd) page describes the fields and centroids of the project.
+
+### Link types {#link-types}
+
+`road.link_types` adjusts the links by their `link_type`, so that calibrating the road supply needs no change to the
+project. Each entry may hold:
+
+| Key | Meaning |
+| --- | --- |
+| `capacity` | factor on `capacity_field` |
+| `speed` | factor on free-flow speed: `time_field` is divided by it, and distances stay |
+| a name in `vdf_parameters` | a number that replaces that number or link field, such as `alpha` or `beta` with `bpr` |
+
+```{.yaml filename="assignment.yml (excerpt, format only)"}
+road:
+  vdf_parameters: {alpha: b, beta: power}
+  link_types:
+    primary: {speed: 0.9}
+    tertiary: {speed: 0.8, capacity: 0.9}
+    residential: {speed: 0.75, capacity: 0.5, alpha: 0.5}
+```
+
+The entries apply to the free-flow paths and to every assigned class, the [background demand](background.qmd) included.
+Link types that aren't listed keep their fields. A link type that no link of `mode` has is an error.
+
+### `feedback` {#feedback}
+
+All three are required.
+
+| Key | Meaning |
+| --- | --- |
+| `max_iterations` | largest number of demand and assignment iterations |
+| `skim_change` | stop when the demand-weighted mean relative change of car time between iterations is below this |
+| `demand_change` | and the sum of the absolute changes of car trips by OD pair and period, as a share of the previous trips, below this |
+
+The [measures](../concepts/feedback.qmd#convergence) are compared from the second iteration on.

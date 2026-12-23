@@ -2,10 +2,10 @@ from dataclasses import replace
 
 import numpy as np
 
-from simpletour import terms
-from simpletour.context import ModelContext
-from simpletour.data.containers import Tours
-from simpletour.steps import detours
+from simpletour import _terms as terms
+from simpletour._context import ModelContext
+from simpletour._data.containers import Tours
+from simpletour._steps import detours
 
 STOP_FIELDS = ("stop_out_purpose", "stop_out_zone", "stop_ret_purpose", "stop_ret_zone")
 ALL_MODES = tuple(range(len(terms.MODES)))

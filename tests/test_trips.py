@@ -1,8 +1,8 @@
 import numpy as np
 
-from simpletour import terms
-from simpletour.data.containers import Tours
-from simpletour.model import trips
+from simpletour import _terms as terms
+from simpletour import _trips as trips
+from simpletour._data.containers import Tours
 
 CAR, TRANSIT, NONE = terms.CAR_CLASS, terms.TRANSIT_CLASS, terms.NOT_ASSIGNED
 # One tour of each kind: mode, origin, destination, outbound stop (purpose, zone), return stop
@@ -89,7 +89,7 @@ def test_demand_counts_trips_and_kiss_and_ride_drivers(ctx):
     ctx.tours = tours_of_each_kind(ctx).take(np.tile(np.arange(len(TOURS)), 3))  # three of each
     got = trips.build(ctx)
     z = len(ctx.landuse.zone_ids)
-    n = z + len(ctx.stations.station_id)
+    n = len(ctx.centroid_ids)
     out_knr, ret_knr = (15, z + OUT_STATION), (15, z + RET_STATION)
 
     for period in range(len(ctx.settings.periods)):

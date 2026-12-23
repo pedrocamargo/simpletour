@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.0
+
+simpletour is now the demand model and its calibration alone, behind one class, `simpletour.DemandModel`: it takes skims
+and gives trips. Assignment, skimming and the demand and supply loop belong to the code around it, which in the Mount Isa
+example is the run module of its AequilibraE project.
+
+Breaking changes, with no aliases for the old names:
+
+- `DemandModel` and its skim store `SkimStore` replace `model.entry`, `model.feedback`, `calibration` and the other
+  modules, which are now private. `simpletour` also has `MODES`, `PERSON_TYPES` and `read_person_types`, which gives
+  the person types of a synthetic population before there is a model.
+- The package no longer depends on AequilibraE. The AequilibraE supply, the feedback loop, the demand OMX files, the
+  link flows and `convergence.csv` are gone from it.
+- The command lines `python -m simpletour.model.entry` and `python -m simpletour.calibration` are gone.
+- The stations table is now the centroids table: `inputs.centroids` replaces `inputs.stations`, `centroid_id` replaces
+  `station_id`, and `node_id` is gone, as the centroid id is the node. `pnr` and `knr` are optional (0), and `capacity`
+  and `daily_cost` are needed only where `pnr` is 1. It may list centroids with neither, such as traffic generators.
+- The settings section `stations` is now `transit_access`.
+- The settings sections `aequilibrae` and `feedback` are no longer part of the settings file, and are errors there.
+- The error terms of park-and-ride lots and kiss-and-ride stations are now keyed by the centroid id, the network node,
+  where 0.1.0 keyed them by `station_id`. The lot and station id columns of the outputs (`pnr_lot_id`,
+  `knr_out_station_id` and `knr_ret_station_id`) hold centroid ids.
+- Skims are set with `model.skims.set_road`, `set_transit` and `set_active`, as arrays over all the centroids, walk and
+  bike distances too.
+
+A model whose 0.1.0 `station_id` differed from its `node_id` gets different lot and station draws, so its results can
+differ. Everything else is unchanged on the same skims.
+
+`DemandModel.landuse`, `coefficients` and `logsums` read the land use, the coefficient files with the model's
+current values, and the destination logsums of the current skims. `simpletour.choice_tree` draws the nested logit
+of departure time and mode of a purpose from a model's files, as a Mermaid diagram.
+
 ## 0.1.0
 
 First release: a simple tour-based travel demand model, designed to be highly performant, easy to estimate and calibrate, and to serve the planning needs of most small-to-medium cities. It works well with AequilibraE 2.0.

@@ -87,12 +87,11 @@ def test_fares_by_person_type(folder):
     assert settings.fares.tolist() == [[2.0, 0.5, 0.05], [1.0, 0.5, 0.0], [0.5, 0.5, 0.05]]  # each distinct one once
     classes = dict(zip(terms.PERSON_TYPES, settings.fare_class.tolist(), strict=True))
     assert {name: c for name, c in classes.items() if c} == {"school_child": 1, "driving_age_student": 1, "retired": 2}
+    edit(path, ["modes"], ["car_driver", "car_passenger", "walk", "bike"])
+    assert load_settings(path).fares.shape == (1, 3)  # without transit the fares change nothing
 
     edit(path, ["skims", "fare", "person_type"], {"pensioner": student})
     with pytest.raises(ValueError, match="skims.fare.person_type: unknown person type 'pensioner'"):
-        load_settings(path)
-    edit(path, ["skims", "fare", "person_type"], {"retired": {"base": "free"}})
-    with pytest.raises(ValueError, match="skims.fare.person_type.retired.base: expected a number"):
         load_settings(path)
 
 

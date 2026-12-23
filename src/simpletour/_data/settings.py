@@ -318,6 +318,8 @@ def load_settings(path: str | Path) -> Settings:
     if "fare" in skims or set(modes) & set(terms.TRANSIT_MODES):
         fare = skims.get("fare")
     fares, fare_class = _load_fares(fare, f"{file}: skims.fare")
+    if not set(modes) & set(terms.TRANSIT_MODES):  # the fares then change nothing: one set of logsums
+        fares, fare_class = fares[:1], np.zeros_like(fare_class)
     candidate_keys = ("pnr_candidates", "knr_candidates")
     needed = [key for key in candidate_keys if key.removesuffix("_candidates") in modes]
     access = check_mapping(cfg.get("transit_access"), f"{file}: transit_access", candidate_keys, needed)

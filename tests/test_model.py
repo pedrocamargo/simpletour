@@ -79,6 +79,8 @@ def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp
     np.testing.assert_array_equal(free.logsums[:, :, :5], demand_model.logsums)
     transit = [MODES.index(mode) for mode in ("walk_transit", "pnr", "knr")]
     retired = PERSON_TYPES.index("retired")
+    ctx = free._context  # the retired take the logsums of the second fare
+    np.testing.assert_array_equal(ctx.person_segment(ctx.segment) // 5, ctx.population.person_type == retired)
     rides, others = [], []
     for model in (demand_model, free):
         tours = model.tours

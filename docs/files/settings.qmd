@@ -149,9 +149,10 @@ skims:
 ```
 
 A type's fare applies wherever its persons weigh transit: in the mode of their tours, and through their [destination
-logsums](../concepts/destination-choice.qmd#destination-logsums) in their usual locations, tour frequency and
-destinations. Every distinct fare adds a set of logsums, with [its memory](../concepts/skims-memory.qmd). The shopping
-accessibility of car ownership is a household's, and has the fare of `fare` itself.
+logsums](../concepts/destination-choice.qmd#destination-logsums) in their usual locations, the commute term of car
+ownership, tour frequency and destinations. With a transit mode in `modes`, every distinct fare adds a set of logsums,
+with [its memory](../concepts/skims-memory.qmd). The shopping accessibility of car ownership is a household's, and has
+the fare of `fare` itself.
 
 ### `transit_access` {#transit-access}
 

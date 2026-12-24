@@ -20,7 +20,7 @@ class Stations:
 
     `centroid_id` is the station's centroid and `index` its position among the centroids of the model. `shadow_price` is
     the lot capacity penalty (utility, <= 0). `pnr_candidates` and `knr_candidates` (int32[Z, k], station indices, -1
-    padding) are filled by `set_candidates`.
+    padding) are filled by `set_candidates`. `fare_zone` is the table's column, NaN where it gives no number.
     """
 
     centroid_id: np.ndarray
@@ -32,6 +32,7 @@ class Stations:
     shadow_price: np.ndarray
     pnr_candidates: np.ndarray | None = None
     knr_candidates: np.ndarray | None = None
+    fare_zone: np.ndarray | None = None
 
     def set_candidates(self, car_time_zs: np.ndarray, k_pnr: int, k_knr: int) -> None:
         """Set each zone's candidates to the nearest reachable stations serving the mode, ties by station index.
@@ -60,6 +61,7 @@ class Stations:
             shadow_price=np.empty(0),
             pnr_candidates=none,
             knr_candidates=none.copy(),
+            fare_zone=np.empty(0),
         )
 
 
@@ -70,7 +72,7 @@ def read_centroids(path: Path | None, zone_ids: np.ndarray) -> tuple[np.ndarray,
     ----------
     path : Path or None
         The centroids table, Parquet or CSV: `centroid_id`, optionally `pnr` and `knr` (0 or 1, by default 0) and, where
-        `pnr` is 1, `capacity` and `daily_cost`. None: no centroids beyond the zones.
+        `pnr` is 1, `capacity` and `daily_cost`; `fare_zone` for zone fares. None: no centroids beyond the zones.
     zone_ids : np.ndarray
         int64[Z]
     """
@@ -91,6 +93,8 @@ def read_centroids(path: Path | None, zone_ids: np.ndarray) -> tuple[np.ndarray,
         if not is_numeric_dtype(values) or values[pnr].isna().any():
             raise ValueError(f"{path.name}: column {name!r} needs a number wherever pnr is 1")
         lots[name] = np.where(pnr, values, 0.0)
+    fare_zone = table["fare_zone"] if "fare_zone" in table else pd.Series(np.nan, table.index)
+    fare_zone = pd.to_numeric(fare_zone, errors="coerce").to_numpy(np.float64, na_value=np.nan)
 
     centroid_id = ids.to_numpy(np.int64)
     rows = np.flatnonzero(pnr | knr)
@@ -102,6 +106,7 @@ def read_centroids(path: Path | None, zone_ids: np.ndarray) -> tuple[np.ndarray,
         pnr=pnr[rows],
         knr=knr[rows],
         shadow_price=np.zeros(len(rows)),
+        fare_zone=fare_zone[rows],
     )
     return np.concatenate([zone_ids, centroid_id]), stations
 

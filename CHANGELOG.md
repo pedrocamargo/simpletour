@@ -37,6 +37,10 @@ section of the settings. It enters the mode choice of their tours and the logsum
 commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,
 `DemandModel.logsums` repeats its five segments for every distinct fare, the general one first.
 
+Transit fares can depend on fare zones: `fare.zones`, a mapping or a CSV table of fares from one fare zone to another,
+is added to the fare of each leg, by the `fare_zone` column of the land use and of the park-and-ride and kiss-and-ride
+centroids, and person types can have tables of their own. Without it nothing changes.
+
 `simpletour.model_diagram`, `departure_surface`, `values_of_time` and `distance_decay`, like `choice_tree`, read a
 model's files without its population: they give its chain of steps as a Mermaid diagram, and its departure terms,
 values of time and distance decay as DataFrames.

@@ -108,6 +108,9 @@ function openFolder(files) {
   openModel(async (python) => {
     if (!settings) throw new Error("The folder has no settings.yml.");
     await write(python.pyodide, settings, files.get(settings));
+    for (const path of JSON.parse(python.explore.fare_tables(settings))) {
+      if (files.has(path)) await write(python.pyodide, path, files.get(path));
+    }
     const needed = JSON.parse(python.explore.model_files(settings));
     if (needed) {
       const coefficients = [...files.keys()].filter((path) => path.startsWith(`${needed.folder}/`));

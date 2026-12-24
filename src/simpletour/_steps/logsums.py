@@ -30,6 +30,7 @@ def run(ctx: ModelContext) -> None:
         ctx.settings,
         ctx.landuse.column(ctx.settings.parking_cost_column),
         ctx.logsums,
+        ctx.zone_fares,
     )
     if "shopping" in ctx.settings.purposes:
         ctx.shopping_accessibility = destination.accessibility(ctx, ctx.settings.purposes.index("shopping"))

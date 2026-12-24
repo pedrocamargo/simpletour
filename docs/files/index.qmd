@@ -35,11 +35,10 @@ The files shown on these pages are those of the **example model** of Mount Isa, 
 ```text
 demand_model/
 ├── settings.yml            periods, purposes, modes, skim constants and file locations
-├── assignment.yml          road assignment, walk and bike skims, feedback
-├── calibration_targets.yml
+├── assignment.yml          road assignment, other vehicles, walk and bike modes, feedback
+├── external.yml            external trips
 ├── coefficients/           the values that the model applies
-├── inputs/                 land use, households, persons and centroids
-└── external/               external trips, one OMX file per period
+└── inputs/                 land use, households, persons, centroids and external vehicles
 ```
 
 The example model has no public transport and no toll. Its coefficients were estimated for a model of **Toowoomba**,
@@ -63,10 +62,10 @@ data were processed from those of the Australian Bureau of Statistics and the St
 | [Centroids](centroids.qmd), optional | centroids beyond the zones (P&R stations, traffic generators, etc.) | skims and trip matrices; park-and-ride and kiss-and-ride |
 | [Road network](network.qmd) | free-flow and congested car skims, walk and bike distances | run module |
 | [Skims](skims.qmd) | transit times and boardings; what the store holds | every choice with a logsum |
-| [Background demand](background.qmd), optional | fixed trips assigned with the car trips, such as external ones | run module |
+| [Other vehicles](vehicles.qmd), optional | external trips and commercial vehicles, assigned with the car trips | run module |
 | [Long-term decisions](settings.qmd#long-term-decisions), optional | cars and usual locations of another run, kept fixed | short-term choices |
 | [`settings.yml`](settings.qmd) | structure of the model, constants and file locations | everything |
-| [`assignment.yml`](assignment.qmd) | road assignment, walk, bike and transit skims, feedback | run module |
+| [`assignment.yml`](assignment.qmd) | road assignment, skims and assignment of the other modes, feedback | run module |
 
 ## Coefficient files
 

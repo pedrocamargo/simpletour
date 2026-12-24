@@ -28,15 +28,19 @@ mount_isa/                          the AequilibraE project
 ├── parameters.yml                  AequilibraE's parameters; `run` lists the model's functions
 ├── run/
 │   ├── __init__.py                 imports the functions that parameters.yml lists
-│   └── simpletour_aequilibrae.py   the run module: skims, assignment, feedback and calibration
+│   ├── simpletour_aequilibrae.py   the run module: skims, assignment, feedback and calibration
+│   ├── vehicles.py                 external trips and commercial vehicles
+│   ├── transit.py                  skims and passengers of public transport, from a timetable
+│   └── cycling.py                  the routes that cyclists choose
 ├── demand_model/
 │   ├── settings.yml                periods, purposes, modes, skim constants and file locations
-│   ├── assignment.yml              road assignment, walk, bike and transit skims, feedback
-│   ├── calibration_targets.yml
+│   ├── assignment.yml              road assignment, other vehicles and modes, feedback
+│   ├── external.yml                external trips
 │   ├── coefficients/               one file per model step
-│   ├── inputs/                     land use, households, persons and centroids
-│   └── external/                   background demand, one OMX file per period
-├── demand_results/                 demand, skims and convergence, written by a run
+│   └── inputs/                     land use, households, persons, centroids and external vehicles
+├── development/                    what the model is made with: its calibration targets
+├── demand_results/                 tours, trips, choices and convergence, written by a run
+├── matrices/                       demand matrices and skims, written by a run
 └── README.md                       sources and licences of the data
 ```
 
@@ -52,13 +56,17 @@ calls its functions with the open project as `project`. The example's imports th
 code("run/__init__.py", example(), "python")
 ```
 
-`simpletour_aequilibrae.py` puts simpletour in a [feedback loop](concepts/feedback.qmd) with AequilibraE's assignment.
-Copy it into your project and adapt it:
+`simpletour_aequilibrae.py` puts simpletour in a [feedback loop](concepts/feedback.qmd) with AequilibraE's assignment,
+with the [other vehicles](files/vehicles.qmd) of `vehicles.py` and, where the [assignment
+settings](files/assignment.qmd) ask for them, the public transport of `transit.py` and the cyclists' routes of
+`cycling.py`. Copy the folder into your project and adapt it:
 
 | Function | What it does |
 | --- | --- |
 | `demand_model(project, settings_path, warm_start=None)` | runs the demand model and the assignment until they converge, writes the results and returns the [](`~simpletour.DemandModel`) |
 | `calibrate(project, settings_path, targets_path, output_path, max_iterations)` | calibrates on the skims of the last run, and writes the coefficients and a report |
+| `last_run(folder, settings_path)` | the model of a project or scenario folder, with the skims and shadow prices of its last run |
+| `write_periods(project, settings)` | makes the periods of the settings those of the project, which a run checks |
 
 Whatever else the model does, such as preparing its inputs or summarising its results, goes here too.
 
@@ -96,7 +104,7 @@ An argument given in the call replaces that of `parameters.yml`. A run with anot
 road skims and shadow prices of the last run, whose results it replaces:
 
 ```python
-project.run["demand_model"](settings_path="demand_model/settings_2031.yml", warm_start="demand_results")
+project.run["demand_model"](settings_path="demand_model/settings_2031.yml", warm_start=".")
 ```
 
 A scenario that keeps the results of its base runs in an AequilibraE scenario of its own, a copy of the project's
@@ -107,7 +115,7 @@ its folder, which needs its own `demand_model/`:
 project.clone_scenario("slow_centre")
 project.use_scenario("slow_centre")
 shutil.copytree("mount_isa/demand_model", project.project_base_path / "demand_model")
-project.run["demand_model"](warm_start="../../demand_results")
+project.run["demand_model"](warm_start="../..")
 ```
 
 The [scenario example](examples/long_term_decisions.ipynb) does this for a change of the network, with the [long-term
@@ -118,7 +126,7 @@ AequilibraE's command line, `aeq`, does the same:
 ```bash
 aeq -p mount_isa list
 aeq -p mount_isa run demand_model
-aeq -p mount_isa run demand_model demand_model/settings_2031.yml --warm_start demand_results
+aeq -p mount_isa run demand_model demand_model/settings_2031.yml --warm_start .
 aeq -p mount_isa run calibrate
 ```
 
@@ -127,13 +135,14 @@ these print and write.
 
 ## Outputs
 
-A run writes to `demand_results/`, in the project folder or in that of its active scenario: the tours, trips, long-term
-choices and demand matrices of every feedback iteration, such as `trips_iter_01.parquet`, the convergence measures, and
-the skims and shadow prices. It saves each period's assignment of every iteration in the results database of the same
-folder, as `traffic_<period>_iter_<nn>` ([file by file](concepts/feedback.qmd#outputs)). With
+A run writes in the project folder or in that of its active scenario: to `demand_results/` the tours, trips and long-term
+choices of every feedback iteration, such as `trips_iter_01.parquet`, the convergence measures and the shadow prices, and
+to `matrices/` the demand matrices of every iteration and the skims. It saves each period's traffic of every iteration in
+the results database of the same folder, as `traffic_<period>_iter_<nn>`, and the pedestrians, cyclists and passengers of
+the last one ([file by file](concepts/feedback.qmd#outputs)). With
 [`last_iteration_only`](files/assignment.qmd#feedback), only the last iteration is kept. Calibration writes the
 calibrated coefficient files and `calibration_report.csv` to `demand_model/calibrated/`. Neither writes to the project's
-database or matrices.
+network.
 
 ## Your own model
 

@@ -94,8 +94,8 @@ The skims are those of a run's [saved state](feedback.qmd#saved-state-and-warm-s
 
 ```python
 model = DemandModel("demand_model/settings.yml")
-model.load_state("demand_results")
-report = model.calibrate("demand_model/calibration_targets.yml", max_iterations=30)
+model.load_state("state")  # a folder of save_state; last_run of the run module for those of a project's last run
+report = model.calibrate("development/calibration_targets.yml", max_iterations=30)
 model.write_coefficients("demand_model/calibrated")
 ```
 

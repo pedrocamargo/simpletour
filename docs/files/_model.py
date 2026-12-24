@@ -174,8 +174,8 @@ def links() -> pd.DataFrame:
     wanted = ["link_id", "a_node", "b_node", "direction", "modes", "link_type", "name"]
     wanted += [road["distance_field"], road["time_field"], road["capacity_field"]]
     wanted += [v for v in road["vdf_parameters"].values() if isinstance(v, str)]
-    cores = (get(road, "background", "cores") or {}).values()
-    wanted += [road.get("toll_field"), *(v.get("toll_field") for v in cores if isinstance(v, dict))]
+    classes = (get(load("assignment.yml"), "vehicles", "classes") or {}).values()
+    wanted += [road.get("toll_field"), *(v.get("toll_field") for v in classes if isinstance(v, dict))]
     present = set(_database("select name from pragma_table_info('links')").name)
     fields = []
     for name in filter(None, wanted):
@@ -251,26 +251,23 @@ def transit_samples(period: str) -> tuple[Markdown, Markdown]:
     return rows, table(header, periods)
 
 
-def background_samples() -> tuple[str, Markdown, Markdown]:
-    """The busiest period's name, rows of its background trips, and the totals of every period"""
-    settings = load()
-    background = load("assignment.yml")["road"]["background"]
-    cores = list(background["cores"])
-    zones = input_table("landuse").zone_id
-    totals, files = [], {}
-    for period in settings["periods"]:
-        name = period["name"]
-        index, matrices = read_omx(_model_file(background["path"].replace("{period}", name)), cores)
-        outside = ~np.isin(index, zones)
-        through = np.outer(outside, outside)
-        totals.append((name, *(float(m[where].sum()) for m in matrices.values() for where in (..., through))))
-        files[name] = index, matrices, outside, through
+def external_samples() -> tuple[str, Markdown, Markdown]:
+    """The busiest period's name, the external vehicles of its stations, and the totals of every period"""
+    external = load("external.yml")
+    counted, passing = (pd.read_csv(_model_file(external[name])) for name in ("stations", "through"))
+    classes = list(external["zone_size"])
+    ends = counted.assign(vehicles=counted.entering + counted.leaving).pivot_table("vehicles", "period", "class", "sum")
+    through = passing.pivot_table("vehicles", "period", "class", "sum").reindex_like(ends).fillna(0.0)
+    vehicles = ends - through  # one that passes through is counted at both its stations
+    totals = [
+        (period["name"], *(float(of.loc[period["name"], c]) for c in classes for of in (vehicles, through)))
+        for period in load()["periods"]
+    ]
     busiest = max(totals, key=lambda row: sum(row[1::2]))[0]
-    index, matrices, outside, through = files[busiest]
-    total = sum(matrices.values())
-    cells = []
-    for mask in (through, np.outer(outside, ~outside), np.outer(~outside, outside)):
-        largest = np.argsort(np.where(mask, total, -1.0), axis=None)[::-1][:2]
-        cells += [np.unravel_index(cell, total.shape) for cell in largest if total.flat[cell] > 0 and mask.flat[cell]]
-    header = ["period", *(name for core in cores for name in (f"{core} trips", f"{core} through"))]
-    return busiest, od_rows(index, matrices, cells), table(header, totals)
+    rows = counted[counted.period == busiest].pivot(
+        index="centroid_id", columns="class", values=["entering", "leaving"]
+    )
+    columns = [(way, c) for c in classes for way in ("entering", "leaving")]
+    cells = [(station, *map(float, row)) for station, row in zip(rows.index, rows[columns].to_numpy(), strict=True)]
+    header = ["period", *(name for c in classes for name in (f"{c} vehicles", f"{c} through"))]
+    return busiest, table(["station", *(f"{c} {way}" for way, c in columns)], cells), table(header, totals)

@@ -7,9 +7,9 @@
 # ---
 
 # %% [markdown]
-# A run writes its results to `demand_results/` in the folder of the project, or of its active scenario, and saves its
-# assignments in the results database of that folder ([setting up a model](../setup.qmd)). The names end in the number
-# of the feedback iteration; with `last_iteration_only` in the [assignment
+# A run writes its results to `demand_results/` and `matrices/` in the folder of the project, or of its active scenario,
+# and saves its assignments in the results database of that folder ([setting up a model](../setup.qmd)). The names end
+# in the number of the feedback iteration; with `last_iteration_only` in the [assignment
 # settings](../files/assignment.qmd#feedback), only the last iteration is kept. This example runs the model and reads
 # the results of the last iteration.
 
@@ -34,8 +34,8 @@ with Project.open(root) as project:
     links = project.tables.links.data.set_index("link_id")
 config = model.settings
 periods = [period.name for period in config.periods]
-results = root / "demand_results"
-sorted(path.name for path in results.iterdir())
+results, matrices = root / "demand_results", root / "matrices"
+sorted(path.name for path in [*results.iterdir(), *matrices.iterdir()])
 
 # %% [markdown]
 # ## Convergence
@@ -91,26 +91,26 @@ persons.head()
 # %% [markdown]
 # ## Demand matrices
 #
-# One OMX file per period over the centroids, written by the run module from `model.trip_matrices(period)`, with a `car`
-# core of vehicle trips and a `transit` core of person trips, which is empty without public transport.
+# One OMX file per period over the centroids, written by the run module: vehicle trips of the residents (`car`) and of
+# the external classes, and person trips by the other modes.
 
 # %%
 demand = {}
 for name in periods:
-    matrix = AequilibraeMatrix.from_omx(results / f"demand_{name}{last}.omx")
-    demand[name] = {core: matrix[core].sum() for core in ("car", "transit")}
+    matrix = AequilibraeMatrix.from_omx(matrices / f"demand_{name}{last}.omx")
+    demand[name] = {core: matrix[core].sum() for core in matrix}
 pd.DataFrame(demand).T.astype(int)
 
 # %% [markdown]
 # ## Link flows
 #
 # The results database holds each period's assignment as `traffic_<period>_iter_<nn>`, by `link_id`: flows by class (the
-# residents' cars and the external classes), congested times and volume over capacity. The busiest named roads of the
-# day:
+# residents' cars and the external classes), congested times and volume over capacity. `walk_<period>_iter_<nn>` and
+# `bike_<period>_iter_<nn>` have the pedestrians and cyclists of the last iteration. The busiest named roads of the day:
 
 # %%
 assignment = yaml.safe_load((root / "demand_model" / "assignment.yml").read_text(encoding="utf-8"))
-classes = ["car", *assignment["road"].get("background", {}).get("cores", {})]
+classes = ["car", *assignment.get("vehicles", {}).get("classes", {})]
 with Project.open(root) as project:
     flows = {name: project.results.get_results(f"traffic_{name}{last}").set_index("link_id") for name in periods}
 links["vehicles"] = sum(frame[[f"{c}_tot" for c in classes]].sum(axis=1) for frame in flows.values())
@@ -122,22 +122,22 @@ named[["name", "link_type", "vehicles", "max V/C"]].head(10).round(2)
 # %% [markdown]
 # ## Skims and shadow prices
 #
-# The averaged skims of the last iteration and the shadow prices, which `load_state` reads back: a calibration runs on
-# them and a scenario can start from them (`warm_start`).
+# The averaged skims of the last iteration and the shadow prices, which the run module's `last_run` reads back: a
+# calibration runs on them and a scenario can start from them (`warm_start`).
 
 # %%
-road = np.load(results / "skims" / "road.npy")  # (periods, time, distance and toll, zones, zones)
-print(f"road skims {road.shape}")
+peak = periods[trips.period.value_counts().idxmax()]
+skims = AequilibraeMatrix.from_omx(matrices / f"skims_road_{peak}.omx")
+print(f"road skims, {peak}: {list(skims)} between {len(skims.index)} zones")
 with np.load(results / "state.npz") as state:
     for name in state.files:
         print(f"{name}: {state[name].shape}")
 
 # %%
-peak = trips.period.value_counts().idxmax()
-time = road[peak, 0]
+time = skims["time"]
 fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4))
 left.hist(time[np.isfinite(time)], bins=30)
-left.set(title=f"Car times between zones, {periods[peak]}", xlabel="minutes", ylabel="pairs")
+left.set(title=f"Car times between zones, {peak}", xlabel="minutes", ylabel="pairs")
 right.bar(range(24), np.bincount(trips.clock_hour, minlength=24))
 right.set(title="Trips by hour of day", xlabel="hour of day", ylabel="trips")
 fig.tight_layout()

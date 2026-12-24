@@ -79,7 +79,7 @@ website:
                 - files/centroids.qmd
                 - files/network.qmd
                 - files/skims.qmd
-                - files/background.qmd
+                - files/vehicles.qmd
             - files/settings.qmd
             - files/assignment.qmd
             - section: "Coefficient files"

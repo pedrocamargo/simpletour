@@ -2,7 +2,13 @@
 title: "simpletour"
 description: "A simple tour-based travel demand model designed to be highly performant, easy to estimate and calibrate, and to serve the planning needs of most small-to-medium cities."
 toc-depth: 2
+title-block-banner: true
 ---
+
+::: {.home-actions}
+[Set up a model](setup.qmd){.btn .btn-primary .btn-lg} [Examples](examples/index.qmd){.btn .btn-outline-primary .btn-lg}
+[Explore your model](explore/index.qmd){.btn .btn-outline-primary .btn-lg}
+:::
 
 simpletour is a simple tour-based travel demand model, designed to be highly performant, easy to estimate and calibrate,
 and to serve the planning needs of most small-to-medium cities. Every person of a synthetic population makes discrete

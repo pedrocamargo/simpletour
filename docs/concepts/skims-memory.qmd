@@ -58,6 +58,9 @@ The design budget for 4,000 zones, 8 periods and 5 million persons, where one fl
 | Python and libraries | 1 GB |
 | **Total** | **about 13 to 15 GB** |
 
+The logsums take as much again for every other transit fare that [person types](../files/settings.qmd#skims) pay.
+While they are computed, the transit legs between the stations and the zones take 0.3 GB more for each fare.
+
 The run module's loop also keeps each period's car demand of the previous iteration, in float32, for its demand change: about
 0.6 GB more.
 

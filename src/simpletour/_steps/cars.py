@@ -51,7 +51,7 @@ def run(ctx: ModelContext) -> None:
             logsum = ctx.logsums[home[household], work, commute_segment, ctx.work_zone[commuter]]
             access.append((term["work_accessibility"][cars], np.bincount(household, logsum, minlength=n)))
         if shopping is not None:
-            access.append((term["shopping_accessibility"][cars], shopping[home, segment]))
+            access.append((term["shopping_accessibility"][cars], shopping[home, segment]))  # with the general fare
         for coefficient, values in access:
             if coefficient:  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
                 utility[:, cars] += coefficient * values

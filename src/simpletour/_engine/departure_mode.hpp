@@ -1,7 +1,8 @@
 // Departure time and tour mode, one nested logit per purpose: root -> mode nest -> mode -> period pair (p, q),
 // p <= q, with park-and-ride lots and kiss-and-ride stations under their leaves.
 //
-// destination_logsums: the root logsum for every (origin, purpose, logsum segment, destination), by decomposition. Per
+// destination_logsums: the root logsum for every (origin, purpose, logsum segment, destination), by decomposition. The
+// segments are repeated for every fare class, which has transit legs of its own and shares the other modes. Per
 // mode, the pair sum is exp(D[p, q] / time_scale) times the exponentials of the outbound leg in p and the return leg in
 // q. It is computed in single precision over blocks of destinations, in loops the compiler vectorises.
 //
@@ -33,9 +34,11 @@ constexpr double NEG_INF = -std::numeric_limits<double>::infinity();
 
 struct Model {
     Skims skims;
-    int32_t n_purposes, n_transit_periods;
+    int32_t n_purposes, n_transit_periods, n_fares;
     const double* mode_terms;    // NP, N_TERMS
     const double* los;           // LOS_PARAMS
+    const double* fares;         // n_fares, N_FARE
+    const int8_t* fare_class;    // n_person_types
     const double* asc;           // NP, 3, 7
     const double* nest_scale;    // NP, 3
     const double* time_scale;    // NP
@@ -190,7 +193,7 @@ inline void exp_rows(float* u, int rows, int n, float* m) {
 // ---- Destination logsums ----
 
 struct PurposeLogsum {
-    LegCoef leg;
+    std::vector<LegCoef> legs;  // n_fares, which differ in the fares only
     std::vector<float> W;  // P, P: exp((D[p, q] - max D) / time_scale), 0 when q < p
     float max_D, ln_sum;   // ln_sum: time_scale * ln sum exp(D / time_scale), the pair sum of a flat mode
     float time_scale, lot_scale, parking;
@@ -204,7 +207,7 @@ inline PurposeLogsum purpose_logsum(const Model& model, int r) {
     const int P = model.skims.P;
     PurposeLogsum u;
     const double* c = model.mode_terms + r * N_TERMS;
-    u.leg = leg_coefficients(c, model.los);
+    for (int f = 0; f < model.n_fares; ++f) u.legs.push_back(leg_coefficients(c, model.los, model.fares + f * N_FARE));
     u.time_scale = static_cast<float>(model.time_scale[r]);
     u.lot_scale = static_cast<float>(model.lot_scale[r]);
     u.parking = static_cast<float>(c[COST] * c[PARKING_SHARE]);
@@ -236,19 +239,19 @@ inline PurposeLogsum purpose_logsum(const Model& model, int r) {
     return u;
 }
 
-// Transit leg utilities between stations and zones, NP, P, S, Z: station -> zone (sz) and zone -> station (zs)
+// Transit leg utilities between stations and zones, NP, n_fares, P, S, Z: station -> zone (sz) and zone -> station (zs)
 struct StationLegs {
     std::vector<float> sz, zs;
 
     StationLegs(const Model& model, const std::vector<PurposeLogsum>& purposes) {
         const Skims& s = model.skims;
         const int64_t Z = s.Z, S = s.S, P = s.P;
-        const int64_t n_tables = model.n_purposes * P;
+        const int64_t F = model.n_fares, n_tables = model.n_purposes * F * P;
         sz.resize(n_tables * S * Z);
         zs.resize(n_tables * S * Z);
 #pragma omp parallel for schedule(dynamic, 1)
         for (int64_t t = 0; t < n_tables; ++t) {
-            const LegCoef& k = purposes[t / P].leg;
+            const LegCoef& k = purposes[t / (F * P)].legs[t / P % F];
             const int64_t p = t % P, tp = s.transit_period[p];
             for (int64_t l = 0; l < S; ++l) {
                 const float* from = s.transit_sz + (tp * N_TRANSIT * S + l) * Z;
@@ -311,13 +314,13 @@ public:
         columns(s.active, ret_active_.data(), 2);
     }
 
-    // out: Z, NP, N_LOGSUM_SEGMENTS, Z. o must be within the gathered tile.
+    // out: Z, NP, n_fares * N_LOGSUM_SEGMENTS, Z. o must be within the gathered tile.
     void origin(int64_t o, int r, float* out) {
         o_ = o;
         t_ = static_cast<int>(o - o0_);
         r_ = r;
         station_legs();
-        float* row = out + (o * model_.n_purposes + r) * N_LOGSUM_SEGMENTS * Z_;
+        float* row = out + (o * model_.n_purposes + r) * model_.n_fares * N_LOGSUM_SEGMENTS * Z_;
         for (int64_t j0 = 0; j0 < Z_; j0 += BLOCK) {
             block(j0, static_cast<int>(std::min<int64_t>(BLOCK, Z_ - j0)), row);
         }
@@ -330,7 +333,7 @@ private:
     const int64_t Z_;
     const int P_;
     int64_t o0_ = 0, o_ = 0;
-    int t_ = 0, r_ = 0;
+    int t_ = 0, r_ = 0, f_ = 0;  // f_: fare class of the transit legs
     std::vector<float> ret_road_, ret_transit_, ret_active_;
     std::vector<int32_t> lots_, drops_;                        // candidate stations of the origin
     std::vector<float> pnr_out_, pnr_ret_, knr_out_, knr_ret_;  // car legs: station, period
@@ -338,7 +341,7 @@ private:
 
     void station_legs() {
         const Skims& s = model_.skims;
-        const LegCoef& k = purposes_[r_].leg;
+        const LegCoef& k = purposes_[r_].legs[0];
         const int64_t S = s.S;
         candidates(model_.pnr_candidates, model_.enabled[PNR] ? model_.k_pnr : 0, o_, lots_);
         candidates(model_.knr_candidates, model_.enabled[KNR] ? model_.k_knr : 0, o_, drops_);
@@ -423,7 +426,7 @@ private:
 
     void walk_transit(float* value, int64_t j0, int n) {
         const Skims& s = model_.skims;
-        const LegCoef& k = purposes_[r_].leg;
+        const LegCoef& k = purposes_[r_].legs[f_];
         const float inv = 1.0f / purposes_[r_].time_scale;
         for (int p = 0; p < P_; ++p) {
             const int64_t tp = s.transit_period[p];
@@ -453,7 +456,8 @@ private:
             const float extra =
                 daily_cost ? static_cast<float>(cost * daily_cost[l] + model_.shadow_price[l]) : 0.f;
             for (int p = 0; p < P_; ++p) {
-                const float* __restrict leg = transit.data() + ((r_ * P_ + p) * s.S + l) * Z_ + j0;
+                const int64_t table = (r_ * model_.n_fares + f_) * P_ + p;
+                const float* __restrict leg = transit.data() + (table * s.S + l) * Z_ + j0;
                 float* __restrict u = rows + (i * P_ + p) * BLOCK;
                 const float fixed = car[i * P_ + p] + extra;
                 for (int jj = 0; jj < n; ++jj) u[jj] = (leg[jj] + fixed) * inv;
@@ -508,28 +512,39 @@ private:
 
     void block(int64_t j0, int n, float* out) {
         const PurposeLogsum& u = purposes_[r_];
-        const LegCoef& k = u.leg;
+        const LegCoef& k = u.legs[0];
         const uint8_t* on = model_.enabled;
-        float mode[N_MODES][BLOCK];  // inclusive value of each mode
+        float mode[N_MODES][BLOCK];  // inclusive value of each mode, over its nest scale
         for (int m = 0; m < N_MODES; ++m) std::fill_n(mode[m], n, -INF);
         if (on[CAR_DRIVER]) car(mode[CAR_DRIVER], j0, n, k.car_time, k.car_km, k.car_toll);
         if (on[CAR_PASSENGER]) car(mode[CAR_PASSENGER], j0, n, k.passenger_time, k.passenger_km, k.passenger_toll);
-        if (on[WALK_TRANSIT]) walk_transit(mode[WALK_TRANSIT], j0, n);
-        if (!lots_.empty()) park_and_ride(mode[PNR], j0, n);
-        if (!drops_.empty()) kiss_and_ride(mode[KNR], j0, n);
         if (on[WALK]) active(mode[WALK], 0, j0, n, k.walk_km, k.max_walk_km);
         if (on[BIKE]) active(mode[BIKE], 1, j0, n, k.bike_km, k.max_bike_km);
         const double* __restrict parking = model_.parking_cost + j0;
         const float share = u.parking;
         float* __restrict driver = mode[CAR_DRIVER];
         for (int i = 0; i < n; ++i) driver[i] += share * static_cast<float>(parking[i]);
+        for (int m : {CAR_DRIVER, CAR_PASSENGER, WALK, BIKE}) over_nest_scale(mode[m], m, n);
 
-        for (int m = 0; m < N_MODES; ++m) {
-            const float inv = 1.0f / u.nest_scale[MODE_NEST[m]];
-            for (int i = 0; i < n; ++i) mode[m][i] *= inv;
+        // The fare classes differ in the transit modes only
+        for (f_ = 0; f_ < model_.n_fares; ++f_) {
+            if (on[WALK_TRANSIT]) walk_transit(mode[WALK_TRANSIT], j0, n);
+            if (!lots_.empty()) park_and_ride(mode[PNR], j0, n);
+            if (!drops_.empty()) kiss_and_ride(mode[KNR], j0, n);
+            for (int m : {WALK_TRANSIT, PNR, KNR}) over_nest_scale(mode[m], m, n);
+            root(mode, n, out + f_ * N_LOGSUM_SEGMENTS * Z_ + j0);
         }
-        // Nests and root, per segment. A mode's constant, or -inf where the segment can't use it, is added before the
-        // largest of the nest is taken out: the exponential of a large constant overflows
+    }
+
+    void over_nest_scale(float* value, int m, int n) {
+        const float inv = 1.0f / purposes_[r_].nest_scale[MODE_NEST[m]];
+        for (int i = 0; i < n; ++i) value[i] *= inv;
+    }
+
+    // Nests and root, per segment. A mode's constant, or -inf where the segment can't use it, is added before the
+    // largest of the nest is taken out: the exponential of a large constant overflows
+    void root(const float (&mode)[N_MODES][BLOCK], int n, float* out) {
+        const PurposeLogsum& u = purposes_[r_];
         float nests[N_MODES][BLOCK], offset[N_NESTS][BLOCK], value[N_NESTS][BLOCK], best[BLOCK], sum[BLOCK];
         for (int s = 0; s < N_LOGSUM_SEGMENTS; ++s) {
             for (int nest = 0; nest < N_NESTS; ++nest) std::fill_n(offset[nest], n, LOWEST);
@@ -560,7 +575,7 @@ private:
                 axpy(sum, 1.f, value[nest], n);
             }
             log_block(sum, n);
-            float* __restrict row = out + s * Z_ + j0;
+            float* __restrict row = out + s * Z_;
             for (int i = 0; i < n; ++i) row[i] = sum[i] + best[i];
         }
     }
@@ -640,7 +655,7 @@ struct TourSetup {
     static constexpr int N_NODES = N_NESTS + N_MODES;
     int P, n_pairs, n_leaves, n_sums;  // n_sums: expected outputs of one purpose
     std::vector<int> pair_p, pair_q;
-    std::vector<LegCoef> legs;                 // NP
+    std::vector<LegCoef> legs;                 // NP, person types
     std::vector<double> lambda;                // NP, N_NODES
     std::vector<int32_t> parent;               // n_leaves + N_NODES
     std::vector<uint64_t> leaf_key, node_key;  // n_leaves, N_NODES
@@ -672,11 +687,12 @@ struct TourSetup {
         hours.resize(model.n_purposes * types);
         free_D.resize(model.n_purposes * types * P * P);
         for (int r = 0; r < model.n_purposes; ++r) {
-            legs.push_back(leg_coefficients(model.mode_terms + r * N_TERMS, model.los));
             lambda.insert(lambda.end(), model.nest_scale + r * N_NESTS, model.nest_scale + (r + 1) * N_NESTS);
             lambda.insert(lambda.end(), N_MODES, model.time_scale[r]);
             for (int t = 0; t < types; ++t) {
                 const int i = r * types + t;
+                const double* fare = model.fares + model.fare_class[t] * N_FARE;
+                legs.push_back(leg_coefficients(model.mode_terms + r * N_TERMS, model.los, fare));
                 hours[i].set(model.out_hour_type + i * HOURS, model.ret_hour_type + i * HOURS,
                              model.duration_type + i * HOURS, model.time_scale[r]);
                 departure_terms(hours[i], Window(), model.hour_period, P, free_D.data() + i * P * P);
@@ -811,7 +827,7 @@ private:
 
         candidates(model_.pnr_candidates, model_.k_pnr, o, lots_);
         candidates(model_.knr_candidates, model_.k_knr, o, drops_);
-        legs(setup_.legs[r], r, o, d);
+        legs(setup_.legs[table], r, o, d);
 
         const int n_pairs = setup_.n_pairs, n_lots = static_cast<int>(lots_.size());
         const double lot_scale = model_.lot_scale[r];

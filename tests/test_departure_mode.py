@@ -22,7 +22,8 @@ NEST = np.array(terms.MODE_NEST)
 
 
 def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
-    """The test region's coefficients, 4 periods on 2 transit periods, bike disabled, skims random, some unavailable"""
+    """The test region's coefficients, 4 periods on 2 transit periods, bike disabled, three fares by person type, skims
+    random, some unavailable"""
     rng = np.random.default_rng(seed)
     folder = shutil.copytree(FILES, folder / "case")
     config = yaml.safe_load((folder / "settings.yml").read_text())
@@ -32,6 +33,10 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     config["transit_periods"] = ["peak", "offpeak"]
     config["skims"]["reference_period"] = periods[len(periods) // 2][0]
     config["modes"] = [mode for mode in terms.MODES if mode != "bike"]
+    config["skims"]["fare"]["person_type"] = {
+        "retired": {"base": 0.0, "per_extra_boarding": 0.0, "per_km": 0.0},
+        "university_student": {"base": 0.8, "per_km": 0.2},
+    }
     (folder / "settings.yml").write_text(yaml.safe_dump(config, sort_keys=False))
     columns = {name: rng.uniform(0, 10, n_zones) for name in LANDUSE_COLUMNS}
     pd.DataFrame({"zone_id": np.arange(1, n_zones + 1)} | columns).to_parquet(folder / "landuse.parquet")
@@ -111,10 +116,12 @@ def departure_terms(case, r, out, ret, duration, busy=()):
     return time_scale * D, X
 
 
-def legs(case, r, o, d):
-    """Leg utilities: out[mode, p] and ret[mode, q]; lots and kiss-and-ride stations as (station, period) arrays"""
+def legs(case, r, o, d, fares):
+    """Leg utilities at the fares (a row of `Settings.fares`): out[mode, p] and ret[mode, q]; lots and kiss-and-ride
+    stations as (station, period) arrays"""
     c = dict(zip(terms.MODE_TERMS, case.coefficients.mode_terms[r], strict=True))
     los = dict(zip(terms.LOS_PARAMS, case.settings.los_params, strict=True))
+    base, per_extra_boarding, per_km = fares
     skims, stations = case.skims, case.stations
     n_periods = len(case.settings.periods)
 
@@ -128,7 +135,7 @@ def legs(case, r, o, d):
         ivt, wait, walk, boardings = values
         if boardings == 0:
             return -np.inf
-        fare = los["fare_base"] + los["fare_per_extra_boarding"] * (boardings - 1) + los["fare_per_km"] * road_km
+        fare = base + per_extra_boarding * (boardings - 1) + per_km * road_km
         time = c["transit_ivt"] * ivt + c["transit_wait"] * wait + c["transit_walk"] * walk
         return time + c["transit_boarding"] * (boardings - 1) + c["cost"] * fare
 
@@ -206,17 +213,20 @@ def nested(case, r, V):
 
 
 def reference_logsum(case, r, o, d):
-    """Destination logsum for the three car sufficiencies, then 1 and 2 for persons who can't drive"""
+    """Destination logsum for the three car sufficiencies, then 1 and 2 for persons who can't drive, by fare"""
     c = case.coefficients
     D, _ = departure_terms(case, r, c.out_hour[r], c.ret_hour[r], c.duration[r])
-    leg = legs(case, r, o, d)
     segments = ((0, True), (1, True), (2, True), (1, False), (2, False))
-    return [nested(case, r, leaves(case, r, leg, D, d, segment, can_drive))[0] for segment, can_drive in segments]
+    return [
+        nested(case, r, leaves(case, r, leg, D, d, segment, can_drive))[0]
+        for leg in (legs(case, r, o, d, fares) for fares in case.settings.fares)
+        for segment, can_drive in segments
+    ]
 
 
 def kernel_logsums(case):
     n_zones = case.skims.road.shape[-1]
-    out = np.empty((n_zones, len(case.settings.purposes), 5, n_zones), np.float32)
+    out = np.empty((n_zones, len(case.settings.purposes), 5 * len(case.settings.fares), n_zones), np.float32)
     _departure_mode.destination_logsums(case.skims, case.coefficients, case.stations, case.settings, case.parking, out)
     return out
 
@@ -312,7 +322,7 @@ def analytic(case, r, segment=2, busy=(), extra=0.0):
     """Leaf probabilities of a tour of the tested zones and person type"""
     c, t = case.coefficients, PERSON_TYPE
     D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
-    leg = legs(case, r, ORIGIN, DESTINATION)
+    leg = legs(case, r, ORIGIN, DESTINATION, case.settings.fares[case.settings.fare_class[t]])
     return nested(case, r, leaves(case, r, leg, D, DESTINATION, segment, extra=extra))[1], leg, X
 
 

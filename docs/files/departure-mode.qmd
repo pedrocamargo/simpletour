@@ -59,7 +59,8 @@ With the coefficients of `utility` and the constants of the settings' [`skims`](
 | `walk`, `bike` | `walk_time` or `bike_time` × 60 × distance / speed | distance over `max_walk_km` or `max_bike_km` |
 | `pnr`, `knr` | car leg with `access_car_time` to or from a station, and the transit leg beyond it ([park-and-ride](../concepts/park-and-ride.qmd)) | no candidate station |
 
-The fare of a leg is `fare.base` + `fare.per_extra_boarding` × (boardings − 1) + `fare.per_km` × road distance.
+The fare of a leg is `base` + `per_extra_boarding` × (boardings − 1) + `per_km` × road distance, with the
+[`fare`](settings.qmd#skims) of the person's type.
 
 The tour terms are the car driver's parking, `cost` × `parking_share` × the parking cost of the destination, and the
 `person_columns`. Households without a car have no car driver or park-and-ride, and neither have persons under the

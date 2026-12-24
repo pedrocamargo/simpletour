@@ -43,6 +43,9 @@ from their own tables, each per zone or for the whole region, with keyed draws a
 Synthetic populations, says what to use with what data, describes the generator and compares it with PopulationSim on
 the Mount Isa example; a new example shows it.
 
+`synthesise_population` numbers households and persons within their zone, as `zone_id * 10**7 + n`, so a change to one
+zone leaves the ids of the others, and with them their error terms, as they were.
+
 A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
 loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,
 and a purpose without values in a section that has no `all` (mode constants aside). Paths in `settings.yml` written

@@ -32,6 +32,10 @@ HEADS = np.array([1, 2, 2, 1, 1])  # its lone person, couple or lone parent, or 
 # for each other household, children, and everyone else
 MAN, WOMAN, ALONE, PARENT, ADULT, CHILD, REST = range(7)
 PLACES = np.array([1, 1, 0, 2, 4, 3, 4])  # the relationship of each place, in ROLES
+# A zone's households and persons count from zone_id * ZONE_IDS + 1, so their ids don't depend on the other zones. The
+# demand model's trip ids are up to 1000 * person_id + 999 in int64, which bounds the zone ids
+ZONE_IDS = 10**7
+MAX_ZONE_ID = (2**63 - 1) // (1000 * ZONE_IDS) - 1
 
 Table = pd.DataFrame | pd.Series
 
@@ -46,7 +50,8 @@ class SyntheticPopulation:
         `household_id`, `home_zone`, `income`, `cars` and `type`, one of `TYPES`.
     persons : DataFrame
         `person_id`, `household_id`, `age`, `sex`, `relationship`, one of `ROLES`, `worker`, `student`, `industry` and
-        a column per person attribute.
+        a column per person attribute. Households and persons are numbered within their zone, as
+        `zone_id * 10**7 + n` with n from 1.
     fit : DataFrame
         Indexed by table and category: `target` and `synthetic`, the totals over all zones, and `rmse`, the root mean
         square difference of the zones' counts. The targets of relationships and rate tables are the expected counts of
@@ -95,7 +100,7 @@ def synthesise_population(
     Worker, student and the other person attributes come from rates by age and sex, industry for the workers, and cars
     and income for the households, each drawn independently. Counts come from systematic sampling, within one of their
     expected values. A zone's draws are keyed by the seed, the zone and the table, so the same inputs give the same
-    population and a zone's population doesn't depend on other zones' totals.
+    population and a zone's population, ids included, doesn't depend on other zones' totals.
 
     Tables of households or persons by category are counts or shares, either a DataFrame indexed by zone id with a
     column per category, for each zone, or a Series indexed by category, for the whole region. A zone with an empty row
@@ -107,6 +112,7 @@ def synthesise_population(
     ----------
     zones : DataFrame
         Indexed by zone id, with integer columns `households` and `persons`, persons at least as many as households.
+        Zone ids go up to 922,337,202, and a zone has fewer than 10**7 persons, for the ids to fit in int64.
     households : DataFrame or Series
         Households by type and number of persons, the categories (type, size) pairs: one of `TYPES`, and 1, 2, ..., k,
         the last meaning k or more. The tilt counts the last at its mean size, with sizes beyond k falling off
@@ -151,6 +157,9 @@ def synthesise_population(
     n_persons = zones["persons"].to_numpy(np.int64)
     if (n_persons < n_households).any():
         raise ValueError("zones: a zone has more households than persons")
+    if (ids > MAX_ZONE_ID).any() or (n_persons >= ZONE_IDS).any():
+        limits = f"zone ids up to {MAX_ZONE_ID:,} and fewer than {ZONE_IDS:,} persons a zone"
+        raise ValueError(f"zones: the household and person ids need {limits}")
 
     total = households.sum() if isinstance(households, pd.DataFrame) else households
     by_size = total.groupby(level=1).sum()
@@ -196,7 +205,7 @@ def synthesise_population(
     tables |= {"industry": industry_codes, "cars": car_categories, "income": bands}
     target = {name: np.zeros((len(ids), len(categories))) for name, categories in tables.items()}
     synthetic = {name: np.zeros((len(ids), len(categories))) for name, categories in tables.items()}
-    household_frames, person_frames, offset = [], [], 0
+    household_frames, person_frames = [], []
     for z, zone in enumerate(ids):
         n_hh, n_pp = n_households[z], n_persons[z]
         if not n_hh:
@@ -327,9 +336,11 @@ def synthesise_population(
         )
         target["income"][z], synthetic["income"][z] = income_shares[z] * n_hh, count
 
+        first = int(zone) * ZONE_IDS + 1
         household_frames.append(
             pd.DataFrame(
                 {
+                    "household_id": np.arange(first, first + n_hh),
                     "home_zone": np.full(n_hh, zone),
                     "income": income_column,
                     "cars": car_column,
@@ -340,7 +351,8 @@ def synthesise_population(
         person_frames.append(
             pd.DataFrame(
                 {
-                    "household_id": member + offset + 1,
+                    "person_id": np.arange(first, first + n_pp),
+                    "household_id": first + member,
                     "age": age,
                     "sex": sex,
                     "relationship": np.array(ROLES)[role],
@@ -351,15 +363,11 @@ def synthesise_population(
                 | columns
             )
         )
-        offset += n_hh
 
     households_out = pd.concat(household_frames, ignore_index=True).astype({"cars": np.int8})
-    households_out.insert(0, "household_id", np.arange(1, len(households_out) + 1))
     persons = pd.concat(person_frames, ignore_index=True)
-    persons = persons.astype(
-        {"age": np.int16} | dict.fromkeys(persons.columns.drop(["household_id", "age", "relationship"]), np.int8)
-    )
-    persons.insert(0, "person_id", np.arange(1, len(persons) + 1))
+    small = persons.columns.drop(["person_id", "household_id", "age", "relationship"])
+    persons = persons.astype({"age": np.int16} | dict.fromkeys(small, np.int8))
     fit = pd.concat(
         {
             name: pd.DataFrame(

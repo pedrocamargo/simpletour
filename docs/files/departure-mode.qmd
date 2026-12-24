@@ -81,8 +81,9 @@ driving age. Modes left out of the settings' `modes` are never available.
 | `lot_scale` | scale of the lot or station choice of park-and-ride and kiss-and-ride |
 
 All scales are needed, with $0 <$ `lot_scale` $\le$ `time_scale` $\le$ every `nest_scale` $\le 1$. The kernels work in
-single precision, so alternatives more than about 87 scaled units below a mode's best legs drop out; scales below about
-0.1 therefore lose accuracy, and [`check_model`](checks.qmd) warns.
+single precision, so alternatives more than about 87 scaled units below the best legs of their mode drop out. A smaller
+scale makes the scaled differences larger: below about 0.1, typical utilities start to lose accuracy, and
+[`check_model`](checks.qmd) warns.
 
 ```{python}
 side_by_side({p: merged(f["nesting"], p) for p in purposes()})

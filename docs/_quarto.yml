@@ -106,7 +106,6 @@ website:
       contents:
         - synthesis/index.qmd
         - synthesis/generator.qmd
-        - synthesis/mount-isa.qmd
         - text: "Example"
           href: examples/synthetic_population.ipynb
     - id: examples

@@ -168,8 +168,7 @@ right.set(title="Mother's age at the birth", xlabel="years", ylabel="share of ch
 fig.tight_layout()
 
 # %% [markdown]
-# Work, study and licences still depend on age and sex only, and cars and income on nothing else: [Mount
-# Isa](../synthesis/mount-isa.qmd) shows what that costs the model's results.
+# Work, study and licences still depend on age and sex only, and cars and income on nothing else.
 
 # %% [markdown]
 # ## Keyed draws

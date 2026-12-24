@@ -44,7 +44,7 @@ files](../files/index.qmd) section documents each input.
 
 | Step | Choice model | Coefficient file | Method | Gives |
 | --- | --- | --- | --- | --- |
-| Destination logsums | Root logsum of departure time and mode; the shopping accessibility | [`departure_mode`](../files/departure-mode.qmd) | `compute_logsums` | read by the choices |
+| Destination logsums | Root logsum of departure time and mode; the shopping accessibility | [`departure_mode`](../files/departure-mode.qmd) | `compute_logsums` | choice-specific logsums |
 | 1 Usual location | Work from home: binary logit. Work and school zone: MNL over all zones | [`work_location`](../files/work-location.qmd), [`school_location`](../files/school-location.qmd) | `long_term_decisions` | `persons` |
 | 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `long_term_decisions` | `households` |
 | 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `choose_tour_frequency` | `tours` |
@@ -72,9 +72,9 @@ flowchart TD
 
 ### When to fix them
 
-Fix them to compare transport scenarios on the same population and land use, such as changes to the network, transit
-services or prices: the same people then work and study in the same places and own the same cars, and only their daily
-choices respond. Simulate them for changes of land use or population, and for future years.
+Fix them to compare transport scenarios on the same population and land use, such as short-term impacts of changes to 
+the network, transit services or prices: the same people then work and study in the same places and own the same cars, 
+and only their daily choices respond. Simulate them for changes of land use or population, and for future years.
 
 [`write_outputs`](`~simpletour.DemandModel.write_outputs`) writes a run's long-term decisions as
 `household_choices.parquet` and `person_choices.parquet`, with its suffix, such as `_iter_05`, before `.parquet`.

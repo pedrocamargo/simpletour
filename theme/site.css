@@ -1,0 +1,20 @@
+/* Example gallery: thumbnail cards */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+.gallery-card { position: relative; border: 1px solid var(--bs-border-color); border-radius: 8px; overflow: hidden; }
+.gallery-card:hover, .gallery-card:focus-within { border-color: var(--bs-link-color); }
+.gallery-image { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #fff; border-bottom: 1px solid var(--bs-border-color); }
+.gallery-text { padding: 0.75rem 1rem; }
+.gallery-text h4 { font-size: 1.05rem; margin: 0 0 0.4rem; border: 0; }
+.gallery-text a { color: inherit; }
+.gallery-text a::after { content: ""; position: absolute; inset: 0; }
+.gallery-text p { margin: 0; font-size: 0.9rem; opacity: 0.8; }
+
+/* Mermaid subgraphs, readable on both themes */
+.cluster rect { fill: transparent !important; stroke: var(--bs-border-color) !important; }
+.edgeLabel, .edgeLabel p, .edgeLabel span, .labelBkg { background: var(--bs-body-bg) !important; color: var(--bs-body-color) !important; }
+
+/* Plots shrink to the text column on narrow windows */
+.figure-img { max-width: 100%; height: auto; }
+
+/* Names in the first column of a table stay whole: Quarto lets links in tables break between any two letters */
+.table td:first-child a { word-break: normal; }

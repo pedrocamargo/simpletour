@@ -1,0 +1,20 @@
+[
+  {
+    "listing": "/examples/index.html",
+    "items": [
+      "/examples/aequilibrae_project.html",
+      "/examples/usual_locations.html",
+      "/examples/car_ownership.html",
+      "/examples/tour_frequency.html",
+      "/examples/tour_destination.html",
+      "/examples/departure_mode.html",
+      "/examples/choice_tree.html",
+      "/examples/detours.html",
+      "/examples/trips_demand.html",
+      "/examples/skim_averaging.html",
+      "/examples/keyed_draws.html",
+      "/examples/outputs.html",
+      "/examples/calibration.html"
+    ]
+  }
+]

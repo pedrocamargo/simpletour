@@ -94,6 +94,7 @@ def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
 def _price_lots(ctx: ModelContext, simulate: Callable, expected: bool) -> dict[str, np.ndarray]:
     stations, coefficients = ctx.stations, ctx.coefficients.departure_mode
     pricing, lot_scale = coefficients.shadow_pricing, coefficients.lot_scale.min()
+    stations.shadow_price[np.isinf(stations.capacity)] = 0.0  # a lot without a limit has no price
     lots = stations.capacity > 0  # the kernels close the others, which have no price to find
     capacity = stations.capacity[lots]
     choices = simulate(slice(None))

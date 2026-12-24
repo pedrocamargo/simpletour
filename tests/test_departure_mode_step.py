@@ -141,6 +141,7 @@ def test_lot_prices_bring_use_to_capacity(model, expected_use):
         np.testing.assert_array_equal(getattr(model.tours, field.name), getattr(chosen, field.name), field.name)
 
     stations.capacity[full] *= 100  # room for everyone: the prices go back to 0
+    stations.capacity[np.argmax(full)] = np.inf  # one with a price loses its limit altogether
     model.tours = tours
     departure_mode.run(model)
     assert not stations.shadow_price.any()

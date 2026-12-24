@@ -14,7 +14,8 @@ A microsimulation that draws from the choice probabilities carries random simula
 different results from run to run, and a small scenario change reshuffles choices that it doesn't affect
 [@castiglione2003]. Fixing one error term per agent and alternative removes this [@horni2012]:
 
-- demand is a deterministic function of the skims, the inputs and the seed;
+- demand is a deterministic function of the skims, the inputs, the seed and the [state carried between
+  runs](feedback.qmd#carried-state): shadow prices and cars;
 - shadow prices, calibration and the feedback loop converge without Monte Carlo chatter;
 - scenario differences are policy effects.
 

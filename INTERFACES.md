@@ -156,6 +156,7 @@ class DepartureModeCoefficients:      # dense, NP = number of purposes
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
     person_columns: dict[str, dict[str, float]]   # mode -> {person or household column: coefficient}
+    shadow_pricing: dict[str, float]   # of the lots: max_iterations (passes of the step) and tolerance
 
 @dataclass
 class Coefficients:
@@ -432,7 +433,7 @@ Each step is `run(ctx: ModelContext) -> None` and writes its fields of `ModelCon
 | `_steps/cars.py` | logsums, work_zone, `ctx.shopping_accessibility`, car_ownership coefficients | `ctx.cars`, `ctx.segment` |
 | `_steps/frequency.py` | logsums, segment, work/school zones, `ctx.shopping_accessibility`, tour_frequency and tour_destination coefficients | `ctx.tours` (ids, person, household, purpose, instance, origin) |
 | `_steps/destination.py` | logsums, segment, work/school zones, tour_destination coefficients | `ctx.tours.destination`; drops tours without one |
-| `_steps/departure_mode.py` | skims, departure_mode coefficients, stations | tours' mode, periods, hours, lot, stations; drops tours with mode -1; `ctx.stations.shadow_price`; with `expected`, `ctx.expected_departure`: "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, 24) |
+| `_steps/departure_mode.py` | skims, departure_mode coefficients, stations | tours' mode, periods, hours, lot, stations; drops tours with mode -1; `ctx.stations.shadow_price`, repeating the kernel pass until the lots are within capacity; with `expected`, `ctx.expected_departure`: "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, 24) |
 | `_steps/detours.py` | skims, detours coefficients, tour_destination zone constants | tours' stop fields |
 | `_trips.py` | tours | `build(ctx) -> Trips`; `demand(ctx, period, transit=True) -> dict[str, np.ndarray]` with float64 (N, N) "car" vehicle trips and, if `transit`, "transit" person trips |
 | `_calibration.py` | targets file, skims | `calibrate(ctx, targets_path, max_iterations, tolerance) -> pd.DataFrame`; `write_coefficients(ctx, folder)` |

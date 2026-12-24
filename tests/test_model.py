@@ -65,6 +65,14 @@ def test_run_and_outputs(demand_model, region, tmp_path):
     assert persons.works_from_home.any()
 
 
+def test_first_run_locations_read_modelled_cars(demand_model):
+    demand_model.run()
+    first = demand_model.persons
+    demand_model.run()
+    # With the synthetic cars behind the first run's locations, several workers in a hundred would move
+    assert (demand_model.persons.work_zone_id != first.work_zone_id).mean() < 0.005
+
+
 def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "scenario", ignore=shutil.ignore_patterns("output"))
     data = yaml.safe_load((folder / region.name).read_text())
@@ -154,8 +162,8 @@ def test_saved_state_and_warm_start(demand_model, region, tmp_path):
 
 def test_fixed_long_term_decisions_reproduce_a_run(demand_model, region, tmp_path):
     base = demand_model
-    base.run()  # so that the next run's long-term decisions are not those of a new model, which has no simulated cars
-    base.save_state(tmp_path / "state")  # before that run, which reprices the park-and-ride lots after choosing
+    base.run()  # so that the next run starts from shadow prices, as the runs of a feedback loop do
+    base.save_state(tmp_path / "state")  # before that run, which reprices the park-and-ride lots as it chooses
     base.run()
     base.write_outputs(tmp_path)
 

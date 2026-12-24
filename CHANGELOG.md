@@ -26,6 +26,12 @@ Park-and-ride lots and kiss-and-ride stations are now alternatives of the depart
 that a change to one only moves tours to or from it. The probabilities are the same, but the simulated results of
 park-and-ride and kiss-and-ride tours change.
 
+Results depend much less on how often a model has run on the same skims. Departure time and mode now prices full
+park-and-ride lots within its step, until their expected use is within capacity, where it moved the prices once a run;
+the optional `shadow_pricing` in `departure_mode.yml` has `max_iterations` and `tolerance`. A model without cars yet
+chooses the usual locations and cars twice in its first run, the second time with its own cars instead of the synthetic
+ones.
+
 Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
 section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, the
 commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,

@@ -162,10 +162,15 @@ class DemandModel:
 
         The zones are shadow priced to employment and enrolment. Simulating them undoes `load_long_term_decisions`, so
         `run` simulates them again. `compute_logsums` must run first on the current skims, or call `run()`.
+
+        A model with no cars yet, from neither an earlier run nor a load, chooses the zones and cars twice: the first
+        zones read the synthetic cars, the second the cars of the model, as those of every later run do.
         """
-        self._context.fixed_long_term = False
-        self._step("location", location.run)
-        self._step("cars", cars.run)
+        ctx = self._context
+        ctx.fixed_long_term = False
+        for _ in range(1 if ctx.segment.size else 2):
+            self._step("location", location.run)
+            self._step("cars", cars.run)
 
     def short_term_decisions(self) -> None:
         """The tours, their destinations, departure times, modes and stops, and the trips
@@ -246,8 +251,8 @@ class DemandModel:
     def choose_departure_and_mode(self) -> None:
         """The departure periods and hours, the mode, and the park-and-ride lot or kiss-and-ride stations of every tour
 
-        Drops the tours without an available mode, and prices the lots over capacity for the next choices.
-        `compute_logsums` must run first on the current skims, or call `run()`.
+        Drops the tours without an available mode. The park-and-ride lots over capacity get a price, adjusted until
+        their expected use is within capacity. `compute_logsums` must run first on the current skims, or call `run()`.
         """
         self._step("departure_mode", departure_mode.run)
 

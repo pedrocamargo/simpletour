@@ -22,6 +22,7 @@ from simpletour._data.population import check_columns
 
 USUAL_LOCATION = ("work", "education")
 DEPARTURE_TERMS = ("out_hour", "ret_hour", "duration")
+LOT_PRICING = {"max_iterations": 20, "tolerance": 0.01}  # defaults of shadow_pricing in departure_mode.yml
 CAR_TERMS = (
     "constant",
     "adults",
@@ -100,6 +101,7 @@ class DepartureModeCoefficients:
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
     person_columns: dict[str, dict[str, float]]
+    shadow_pricing: dict[str, float]  # of the park-and-ride lots
 
 
 @dataclass
@@ -561,6 +563,7 @@ def _load_detours(settings: Settings, columns: tuple) -> dict:
 def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
     sections = ("nesting", "utility", "constants", "person_columns", "departure", "person_type_departure")
+    sections += ("shadow_pricing",)
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes = settings.purposes
 
@@ -575,6 +578,9 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     departure = by_purpose("departure", dict.fromkeys(DEPARTURE_TERMS, terms.HOURS))
     person_spec = (terms.MODES, (None, float, "column"), "mode")
     person_columns = _fill(raw.get("person_columns"), person_spec, f"{file}: person_columns")
+    where = f"{file}: shadow_pricing"
+    pricing = LOT_PRICING | check_mapping(raw.get("shadow_pricing"), where, tuple(LOT_PRICING))
+    pricing = {key: check_number(pricing[key], _sub(where, key), type(value)) for key, value in LOT_PRICING.items()}
 
     nest_scale = np.array([[nesting[p]["nest_scale"][nest] for nest in terms.NESTS] for p in purposes])
     time_scale = np.array([nesting[p]["time_scale"] for p in purposes])
@@ -607,6 +613,7 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
         ret_hour_pt=by_type["ret_hour"],
         duration_pt=by_type["duration"],
         person_columns=person_columns,
+        shadow_pricing=pricing,
     )
 
 

@@ -46,14 +46,19 @@ stations, so the two don't double count.
 
 ## Lot capacity
 
-A lot's price $\mu_l \le 0$ enters its utility. After each departure time and mode step, the price falls where the
-expected use of the lot exceeds its capacity and relaxes towards 0 where it doesn't:
+A lot's price $\mu_l \le 0$ enters its utility. Departure time and mode repeats its choices with new prices until no
+lot's expected use exceeds its capacity and every lot with a price is at its capacity. A price falls where the use
+exceeds the capacity and relaxes towards 0 where it doesn't:
 
 $$\mu_l \leftarrow \min\Big(\mu_l + \lambda \ln \frac{\text{capacity}_l}{\text{use}_l},\; 0\Big)$$
 
 The expected use is the sum over tours of the probability of parking at the lot, which, unlike a count of the simulated
-tours, changes smoothly with the price. The step is scaled by the lot scale (the smallest over the purposes) because the
-lot choice responds to price divided by that scale. It takes effect in the next feedback iteration.
+tours, changes smoothly with the price; the simulated tours of a lot scatter around it. The step is scaled by the lot
+scale (the smallest over the purposes) because the lot choice responds to price divided by that scale, and it is
+accelerated as that of the [usual locations](destination-choice.qmd#shadow-pricing) is. After the first pass, only the
+tours that can park choose again. The prices start from those of the previous run, so a region without full lots takes
+one pass, and so do most later iterations of a feedback loop.
+[`shadow_pricing`](../files/departure-mode.qmd#shadow_pricing) limits the passes and sets how close the use must come.
 
 A lot with capacity 0 is closed: no tour parks there. Kiss-and-ride ignores capacity.
 

@@ -103,7 +103,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      pages: read
     steps:
       - uses: actions/checkout@v7
 
@@ -113,9 +112,8 @@ jobs:
           name: site
           path: site
 
-      # Deploys on every push, comments the link once the page is live, and removes the preview on closing
-      - uses: rossjrw/pr-preview-action@v1
+      # Deploys on every push, comments the link, and removes the preview on closing. Versions from 1.7 on expect
+      # 40-character commit ids, and this repository's are 64 (SHA-256)
+      - uses: rossjrw/pr-preview-action@v1.6.3
         with:
           source-dir: site
-          wait-for-pages-deployment: true
-          qr-code: false

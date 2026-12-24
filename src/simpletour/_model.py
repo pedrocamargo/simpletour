@@ -10,6 +10,8 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from simpletour import _calibration, _checks
 from simpletour import _terms as terms
@@ -19,7 +21,7 @@ from simpletour._data.centroids import read_centroids
 from simpletour._data.containers import Trips
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.population import Population
-from simpletour._data.settings import Settings, load_coefficients, load_settings
+from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
 from simpletour._steps import cars, departure_mode, destination, detours, frequency, location, logsums
@@ -57,6 +59,7 @@ class DemandModel:
         for mode in ("pnr", "knr"):
             if mode in settings.modes and not getattr(stations, mode).any():
                 raise ValueError(f"settings: modes: {mode} needs a centroid with {mode} = 1 in inputs.centroids")
+        zone_fares = load_zone_fares(settings, landuse, stations)
         warnings = _checks._warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
         for warning in warnings.itertuples(index=False):
             logger.warning("%s: %s = %s: %s", *warning)
@@ -69,7 +72,9 @@ class DemandModel:
             settings.transit_period_of,
             settings.intrazonal_ratio,
         )
-        self._context = ModelContext(settings, coefficients, landuse, population, skims, stations, centroid_ids)
+        self._context = ModelContext(
+            settings, coefficients, landuse, population, skims, stations, centroid_ids, zone_fares
+        )
         _rng.set_num_threads(settings.threads)
         if settings.long_term_paths:
             self.load_long_term_decisions(*settings.long_term_paths)
@@ -160,10 +165,15 @@ class DemandModel:
 
         The zones are shadow priced to employment and enrolment. Simulating them undoes `load_long_term_decisions`, so
         `run` simulates them again. `compute_logsums` must run first on the current skims, or call `run()`.
+
+        A model with no cars yet, from neither an earlier run nor a load, chooses the zones and cars twice: the first
+        zones read the synthetic cars, the second the cars of the model, as those of every later run do.
         """
-        self._context.fixed_long_term = False
-        self._step("location", location.run)
-        self._step("cars", cars.run)
+        ctx = self._context
+        ctx.fixed_long_term = False
+        for _ in range(1 if ctx.segment.size else 2):
+            self._step("location", location.run)
+            self._step("cars", cars.run)
 
     def short_term_decisions(self) -> None:
         """The tours, their destinations, departure times, modes and stops, and the trips
@@ -181,6 +191,9 @@ class DemandModel:
     def load_long_term_decisions(self, households: str | Path, persons: str | Path) -> None:
         """Take long-term decisions that `write_outputs` wrote, which `run` then keeps
 
+        The Parquet files of `write_outputs` carry the seed of their run, which must be that of the settings, as a base
+        and its scenarios share their seed. Files without one, such as CSV files, load as they are.
+
         Parameters
         ----------
         households : str or Path
@@ -193,9 +206,10 @@ class DemandModel:
         """
         ctx, population = self._context, self._context.population
         households, persons = Path(households), Path(persons)
-        household = _choices(households, "household_id", ("cars",), population.household_id)
+        seed = ctx.settings.seed
+        household = _choices(households, "household_id", ("cars",), population.household_id, seed)
         columns = ("work_zone_id", "school_zone_id", "works_from_home")
-        person = _choices(persons, "person_id", columns, population.person_id)
+        person = _choices(persons, "person_id", columns, population.person_id, seed)
         zones = {}
         for column in ("work_zone_id", "school_zone_id"):
             ids = person[column].to_numpy()
@@ -240,8 +254,8 @@ class DemandModel:
     def choose_departure_and_mode(self) -> None:
         """The departure periods and hours, the mode, and the park-and-ride lot or kiss-and-ride stations of every tour
 
-        Drops the tours without an available mode, and prices the lots over capacity for the next choices.
-        `compute_logsums` must run first on the current skims, or call `run()`.
+        Drops the tours without an available mode. The park-and-ride lots over capacity get a price, adjusted until
+        their expected use is within capacity. `compute_logsums` must run first on the current skims, or call `run()`.
         """
         self._step("departure_mode", departure_mode.run)
 
@@ -309,7 +323,7 @@ class DemandModel:
     def write_outputs(self, folder: str | Path, suffix: str = "") -> None:
         """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
 
-        `run()` fills what they hold.
+        `run()` fills what they hold. The household and person choices carry the seed of the settings.
 
         Parameters
         ----------
@@ -322,8 +336,11 @@ class DemandModel:
         folder.mkdir(parents=True, exist_ok=True)
         self._context.tours.to_parquet(folder / f"tours{suffix}.parquet", **self._tour_columns())
         self._context.trips.to_parquet(folder / f"trips{suffix}.parquet", **self._trip_columns())
-        self.households.to_parquet(folder / f"household_choices{suffix}.parquet", index=False)
-        self.persons.to_parquet(folder / f"person_choices{suffix}.parquet", index=False)
+        seed = {b"seed": str(self.settings.seed).encode()}
+        for name, frame in (("household_choices", self.households), ("person_choices", self.persons)):
+            table = pa.Table.from_pandas(frame, preserve_index=False)
+            table = table.replace_schema_metadata(table.schema.metadata | seed)
+            pq.write_table(table, folder / f"{name}{suffix}.parquet")
 
     def save_state(self, folder: str | Path) -> None:
         """Write the skims, the shadow prices and the park-and-ride and kiss-and-ride candidates, for `load_state`
@@ -333,13 +350,14 @@ class DemandModel:
         Parameters
         ----------
         folder : str or Path
-            Created if missing. It gets state.npz and the skims folder.
+            Created if missing. It gets state.npz, which also holds the seed, and the skims folder.
         """
         folder = Path(folder)
         self._set_candidates()
         stations = self._context.stations
         self.skims._save(folder / "skims")
         arrays: dict[str, Any] = {
+            "seed": np.uint64(self.settings.seed),
             "zone_id": self.zone_ids,
             "station_id": stations.centroid_id,
             "lot_price": stations.shadow_price,
@@ -351,6 +369,8 @@ class DemandModel:
 
     def load_state(self, folder: str | Path, warm_start: bool = False) -> None:
         """Take the skims and shadow prices that `save_state` wrote
+
+        The state must have been saved with the seed of these settings, as a base and its scenarios share their seed.
 
         Parameters
         ----------
@@ -369,6 +389,10 @@ class DemandModel:
             same_zones = np.array_equal(state["zone_id"], self.zone_ids)
             if not same_zones or any(saved[name].shape != getattr(skims, name).shape for name in ("road", "transit")):
                 raise ValueError(f"{folder}: its zones or periods are not those of this model")
+            seed = int(state["seed"]) if "seed" in state else self.settings.seed  # older states have none
+            if seed != self.settings.seed:
+                own = self.settings.seed
+                raise ValueError(f"{folder}: saved with seed {seed}, but the seed of the settings is {own}")
             position = pd.Index(state["station_id"]).get_indexer(stations.centroid_id)  # -1: a new station
             known = position >= 0
             if warm_start:
@@ -526,9 +550,13 @@ def read_person_types(
     return pd.Series(types, index=pd.Index(population.person_id, name="person_id"), name="person_type")
 
 
-def _choices(path: Path, key: str, columns: tuple[str, ...], ids: np.ndarray) -> pd.DataFrame:
+def _choices(path: Path, key: str, columns: tuple[str, ...], ids: np.ndarray, seed: int) -> pd.DataFrame:
     # The rows of a file of long-term decisions in the order of `ids`, which the file's `key` must hold once each
     table = read_table(path, (key, *columns), "long_term_decisions")
+    metadata = pq.read_schema(path).metadata if path.suffix.lower() == ".parquet" else None
+    saved = int((metadata or {}).get(b"seed", seed))
+    if saved != seed:
+        raise ValueError(f"{path.name}: written with seed {saved}, but the seed of the settings is {seed}")
     found = table[key]
     unknown = found[~found.isin(ids) | found.duplicated()]
     if len(unknown):

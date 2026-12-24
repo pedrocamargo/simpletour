@@ -22,7 +22,8 @@ departure_mode.yml: utility.all: unknown key 'cots'; expected one of car_time, c
 Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, person types and columns;
 a key given twice; values of the wrong type or length; a purpose without values in a section that has entries but no
 `all` (the mode constants aside); and duplicate and unknown ids. [](`~simpletour.DemandModel`) also refuses files of
-[fixed long-term decisions](settings.qmd#long-term-decisions) whose households, persons or zones aren't the model's.
+[fixed long-term decisions](settings.qmd#long-term-decisions) whose households, persons or zones aren't the model's, or
+whose seed isn't that of the settings.
 
 The scales of the [nested logit](../concepts/departure-time.qmd) are errors too. They must satisfy
 `0 < lot_scale <= time_scale <= nest_scale <= 1` for every nest: with each scale in (0, 1] and none larger than the one

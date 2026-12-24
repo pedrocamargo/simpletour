@@ -58,10 +58,20 @@ terms](error-terms.qmd) mean that there is no Monte Carlo noise for the loop to 
 example](../examples/aequilibrae_project.ipynb) shows both over the iterations of a run, and the [skim averaging
 example](../examples/skim_averaging.ipynb) writes the loop out.
 
-The same model runs in every iteration, so some state is carried from one to the next: the simulated cars, which set
-the car sufficiency of the location choices; the shadow prices of the usual locations, as a starting point; and the
-capacity prices of the park-and-ride lots. With [fixed long-term decisions](index.qmd#long-and-short-term), every
-iteration keeps them, and only the short-term choices respond to the new skims.
+## Carried state
+
+The same model runs in every iteration, so some state is carried from one to the next:
+
+- **Cars,** which set the car sufficiency of the location choices. A model without cars yet chooses the usual locations
+  and cars twice in its first run, the second time with its own cars instead of the synthetic ones.
+- **Shadow prices of the usual locations,** as a starting point.
+- **[Lot prices](park-and-ride.qmd#lot-capacity),** which departure time and mode starts from, and adjusts until the
+  lots are within capacity. The destination logsums, and so the choices before departure time and mode, read the prices
+  that a run starts with. A new model's first run has none, so where lots fill up, some of its destinations differ from
+  those of later runs on the same skims.
+
+With [fixed long-term decisions](index.qmd#long-and-short-term), every iteration keeps them, and only the short-term
+choices respond to the new skims.
 
 ## Assignment and skims
 
@@ -78,8 +88,9 @@ transit: it writes each period's transit demand, for assignment outside the loop
 ## Saved state and warm starts
 
 [`save_state`](`~simpletour.DemandModel.save_state`) writes the skims (`skims/`, one `.npy` file per array) and
-`state.npz`: the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and candidates, and the
-shadow prices of the usual locations. The run module saves the state of every run in `demand_results/`.
+`state.npz`: the seed, the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and
+candidates, and the shadow prices of the usual locations. The run module saves the state of every run in
+`demand_results/`.
 
 [`load_state`](`~simpletour.DemandModel.load_state`) reads it back: all the skims, to
 [calibrate](parameters.qmd#calibration-targets) on, or with `warm_start=True` only the road skims and shadow prices, as
@@ -95,10 +106,10 @@ the same folder, so a scenario that keeps those of its base runs in [a scenario 
 The [scenario example](../examples/long_term_decisions.ipynb) does that, with the long-term decisions of the base fixed
 and simulated.
 
-The zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new ones keep
-their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them, as MSA
-gives the first result the full weight. A scenario warm-started from its base starts from the base's prices, so that
-their differences don't include the non-convergence of the pricing.
+The seed, zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new
+ones keep their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them,
+as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base's prices, so
+that their differences don't include the non-convergence of the pricing.
 
 ## Outputs
 

@@ -12,8 +12,8 @@ Open the folder of your model, or the Mount Isa example, to see the map of its s
 the charts and values of each step's parameters. Click a step or an input of the map to see it below.
 
 Your files are read only by this page, in your browser, and never sent anywhere, even where the browser's folder dialog
-says "upload". The page reads `settings.yml`, the land use, the centroids and the coefficient files, never the
-population, the skims or the outputs. The household and person columns that the coefficient files name are checked when
+says "upload". The page reads `settings.yml` and its fare tables, the land use, the centroids and the coefficient
+files, never the population, the skims or the outputs. The household and person columns that the coefficient files name are checked when
 the model loads them in Python ([](`~simpletour.DemandModel`), or [](`~simpletour.check_model`) there). The first use
 downloads Python and its libraries from [jsDelivr](https://www.jsdelivr.com); the browser caches them for later visits.
 

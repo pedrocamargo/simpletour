@@ -6,7 +6,7 @@ import pytest
 import yaml
 from region import SyntheticSupply, set_skims
 
-from simpletour import MODES, PERSON_TYPES, DemandModel, read_person_types
+from simpletour import MODES, PERSON_TYPES, DemandModel, check_model, read_person_types
 from simpletour._steps import location
 
 
@@ -65,6 +65,14 @@ def test_run_and_outputs(demand_model, region, tmp_path):
     assert persons.works_from_home.any()
 
 
+def test_first_run_locations_read_modelled_cars(demand_model):
+    demand_model.run()
+    first = demand_model.persons
+    demand_model.run()
+    # With the synthetic cars behind the first run's locations, several workers in a hundred would move
+    assert (demand_model.persons.work_zone_id != first.work_zone_id).mean() < 0.005
+
+
 def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "scenario", ignore=shutil.ignore_patterns("output"))
     data = yaml.safe_load((folder / region.name).read_text())
@@ -89,6 +97,50 @@ def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp
         others.append(tours[~is_retired].reset_index(drop=True))
     assert rides[1] > 1.2 * rides[0] > 0
     pd.testing.assert_frame_equal(*others)  # nobody else's tours change
+
+
+def fare_zone_region(region, folder, fare, fare_zones):
+    """A copy of the region with `fare`, the zones in `fare_zones` and the stations in fare zone 1"""
+    shutil.copytree(region.parent, folder, ignore=shutil.ignore_patterns("output"))
+    landuse = pd.read_parquet(folder / "landuse.parquet")
+    landuse.assign(fare_zone=fare_zones).to_parquet(folder / "landuse.parquet", index=False)
+    pd.read_csv(folder / "centroids.csv").assign(fare_zone=1).to_csv(folder / "centroids.csv", index=False)
+    data = yaml.safe_load((folder / region.name).read_text())
+    data["skims"]["fare"] = fare
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
+    return folder / region.name
+
+
+def test_one_fare_zone_is_a_base_fare(demand_model, region, tmp_path):
+    fare = {"base": 0.5, "per_extra_boarding": 0.5, "per_km": 0.05, "zones": {1: {1: 1.5}}}  # 2.0 in all, as before
+    path = fare_zone_region(region, tmp_path / "scenario", fare, 1)
+    zoned = DemandModel(path)
+    set_skims(zoned, SyntheticSupply(path.parent))
+    demand_model.run()
+    zoned.run()
+    np.testing.assert_array_equal(zoned.logsums, demand_model.logsums)
+    pd.testing.assert_frame_equal(zoned.tours, demand_model.tours)
+
+
+def test_bad_zone_fares(region, tmp_path):
+    fare = {"base": 0.0, "per_extra_boarding": 0.5, "per_km": 0.0, "zones": "fares.csv"}
+    path = fare_zone_region(region, tmp_path / "scenario", fare, np.repeat([1, 2], 30))
+    folder, table = path.parent, "from,to,fare\n1,1,2\n1,2,3\n2,2,2\n"
+    for rows, error in (
+        ("", "fares.csv: no fare from fare zone 2 to fare zone 1"),
+        ("2,1,-3\n", "fares.csv: from 2 to 1: negative fare"),
+    ):
+        (folder / "fares.csv").write_text(table + rows)
+        with pytest.raises(ValueError, match=error):
+            DemandModel(path)
+    (folder / "fares.csv").write_text(table + "2,1,3\n")
+    pd.read_csv(folder / "centroids.csv").drop(columns="fare_zone").to_csv(folder / "centroids.csv", index=False)
+    with pytest.raises(ValueError, match="centroids.csv: zone fares need a whole number fare_zone for centroid_id 61"):
+        check_model(path)
+    landuse = pd.read_parquet(folder / "landuse.parquet")
+    landuse.assign(fare_zone=landuse.fare_zone + 0.5).to_parquet(folder / "landuse.parquet", index=False)
+    with pytest.raises(ValueError, match="landuse.parquet: zone fares need a whole number fare_zone for zone_id 1"):
+        DemandModel(path)
 
 
 def test_other_centroids_have_no_role(demand_model, region, tmp_path):
@@ -154,8 +206,8 @@ def test_saved_state_and_warm_start(demand_model, region, tmp_path):
 
 def test_fixed_long_term_decisions_reproduce_a_run(demand_model, region, tmp_path):
     base = demand_model
-    base.run()  # so that the next run's long-term decisions are not those of a new model, which has no simulated cars
-    base.save_state(tmp_path / "state")  # before that run, which reprices the park-and-ride lots after choosing
+    base.run()  # so that the next run starts from shadow prices, as the runs of a feedback loop do
+    base.save_state(tmp_path / "state")  # before that run, which reprices the park-and-ride lots as it chooses
     base.run()
     base.write_outputs(tmp_path)
 
@@ -165,6 +217,24 @@ def test_fixed_long_term_decisions_reproduce_a_run(demand_model, region, tmp_pat
     model.run()
     for table in ("tours", "trips", "households", "persons"):
         pd.testing.assert_frame_equal(getattr(model, table), getattr(base, table))
+
+
+def test_another_seed_takes_no_state_or_long_term_decisions(demand_model, region, tmp_path):
+    demand_model.run()
+    demand_model.save_state(tmp_path / "base")
+    demand_model.write_outputs(tmp_path / "base")
+    folder = shutil.copytree(region.parent, tmp_path / "scenario")
+    data = yaml.safe_load((folder / region.name).read_text())
+    seed = data["seed"]
+    data["seed"] += 1
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
+    scenario = DemandModel(folder / region.name)
+    with pytest.raises(ValueError, match=f"saved with seed {seed}, but the seed of the settings is {seed + 1}"):
+        scenario.load_state(tmp_path / "base", warm_start=True)
+    with pytest.raises(ValueError, match=f"household_choices.parquet: written with seed {seed}, but .* is {seed + 1}"):
+        scenario.load_long_term_decisions(
+            tmp_path / "base" / "household_choices.parquet", tmp_path / "base" / "person_choices.parquet"
+        )
 
 
 def test_settings_fix_the_long_term_decisions(demand_model, region, tmp_path):

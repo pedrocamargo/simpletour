@@ -22,10 +22,24 @@ Breaking changes:
   `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`, off by default,
   keeps only the last iteration.
 
+Park-and-ride lots and kiss-and-ride stations are now alternatives of the departure time and mode choice itself, so
+that a change to one only moves tours to or from it. The probabilities are the same, but the simulated results of
+park-and-ride and kiss-and-ride tours change.
+
+Results depend much less on how often a model has run on the same skims. Departure time and mode now prices full
+park-and-ride lots within its step, until their expected use is within capacity, where it moved the prices once a run;
+the optional `shadow_pricing` in `departure_mode.yml` has `max_iterations` and `tolerance`. A model without cars yet
+chooses the usual locations and cars twice in its first run, the second time with its own cars instead of the synthetic
+ones.
+
 Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
 section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, the
 commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,
 `DemandModel.logsums` repeats its five segments for every distinct fare, the general one first.
+
+Transit fares can depend on fare zones: `fare.zones`, a mapping or a CSV table of fares from one fare zone to another,
+is added to the fare of each leg, by the `fare_zone` column of the land use and of the park-and-ride and kiss-and-ride
+centroids, and person types can have tables of their own. Without it nothing changes.
 
 `simpletour.model_diagram`, `departure_surface`, `values_of_time` and `distance_decay`, like `choice_tree`, read a
 model's files without its population: they give its chain of steps as a Mermaid diagram, and its departure terms,
@@ -42,6 +56,16 @@ lone parents are adults, and children live with parents of a likely age. Work, s
 from their own tables, each per zone or for the whole region, with keyed draws and a fit report. A new docs section,
 Synthetic populations, says what to use with what data, describes the generator and compares it with PopulationSim on
 the Mount Isa example; a new example shows it.
+
+`synthesise_population` numbers households and persons within their zone, as `zone_id * 10**7 + n`, so a change to one
+zone leaves the ids of the others, and with them their error terms, as they were.
+
+A model whose stop purposes are all outside `purposes`, such as one of work tours only, now loads: a leg left without a
+stop purpose of positive weight has no stops.
+
+A base and its scenarios must share the seed: `save_state` stores it, and `write_outputs` puts it in the household and
+person choices, so that `load_state` and `load_long_term_decisions` refuse those of another seed. States and choices
+without a seed, such as those of earlier versions, load as before.
 
 A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
 loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,

@@ -88,15 +88,16 @@ model.load_long_term_decisions("base/household_choices.parquet", "base/person_ch
 
 Or name them in the scenario's settings file, with the [`long_term_decisions`](../files/settings.qmd#long-term-decisions)
 key, and the model loads them itself. The files must hold the model's households and persons, and no zone it doesn't
-have. From then on `run` keeps them, in every feedback iteration, and
-[calibration](parameters.qmd#calibration-targets) takes no target of car ownership or of the distance to work or school.
+have, and Parquet files must be of a run with the same seed. From then on `run` keeps them, in every feedback iteration,
+and [calibration](parameters.qmd#calibration-targets) takes no target of car ownership or of the distance to work or
+school.
 
 ### The same draws
 
 Every [error term](error-terms.qmd) is keyed by the seed, the step and the person or household, so a short-term choice
 draws the same error whether the long-term decisions were simulated or loaded. Loading a run's own long-term decisions,
-on the same skims and park-and-ride lot prices, gives its tours and trips again, and between scenarios a short-term
-choice moves only where the scenario moves its utilities.
+on the same skims and from the same park-and-ride lot prices, gives its tours and trips again, and between scenarios a
+short-term choice moves only where the scenario moves its utilities.
 
 ## Long term
 

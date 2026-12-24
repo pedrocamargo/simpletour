@@ -28,6 +28,7 @@ centroid beyond the zones.
 | `knr` | 0 or 1, optional (0) | serves kiss-and-ride |
 | `capacity` | park-and-ride spaces, required where `pnr` is 1 | [lot capacity](../concepts/park-and-ride.qmd#lot-capacity); 0 closes the lot |
 | `daily_cost` | currency per tour, required where `pnr` is 1 | parking at the lot, times the `cost` coefficient |
+| `fare_zone` | integer code, required where `pnr` or `knr` is 1 and the settings give [`skims.fare.zones`](settings.qmd#fare-zones) | fare zone of the transit legs that start or end at the station |
 
 Other columns are ignored.
 
@@ -43,8 +44,9 @@ the trip matrices are zero.
 - The [road network](network.qmd#centroids) needs each of them as a centroid with car connectors.
 - The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every centroid with `pnr` or `knr`
   ([`DemandModel.transit_access_ids`](`~simpletour.DemandModel`)). Other centroids may be missing and get no transit.
-- Lot and station choices carry the logsum over the candidates, with the scale `lot_scale` of
-  [`departure_mode.yml`](departure-mode.qmd#nesting).
+- The candidate lots, and the (outbound, return) pairs of candidate stations, are [alternatives of the departure
+  time and mode choice](../concepts/error-terms.qmd#lots), with the scale `lot_scale` of
+  [`departure_mode.yml`](departure-mode.qmd#nesting): a change to one only moves tours to or from it.
 
 A model with park-and-ride or kiss-and-ride:
 
@@ -61,10 +63,10 @@ transit_access:
 ```
 
 ```{.text filename="centroids.csv (format only)"}
-centroid_id,pnr,knr,capacity,daily_cost,kind
-2001,1,1,200,0.0,station
-2002,0,1,,,station
-3001,0,0,,,external station
+centroid_id,pnr,knr,capacity,daily_cost,fare_zone,kind
+2001,1,1,200,0.0,2,station
+2002,0,1,,,1,station
+3001,0,0,,,,external station
 ```
 
 ## Example

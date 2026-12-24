@@ -13,7 +13,7 @@ from region import FILES, LANDUSE_COLUMNS, assert_shares
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse
-from simpletour._data.settings import load_coefficients, load_settings
+from simpletour._data.settings import ZoneFares, load_coefficients, load_settings
 from simpletour._data.skims import SkimStore
 from simpletour._engine import _departure_mode, _rng
 
@@ -85,7 +85,13 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
         stations.set_candidates(skims.road_zs[0, 0], k_pnr=3, k_knr=2)
     parking = landuse.column("parking_cost")
     return SimpleNamespace(
-        settings=settings, coefficients=coefficients, skims=skims, stations=stations, parking=parking, landuse=landuse
+        settings=settings,
+        coefficients=coefficients,
+        skims=skims,
+        stations=stations,
+        parking=parking,
+        landuse=landuse,
+        zone_fares=None,
     )
 
 
@@ -116,13 +122,19 @@ def departure_terms(case, r, out, ret, duration, busy=()):
     return time_scale * D, X
 
 
-def legs(case, r, o, d, fares):
-    """Leg utilities at the fares (a row of `Settings.fares`): out[mode, p] and ret[mode, q]; lots and kiss-and-ride
+def legs(case, r, o, d, fare_class):
+    """Leg utilities at the fares of a fare class: out[mode, p] and ret[mode, q]; lots and kiss-and-ride
     stations as (station, period) arrays"""
     c = dict(zip(terms.MODE_TERMS, case.coefficients.mode_terms[r], strict=True))
     los = dict(zip(terms.LOS_PARAMS, case.settings.los_params, strict=True))
-    base, per_extra_boarding, per_km = fares
+    base, per_extra_boarding, per_km = case.settings.fares[fare_class]
     skims, stations = case.skims, case.stations
+    places = case.zone_fares  # without fare zones, one with no fare
+    if places is None:
+        one = np.zeros(len(case.parking), int), np.zeros(len(stations.centroid_id), int)
+        places = ZoneFares(np.zeros((len(case.settings.fares), 1, 1)), *one)
+    between = places.fare[fare_class]
+    zone_o, zone_d, zone_s = places.zone[o], places.zone[d], places.station
     n_periods = len(case.settings.periods)
 
     def car(values, time_coefficient, money_coefficient):
@@ -131,11 +143,11 @@ def legs(case, r, o, d, fares):
             return -np.inf
         return time_coefficient * time + money_coefficient * (los["operating_cost_per_km"] * km + toll)
 
-    def transit(values, road_km):
+    def transit(values, road_km, a, b):  # from fare zone a to fare zone b
         ivt, wait, walk, boardings = values
         if boardings == 0:
             return -np.inf
-        fare = base + per_extra_boarding * (boardings - 1) + per_km * road_km
+        fare = base + between[a, b] + per_extra_boarding * (boardings - 1) + per_km * road_km
         time = c["transit_ivt"] * ivt + c["transit_wait"] * wait + c["transit_walk"] * walk
         return time + c["transit_boarding"] * (boardings - 1) + c["cost"] * fare
 
@@ -149,24 +161,24 @@ def legs(case, r, o, d, fares):
     knr_out, knr_ret = np.full((len(drops), n_periods), -np.inf), np.full((len(drops), n_periods), -np.inf)
     for p in range(n_periods):
         tp = skims.transit_period_of[p]
-        for legs_, a, b in ((out, o, d), (ret, d, o)):
+        for legs_, a, b, za, zb in ((out, o, d, zone_o, zone_d), (ret, d, o, zone_d, zone_o)):
             road = skims.road[p][:, a, b].astype(float)
             legs_[terms.CAR_DRIVER, p] = car(road, c["car_time"], c["cost"])
             share = c["cost"] * c["passenger_cost_share"]
             legs_[terms.CAR_PASSENGER, p] = car(road, c["car_passenger_time"], share)
-            legs_[terms.WALK_TRANSIT, p] = transit(skims.transit[tp][:, a, b].astype(float), road[1])
+            legs_[terms.WALK_TRANSIT, p] = transit(skims.transit[tp][:, a, b].astype(float), road[1], za, zb)
             limits = (los["walk_speed_kmh"], los["max_walk_km"]), (los["bike_speed_kmh"], los["max_bike_km"])
             for mode, field, name in ((terms.WALK, 0, "walk_time"), (terms.BIKE, 1, "bike_time")):
                 legs_[mode, p] = active(float(skims.active[field, a, b]), c[name], *limits[field])
         for i, s in enumerate(lots):
             lot = c["cost"] * stations.daily_cost[s] + stations.shadow_price[s] if stations.capacity[s] > 0 else -np.inf
-            to_d = transit(skims.transit_sz[tp][:, s, d].astype(float), skims.road_sz[p][1, s, d])
-            from_d = transit(skims.transit_zs[tp][:, d, s].astype(float), skims.road_zs[p][1, d, s])
+            to_d = transit(skims.transit_sz[tp][:, s, d].astype(float), skims.road_sz[p][1, s, d], zone_s[s], zone_d)
+            from_d = transit(skims.transit_zs[tp][:, d, s].astype(float), skims.road_zs[p][1, d, s], zone_d, zone_s[s])
             lot_out[i, p] = car(skims.road_zs[p][:, o, s].astype(float), c["access_car_time"], c["cost"]) + to_d
             lot_ret[i, p] = car(skims.road_sz[p][:, s, o].astype(float), c["access_car_time"], c["cost"]) + from_d + lot
         for i, s in enumerate(drops):
-            to_d = transit(skims.transit_sz[tp][:, s, d].astype(float), skims.road_sz[p][1, s, d])
-            from_d = transit(skims.transit_zs[tp][:, d, s].astype(float), skims.road_zs[p][1, d, s])
+            to_d = transit(skims.transit_sz[tp][:, s, d].astype(float), skims.road_sz[p][1, s, d], zone_s[s], zone_d)
+            from_d = transit(skims.transit_zs[tp][:, d, s].astype(float), skims.road_zs[p][1, d, s], zone_d, zone_s[s])
             to_s, from_s = skims.road_zs[p][0, o, s], skims.road_sz[p][0, s, o]
             knr_out[i, p] = to_d + (c["access_car_time"] * to_s if np.isfinite(to_s) else -np.inf)
             knr_ret[i, p] = from_d + (c["access_car_time"] * from_s if np.isfinite(from_s) else -np.inf)
@@ -219,7 +231,7 @@ def reference_logsum(case, r, o, d):
     segments = ((0, True), (1, True), (2, True), (1, False), (2, False))
     return [
         nested(case, r, leaves(case, r, leg, D, d, segment, can_drive))[0]
-        for leg in (legs(case, r, o, d, fares) for fares in case.settings.fares)
+        for leg in (legs(case, r, o, d, f) for f in range(len(case.settings.fares)))
         for segment, can_drive in segments
     ]
 
@@ -227,7 +239,9 @@ def reference_logsum(case, r, o, d):
 def kernel_logsums(case):
     n_zones = case.skims.road.shape[-1]
     out = np.empty((n_zones, len(case.settings.purposes), 5 * len(case.settings.fares), n_zones), np.float32)
-    _departure_mode.destination_logsums(case.skims, case.coefficients, case.stations, case.settings, case.parking, out)
+    _departure_mode.destination_logsums(
+        case.skims, case.coefficients, case.stations, case.settings, case.parking, out, case.zone_fares
+    )
     return out
 
 
@@ -272,6 +286,27 @@ def test_destination_logsums_over_blocks_of_zones_and_threads(tmp_path):
         _rng.set_num_threads(0)
 
 
+def test_a_dear_fare_across_fare_zones_lowers_transit_across_only(tmp_path):
+    case = make_case(tmp_path)
+    zone = np.array([0, 0, 0, 1, 1], np.int32)
+    station = np.zeros(3, np.int32)  # all in the first, so the park-and-ride legs of the second's zones cross
+
+    def logsums(cross):
+        table = np.tile([[0.0, cross], [cross, 0.0]], (len(case.settings.fares), 1, 1))
+        case.zone_fares = ZoneFares(table, zone, station)
+        return kernel_logsums(case)
+
+    free, dear = logsums(0.0), logsums(100.0)
+    assert_matches_enumeration(case)
+    np.testing.assert_array_equal(dear[:3, ..., :3], free[:3, ..., :3])
+    assert np.all(dear <= free)
+    assert (dear[:3, ..., 3:] < free[:3, ..., 3:]).all()  # walk-transit and the stations' legs cross
+    assert (dear[3:, ..., :3] < free[3:, ..., :3]).any()  # walk-transit crosses
+    assert (dear[3:, ..., 3:] < free[3:, ..., 3:]).any()  # park-and-ride from a station in the other fare zone
+    case.stations = Stations.empty(5)
+    np.testing.assert_array_equal(logsums(100.0)[3:, ..., 3:], logsums(0.0)[3:, ..., 3:])
+
+
 # ---- Tour simulation ----
 
 N = 300_000
@@ -314,6 +349,7 @@ def simulate(case, purposes, n_persons, origin=ORIGIN, destination=DESTINATION, 
         person_type=np.full(n, PERSON_TYPE),
         segment=np.full(n, segment),
         can_drive=kwargs.pop("can_drive", np.ones(n, bool)),
+        zone_fares=case.zone_fares,
         **kwargs,
     )
 
@@ -322,7 +358,7 @@ def analytic(case, r, segment=2, busy=(), extra=0.0):
     """Leaf probabilities of a tour of the tested zones and person type"""
     c, t = case.coefficients, PERSON_TYPE
     D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
-    leg = legs(case, r, ORIGIN, DESTINATION, case.settings.fares[case.settings.fare_class[t]])
+    leg = legs(case, r, ORIGIN, DESTINATION, case.settings.fare_class[t])
     return nested(case, r, leaves(case, r, leg, D, DESTINATION, segment, extra=extra))[1], leg, X
 
 
@@ -390,6 +426,22 @@ def test_shares_match_the_nested_logit(case):
         cell = np.where(np.outer(hours == i, hours == j), X, -np.inf)
         expected += count * np.exp(cell - lse(cell.ravel()))
     assert_shares(counts, expected / N)
+
+
+def test_zone_fares_match_enumeration(tmp_path):
+    case = make_case(tmp_path, n_zones=75, n_stations=4)  # more zones than a block of destinations
+    rng = np.random.default_rng(2)
+    zone = rng.integers(0, 3, 75, np.int32)
+    zone[[ORIGIN, DESTINATION]] = 0, 1
+    tables = rng.uniform(0, 8, (len(case.settings.fares), 3, 3))  # by fare class, and not symmetric
+    case.zone_fares = ZoneFares(tables, zone, np.array([2, 1, 0, 1], np.int32))
+    out = kernel_logsums(case)
+    for o, r, d in rng.integers(0, (75, out.shape[1], 75), (60, 3)):
+        np.testing.assert_allclose(out[o, r, :, d], reference_logsum(case, r, o, d), rtol=0, atol=2e-5)
+    result = simulate(case, (0,), 1, expected=True)  # one tour: its expected outputs are its probabilities
+    probabilities = analytic(case, 0)[0].sum(axis=1)
+    assert np.all(probabilities[[terms.WALK_TRANSIT, terms.PNR, terms.KNR]] > 1e-4)
+    np.testing.assert_allclose(result["expected_mode"][0], probabilities, rtol=1e-6)
 
 
 def test_tours_of_a_person_do_not_overlap(case):
@@ -469,6 +521,34 @@ def test_threads_availability_and_consistency(case):
     assert changed.any()
     assert (after["mode"][changed] == terms.WALK_TRANSIT).all()
     assert (before["mode"][changed] != terms.WALK_TRANSIT).all()
+
+
+# Lots and station pairs are alternatives of the one maximisation: a worse station loses its own tours only, a better
+# one only attracts tours, and a closed lot moves only the tours that parked there
+def test_a_change_at_one_station_moves_only_its_own_tours(case):
+    station = 0  # a lot and a drop-off point, as is station 1
+    skims, capacity = case.skims, case.stations.capacity
+    ivt = skims.transit_sz[:, 0, station].copy(), skims.transit_zs[:, 0, :, station].copy()
+
+    def run(minutes=0, closed=False):
+        skims.transit_sz[:, 0, station], skims.transit_zs[:, 0, :, station] = ivt[0] + minutes, ivt[1] + minutes
+        capacity[station] = 0 if closed else 100
+        result = simulate(case, (0,), 50_000)
+        del result["expected_lot_use"]
+        return result
+
+    def uses(result, names=("pnr_lot", "knr_out_station", "knr_ret_station")):
+        return np.any([result[name] == station for name in names], axis=0)
+
+    try:
+        before, worse, better, closed = run(), run(10), run(-4), run(closed=True)
+    finally:
+        run()
+    for after, movers in ((worse, uses(before)), (better, uses(better)), (closed, uses(before, ["pnr_lot"]))):
+        changed = np.any([before[name] != after[name] for name in before], axis=0)
+        assert changed.any() and movers[changed].all()
+    for mode in (terms.PNR, terms.KNR):
+        assert ((before["mode"] == mode) & ~uses(before)).any()
 
 
 def test_no_available_mode(case):

@@ -46,6 +46,7 @@ struct LegCoef {
     float access_time, access_km, access_toll;  // park-and-ride car legs; kiss-and-ride uses access_time only
     float ivt, wait, walk, boarding, fare_flat, fare_km;  // boarding and fares include the cost coefficient
     float walk_km, bike_km, max_walk_km, max_bike_km;
+    const float* zone_fare;  // N, N: the flat fare between fare zones, in place of fare_flat; null without zone fares
 };
 
 inline LegCoef leg_coefficients(const double* c, const double* L, const double* fare) {
@@ -72,10 +73,17 @@ inline float car_leg(float time, float distance, float toll, float k_time, float
     return u + (time < INF ? 0.0f : -INF);
 }
 
-// road_km: road distance of the same leg and period, the basis of the distance fare
-inline float transit_leg(float ivt, float wait, float walk, float boardings, float road_km, const LegCoef& k) {
+// The flat fare of a leg from fare zone a to fare zone b of n
+inline float flat_fare(const LegCoef& k, int32_t a, int32_t b, int32_t n) {
+    return k.zone_fare ? k.zone_fare[a * n + b] : k.fare_flat;
+}
+
+// road_km: road distance of the same leg and period, the basis of the distance fare. flat: the flat fare's utility,
+// k.fare_flat or that of the leg's fare zones
+inline float transit_leg(float ivt, float wait, float walk, float boardings, float road_km, const LegCoef& k,
+                         float flat) {
     const float km = road_km < INF ? road_km : 0.0f;
-    const float u = k.ivt * ivt + k.wait * wait + k.walk * walk + k.boarding * (boardings - 1.0f) + k.fare_flat +
+    const float u = k.ivt * ivt + k.wait * wait + k.walk * walk + k.boarding * (boardings - 1.0f) + flat +
                     k.fare_km * km;
     return u + (boardings > 0.0f ? 0.0f : -INF);
 }

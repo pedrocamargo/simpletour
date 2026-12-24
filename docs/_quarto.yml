@@ -195,6 +195,8 @@ quartodoc:
       contents:
         - synthesise_population
         - SyntheticPopulation
+        - TYPES
+        - ROLES
     - title: "Example model"
       desc: "The small model of Mount Isa that ships with the package."
       package: simpletour.examples

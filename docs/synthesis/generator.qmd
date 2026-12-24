@@ -123,9 +123,11 @@ parent. Then:
   household could have takes another place instead.
 - Everyone else fills the places left at random.
 
-So every household has an adult, every couple is a man and a woman, and every child lives with a parent. Unlike the
-methods it follows, it never abandons a household or swaps members between households: the fitted table makes the
-places and the persons agree in each zone, and filling the adults' places first keeps them so.
+So every household has an adult. Every couple is a man and a woman, except in a zone short of adults of one sex, where
+some couples are of the same sex. Everyone whose `relationship` is `child` lives with a parent, but a minor who doesn't
+get that relationship takes a place left in any household, possibly one without a parent. Unlike the methods it follows,
+it never abandons a household or swaps members between households: the fitted table makes the places and the persons
+agree in each zone, and filling the adults' places first keeps them so.
 
 ### The persons' and households' attributes
 

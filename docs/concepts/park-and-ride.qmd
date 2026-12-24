@@ -35,14 +35,16 @@ Both modes carry the logsum over their candidates as the utility of their period
 periods, so improving a lot or station only attracts tours to it.
 
 **Park-and-ride.** The same lot serves both legs. For lot $l$, the utility of period pair $(p, q)$ is the car leg to the
-lot and the transit leg beyond it in $p$, the reverse in $q$, and the lot's daily cost and capacity price:
+lot, with its operating cost and tolls, and the transit leg beyond it in $p$, the reverse in $q$, and the lot's daily
+cost and capacity price:
 
 $$V_{pq} = \lambda \ln \sum_l \exp \frac{\text{out}_{lp} + \text{ret}_{lq} + \beta_{cost}\, c_l + \mu_l}{\lambda}$$
 
 **Kiss-and-ride.** No car is left behind, so each leg chooses its station on its own, with no parking cost or capacity.
-The logsum of each leg is taken separately and the two are added. The driver is not simulated; the driver's car trips,
-from home to the station and back on each leg, are added to car demand. Escort tours are defined without drop-offs at
-stations, so the two don't double count.
+The car legs count their time alone, at `access_car_time`, with no operating cost or tolls. The logsum of each leg is
+taken separately and the two are added. The driver is not simulated; the driver's car trips, from home to the station
+and back on each leg, are added to car demand. Escort tours are defined without drop-offs at stations, so the two don't
+double count.
 
 ## Lot capacity
 

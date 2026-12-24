@@ -111,8 +111,9 @@ def synthesise_population(
     Parameters
     ----------
     zones : DataFrame
-        Indexed by zone id, with integer columns `households` and `persons`, persons at least as many as households.
-        Zone ids go up to 922,337,202, and a zone has fewer than 10**7 persons, for the ids to fit in int64.
+        Indexed by zone id, with integer columns `households` and `persons`, persons at least as many as households, and
+        none without one. Zone ids go up to 922,337,202, and a zone has fewer than 10**7 persons, for the ids to fit in
+        int64.
     households : DataFrame or Series
         Households by type and number of persons, the categories (type, size) pairs: one of `TYPES`, and 1, 2, ..., k,
         the last meaning k or more. The tilt counts the last at its mean size, with sizes beyond k falling off
@@ -157,11 +158,15 @@ def synthesise_population(
     n_persons = zones["persons"].to_numpy(np.int64)
     if (n_persons < n_households).any():
         raise ValueError("zones: a zone has more households than persons")
+    if len(homeless := ids[(n_households == 0) & (n_persons > 0)]):
+        raise ValueError(f"zones: persons but no households in zones {', '.join(map(str, homeless))}")
     if (ids > MAX_ZONE_ID).any() or (n_persons >= ZONE_IDS).any():
         limits = f"zone ids up to {MAX_ZONE_ID:,} and fewer than {ZONE_IDS:,} persons a zone"
         raise ValueError(f"zones: the household and person ids need {limits}")
 
     total = households.sum() if isinstance(households, pd.DataFrame) else households
+    if len(unknown := total.index.get_level_values(0).difference(TYPES)):
+        raise ValueError(f"households: unknown types {', '.join(map(str, unknown))}; expected {', '.join(TYPES)}")
     by_size = total.groupby(level=1).sum()
     sizes = by_size.index.to_numpy(np.int64)
     grid = pd.MultiIndex.from_product([TYPES, sizes])
@@ -190,8 +195,11 @@ def synthesise_population(
     width = np.diff(lower, append=2 * lower[-1] - lower[-2])
     by_gap = np.zeros(150)  # births by the mother's age at the birth, in single years
     by_gap[lower[0] : lower[-1] + width[-1]] = np.repeat(birth_age.to_numpy(float) / width, width)
-    rates = {"worker": _rates(worker, zones.index), "student": _rates(student, zones.index)}
-    rates |= {name: _rates(table, zones.index) for name, table in (person_attributes or {}).items()}
+    rate_tables = {"worker": worker, "student": student} | (person_attributes or {})
+    for name, table in rate_tables.items():
+        if (table.sum(axis=1) > 1 + 1e-6).any():  # such as counts or percentages
+            raise ValueError(f"{name}: the rates of an age and sex add up to more than 1")
+    rates = {name: _rates(table, zones.index) for name, table in rate_tables.items()}
     industry_codes, industry_shares = _shares(industry, zones.index)
     car_categories, car_shares = _shares(cars, zones.index)
     bands, income_shares = _shares(income, zones.index)

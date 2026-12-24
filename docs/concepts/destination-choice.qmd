@@ -64,6 +64,10 @@ cars take their logsums wherever a logsum of theirs enters: usual locations, the
 frequency and tour destinations. The shopping accessibility of car ownership is a household's, so it takes segments 0 to
 2. The five segments share each mode's sum over period pairs; only the sums over modes and nests are repeated.
 
+Where the settings give some [person types their own transit fare](../files/settings.qmd#skims), the five segments are
+repeated for every distinct fare, and a person takes those of the type's fare. Only the transit modes, and the sums over
+modes and nests, are computed again.
+
 ## Grouped enumeration
 
 ```{mermaid}

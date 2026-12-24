@@ -160,7 +160,7 @@ Car sufficiency
 Logsum segment
 : A person's segment of the destination logsums: the car sufficiency, with two further segments without car driver and
   park-and-ride for persons under the driving age in households with a car, [five in
-  all](destination-choice.qmd#destination-logsums).
+  all](destination-choice.qmd#destination-logsums) for each distinct transit fare.
 
 Person types
 : The first rule that applies: preschool (under 6), school child (under 16), driving age student (under 18), full time

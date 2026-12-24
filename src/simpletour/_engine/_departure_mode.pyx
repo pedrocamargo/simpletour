@@ -29,9 +29,11 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
 
     cdef struct Model:
         Skims skims
-        int32_t n_purposes, n_transit_periods
+        int32_t n_purposes, n_transit_periods, n_fares
         const double* mode_terms
         const double* los
+        const double* fares
+        const int8_t* fare_class
         const double* asc
         const double* nest_scale
         const double* time_scale
@@ -111,6 +113,9 @@ cdef Model _model(list keep, skims, coefficients, stations, settings, parking_co
     m.n_purposes = coefficients.mode_terms.shape[0]
     m.mode_terms = <const double*>_data(keep, coefficients.mode_terms, np.float64)
     m.los = <const double*>_data(keep, settings.los_params, np.float64)
+    m.fares = <const double*>_data(keep, settings.fares, np.float64)
+    m.n_fares = settings.fares.shape[0]
+    m.fare_class = <const int8_t*>_data(keep, settings.fare_class, np.int8)
     m.asc = <const double*>_data(keep, coefficients.asc, np.float64)
     m.nest_scale = <const double*>_data(keep, coefficients.nest_scale, np.float64)
     m.time_scale = <const double*>_data(keep, coefficients.time_scale, np.float64)
@@ -142,7 +147,7 @@ def destination_logsums(skims, coefficients, stations, settings, parking_cost, f
 
     It is the root logsum of the nested logit over all modes and period pairs, with the purpose-level departure terms
     and without person terms. The logsum segments are the car sufficiencies 0, 1 and 2, then 1 and 2 without car driver
-    and park-and-ride, for persons who can't drive.
+    and park-and-ride, for persons who can't drive; these five are repeated for every fare class.
 
     Parameters
     ----------
@@ -158,7 +163,8 @@ def destination_logsums(skims, coefficients, stations, settings, parking_cost, f
     parking_cost : numpy.ndarray
         float64[Z], the parking cost of every zone.
     out : numpy.ndarray
-        float32 (Z, NP, 5, Z), filled with the logsums by origin, purpose, logsum segment and destination.
+        float32 (Z, NP, 5 * fare classes, Z), filled with the logsums by origin, purpose, logsum segment and
+        destination.
 
     Returns
     -------

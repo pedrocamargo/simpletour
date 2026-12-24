@@ -130,7 +130,8 @@ class DemandModel:
 
         float32 (origin zone, purpose, logsum segment, destination zone), with the zones in `zone_ids` order and the
         purposes in the order of the settings. The logsum segments: 0 no car, 1 fewer cars than adults, 2 at least one
-        car per adult, then 3 and 4 as 1 and 2 for persons under the driving age. Empty until `compute_logsums`.
+        car per adult, then 3 and 4 as 1 and 2 for persons under the driving age. Where person types have fares of their
+        own, these five are repeated for each distinct fare, the general one first. Empty until `compute_logsums`.
         """
         logsums = self._context.logsums.view()
         logsums.flags.writeable = False

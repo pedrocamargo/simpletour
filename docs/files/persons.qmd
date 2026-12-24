@@ -30,7 +30,8 @@ The person table, `inputs.persons` in the [settings](settings.qmd), gives the at
 
 ## Person types
 
-The first rule that applies. Tour frequency has terms by person type, and so can the departure time shifts.
+The first rule that applies. Tour frequency has terms by person type, and so can the departure time shifts. A type can
+also have its own transit [fare](settings.qmd#skims).
 [](`~simpletour.read_person_types`) gives the types of a population before there is a model.
 
 | Type | Rule |

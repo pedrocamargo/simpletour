@@ -46,8 +46,9 @@ class LandUse:
         columns = {}
         for name, values in table.select_dtypes(["number", "bool"]).items():
             columns[str(name)] = values.to_numpy(np.float64, na_value=np.nan)
-            if not np.isfinite(columns[str(name)]).all():
-                raise ValueError(f"{path.name}: column {name!r} has missing or infinite values")
+            bad = zone_ids[~np.isfinite(columns[str(name)])]
+            if bad.size:
+                raise ValueError(f"{path.name}: column {name!r} has missing or infinite values at zone_id {bad[0]}")
         return cls(zone_ids, columns)
 
     def column(self, name: str) -> np.ndarray:

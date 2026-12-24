@@ -34,6 +34,7 @@ code("coefficients/departure_mode.yml")
 | [`person_columns`](#person-columns) | person and household terms by mode | no |
 | [`departure`](#departure) | hourly and duration terms | yes |
 | `person_type_departure` | `null`, or a [CSV file of shifts](person-type-departure.qmd) | no |
+| [`shadow_pricing`](#shadow_pricing) | convergence of the park-and-ride lot prices; optional | no |
 
 The sections merged by purpose have `all` and purpose entries, [merged key by
 key](../concepts/parameters.qmd#merging-purpose-entries). Terms not listed are zero.
@@ -59,8 +60,9 @@ With the coefficients of `utility` and the constants of the settings' [`skims`](
 | `walk`, `bike` | `walk_time` or `bike_time` × 60 × distance / speed | distance over `max_walk_km` or `max_bike_km` |
 | `pnr`, `knr` | car leg with `access_car_time` to or from a station, and the transit leg beyond it ([park-and-ride](../concepts/park-and-ride.qmd)) | no candidate station |
 
-The fare of a leg is `base` + `per_extra_boarding` × (boardings − 1) + `per_km` × road distance, with the
-[`fare`](settings.qmd#skims) of the person's type.
+The fare of a leg is `base` + `zones`[from, to] + `per_extra_boarding` × (boardings − 1) + `per_km` × road distance,
+with the [`fare`](settings.qmd#skims) of the person's type. `zones`[from, to] is the fare between the
+[fare zones](settings.qmd#fare-zones) of the leg's ends, which are zones or stations, and 0 without fare zones.
 
 The tour terms are the car driver's parking, `cost` × `parking_share` × the parking cost of the destination, and the
 `person_columns`. Households without a car have no car driver or park-and-ride, and neither have persons under the
@@ -141,6 +143,16 @@ rows = [
 ]
 table(["position", "clock hour", "out_hour", "ret_hour", "hours away", "duration"], rows)
 ```
+
+## `shadow_pricing` {#shadow_pricing}
+
+The [lot prices](../concepts/park-and-ride.qmd#lot-capacity) are adjusted, and the choices repeated, until the lots are
+within capacity. The section and its keys are optional:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `max_iterations` | 20 | largest number of passes of the step; a last pass that is not close enough still moves the prices, for the next run |
+| `tolerance` | 0.01 | stop once no lot's expected use is over capacity, and no priced lot's under it, by more than this share of the capacity |
 
 ## Parameter views
 

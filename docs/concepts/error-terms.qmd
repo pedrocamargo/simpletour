@@ -14,11 +14,14 @@ A microsimulation that draws from the choice probabilities carries random simula
 different results from run to run, and a small scenario change reshuffles choices that it doesn't affect
 [@castiglione2003]. Fixing one error term per agent and alternative removes this [@horni2012]:
 
-- demand is a deterministic function of the skims, the inputs and the seed;
+- demand is a deterministic function of the skims, the inputs, the seed and the [state carried between
+  runs](feedback.qmd#carried-state): shadow prices and cars;
 - shadow prices, calibration and the feedback loop converge without Monte Carlo chatter;
 - scenario differences are policy effects.
 
-Absolute results still depend on the seed, so compare a few seeds in base-year checks.
+Absolute results still depend on the seed, so compare a few seeds in base-year checks. A base and its scenarios must
+share the seed, or their differences are mostly noise: the [saved state](feedback.qmd#saved-state-and-warm-starts) and
+the [long-term decisions](index.qmd#long-and-short-term) carry it, and loading either with another seed is an error.
 
 ## Keyed draws
 
@@ -60,7 +63,8 @@ alternative keys are zone and centroid ids (not indices) or fixed codes.
 | Car ownership | household | 0 to 3 cars |
 | Tour frequency | person, purpose, instance | 0/1 |
 | Tour destination | person, purpose, instance | zone id |
-| Departure time and mode, lot, stations, hours | person, purpose, instance | leaf of (mode, period pair); centroid id; hour pair |
+| Departure time and mode, hours | person, purpose, instance | leaf of (mode, period pair); hour pair |
+| Lot, stations | person, purpose, instance, leaf | lot's centroid id; centroid ids of the outbound and return station |
 | Stop frequency | person, purpose, instance | 0 to 3 |
 | Stop purpose and location | person, purpose, instance, leg | purpose code; zone id |
 
@@ -117,3 +121,15 @@ flowchart TD
 ```
 
 Nest keys and alternative keys don't collide, so every draw in a tree is independent.
+
+### Lots and stations {#lots}
+
+Lots and stations are leaves of the same maximisation. Each period pair $j$ of park-and-ride is a nest of scale
+$\lambda$ = `lot_scale` whose leaves are the candidate lots $l$, and each one of kiss-and-ride a nest whose leaves are
+the (outbound, return) pairs of candidate stations:
+
+$$U_{jl} = V_{jl} + \lambda\,(\varepsilon_{jl} + \ln S_j) + \sum_{m \in \text{ancestors}(j)} \lambda_m \ln S_m,$$
+
+with $S_j$ positive stable of index $\lambda / \lambda_{p(j)}$. The largest over $l$ has the distribution of the period
+pair's leaf with $V_j = \lambda \ln \sum_l e^{V_{jl} / \lambda}$, so the shares are those of the nested logit, and
+improving one lot or station only attracts choosers to it: a lot that closes or gets dearer loses its own users only.

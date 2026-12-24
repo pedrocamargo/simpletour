@@ -113,13 +113,14 @@ def test_keyed_draws():
     pd.testing.assert_frame_equal(first.households, again.households)
     pd.testing.assert_frame_equal(first.persons, again.persons)
 
-    # another zone's totals leave zone 11 as it was, but for the ids
+    # another zone's totals leave the zones before and after it as they were, ids and all
     zones = ZONES.assign(households=[120, 95, 0, 30], persons=[310, 300, 0, 31])
     other = synthesise_population(zones, **tables(zones), seed=3)
 
-    def zone_11(population):
-        persons = population.persons[population.persons.household_id <= 120]
-        return population.households.iloc[:120], persons.drop(columns="person_id")
+    def but_zone_12(population):
+        households = population.households[population.households.home_zone != 12]
+        persons = population.persons[population.persons.household_id.isin(households.household_id)]
+        return households.reset_index(drop=True), persons.reset_index(drop=True)
 
-    for left, right in zip(zone_11(first), zone_11(other), strict=True):
+    for left, right in zip(but_zone_12(first), but_zone_12(other), strict=True):
         pd.testing.assert_frame_equal(left, right)

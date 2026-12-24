@@ -49,7 +49,7 @@ class DemandModel:
     tours, trips, households, persons: pd.DataFrame  # with ids, and clock hours where relevant
     def trip_matrices(self, period, transit=True) -> dict[str, np.ndarray]  # "car" vehicle, "transit" person trips
     def write_outputs(self, folder, suffix="") -> None  # the four tables as Parquet, the suffix in their names
-    def save_state(self, folder) -> None             # skims, shadow prices, station candidates
+    def save_state(self, folder) -> None             # seed, skims, shadow prices, station candidates
     def load_state(self, folder, warm_start=False) -> None  # warm_start: only road skims and shadow prices
     def calibrate(self, targets_path, max_iterations=10, tolerance=0.01) -> pd.DataFrame  # on the current skims;
         # short-term steps only where the long-term decisions were loaded
@@ -86,7 +86,8 @@ def choice_tree(settings_path, purpose) -> str  # Mermaid flowchart of the depar
   | CAR_OWNERSHIP | household_id | cars 0..3 |
   | TOUR_FREQUENCY | person_id, purpose code, instance | 0/1 |
   | TOUR_DESTINATION | person_id, purpose code, instance | zone_id |
-  | DEPARTURE_MODE, PNR_LOT, KNR_STATION_OUT, KNR_STATION_RET, DEPARTURE_HOURS | person_id, purpose code, instance | `10000 * mode code + 100 * p + q`, tree nodes `keys.NODE_BASE + code`; centroid_id; centroid_id; `h1 * 24 + h2` |
+  | DEPARTURE_MODE, DEPARTURE_HOURS | person_id, purpose code, instance | `10000 * mode code + 100 * p + q`, tree nodes `keys.NODE_BASE + code`; `h1 * 24 + h2` |
+  | PNR_LOT, KNR_STATION_OUT | person_id, purpose code, instance, then mixed with the key of the (mode, pair) leaf | centroid_id; the outbound and return centroid_ids; the pair's node `keys.NODE_BASE` |
   | STOP_FREQUENCY | person_id, purpose code, instance | 0..3 |
   | STOP_PURPOSE, STOP_LOCATION | person_id, purpose code, instance, leg + 1 | purpose code; zone_id |
 
@@ -105,6 +106,17 @@ class Period:
     start: int            # hour of day
     capacity_factor: float
     transit_period: int   # index into Settings.transit_periods
+
+@dataclass(frozen=True)
+class FareTable:                      # the fares between fare zones that the settings give
+    where: str                        # the table's file or key, for errors; not compared
+    fares: dict[tuple[int, int], float]  # by (from, to) fare zone
+
+@dataclass(frozen=True)
+class ZoneFares:                      # the fares between the model's fare zones, indices in the order of their codes
+    fare: np.ndarray                  # float64[F, N, N], by fare class, from and to fare zone; 0 without a table
+    zone: np.ndarray                  # int32[Z], fare zone index of every zone
+    station: np.ndarray               # int32[S], of every station
 
 @dataclass(frozen=True)
 class Settings:
@@ -132,6 +144,7 @@ class Settings:
     los_params: np.ndarray            # float64, terms.LOS_PARAMS order
     fares: np.ndarray                 # float64[F, 3], the distinct fares in terms.FARE_PARAMS order; the general one first
     fare_class: np.ndarray            # int8[8], row of `fares` of each person type
+    fare_tables: tuple[FareTable | None, ...]  # of each row of `fares`; None: no fare zones
     parking_cost_column: str
     pnr_candidates: int
     knr_candidates: int
@@ -140,6 +153,8 @@ class Settings:
     transit_period_of: np.ndarray     # int32[P]
 
 def load_settings(path: str | Path) -> Settings
+# None where no row of fares has a table; reads `fare_zone` of the zones and stations, and needs every pair of theirs
+def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) -> ZoneFares | None
 
 @dataclass
 class DepartureModeCoefficients:      # dense, NP = number of purposes
@@ -155,6 +170,7 @@ class DepartureModeCoefficients:      # dense, NP = number of purposes
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
     person_columns: dict[str, dict[str, float]]   # mode -> {person or household column: coefficient}
+    shadow_pricing: dict[str, float]   # of the lots: max_iterations (passes of the step) and tolerance
 
 @dataclass
 class Coefficients:
@@ -175,12 +191,13 @@ Scale checks at load: `time_scale <= min(nest_scale)`, `lot_scale <= time_scale`
 
 Input tables (Parquet or CSV by extension):
 - **landuse:** `zone_id` plus numeric columns named by the files (`households`, `emp_<sector>`, `enrol_<level>`,
-  `parking_cost`, `density`, ...).
+  `parking_cost`, `density`, ...), and `fare_zone` with zone fares.
 - **households:** `household_id`, `home_zone` (zone id), `income`, `cars`, any other columns.
 - **persons:** `person_id`, `household_id`, `age`, `sex`, `worker` (0 none, 1 full time, 2 part time), `student`
   (0 none, 1..L = school level index + 1), `industry` (sector index, -1 none), any other columns.
 - **centroids** (optional): one row per centroid beyond the zones: `centroid_id` (unlike any zone id), `pnr` and `knr`
-  (0/1, default 0), and where `pnr` = 1 `capacity` (park-and-ride spaces) and `daily_cost`. Other columns are ignored.
+  (0/1, default 0), where `pnr` = 1 `capacity` (park-and-ride spaces) and `daily_cost`, and with zone fares
+  `fare_zone` where `pnr` or `knr` = 1. Other columns are ignored.
 
 ```python
 class LandUse:
@@ -234,6 +251,7 @@ class Stations:                  # centroids.py: the park-and-ride and kiss-and-
     shadow_price: np.ndarray     # float64[S], utility, <= 0, lot capacity
     pnr_candidates: np.ndarray | None  # int32[Z, k_pnr], station indices, -1 padding; None until there are skims
     knr_candidates: np.ndarray | None  # int32[Z, k_knr]
+    fare_zone: np.ndarray | None # float64[S], the centroids' column, NaN where it has no number
     def set_candidates(self, car_time_zs: np.ndarray, k_pnr: int, k_knr: int) -> None
         # car_time_zs float32[Z, S] free-flow zone -> station car time; nearest finite stations serving each mode
     @classmethod
@@ -369,10 +387,11 @@ def transpose(a, out) -> None      # writes the transpose of float32[Z, Z] `a` t
 
 **`_departure_mode`** — level of service, destination logsums and tour simulation (`los.hpp`, `departure_mode.hpp`)
 ```python
-def destination_logsums(skims, coefficients, stations, settings, parking_cost, out) -> None
+def destination_logsums(skims, coefficients, stations, settings, parking_cost, out, zone_fares=None) -> None
     # fills out float32 (Z, NP, 5F, Z): the five logsum segments for every fare class
 def simulate_tours(skims, coefficients, stations, settings, parking_cost, person_id, purpose, instance, origin,
-                   destination, person_type, segment, can_drive, person_terms=None, expected=False) -> dict
+                   destination, person_type, segment, can_drive, person_terms=None, expected=False,
+                   zone_fares=None) -> dict
     # arrays by name: the tours' mode, periods, hours, lot and stations, expected_lot_use and, with `expected`,
     # expected_mode, expected_pair, expected_out_hour and expected_ret_hour
 ```
@@ -384,8 +403,8 @@ purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`, `f[...]` = the row of
   - car driver: `c.car_time * time + c.cost * (L.operating_cost_per_km * distance + toll)`
   - car passenger: `c.car_passenger_time * time + c.cost * c.passenger_cost_share * (L.operating_cost_per_km * distance + toll)`
   - walk-transit: `c.transit_ivt * ivt + c.transit_wait * wait + c.transit_walk * walk + c.transit_boarding * (boardings - 1) + c.cost * fare`,
-    `fare = f.base + f.per_extra_boarding * (boardings - 1) + f.per_km * road distance`; available
-    when boardings > 0
+    `fare = f.base + zone_fares.fare[fare class, from, to] + f.per_extra_boarding * (boardings - 1) + f.per_km * road
+    distance`, from and to the fare zones of the leg's ends (0 without `zone_fares`); available when boardings > 0
   - walk: `c.walk_time * 60 * walk_distance / L.walk_speed_kmh`, available when walk_distance <= L.max_walk_km;
     bike likewise
   - park-and-ride via lot l: outbound car O→l (`c.access_car_time * time + c.cost * (op cost + toll)`) + transit
@@ -411,9 +430,9 @@ purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`, `f[...]` = the row of
   decomposition in PLAN.md (per mode, sums over pairs from per-period leg exponentials; no 252-leaf loop per zone).
 - Tour simulation: tours sorted by person, then scheduling order (settings purpose order, then instance); persons in
   parallel, a person's tours in order. A tour with hours `[h1, h2]` fits beside a placed tour `[a, b]` only when
-  `h2 <= a` or `h1 >= b`. Tree draw (McFadden construction, `tree.hpp`) → lot or stations (MNL on `/ lot_scale`)
-  → hour pair within (p, q) (MNL over feasible pairs on the person-type `X / time_scale`). A tour with no available
-  alternative gets mode -1.
+  `h2 <= a` or `h1 >= b`. Tree draw (McFadden construction, `tree.hpp`), with the lots or (outbound, return)
+  station pairs as the leaves of a nest of scale `lot_scale` under each pair → hour pair within (p, q) (MNL over
+  feasible pairs on the person-type `X / time_scale`). A tour with no available alternative gets mode -1.
 - Expected outputs are sums of the tours' probabilities: of parking at each station (lot use, always: it prices the
   lots) and, on request for calibration, by (purpose, mode), (purpose, pair), (purpose, outbound hour) and (purpose,
   return hour), hours counted from `day_start` as in `tours.out_hour` and `tours.ret_hour`. They include the time
@@ -431,7 +450,7 @@ Each step is `run(ctx: ModelContext) -> None` and writes its fields of `ModelCon
 | `_steps/cars.py` | logsums, work_zone, `ctx.shopping_accessibility`, car_ownership coefficients | `ctx.cars`, `ctx.segment` |
 | `_steps/frequency.py` | logsums, segment, work/school zones, `ctx.shopping_accessibility`, tour_frequency and tour_destination coefficients | `ctx.tours` (ids, person, household, purpose, instance, origin) |
 | `_steps/destination.py` | logsums, segment, work/school zones, tour_destination coefficients | `ctx.tours.destination`; drops tours without one |
-| `_steps/departure_mode.py` | skims, departure_mode coefficients, stations | tours' mode, periods, hours, lot, stations; drops tours with mode -1; `ctx.stations.shadow_price`; with `expected`, `ctx.expected_departure`: "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, 24) |
+| `_steps/departure_mode.py` | skims, departure_mode coefficients, stations | tours' mode, periods, hours, lot, stations; drops tours with mode -1; `ctx.stations.shadow_price`, repeating the kernel pass until the lots are within capacity; with `expected`, `ctx.expected_departure`: "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, 24) |
 | `_steps/detours.py` | skims, detours coefficients, tour_destination zone constants | tours' stop fields |
 | `_trips.py` | tours | `build(ctx) -> Trips`; `demand(ctx, period, transit=True) -> dict[str, np.ndarray]` with float64 (N, N) "car" vehicle trips and, if `transit`, "transit" person trips |
 | `_calibration.py` | targets file, skims | `calibrate(ctx, targets_path, max_iterations, tolerance) -> pd.DataFrame`; `write_coefficients(ctx, folder)` |

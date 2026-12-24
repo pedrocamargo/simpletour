@@ -174,8 +174,9 @@ fig.tight_layout()
 # %% [markdown]
 # ## Keyed draws
 #
-# A zone's draws depend on the seed, the zone and the table only. A new development of 200 households and 500 persons
-# in one zone leaves the households and persons of every other zone as they were.
+# A zone's draws depend on the seed, the zone and the table only, and its households and persons are numbered within it.
+# A new development of 200 households and 500 persons in one zone leaves the households and persons of every other zone
+# as they were, with the same ids.
 
 # %%
 zone = zones.index[0]
@@ -185,9 +186,9 @@ again = synthesise_population(grown, **tables, seed=1)
 
 
 def elsewhere(result) -> pd.DataFrame:
-    """The persons outside the zone, with their households' attributes, without the ids"""
+    """The persons outside the zone, with their households' attributes"""
     people = result.persons.merge(result.households, on="household_id")
-    return people[people.home_zone != zone].drop(columns=["person_id", "household_id"]).reset_index(drop=True)
+    return people[people.home_zone != zone].reset_index(drop=True)
 
 
 print(f"other zones unchanged: {elsewhere(population).equals(elsewhere(again))}")

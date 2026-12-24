@@ -86,7 +86,8 @@ def choice_tree(settings_path, purpose) -> str  # Mermaid flowchart of the depar
   | CAR_OWNERSHIP | household_id | cars 0..3 |
   | TOUR_FREQUENCY | person_id, purpose code, instance | 0/1 |
   | TOUR_DESTINATION | person_id, purpose code, instance | zone_id |
-  | DEPARTURE_MODE, PNR_LOT, KNR_STATION_OUT, KNR_STATION_RET, DEPARTURE_HOURS | person_id, purpose code, instance | `10000 * mode code + 100 * p + q`, tree nodes `keys.NODE_BASE + code`; centroid_id; centroid_id; `h1 * 24 + h2` |
+  | DEPARTURE_MODE, DEPARTURE_HOURS | person_id, purpose code, instance | `10000 * mode code + 100 * p + q`, tree nodes `keys.NODE_BASE + code`; `h1 * 24 + h2` |
+  | PNR_LOT, KNR_STATION_OUT | person_id, purpose code, instance, then mixed with the key of the (mode, pair) leaf | centroid_id; the outbound and return centroid_ids; the pair's node `keys.NODE_BASE` |
   | STOP_FREQUENCY | person_id, purpose code, instance | 0..3 |
   | STOP_PURPOSE, STOP_LOCATION | person_id, purpose code, instance, leg + 1 | purpose code; zone_id |
 
@@ -411,9 +412,9 @@ purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`, `f[...]` = the row of
   decomposition in PLAN.md (per mode, sums over pairs from per-period leg exponentials; no 252-leaf loop per zone).
 - Tour simulation: tours sorted by person, then scheduling order (settings purpose order, then instance); persons in
   parallel, a person's tours in order. A tour with hours `[h1, h2]` fits beside a placed tour `[a, b]` only when
-  `h2 <= a` or `h1 >= b`. Tree draw (McFadden construction, `tree.hpp`) → lot or stations (MNL on `/ lot_scale`)
-  → hour pair within (p, q) (MNL over feasible pairs on the person-type `X / time_scale`). A tour with no available
-  alternative gets mode -1.
+  `h2 <= a` or `h1 >= b`. Tree draw (McFadden construction, `tree.hpp`), with the lots or (outbound, return)
+  station pairs as the leaves of a nest of scale `lot_scale` under each pair → hour pair within (p, q) (MNL over
+  feasible pairs on the person-type `X / time_scale`). A tour with no available alternative gets mode -1.
 - Expected outputs are sums of the tours' probabilities: of parking at each station (lot use, always: it prices the
   lots) and, on request for calibration, by (purpose, mode), (purpose, pair), (purpose, outbound hour) and (purpose,
   return hour), hours counted from `day_start` as in `tours.out_hour` and `tours.ret_hour`. They include the time

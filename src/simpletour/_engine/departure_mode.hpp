@@ -1,5 +1,5 @@
 // Departure time and tour mode, one nested logit per purpose: root -> mode nest -> mode -> period pair (p, q),
-// p <= q, with park-and-ride lots and kiss-and-ride stations under their leaves.
+// p <= q, with park-and-ride lots and kiss-and-ride (outbound, return) station pairs under their leaves.
 //
 // destination_logsums: the root logsum for every (origin, purpose, logsum segment, destination), by decomposition. The
 // segments are repeated for every fare class, which has transit legs of its own and shares the other modes. Per
@@ -618,7 +618,7 @@ struct Tours {
 };
 
 struct DrawKeys {
-    uint64_t seed, step_mode, step_lot, step_knr_out, step_knr_ret, step_hours;
+    uint64_t seed, step_mode, step_lot, step_knr, step_hours;
     const int64_t* purpose_code;  // NP
     const int64_t* mode_code;     // 7
     const int64_t* station_id;    // S
@@ -708,9 +708,10 @@ public:
         : model_(model), tours_(tours), keys_(keys), setup_(setup), choices_(choices), P_(setup.P), D_(P_ * P_ + SPARE),
           out_(N_MODES * P_ + SPARE), ret_(N_MODES * P_ + SPARE), pnr_out_(model.k_pnr * P_ + SPARE),
           pnr_ret_(model.k_pnr * P_ + SPARE), knr_out_(model.k_knr * P_ + SPARE), knr_ret_(model.k_knr * P_ + SPARE),
-          lot_cost_(model.k_pnr + SPARE), station_(std::max(model.k_pnr, model.k_knr) + SPARE),
+          lot_cost_(model.k_pnr + SPARE), station_(std::max(model.k_pnr, model.k_knr * model.k_knr) + SPARE),
           V_(setup.n_leaves + SPARE), scaled_(setup.n_pairs + SPARE), share_(setup.n_leaves + SPARE),
-          lot_share_(model.k_pnr * setup.n_pairs + SPARE), per_E_(P_ * P_ + SPARE) {
+          lot_share_(model.k_pnr * setup.n_pairs + SPARE), per_E_(P_ * P_ + SPARE), lot_key_(model.k_pnr + SPARE),
+          knr_key_(model.k_knr * model.k_knr + SPARE), pick_(2 * setup.n_pairs + 2 * SPARE) {
         // The threads' workers are allocated together and write to these for every tour: without the spare room two
         // of them would write to one cache line, and wait for each other
         lots_.reserve(model.k_pnr + 2 * SPARE);
@@ -733,6 +734,8 @@ private:
     const int P_;
     std::vector<double> D_, out_, ret_, pnr_out_, pnr_ret_, knr_out_, knr_ret_, lot_cost_, station_, V_, scaled_;
     std::vector<double> share_, lot_share_, per_E_;
+    std::vector<uint64_t> lot_key_, knr_key_;  // alternative keys of the lots and of the station pairs
+    std::vector<int32_t> pick_;  // the lot, then the station pair, drawn for each period pair
     std::vector<int32_t> lots_, drops_;
 
     // Leg utilities of one tour, by mode (or candidate station) and period
@@ -783,23 +786,6 @@ private:
             const int64_t l = lots_[i];
             lot_cost_[i] = model_.mode_terms[r * N_TERMS + COST] * model_.daily_cost[l] + model_.shadow_price[l];
         }
-    }
-
-    // Keyed MNL over candidate stations on utility / lot_scale
-    template <class U>
-    int draw_station(const std::vector<int32_t>& stations, U utility, double scale, uint64_t chooser) {
-        int best = -1;
-        double best_u = NEG_INF;
-        for (size_t i = 0; i < stations.size(); ++i) {
-            const double u = utility(i) / scale;
-            if (u == NEG_INF) continue;
-            const double v = u + gumbel(chooser, alt_key(keys_.station_id[stations[i]]));
-            if (v > best_u) {
-                best_u = v;
-                best = stations[i];
-            }
-        }
-        return best;
     }
 
     // Returns whether a tour was placed in the person's day
@@ -863,7 +849,42 @@ private:
         const Tree tree{setup_.n_leaves, TourSetup::N_NODES, setup_.parent.data(),
                         setup_.lambda.data() + r * TourSetup::N_NODES, setup_.node_key.data()};
         double cum[TourSetup::N_NODES];
-        const int32_t leaf = draw_tree(tree, V_.data(), nullptr, setup_.leaf_key.data(), chooser(keys_.step_mode), cum);
+
+        // The period pairs of park-and-ride and kiss-and-ride are nests of lots and of (outbound, return) station pairs,
+        // so that these are alternatives of the one maximisation too. Each period pair has its own chooser key
+        const int n_drops = static_cast<int>(drops_.size());
+        for (int l = 0; l < n_lots; ++l) lot_key_[l] = alt_key(keys_.station_id[lots_[l]]);
+        for (int a = 0; a < n_drops; ++a) {
+            const uint64_t first = alt_key(keys_.station_id[drops_[a]]);
+            for (int b = 0; b < n_drops; ++b) {
+                knr_key_[a * n_drops + b] = alt_key(static_cast<int64_t>(first + keys_.station_id[drops_[b]]));
+            }
+        }
+        const uint64_t lot_chooser = chooser(keys_.step_lot), knr_chooser = chooser(keys_.step_knr);
+        auto below = [&](int32_t j, double floor, double& u) {
+            const int m = j < KNR * n_pairs ? PNR : KNR, k = j - m * n_pairs;  // without dividing: every leaf asks
+            if (k < 0 || k >= n_pairs) return false;
+            const int p = setup_.pair_p[k], q = setup_.pair_q[k];
+            const double base = constant[m] + D[p * P_ + q];
+            if (m == PNR) {
+                for (int l = 0; l < n_lots; ++l) {
+                    station_[l] = base + pnr_out_[l * P_ + p] + pnr_ret_[l * P_ + q] + lot_cost_[l];
+                }
+            } else {
+                for (int a = 0; a < n_drops; ++a) {
+                    for (int b = 0; b < n_drops; ++b) {
+                        station_[a * n_drops + b] = base + knr_out_[a * P_ + p] + knr_ret_[b * P_ + q];
+                    }
+                }
+            }
+            u = draw_nest(station_.data(), m == PNR ? lot_key_.data() : knr_key_.data(),
+                          m == PNR ? n_lots : n_drops * n_drops, lot_scale, model_.time_scale[r],
+                          mix64((m == PNR ? lot_chooser : knr_chooser) ^ setup_.leaf_key[j]), alt_key(keys_.node_base),
+                          floor, pick_[(m == KNR) * n_pairs + k]);
+            return true;
+        };
+        const int32_t leaf =
+            draw_tree(tree, V_.data(), nullptr, setup_.leaf_key.data(), chooser(keys_.step_mode), cum, below);
 
         // the probabilities cost as much as the utilities, so only the tours that need them get them
         if (expected || (n_lots && constant[PNR] != NEG_INF)) {
@@ -877,14 +898,11 @@ private:
             p = setup_.pair_p[leaf % n_pairs];
             q = setup_.pair_q[leaf % n_pairs];
             if (mode == PNR) {
-                lot = draw_station(
-                    lots_, [&](size_t l) { return pnr_out_[l * P_ + p] + pnr_ret_[l * P_ + q] + lot_cost_[l]; },
-                    lot_scale, chooser(keys_.step_lot));
+                lot = lots_[pick_[leaf % n_pairs]];
             } else if (mode == KNR) {
-                knr_out = draw_station(
-                    drops_, [&](size_t s) { return knr_out_[s * P_ + p]; }, lot_scale, chooser(keys_.step_knr_out));
-                knr_ret = draw_station(
-                    drops_, [&](size_t s) { return knr_ret_[s * P_ + q]; }, lot_scale, chooser(keys_.step_knr_ret));
+                const int32_t drawn = pick_[n_pairs + leaf % n_pairs];
+                knr_out = drops_[drawn / n_drops];
+                knr_ret = drops_[drawn % n_drops];
             }
             const uint64_t key = chooser(keys_.step_hours);  // MNL over the free hour pairs on X
             double best = NEG_INF;

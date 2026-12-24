@@ -43,8 +43,9 @@ the trip matrices are zero.
 - The [road network](network.qmd#centroids) needs each of them as a centroid with car connectors.
 - The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every centroid with `pnr` or `knr`
   ([`DemandModel.transit_access_ids`](`~simpletour.DemandModel`)). Other centroids may be missing and get no transit.
-- Lot and station choices carry the logsum over the candidates, with the scale `lot_scale` of
-  [`departure_mode.yml`](departure-mode.qmd#nesting).
+- The candidate lots, and the (outbound, return) pairs of candidate stations, are [alternatives of the departure
+  time and mode choice](../concepts/error-terms.qmd#lots), with the scale `lot_scale` of
+  [`departure_mode.yml`](departure-mode.qmd#nesting): a change to one only moves tours to or from it.
 
 A model with park-and-ride or kiss-and-ride:
 

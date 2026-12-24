@@ -471,6 +471,34 @@ def test_threads_availability_and_consistency(case):
     assert (before["mode"][changed] != terms.WALK_TRANSIT).all()
 
 
+# Lots and station pairs are alternatives of the one maximisation: a worse station loses its own tours only, a better
+# one only attracts tours, and a closed lot moves only the tours that parked there
+def test_a_change_at_one_station_moves_only_its_own_tours(case):
+    station = 0  # a lot and a drop-off point, as is station 1
+    skims, capacity = case.skims, case.stations.capacity
+    ivt = skims.transit_sz[:, 0, station].copy(), skims.transit_zs[:, 0, :, station].copy()
+
+    def run(minutes=0, closed=False):
+        skims.transit_sz[:, 0, station], skims.transit_zs[:, 0, :, station] = ivt[0] + minutes, ivt[1] + minutes
+        capacity[station] = 0 if closed else 100
+        result = simulate(case, (0,), 50_000)
+        del result["expected_lot_use"]
+        return result
+
+    def uses(result, names=("pnr_lot", "knr_out_station", "knr_ret_station")):
+        return np.any([result[name] == station for name in names], axis=0)
+
+    try:
+        before, worse, better, closed = run(), run(10), run(-4), run(closed=True)
+    finally:
+        run()
+    for after, movers in ((worse, uses(before)), (better, uses(better)), (closed, uses(before, ["pnr_lot"]))):
+        changed = np.any([before[name] != after[name] for name in before], axis=0)
+        assert changed.any() and movers[changed].all()
+    for mode in (terms.PNR, terms.KNR):
+        assert ((before["mode"] == mode) & ~uses(before)).any()
+
+
 def test_no_available_mode(case):
     unreachable = SimpleNamespace(**vars(case))
     unreachable.skims = empty_skims(case.settings, 5, 3)  # nothing connected

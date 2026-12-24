@@ -22,6 +22,10 @@ Breaking changes:
   `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`, off by default,
   keeps only the last iteration.
 
+Park-and-ride lots and kiss-and-ride stations are now alternatives of the departure time and mode choice itself, so
+that a change to one only moves tours to or from it. The probabilities are the same, but the simulated results of
+park-and-ride and kiss-and-ride tours change.
+
 Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
 section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, the
 commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,

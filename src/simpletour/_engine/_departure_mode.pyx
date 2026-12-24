@@ -67,7 +67,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const double* person_terms
 
     cdef struct DrawKeys:
-        uint64_t seed, step_mode, step_lot, step_knr_out, step_knr_ret, step_hours
+        uint64_t seed, step_mode, step_lot, step_knr, step_hours
         const int64_t* purpose_code
         const int64_t* mode_code
         const int64_t* station_id
@@ -262,8 +262,7 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
     draws.seed = settings.seed
     draws.step_mode = keys.DEPARTURE_MODE
     draws.step_lot = keys.PNR_LOT
-    draws.step_knr_out = keys.KNR_STATION_OUT
-    draws.step_knr_ret = keys.KNR_STATION_RET
+    draws.step_knr = keys.KNR_STATION_OUT
     draws.step_hours = keys.DEPARTURE_HOURS
     draws.purpose_code = <const int64_t*>_data(keep, settings.purpose_codes, np.int64)
     draws.mode_code = <const int64_t*>_data(keep, [keys.MODES[m] for m in terms.MODES], np.int64)

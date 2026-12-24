@@ -30,8 +30,9 @@ sets don't change between iterations.
 
 ## Lot and station choice
 
-Both modes carry the logsum over their candidates as the utility of their leaf, with the scale `lot_scale`
-($\lambda \le$ `time_scale`). Once a mode and period pair is chosen, the lot or stations are drawn with keyed errors.
+Both modes carry the logsum over their candidates as the utility of their period pairs, with the scale `lot_scale`
+($\lambda \le$ `time_scale`). The candidates are [alternatives of the same choice](error-terms.qmd#lots) as modes and
+periods, so improving a lot or station only attracts tours to it.
 
 **Park-and-ride.** The same lot serves both legs. For lot $l$, the utility of period pair $(p, q)$ is the car leg to the
 lot and the transit leg beyond it in $p$, the reverse in $q$, and the lot's daily cost and capacity price:

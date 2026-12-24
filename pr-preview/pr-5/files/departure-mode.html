@@ -622,7 +622,7 @@ window.Quarto = {
 <p><code>departure_mode.yml</code> is read by <a href="../concepts/departure-time.html">steps 5 and 6</a>, where each tour chooses its outbound and return periods and its mode, and by the <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> that every destination choice, car ownership and tour frequency use.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="34e24520" class="cell" data-execution_count="2">
+<div id="8356dd93" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -851,7 +851,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>All scales are needed, with <span class="math inline">\(0 &lt;\)</span> <code>lot_scale</code> <span class="math inline">\(\le\)</span> <code>time_scale</code> <span class="math inline">\(\le\)</span> every <code>nest_scale</code> <span class="math inline">\(\le 1\)</span>.</p>
-<div id="00e231ed" class="cell" data-execution_count="3">
+<div id="c199b0c3" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -1119,7 +1119,7 @@ window.Quarto = {
 <section id="constants" class="level2">
 <h2 class="anchored" data-anchor-id="constants"><code>constants</code></h2>
 <p><code>&lt;mode&gt;: [no car, fewer cars than adults, a car per adult]</code>, three constants by <a href="../files/households.html#columns">car sufficiency</a>. A purpose’s list replaces that of <code>all</code>. The example’s:</p>
-<div id="8bf36eb3" class="cell" data-execution_count="5">
+<div id="d534afdd" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -1198,7 +1198,7 @@ window.Quarto = {
 <p>An hour pair of outbound hour <span class="math inline">\(h_1\)</span> and return hour <span class="math inline">\(h_2\)</span> has <span class="math inline">\(X = \text{out\_hour}[h_1] + \text{ret\_hour}[h_2]
 + \text{duration}[h_2 - h_1]\)</span>, and a period pair has <span class="math inline">\(D_{pq} = \tau \ln \sum \exp (X / \tau)\)</span> over its hour pairs (<a href="../concepts/departure-time.html">departure time</a>).</p>
 <p>The positions, clock hours and values of the example’s work tours:</p>
-<div id="c8656354" class="cell" data-execution_count="6">
+<div id="bcec3e72" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="6">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1438,7 +1438,7 @@ window.Quarto = {
 <section id="departure-and-return-hours" class="level3">
 <h3 class="anchored" data-anchor-id="departure-and-return-hours">Departure and return hours</h3>
 <p>Each cell is the share of a purpose’s tours that would leave home in the hour of its row and start back in the hour of its column if travel times and costs were the same all day (<a href="../api/departure_surface.html#simpletour.departure_surface"><code>departure_surface</code></a> with <code>shares=True</code>). Read the darkest cells as the hours that the departure terms prefer; the colours of each panel run up to its largest share, given in its title.</p>
-<div id="ca95dd5d" class="cell" data-execution_count="8">
+<div id="566bd6ea" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1451,7 +1451,7 @@ window.Quarto = {
 <section id="values-of-time" class="level3">
 <h3 class="anchored" data-anchor-id="values-of-time">Values of time</h3>
 <p>Each time coefficient over the cost coefficient, in the model’s currency per hour (<a href="../api/values_of_time.html#simpletour.values_of_time"><code>values_of_time</code></a>). They are the same for every purpose in the example. The last row is a boarding beyond the first, in minutes of in-vehicle time.</p>
-<div id="c97c9c24" class="cell" data-execution_count="9">
+<div id="4b12cb97" class="cell" data-execution_count="9">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="9">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1505,7 +1505,7 @@ window.Quarto = {
 <section id="mode-constants" class="level3">
 <h3 class="anchored" data-anchor-id="mode-constants">Mode constants</h3>
 <p>The constant of each mode by purpose and car sufficiency. Car driver, at 0, is the reference: with everything else equal, a blue mode is preferred to it and an orange one is not. Households without a car can’t choose car driver, so compare their other modes with one another.</p>
-<div id="825a858f" class="cell" data-execution_count="10">
+<div id="995ef73c" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">

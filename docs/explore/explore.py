@@ -245,11 +245,11 @@ def _coefficients(node: str) -> str:
             ("Person and household columns", _parameters(f.get("person_columns") or {}, "column")),
         ]
     else:
-        location = f["location"]
+        location = f.get("location") or {}
         tables = [
             ("Frequency: no stop, outbound, return, both", _parameters(merged(f.get("frequency")), "term", [0.0] * 4)),
-            ("Stop location impedance", _parameters({"value": location["impedance"]})),
-            ("Stop location size terms", _parameters(location["size"], "column")),
+            ("Stop location impedance", _parameters({"value": location.get("impedance") or {}})),
+            ("Stop location size terms", _parameters(location.get("size") or {}, "column")),
         ]
     return "".join(f"<h3>{title}</h3>{table}" if title else table for title, table in tables)
 

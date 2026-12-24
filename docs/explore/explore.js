@@ -50,6 +50,14 @@ function load() {
   return runtime;
 }
 
+// pandas needs pyarrow to read a Parquet table
+async function loadPyarrow(python, paths) {
+  if (!paths.some((path) => path.endsWith(".parquet"))) return;
+  status.textContent = "Downloading pyarrow, for the Parquet tables…";
+  await python.pyodide.loadPackage("pyarrow");
+  python.explore.find_pyarrow();
+}
+
 // Opens the model that `provide` writes into the file system, returning the path of its settings
 async function openModel(provide) {
   explore = undefined;
@@ -63,11 +71,7 @@ async function openModel(provide) {
     python.pyodide.runPython("import shutil; shutil.rmtree('/model', ignore_errors=True)");
     const settings = await provide(python);
     const needed = JSON.parse(python.explore.model_files(settings));
-    if (needed?.tables.some((path) => path.endsWith(".parquet"))) {
-      status.textContent = "Downloading pyarrow, for the Parquet tables…";
-      await python.pyodide.loadPackage("pyarrow");
-      python.explore.find_pyarrow();
-    }
+    await loadPyarrow(python, needed?.tables ?? []);
     status.textContent = "Checking the model…";
     await paint();
     const result = JSON.parse(python.explore.open_model(settings));
@@ -108,9 +112,11 @@ function openFolder(files) {
   openModel(async (python) => {
     if (!settings) throw new Error("The folder has no settings.yml.");
     await write(python.pyodide, settings, files.get(settings));
-    for (const path of JSON.parse(python.explore.fare_tables(settings))) {
+    const fares = JSON.parse(python.explore.fare_tables(settings));
+    for (const path of fares) {
       if (files.has(path)) await write(python.pyodide, path, files.get(path));
     }
+    await loadPyarrow(python, fares); // model_files loads the settings, which read the fare tables
     const needed = JSON.parse(python.explore.model_files(settings));
     if (needed) {
       const coefficients = [...files.keys()].filter((path) => path.startsWith(`${needed.folder}/`));

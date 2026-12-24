@@ -609,6 +609,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>currency per tour, required where <code>pnr</code> is 1</td>
 <td>parking at the lot, times the <code>cost</code> coefficient</td>
 </tr>
+<tr class="even">
+<td><code>fare_zone</code></td>
+<td>integer code, required where <code>pnr</code> or <code>knr</code> is 1 and the settings give <a href="../files/settings.html#fare-zones"><code>skims.fare.zones</code></a></td>
+<td>fare zone of the transit legs that start or end at the station</td>
+</tr>
 </tbody>
 </table>
 <p>Other columns are ignored.</p>
@@ -621,7 +626,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>Each home zone’s candidates are its <code>pnr_candidates</code> nearest lots and <code>knr_candidates</code> nearest drop-off points by free-flow car time (<a href="../files/settings.html#transit-access">settings</a>). They are fixed when the model first has skims.</li>
 <li>The <a href="../files/network.html#centroids">road network</a> needs each of them as a centroid with car connectors.</li>
 <li>The transit <a href="../files/skims.html#transit-omx-files">OMX files</a> must cover the zones and every centroid with <code>pnr</code> or <code>knr</code> (<a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel.transit_access_ids</code></a>). Other centroids may be missing and get no transit.</li>
-<li>Lot and station choices carry the logsum over the candidates, with the scale <code>lot_scale</code> of <a href="../files/departure-mode.html#nesting"><code>departure_mode.yml</code></a>.</li>
+<li>The candidate lots, and the (outbound, return) pairs of candidate stations, are <a href="../concepts/error-terms.html#lots">alternatives of the departure time and mode choice</a>, with the scale <code>lot_scale</code> of <a href="../files/departure-mode.html#nesting"><code>departure_mode.yml</code></a>: a change to one only moves tours to or from it.</li>
 </ul>
 <p>A model with park-and-ride or kiss-and-ride:</p>
 <div class="code-with-filename">
@@ -642,16 +647,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-with-filename-file">
 <pre><strong>centroids.csv (format only)</strong></pre>
 </div>
-<pre class="text" data-filename="centroids.csv (format only)"><code>centroid_id,pnr,knr,capacity,daily_cost,kind
-2001,1,1,200,0.0,station
-2002,0,1,,,station
-3001,0,0,,,external station</code></pre>
+<pre class="text" data-filename="centroids.csv (format only)"><code>centroid_id,pnr,knr,capacity,daily_cost,fare_zone,kind
+2001,1,1,200,0.0,2,station
+2002,0,1,,,1,station
+3001,0,0,,,,external station</code></pre>
 </div>
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model’s centroids beyond its zones are the external stations of its <a href="../files/background.html">background demand</a>, with neither park-and-ride nor kiss-and-ride:</p>
-<div id="3c309d3d" class="cell" data-execution_count="2">
+<div id="d00dc8d5" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -692,7 +697,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>The columns over all of them:</p>
-<div id="a933f5d4" class="cell" data-execution_count="3">
+<div id="9dda15eb" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>

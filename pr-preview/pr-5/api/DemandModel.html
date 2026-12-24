@@ -744,6 +744,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>long_term_decisions()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Who works from home, the usual work and school zones, and the cars of every household</p>
 <p>The zones are shadow priced to employment and enrolment. Simulating them undoes <code>load_long_term_decisions</code>, so <code>run</code> simulates them again. <code>compute_logsums</code> must run first on the current skims, or call <code>run()</code>.</p>
+<p>A model with no cars yet, from neither an earlier run nor a load, chooses the zones and cars twice: the first zones read the synthetic cars, the second the cars of the model, as those of every later run do.</p>
 </section>
 <section id="simpletour.DemandModel.short_term_decisions" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.short_term_decisions">short_term_decisions</h3>
@@ -755,6 +756,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.load_long_term_decisions">load_long_term_decisions</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>load_long_term_decisions(households, persons)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Take long-term decisions that <code>write_outputs</code> wrote, which <code>run</code> then keeps</p>
+<p>The Parquet files of <code>write_outputs</code> carry the seed of their run, which must be that of the settings, as a base and its scenarios share their seed. Files without one, such as CSV files, load as they are.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -805,7 +807,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.choose_departure_and_mode">choose_departure_and_mode</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>choose_departure_and_mode()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The departure periods and hours, the mode, and the park-and-ride lot or kiss-and-ride stations of every tour</p>
-<p>Drops the tours without an available mode, and prices the lots over capacity for the next choices. <code>compute_logsums</code> must run first on the current skims, or call <code>run()</code>.</p>
+<p>Drops the tours without an available mode. The park-and-ride lots over capacity get a price, adjusted until their expected use is within capacity. <code>compute_logsums</code> must run first on the current skims, or call <code>run()</code>.</p>
 </section>
 <section id="simpletour.DemandModel.choose_stops" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.choose_stops">choose_stops</h3>
@@ -878,7 +880,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.write_outputs">write_outputs</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>write_outputs(folder, suffix<span class="op">=</span><span class="st">''</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet</p>
-<p><code>run()</code> fills what they hold.</p>
+<p><code>run()</code> fills what they hold. The household and person choices carry the seed of the settings.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <table class="caption-top table">
@@ -922,10 +924,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 8%">
-<col style="width: 13%">
-<col style="width: 64%">
-<col style="width: 12%">
+<col style="width: 6%">
+<col style="width: 10%">
+<col style="width: 72%">
+<col style="width: 9%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -939,7 +941,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>folder</td>
 <td>str or Path</td>
-<td>Created if missing. It gets state.npz and the skims folder.</td>
+<td>Created if missing. It gets state.npz, which also holds the seed, and the skims folder.</td>
 <td><em>required</em></td>
 </tr>
 </tbody>
@@ -950,6 +952,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.load_state">load_state</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>load_state(folder, warm_start<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Take the skims and shadow prices that <code>save_state</code> wrote</p>
+<p>The state must have been saved with the seed of these settings, as a base and its scenarios share their seed.</p>
 <section id="parameters-5" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
 <table class="caption-top table">

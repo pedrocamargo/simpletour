@@ -597,7 +597,7 @@ div.csl-indent {
 <h2 class="anchored" data-anchor-id="errors">Errors</h2>
 <p><a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a>, <a href="../api/check_model.html#simpletour.check_model"><code>check_model</code></a> and the parameter views raise a <code>ValueError</code> that names the file and the key, for example</p>
 <pre class="text"><code>departure_mode.yml: utility.all: unknown key 'cots'; expected one of car_time, car_passenger_time, cost, ...</code></pre>
-<p>Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, person types and columns; a key given twice; values of the wrong type or length; a purpose without values in a section that has entries but no <code>all</code> (the mode constants aside); and duplicate and unknown ids. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> also refuses files of <a href="../files/settings.html#long-term-decisions">fixed long-term decisions</a> whose households, persons or zones aren’t the model’s.</p>
+<p>Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, person types and columns; a key given twice; values of the wrong type or length; a purpose without values in a section that has entries but no <code>all</code> (the mode constants aside); and duplicate and unknown ids. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> also refuses files of <a href="../files/settings.html#long-term-decisions">fixed long-term decisions</a> whose households, persons or zones aren’t the model’s, or whose seed isn’t that of the settings.</p>
 <p>The scales of the <a href="../concepts/departure-time.html">nested logit</a> are errors too. They must satisfy <code>0 &lt; lot_scale &lt;= time_scale &lt;= nest_scale &lt;= 1</code> for every nest: with each scale in (0, 1] and none larger than the one of the level above, the model is consistent with utility maximisation at all values of its variables <span class="citation" data-cites="mcfadden1978 benakiva1985 train2009">(<a href="#ref-mcfadden1978" role="doc-biblioref">McFadden 1978</a>; <a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span>.</p>
 </section>
 <section id="warnings" class="level2">
@@ -608,7 +608,7 @@ div.csl-indent {
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>warnings <span class="op">=</span> check_model(<span class="st">"demand_model/settings.yml"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>key</code> is the key path in the file and <code>value</code> the value as a purpose applies it, so a value of <code>all</code> purposes has a row for every purpose. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> logs each warning when it loads a model, to the <code>simpletour</code> logger. <a href="../explore/index.html">Explore your model</a> runs the same checks in the browser, without the population.</p>
 <p>The example model has these. Its coefficients were estimated for Toowoomba and are not calibrated for Mount Isa, so these are values to look at first:</p>
-<div id="b6e44b28" class="cell" data-execution_count="1">
+<div id="bdf18725" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
 

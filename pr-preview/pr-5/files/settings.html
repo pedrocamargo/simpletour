@@ -612,7 +612,7 @@ window.Quarto = {
 <p>One YAML file describes the structure of a demand model and names its other files; in a project it is <code>demand_model/settings.yml</code> (<a href="../setup.html">setting up a model</a>). Paths in it are relative to its folder. Every top-level key is required except <code>transit_periods</code>, <code>transit_access</code> and <code>long_term_decisions</code>, and unknown keys are errors. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> reads it. The settings of assignment and of the feedback loop are in <a href="../files/assignment.html"><code>assignment.yml</code></a>, which the run module reads.</p>
 <section id="the-examples-settings" class="level2">
 <h2 class="anchored" data-anchor-id="the-examples-settings">The example’s settings</h2>
-<div id="a360047b" class="cell" data-execution_count="2">
+<div id="b370abf4" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -684,7 +684,7 @@ window.Quarto = {
 <tr class="odd">
 <td><code>seed</code></td>
 <td>integer</td>
-<td>seed of all <a href="../concepts/error-terms.html">error terms</a></td>
+<td>seed of all <a href="../concepts/error-terms.html">error terms</a>, the same in a base and its scenarios</td>
 </tr>
 <tr class="even">
 <td><code>threads</code></td>
@@ -767,7 +767,7 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>The files must hold the households and persons of the model, each once, with cars from 0 to 3 and only zones it has. Only workers may have a work zone or work from home, and where work is a purpose every worker must; only students may have a school zone. Car sufficiency follows from the cars.</p>
+<p>The files must hold the households and persons of the model, each once, with cars from 0 to 3 and only zones it has. Only workers may have a work zone or work from home, and where work is a purpose every worker must; only students may have a school zone. Car sufficiency follows from the cars. The Parquet files carry the seed of their run, which must be that of these settings; files without one, such as CSV files, load as they are.</p>
 <p>Take them from another scenario’s results: the run module clears the <code>_iter_</code> files of a run’s own <code>demand_results</code> when the run starts. A scenario of the AequilibraE project keeps its own <code>demand_model/</code> and <code>demand_results/</code> in <code>scenarios/&lt;name&gt;/</code>, and points at the last iteration of the base, the last row of the base’s <code>convergence.csv</code>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -812,7 +812,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p><code>transit_periods</code> is an optional list of the names of the transit service periods. Without it, they are those the periods name; with it, the <code>transit_period</code> of every period must be in it. The example’s periods:</p>
-<div id="7da0175b" class="cell" data-execution_count="3">
+<div id="cabaaa98" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -956,9 +956,19 @@ window.Quarto = {
 <td>added per km of road distance</td>
 </tr>
 <tr class="even">
+<td><code>fare.zones</code></td>
+<td>currency</td>
+<td>optional: the fare from one <a href="#fare-zones">fare zone</a> to another, added to the leg’s fare; a <code>{from: {to: fare}}</code> mapping or the path of a table</td>
+</tr>
+<tr class="odd">
 <td><code>fare.person_type.&lt;type&gt;</code></td>
-<td>the three keys above</td>
+<td>the keys above</td>
 <td>fare of a <a href="../files/persons.html#person-types">person type</a> that pays another one, such as a concession; the keys it leaves out are those of <code>fare</code></td>
+</tr>
+<tr class="even">
+<td><code>fare.person_type.&lt;type&gt;.zones</code></td>
+<td>currency</td>
+<td>the type’s own table between fare zones; left out, the one of <code>fare.zones</code></td>
 </tr>
 <tr class="odd">
 <td><code>parking_cost_column</code></td>
@@ -987,6 +997,50 @@ window.Quarto = {
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">school_child</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>A type’s fare applies wherever its persons weigh transit: in the mode of their tours, and through their <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> in their usual locations, the commute term of car ownership, tour frequency and destinations. With a transit mode in <code>modes</code>, every distinct fare adds a set of logsums, with <a href="../concepts/skims-memory.html">its memory</a>. The shopping accessibility of car ownership is a household’s, and has the fare of <code>fare</code> itself.</p>
+<section id="fare-zones" class="level4">
+<h4 class="anchored" data-anchor-id="fare-zones">Fare zones</h4>
+<p>With <code>fare.zones</code>, the fare of a transit leg also depends on the fare zones at its two ends:</p>
+<p><span class="math display">\[\text{fare} = \text{base} + \text{zones}_{\text{from},\,\text{to}} + \text{per\_extra\_boarding} \times
+(\text{boardings} - 1) + \text{per\_km} \times \text{road km}\]</span></p>
+<p>The ends of a leg are its origin and destination zones, or the park-and-ride lot or kiss-and-ride station where it starts or ends. Their fare zones are the integer codes of the <code>fare_zone</code> column of the <a href="../files/landuse.html">land use</a> and of the <a href="../files/centroids.html">centroids</a>. Every pair of the fare zones that these use needs a fare, each direction and each zone to itself included, and no fare may be negative. <code>base</code> is 0 where the table holds the whole fare. A system of two fare zones:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>settings.yml (excerpt, format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">fare</span><span class="kw">:</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="co"> # the table holds the whole fare</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">zones</span><span class="kw">:</span><span class="co"> # from: {to: fare}</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">3.5</span><span class="kw">}</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">3.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.0</span><span class="kw">}</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">person_type</span><span class="kw">:</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">retired</span><span class="kw">:</span><span class="co"> # a concession table of their own</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">zones</span><span class="kw">:</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">}</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With many fare zones, give the path of a CSV or Parquet table with the columns <code>from</code>, <code>to</code> and <code>fare</code>, resolved like the other paths of this file:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>settings.yml (excerpt, format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">fare</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">zones</span><span class="kw">:</span><span class="at"> fares.csv</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>fares.csv (format only)</strong></pre>
+</div>
+<pre class="text" data-filename="fares.csv (format only)"><code>from,to,fare
+1,1,2.0
+1,2,3.5
+2,1,3.5
+2,2,2.0</code></pre>
+</div>
+<p>A person type without <code>zones</code> of its own pays the general table, whatever its other keys: a type that rides free needs a table of zeros.</p>
+</section>
 </section>
 <section id="transit-access" class="level3">
 <h3 class="anchored" data-anchor-id="transit-access"><code>transit_access</code></h3>

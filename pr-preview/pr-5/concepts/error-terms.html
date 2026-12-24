@@ -467,7 +467,10 @@ window.Quarto = {
   </ul></li>
   <li><a href="#consistency" id="toc-consistency" class="nav-link" data-scroll-target="#consistency">Consistency</a></li>
   <li><a href="#bound-test" id="toc-bound-test" class="nav-link" data-scroll-target="#bound-test">The bound test</a></li>
-  <li><a href="#nested-logit" id="toc-nested-logit" class="nav-link" data-scroll-target="#nested-logit">Nested logit</a></li>
+  <li><a href="#nested-logit" id="toc-nested-logit" class="nav-link" data-scroll-target="#nested-logit">Nested logit</a>
+  <ul class="collapse">
+  <li><a href="#lots" id="toc-lots" class="nav-link" data-scroll-target="#lots">Lots and stations</a></li>
+  </ul></li>
   </ul>
 </nav>
     </div>
@@ -504,11 +507,11 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="why">Why</h2>
 <p>A microsimulation that draws from the choice probabilities carries random simulation error: the same inputs give different results from run to run, and a small scenario change reshuffles choices that it doesn’t affect <span class="citation" data-cites="castiglione2003">(<a href="#ref-castiglione2003" role="doc-biblioref">Castiglione et al. 2003</a>)</span>. Fixing one error term per agent and alternative removes this <span class="citation" data-cites="horni2012">(<a href="#ref-horni2012" role="doc-biblioref">Horni et al. 2012</a>)</span>:</p>
 <ul>
-<li>demand is a deterministic function of the skims, the inputs and the seed;</li>
+<li>demand is a deterministic function of the skims, the inputs, the seed and the <a href="../concepts/feedback.html#carried-state">state carried between runs</a>: shadow prices and cars;</li>
 <li>shadow prices, calibration and the feedback loop converge without Monte Carlo chatter;</li>
 <li>scenario differences are policy effects.</li>
 </ul>
-<p>Absolute results still depend on the seed, so compare a few seeds in base-year checks.</p>
+<p>Absolute results still depend on the seed, so compare a few seeds in base-year checks. A base and its scenarios must share the seed, or their differences are mostly noise: the <a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a> and the <a href="../concepts/index.html#long-and-short-term">long-term decisions</a> carry it, and loading either with another seed is an error.</p>
 </section>
 <section id="keyed-draws" class="level2">
 <h2 class="anchored" data-anchor-id="keyed-draws">Keyed draws</h2>
@@ -579,16 +582,21 @@ u &amp;= \mathrm{uniform}(\mathrm{mix}(K \oplus A)), \qquad \varepsilon = -\ln(-
 <td>zone id</td>
 </tr>
 <tr class="odd">
-<td>Departure time and mode, lot, stations, hours</td>
+<td>Departure time and mode, hours</td>
 <td>person, purpose, instance</td>
-<td>leaf of (mode, period pair); centroid id; hour pair</td>
+<td>leaf of (mode, period pair); hour pair</td>
 </tr>
 <tr class="even">
+<td>Lot, stations</td>
+<td>person, purpose, instance, leaf</td>
+<td>lot’s centroid id; centroid ids of the outbound and return station</td>
+</tr>
+<tr class="odd">
 <td>Stop frequency</td>
 <td>person, purpose, instance</td>
 <td>0 to 3</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Stop purpose and location</td>
 <td>person, purpose, instance, leg</td>
 <td>purpose code; zone id</td>
@@ -636,9 +644,15 @@ u &amp;= \mathrm{uniform}(\mathrm{mix}(K \oplus A)), \qquad \varepsilon = -\ln(-
 </div>
 </div>
 <p>Nest keys and alternative keys don’t collide, so every draw in a tree is independent.</p>
+<section id="lots" class="level3">
+<h3 class="anchored" data-anchor-id="lots">Lots and stations</h3>
+<p>Lots and stations are leaves of the same maximisation. Each period pair <span class="math inline">\(j\)</span> of park-and-ride is a nest of scale <span class="math inline">\(\lambda\)</span> = <code>lot_scale</code> whose leaves are the candidate lots <span class="math inline">\(l\)</span>, and each one of kiss-and-ride a nest whose leaves are the (outbound, return) pairs of candidate stations:</p>
+<p><span class="math display">\[U_{jl} = V_{jl} + \lambda\,(\varepsilon_{jl} + \ln S_j) + \sum_{m \in \text{ancestors}(j)} \lambda_m \ln S_m,\]</span></p>
+<p>with <span class="math inline">\(S_j\)</span> positive stable of index <span class="math inline">\(\lambda / \lambda_{p(j)}\)</span>. The largest over <span class="math inline">\(l\)</span> has the distribution of the period pair’s leaf with <span class="math inline">\(V_j = \lambda \ln \sum_l e^{V_{jl} / \lambda}\)</span>, so the shares are those of the nested logit, and improving one lot or station only attracts choosers to it: a lot that closes or gets dearer loses its own users only.</p>
 
 
 
+</section>
 </section>
 
 <div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">

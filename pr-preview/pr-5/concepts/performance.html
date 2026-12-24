@@ -452,7 +452,7 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>Detour factorisation.</strong> Two multiplications per stop and zone, without exponentials, one period at a time. The factors are float32 but the products are taken in double precision, so long tours don’t underflow.</li>
 <li><strong>Destination logsums by decomposition.</strong> Per mode, the sum over period pairs is built from per-period leg exponentials, in single precision over blocks of destinations, in loops the compiler vectorises.</li>
 <li><strong>Tour by tour.</strong> Departure time and mode gathers each skim once per period and leg, then draws over 252 alternatives (7 modes by 36 pairs) with one utility maximisation. Persons are simulated by home zone, so that consecutive ones read the same skim rows.</li>
-<li><strong>Iterate on expectations, simulate once.</strong> Shadow prices are adjusted on expected values, then choices are simulated once.</li>
+<li><strong>Iterate on expectations.</strong> Shadow prices are adjusted on expected values, which change smoothly with the price. The usual locations are drawn once, after their prices. Where park-and-ride lots fill up, the passes that price them draw again only the tours that can park.</li>
 <li><strong>Columnar data.</strong> Persons, tours and trips are column arrays; pandas appears only at the edges. Skims are shared with the kernels without copies, and trips are built over chunks of tours in threads.</li>
 </ul>
 </section>

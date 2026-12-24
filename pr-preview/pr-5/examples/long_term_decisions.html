@@ -579,7 +579,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Where people work and study, whether they work from home and how many cars their household owns change over years: these are the model’s <a href="../concepts/index.html#long-and-short-term">long-term decisions</a>. Tours, destinations, times, modes and stops can change from one day to the next. A scenario can keep the long-term decisions of its base, which shows the short-term response alone, or simulate them again. Here the roads into the centre of Mount Isa get slower, and the model runs both ways.</p>
-<div id="9b106315" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:48.463373Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:48.463223Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:49.523007Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:49.522174Z&quot;}}" data-execution_count="1">
+<div id="c71d3bf4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:44.945388Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:44.945215Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:46.087939Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:46.087080Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
@@ -599,7 +599,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="the-base" class="level2">
 <h2 class="anchored" data-anchor-id="the-base">The base</h2>
 <p>A run of the model as it is (<a href="../examples/aequilibrae_project.html">a full run</a>), with its number of feedback iterations and its run time:</p>
-<div id="99941a72" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:49.524581Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:49.524310Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:52.066062Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:52.065360Z&quot;}}" data-execution_count="2">
+<div id="bc138cad" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:46.089845Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:46.089512Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:48.057656Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:48.056879Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(<span class="op">**</span>arguments):</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The model of a run in the active scenario, its feedback iterations and the seconds it took"""</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> time.perf_counter()</span>
@@ -622,14 +622,14 @@ tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies 
 tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>2 iterations in 2.5 s</code></pre>
+<pre><code>2 iterations in 1.9 s</code></pre>
 </div>
 </div>
 </section>
 <section id="the-scenario" class="level2">
 <h2 class="anchored" data-anchor-id="the-scenario">The scenario</h2>
 <p>Driving takes twice as long on the roads within 2 km of the zone with the most jobs.</p>
-<div id="32a9d039" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:52.067753Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:52.067585Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:52.213883Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:52.213096Z&quot;}}" data-execution_count="3">
+<div id="3bdae9ce" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:48.059135Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:48.058941Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:48.200228Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:48.199501Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>jobs <span class="op">=</span> base.landuse.<span class="bu">filter</span>(like<span class="op">=</span><span class="st">"emp_"</span>).<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>nodes <span class="op">=</span> project.tables.nodes.data.set_index(<span class="st">"node_id"</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>links <span class="op">=</span> project.tables.links.data</span>
@@ -642,7 +642,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <pre><code>841 of 1,754 road links</code></pre>
 </div>
 </div>
-<div id="5b76dc76" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:52.215291Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:52.215105Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:52.474715Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:52.473963Z&quot;}}" data-execution_count="4">
+<div id="2678af52" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:48.201817Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:48.201666Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:48.471770Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:48.470949Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># thumbnail: 1</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">7</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> maps.base_map(ax, root, base.zone_ids, <span class="st">"Roads that take twice as long"</span>)</span>
@@ -656,7 +656,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 <p>Each way of running it is an AequilibraE scenario: a copy of the project’s databases in <code>scenarios/&lt;name&gt;/</code>, with its own results database and <code>demand_results/</code>. The roads are slowed in the scenario’s network, and the scenario gets its own copy of the demand model’s files, whose settings can then differ from the base’s. With a scenario active, <code>project.run</code> runs the same code on it. The run starts from the road skims and shadow prices of the base (<code>warm_start</code>).</p>
-<div id="1195a00c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:52.476179Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:52.476006Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:52.479548Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:52.478797Z&quot;}}" data-execution_count="5">
+<div id="dec1439a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:48.473355Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:48.473159Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:48.476869Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:48.476291Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scenario(name, settings<span class="op">=</span><span class="st">""</span>):</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Run the slower roads in a new scenario, with `settings` added to its settings file"""</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    project.use_scenario(<span class="st">"root"</span>)</span>
@@ -676,7 +676,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="long-term-decisions-fixed" class="level2">
 <h2 class="anchored" data-anchor-id="long-term-decisions-fixed">Long-term decisions fixed</h2>
 <p><code>long_term_decisions</code> in a settings file names the household and person choices of an earlier run, relative to the settings file. The model loads them, and every iteration makes only the short-term decisions. Here they are those of the base’s last iteration:</p>
-<div id="3c82165f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:52.480796Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:52.480644Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:54.846652Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:54.845890Z&quot;}}" data-execution_count="6">
+<div id="8ab6faa9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:48.478285Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:48.478147Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:51.093375Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:51.092587Z&quot;}}" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>fixed_settings <span class="op">=</span> <span class="ss">f"""</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ss">long_term_decisions:</span></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="ss">  households: ../../../demand_results/household_choices_iter_</span><span class="sc">{</span>iterations<span class="sc">:02d}</span><span class="ss">.parquet</span></span>
@@ -684,6 +684,13 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="ss">"""</span></span>
 <span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(fixed_settings)</span>
 <span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>runs[<span class="st">"fixed"</span>] <span class="op">=</span> scenario(<span class="st">"slow_centre_fixed"</span>, fixed_settings)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+long_term_decisions:
+  households: ../../../demand_results/household_choices_iter_02.parquet
+  persons: ../../../demand_results/person_choices_iter_02.parquet
+</code></pre>
+</div>
 <div class="cell-output cell-output-stderr">
 <pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
 school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
@@ -692,19 +699,12 @@ tour_destination.yml: social.logsum = 0.0: the travel times and costs of the mod
 tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
 tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
 </div>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-long_term_decisions:
-  households: ../../../demand_results/household_choices_iter_02.parquet
-  persons: ../../../demand_results/person_choices_iter_02.parquet
-</code></pre>
-</div>
 </div>
 </section>
 <section id="long-term-decisions-simulated" class="level2">
 <h2 class="anchored" data-anchor-id="long-term-decisions-simulated">Long-term decisions simulated</h2>
 <p>The same network with the base’s settings, so that work and school locations and car ownership respond to it too:</p>
-<div id="6f3b94c7" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:54.848048Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:54.847898Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.256539Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.255685Z&quot;}}" data-execution_count="7">
+<div id="5b966d30" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:51.095096Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:51.094906Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:53.810190Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:53.809356Z&quot;}}" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>runs[<span class="st">"simulated"</span>] <span class="op">=</span> scenario(<span class="st">"slow_centre_simulated"</span>)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>project.use_scenario(<span class="st">"root"</span>)</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>project.list_scenarios().scenario_name.tolist()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -720,7 +720,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <pre><code>['root', 'slow_centre_fixed', 'slow_centre_simulated']</code></pre>
 </div>
 </div>
-<div id="f45efbe4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:57.257937Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:57.257788Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.262463Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.261693Z&quot;}}" data-execution_count="8">
+<div id="1f8dd752" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:53.811682Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:53.811510Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:53.816488Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:53.815827Z&quot;}}" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>project.close()</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>models <span class="op">=</span> {name: model <span class="cf">for</span> name, (model, _, _) <span class="kw">in</span> runs.items()}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -728,7 +728,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="do-work-zones-move" class="level2">
 <h2 class="anchored" data-anchor-id="do-work-zones-move">Do work zones move?</h2>
 <p>Persons and households whose long-term decisions differ from the base’s. With the decisions fixed there are none. The example’s car ownership coefficients have no accessibility terms, so the cars don’t respond to the roads either way.</p>
-<div id="71784945" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:57.263663Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:57.263526Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.279857Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.279134Z&quot;}}" data-execution_count="9">
+<div id="27f6deb2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:53.817811Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:53.817651Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:53.835667Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:53.835067Z&quot;}}" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> changed(model):</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    persons, households <span class="op">=</span> model.persons, model.households</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
@@ -760,7 +760,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="even">
 <th data-quarto-table-cell-role="th">usual school zone</th>
 <td>0</td>
-<td>77</td>
+<td>78</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">cars of the household</th>
@@ -777,7 +777,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="tours" class="level2">
 <h2 class="anchored" data-anchor-id="tours">Tours</h2>
 <p>Tours of each purpose a day:</p>
-<div id="3ea7e37f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:57.281207Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:57.281030Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.300019Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.299312Z&quot;}}" data-execution_count="10">
+<div id="98e3969c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:53.837347Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:53.837180Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:53.857574Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:53.856867Z&quot;}}" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>purposes <span class="op">=</span> np.array(base.settings.purposes)</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>tours <span class="op">=</span> pd.DataFrame({name: pd.Series(purposes[model.tours.purpose]).value_counts() <span class="cf">for</span> name, model <span class="kw">in</span> models.items()})</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>tours <span class="op">=</span> tours.reindex(purposes)</span>
@@ -846,7 +846,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 <p>Of the tours that the base also makes, those that change:</p>
-<div id="173faec1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:57.301403Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:57.301246Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.320436Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.319604Z&quot;}}" data-execution_count="11">
+<div id="b2203326" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:53.858972Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:53.858816Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:53.877891Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:53.877269Z&quot;}}" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> response(model):</span>
 <span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    both <span class="op">=</span> base.tours.merge(model.tours, on<span class="op">=</span><span class="st">"tour_id"</span>, suffixes<span class="op">=</span>(<span class="st">"_base"</span>, <span class="st">""</span>))</span>
 <span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    other_time <span class="op">=</span> (both.out_period <span class="op">!=</span> both.out_period_base) <span class="op">|</span> (both.ret_period <span class="op">!=</span> both.ret_period_base)</span>
@@ -880,7 +880,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="even">
 <th data-quarto-table-cell-role="th">another destination</th>
 <td>222</td>
-<td>345</td>
+<td>346</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">another mode</th>
@@ -902,7 +902,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="mode-shares" class="level2">
 <h2 class="anchored" data-anchor-id="mode-shares">Mode shares</h2>
 <p>Share of tours by mode (%), and the change from the base in percentage points:</p>
-<div id="367a21be" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:57.321836Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:57.321684Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.339816Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.338919Z&quot;}}" data-execution_count="12">
+<div id="639ff0d0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:53.879396Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:53.879240Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:53.898631Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:53.897916Z&quot;}}" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>modes <span class="op">=</span> np.array(MODES)</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>shares <span class="op">=</span> pd.DataFrame(</span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    {name: pd.Series(modes[model.tours[<span class="st">"mode"</span>]]).value_counts(normalize<span class="op">=</span><span class="va">True</span>) <span class="cf">for</span> name, model <span class="kw">in</span> models.items()}</span>
@@ -953,7 +953,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 </div>
-<div id="7b8e4031" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:57.341113Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:57.340968Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.515640Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.514876Z&quot;}}" data-execution_count="13">
+<div id="9d27a8b0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:53.900116Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:53.899940Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:54.066842Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:54.066075Z&quot;}}" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>change <span class="op">=</span> shares[[<span class="st">"fixed"</span>, <span class="st">"simulated"</span>]].sub(shares.base, axis<span class="op">=</span><span class="dv">0</span>)</span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> change.plot.bar(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>), rot<span class="op">=</span><span class="dv">0</span>)</span>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>ax.axhline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"grey"</span>, linewidth<span class="op">=</span><span class="fl">0.8</span>)</span>
@@ -970,7 +970,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="run-times" class="level2">
 <h2 class="anchored" data-anchor-id="run-times">Run times</h2>
 <p>Both scenarios start from the base’s skims. With the long-term decisions fixed, no iteration chooses work and school locations or car ownership. On a model this small those choices are a minor part of a run, whose time is mostly the assignment’s, so the number of iterations matters more.</p>
-<div id="92aa80ee" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:23:57.517272Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:23:57.517099Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:23:57.522806Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:23:57.521913Z&quot;}}" data-execution_count="14">
+<div id="354e7e52" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-24T02:30:54.068371Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-24T02:30:54.068219Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-24T02:30:54.074374Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-24T02:30:54.073666Z&quot;}}" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>times <span class="op">=</span> {name: {<span class="st">"iterations"</span>: n, <span class="st">"seconds"</span>: <span class="bu">round</span>(s, <span class="dv">1</span>)} <span class="cf">for</span> name, (_, n, s) <span class="kw">in</span> runs.items()}</span>
 <span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>pd.DataFrame.from_dict(times, orient<span class="op">=</span><span class="st">"index"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="14">
@@ -989,17 +989,17 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="odd">
 <th data-quarto-table-cell-role="th">base</th>
 <td>2</td>
-<td>2.5</td>
+<td>1.9</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">fixed</th>
 <td>3</td>
-<td>2.3</td>
+<td>2.5</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">simulated</th>
 <td>3</td>
-<td>2.3</td>
+<td>2.6</td>
 </tr>
 </tbody>
 </table>

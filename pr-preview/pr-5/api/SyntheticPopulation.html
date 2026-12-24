@@ -565,7 +565,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>persons</td>
 <td>DataFrame</td>
-<td><code>person_id</code>, <code>household_id</code>, <code>age</code>, <code>sex</code>, <code>relationship</code>, one of <code>ROLES</code>, <code>worker</code>, <code>student</code>, <code>industry</code> and a column per person attribute.</td>
+<td><code>person_id</code>, <code>household_id</code>, <code>age</code>, <code>sex</code>, <code>relationship</code>, one of <code>ROLES</code>, <code>worker</code>, <code>student</code>, <code>industry</code> and a column per person attribute. Households and persons are numbered within their zone, as <code>zone_id * 10**7 + n</code> with n from 1.</td>
 </tr>
 <tr class="odd">
 <td>fit</td>

@@ -531,7 +531,7 @@ window.Quarto = {
 
 
 <p>Each tour chooses a pair of outbound and return periods, return not earlier than outbound, together with its mode. With <span class="math inline">\(P\)</span> periods there are <span class="math inline">\(P(P+1)/2\)</span> pairs: 36 for the 8 periods of the example model, which split the morning peak into single hours.</p>
-<div id="4826b9c6" class="cell" data-execution_count="2">
+<div id="b1d28f76" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -583,7 +583,7 @@ window.Quarto = {
 </div>
 <p>The example has no public transport. Where a model has it, the transit nest holds walk-transit, park-and-ride and kiss-and-ride, and the last two end in their candidate lots or drop-off points with the scale <code>lot_scale</code> (<a href="../concepts/park-and-ride.html">Park-and-ride</a>).</p>
 <p>The nest scales (<code>nest_scale</code>) and the scale of the period pairs within a mode (<code>time_scale</code>) satisfy <code>time_scale &lt;= nest_scale &lt;= 1</code>. Nesting time under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example model’s scales, estimated on Toowoomba, are:</p>
-<div id="5e97d409" class="cell" data-execution_count="4">
+<div id="9a98fef7" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <div class="code-with-filename">
 <div class="code-with-filename-file">

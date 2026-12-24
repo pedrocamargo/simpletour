@@ -14,7 +14,7 @@ import pandas as pd
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations, read_centroids
 from simpletour._data.landuse import LandUse
-from simpletour._data.settings import Coefficients, Settings
+from simpletour._data.settings import Coefficients, Settings, load_zone_fares
 from simpletour._views import _read
 
 WAIT_WALK_RATIOS = (1.0, 4.0)  # a minute waiting or walking is valued above a minute riding, but not many times over
@@ -71,6 +71,7 @@ def check_model(settings_path: str | Path, population: bool = True) -> pd.DataFr
     """
     settings, landuse, coefficients = _read(settings_path, population)
     _, stations = read_centroids(settings.centroids_path, landuse.zone_ids)
+    load_zone_fares(settings, landuse, stations)  # for its errors
     return _warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
 
 

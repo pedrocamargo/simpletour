@@ -108,6 +108,17 @@ class Period:
     transit_period: int   # index into Settings.transit_periods
 
 @dataclass(frozen=True)
+class FareTable:                      # the fares between fare zones that the settings give
+    where: str                        # the table's file or key, for errors; not compared
+    fares: dict[tuple[int, int], float]  # by (from, to) fare zone
+
+@dataclass(frozen=True)
+class ZoneFares:                      # the fares between the model's fare zones, indices in the order of their codes
+    fare: np.ndarray                  # float64[F, N, N], by fare class, from and to fare zone; 0 without a table
+    zone: np.ndarray                  # int32[Z], fare zone index of every zone
+    station: np.ndarray               # int32[S], of every station
+
+@dataclass(frozen=True)
 class Settings:
     folder: Path                      # folder of settings.yml; relative paths resolve from it
     seed: int
@@ -133,6 +144,7 @@ class Settings:
     los_params: np.ndarray            # float64, terms.LOS_PARAMS order
     fares: np.ndarray                 # float64[F, 3], the distinct fares in terms.FARE_PARAMS order; the general one first
     fare_class: np.ndarray            # int8[8], row of `fares` of each person type
+    fare_tables: tuple[FareTable | None, ...]  # of each row of `fares`; None: no fare zones
     parking_cost_column: str
     pnr_candidates: int
     knr_candidates: int
@@ -141,6 +153,8 @@ class Settings:
     transit_period_of: np.ndarray     # int32[P]
 
 def load_settings(path: str | Path) -> Settings
+# None where no row of fares has a table; reads `fare_zone` of the zones and stations, and needs every pair of theirs
+def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) -> ZoneFares | None
 
 @dataclass
 class DepartureModeCoefficients:      # dense, NP = number of purposes
@@ -177,12 +191,13 @@ Scale checks at load: `time_scale <= min(nest_scale)`, `lot_scale <= time_scale`
 
 Input tables (Parquet or CSV by extension):
 - **landuse:** `zone_id` plus numeric columns named by the files (`households`, `emp_<sector>`, `enrol_<level>`,
-  `parking_cost`, `density`, ...).
+  `parking_cost`, `density`, ...), and `fare_zone` with zone fares.
 - **households:** `household_id`, `home_zone` (zone id), `income`, `cars`, any other columns.
 - **persons:** `person_id`, `household_id`, `age`, `sex`, `worker` (0 none, 1 full time, 2 part time), `student`
   (0 none, 1..L = school level index + 1), `industry` (sector index, -1 none), any other columns.
 - **centroids** (optional): one row per centroid beyond the zones: `centroid_id` (unlike any zone id), `pnr` and `knr`
-  (0/1, default 0), and where `pnr` = 1 `capacity` (park-and-ride spaces) and `daily_cost`. Other columns are ignored.
+  (0/1, default 0), where `pnr` = 1 `capacity` (park-and-ride spaces) and `daily_cost`, and with zone fares
+  `fare_zone` where `pnr` or `knr` = 1. Other columns are ignored.
 
 ```python
 class LandUse:
@@ -236,6 +251,7 @@ class Stations:                  # centroids.py: the park-and-ride and kiss-and-
     shadow_price: np.ndarray     # float64[S], utility, <= 0, lot capacity
     pnr_candidates: np.ndarray | None  # int32[Z, k_pnr], station indices, -1 padding; None until there are skims
     knr_candidates: np.ndarray | None  # int32[Z, k_knr]
+    fare_zone: np.ndarray | None # float64[S], the centroids' column, NaN where it has no number
     def set_candidates(self, car_time_zs: np.ndarray, k_pnr: int, k_knr: int) -> None
         # car_time_zs float32[Z, S] free-flow zone -> station car time; nearest finite stations serving each mode
     @classmethod
@@ -371,10 +387,11 @@ def transpose(a, out) -> None      # writes the transpose of float32[Z, Z] `a` t
 
 **`_departure_mode`** — level of service, destination logsums and tour simulation (`los.hpp`, `departure_mode.hpp`)
 ```python
-def destination_logsums(skims, coefficients, stations, settings, parking_cost, out) -> None
+def destination_logsums(skims, coefficients, stations, settings, parking_cost, out, zone_fares=None) -> None
     # fills out float32 (Z, NP, 5F, Z): the five logsum segments for every fare class
 def simulate_tours(skims, coefficients, stations, settings, parking_cost, person_id, purpose, instance, origin,
-                   destination, person_type, segment, can_drive, person_terms=None, expected=False) -> dict
+                   destination, person_type, segment, can_drive, person_terms=None, expected=False,
+                   zone_fares=None) -> dict
     # arrays by name: the tours' mode, periods, hours, lot and stations, expected_lot_use and, with `expected`,
     # expected_mode, expected_pair, expected_out_hour and expected_ret_hour
 ```
@@ -386,8 +403,8 @@ purpose; `c[...]` = `mode_terms`, `L[...]` = `los_params`, `f[...]` = the row of
   - car driver: `c.car_time * time + c.cost * (L.operating_cost_per_km * distance + toll)`
   - car passenger: `c.car_passenger_time * time + c.cost * c.passenger_cost_share * (L.operating_cost_per_km * distance + toll)`
   - walk-transit: `c.transit_ivt * ivt + c.transit_wait * wait + c.transit_walk * walk + c.transit_boarding * (boardings - 1) + c.cost * fare`,
-    `fare = f.base + f.per_extra_boarding * (boardings - 1) + f.per_km * road distance`; available
-    when boardings > 0
+    `fare = f.base + zone_fares.fare[fare class, from, to] + f.per_extra_boarding * (boardings - 1) + f.per_km * road
+    distance`, from and to the fare zones of the leg's ends (0 without `zone_fares`); available when boardings > 0
   - walk: `c.walk_time * 60 * walk_distance / L.walk_speed_kmh`, available when walk_distance <= L.max_walk_km;
     bike likewise
   - park-and-ride via lot l: outbound car O→l (`c.access_car_time * time + c.cost * (op cost + toll)`) + transit

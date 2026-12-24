@@ -5,9 +5,10 @@ The Model files section of the documentation (https://pedrocamargo.github.io/sim
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,8 @@ import yaml
 
 from simpletour import _keys as keys
 from simpletour import _terms as terms
-from simpletour._data.landuse import LandUse
+from simpletour._data.centroids import Stations
+from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.population import check_columns
 
 USUAL_LOCATION = ("work", "education")
@@ -42,6 +44,23 @@ class Period:
     start: int
     capacity_factor: float
     transit_period: int
+
+
+@dataclass(frozen=True)
+class FareTable:
+    """The fares between fare zones that the settings give"""
+
+    where: str = field(compare=False)  # the table's file, or its key in the settings: named by errors
+    fares: dict[tuple[int, int], float]  # by (from, to) fare zone
+
+
+@dataclass(frozen=True)
+class ZoneFares:
+    """The fares between the model's fare zones, whose indices follow their codes, and the fare zones of its places"""
+
+    fare: np.ndarray  # float64[F, N, N], by fare class, from and to fare zone; 0 for a class without a table
+    zone: np.ndarray  # int32[Z], of every zone
+    station: np.ndarray  # int32[S], of every station
 
 
 @dataclass(frozen=True)
@@ -72,6 +91,7 @@ class Settings:
     los_params: np.ndarray
     fares: np.ndarray
     fare_class: np.ndarray
+    fare_tables: tuple[FareTable | None, ...]  # of each row of `fares`; None: no fare zones
     parking_cost_column: str
     pnr_candidates: int
     knr_candidates: int
@@ -236,25 +256,55 @@ def _check_size(size: dict[str, float] | None, where: str) -> None:
         raise ValueError(f"{where}: a size term needs non-negative coefficients, at least one of them positive")
 
 
-def _load_fares(value: Any, where: str) -> tuple[np.ndarray, np.ndarray]:
-    """The distinct fares, the general one first, and the row of each person type's fare"""
+def _load_fare_table(value: Any, where: str, folder: Path) -> FareTable:
+    """A {from: {to: fare}} mapping, or the path of a table with the columns from, to and fare"""
+    if isinstance(value, str):
+        path = folder / value.replace("\\", "/")
+        table = read_table(path, ("from", "to", "fare"), where)
+        rows, where = table[["from", "to", "fare"]].itertuples(index=False, name=None), path.name
+    else:
+        rows = [
+            (a, b, fare)
+            for a, row in check_mapping(value, where).items()
+            for b, fare in check_mapping(row, _sub(where, a)).items()
+        ]
+    fares = {}
+    for a, b, fare in rows:
+        pair = check_number(a, where, int), check_number(b, where, int)
+        at = f"{where}: from {pair[0]} to {pair[1]}"
+        if pair in fares:
+            raise ValueError(f"{at}: given twice")
+        fares[pair] = check_number(fare, at)
+        if fares[pair] < 0:
+            raise ValueError(f"{at}: negative fare")
+    return FareTable(where, fares)
+
+
+def _load_fares(value: Any, where: str, folder: Path) -> tuple[np.ndarray, np.ndarray, tuple[FareTable | None, ...]]:
+    """The distinct fares, the general one first, the row of each person type's fare and each row's fare table"""
     names = terms.FARE_PARAMS
-    general = check_mapping(value, where, (*names, "person_type"), names)
+    entry_keys = (*names, "zones")
+    general = check_mapping(value, where, (*entry_keys, "person_type"), names)
     where_types = _sub(where, "person_type")
     by_type = check_mapping(general.get("person_type"), where_types, terms.PERSON_TYPES, what="person type")
 
     def fare(entry: dict, at: str) -> list[float]:
         return [check_number(entry[name], _sub(at, name)) for name in names]
 
-    fares = [fare(general, where)]
+    def table(entry: dict, at: str, default: FareTable | None = None) -> FareTable | None:
+        return _load_fare_table(entry["zones"], _sub(at, "zones"), folder) if "zones" in entry else default
+
+    fares = [(fare(general, where), table(general, where))]
     fare_class = np.zeros(len(terms.PERSON_TYPES), np.int8)
     for person_type, entry in by_type.items():
         at = _sub(where_types, person_type)
-        own = fare(general | check_mapping(entry, at, names), at)
+        entry = check_mapping(entry, at, entry_keys)
+        own = fare(general | entry, at), table(entry, at, fares[0][1])
         if own not in fares:
             fares.append(own)
         fare_class[terms.PERSON_TYPES.index(person_type)] = fares.index(own)
-    return np.array(fares), fare_class
+    numbers, tables = zip(*fares, strict=True)
+    return np.array(numbers), fare_class, tables
 
 
 def load_settings(path: str | Path) -> Settings:
@@ -319,9 +369,9 @@ def load_settings(path: str | Path) -> Settings:
     fare = dict.fromkeys(terms.FARE_PARAMS, 0.0)
     if "fare" in skims or set(modes) & set(terms.TRANSIT_MODES):
         fare = skims.get("fare")
-    fares, fare_class = _load_fares(fare, f"{file}: skims.fare")
+    fares, fare_class, fare_tables = _load_fares(fare, f"{file}: skims.fare", folder)
     if not set(modes) & set(terms.TRANSIT_MODES):  # the fares then change nothing: one set of logsums
-        fares, fare_class = fares[:1], np.zeros_like(fare_class)
+        fares, fare_class, fare_tables = fares[:1], np.zeros_like(fare_class), (None,)
     candidate_keys = ("pnr_candidates", "knr_candidates")
     needed = [key for key in candidate_keys if key.removesuffix("_candidates") in modes]
     access = check_mapping(cfg.get("transit_access"), f"{file}: transit_access", candidate_keys, needed)
@@ -403,6 +453,7 @@ def load_settings(path: str | Path) -> Settings:
         los_params=los_params,
         fares=fares,
         fare_class=fare_class,
+        fare_tables=fare_tables,
         parking_cost_column=skims["parking_cost_column"],
         pnr_candidates=candidates["pnr_candidates"],
         knr_candidates=candidates["knr_candidates"],
@@ -410,6 +461,37 @@ def load_settings(path: str | Path) -> Settings:
         pairs=np.column_stack(np.triu_indices(len(periods))).astype(np.int8),
         transit_period_of=np.array([period.transit_period for period in periods], np.int32),
     )
+
+
+def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) -> ZoneFares | None:
+    """The fare zones of the zones and stations, `fare_zone` in their tables, and the fares between them
+
+    None when the settings give no fares between fare zones.
+    """
+    if all(table is None for table in settings.fare_tables):
+        return None
+    found = []
+    for path, key, ids, values in (
+        (settings.landuse_path, "zone_id", landuse.zone_ids, landuse.columns.get("fare_zone")),
+        (settings.centroids_path, "centroid_id", stations.centroid_id, stations.fare_zone),
+    ):
+        values = np.full(len(ids), np.nan) if values is None else values
+        bad = ids[~np.isfinite(values) | (values != np.round(values))]
+        if bad.size:
+            name = path.name if path else "centroids"
+            raise ValueError(f"{name}: zone fares need a whole number fare_zone for {key} {bad[0]}")
+        found.append(values.astype(np.int64))
+    used, index = np.unique(np.concatenate(found), return_inverse=True)
+    fare = np.zeros((len(settings.fare_tables), len(used), len(used)))
+    for f, table in enumerate(settings.fare_tables):
+        if table is None:
+            continue
+        for (i, a), (j, b) in itertools.product(enumerate(used.tolist()), repeat=2):
+            if (a, b) not in table.fares:
+                raise ValueError(f"{table.where}: no fare from fare zone {a} to fare zone {b}")
+            fare[f, i, j] = table.fares[a, b]
+    index = index.astype(np.int32)
+    return ZoneFares(fare, index[: len(landuse.zone_ids)], index[len(landuse.zone_ids) :])
 
 
 def load_coefficients(settings: Settings, landuse: LandUse, population: bool = True) -> Coefficients:

@@ -133,7 +133,9 @@ All keys are required except `intrazonal_ratio`, and `fare` when `modes` has no 
 | `fare.base` | currency | transit fare of a one-way leg |
 | `fare.per_extra_boarding` | currency | added for each boarding beyond the first |
 | `fare.per_km` | currency/km | added per km of road distance |
-| `fare.person_type.<type>` | the three keys above | fare of a [person type](persons.qmd#person-types) that pays another one, such as a concession; the keys it leaves out are those of `fare` |
+| `fare.zones` | currency | optional: the fare from one [fare zone](#fare-zones) to another, added to the leg's fare; a `{from: {to: fare}}` mapping or the path of a table |
+| `fare.person_type.<type>` | the keys above | fare of a [person type](persons.qmd#person-types) that pays another one, such as a concession; the keys it leaves out are those of `fare` |
+| `fare.person_type.<type>.zones` | currency | the type's own table between fare zones; left out, the one of `fare.zones` |
 | `parking_cost_column` | land-use column | parking cost per tour at the destination, before the purpose's `parking_share` |
 | `intrazonal_ratio` | positive, 0.5 | [intrazonal](skims.qmd#intrazonal) road time and distance, and walk and bike distance, as a share of those to the nearest zone |
 
@@ -154,6 +156,54 @@ logsums](../concepts/destination-choice.qmd#destination-logsums) in their usual 
 ownership, tour frequency and destinations. With a transit mode in `modes`, every distinct fare adds a set of logsums,
 with [its memory](../concepts/skims-memory.qmd). The shopping accessibility of car ownership is a household's, and has
 the fare of `fare` itself.
+
+#### Fare zones {#fare-zones}
+
+With `fare.zones`, the fare of a transit leg also depends on the fare zones at its two ends:
+
+$$\text{fare} = \text{base} + \text{zones}_{\text{from},\,\text{to}} + \text{per\_extra\_boarding} \times
+(\text{boardings} - 1) + \text{per\_km} \times \text{road km}$$
+
+The ends of a leg are its origin and destination zones, or the park-and-ride lot or kiss-and-ride station where it
+starts or ends. Their fare zones are the integer codes of the `fare_zone` column of the [land use](landuse.qmd) and of
+the [centroids](centroids.qmd). Every pair of the fare zones that these use needs a fare, each direction and each zone
+to itself included, and no fare may be negative. `base` is 0 where the table holds the whole fare. A system of two fare
+zones:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+skims:
+  fare:
+    base: 0.0 # the table holds the whole fare
+    per_extra_boarding: 0.5
+    per_km: 0.0
+    zones: # from: {to: fare}
+      1: {1: 2.0, 2: 3.5}
+      2: {1: 3.5, 2: 2.0}
+    person_type:
+      retired: # a concession table of their own
+        zones:
+          1: {1: 1.0, 2: 1.5}
+          2: {1: 1.5, 2: 1.0}
+```
+
+With many fare zones, give the path of a CSV or Parquet table with the columns `from`, `to` and `fare`, resolved like
+the other paths of this file:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+skims:
+  fare: {base: 0.0, per_extra_boarding: 0.5, per_km: 0.0, zones: fares.csv}
+```
+
+```{.text filename="fares.csv (format only)"}
+from,to,fare
+1,1,2.0
+1,2,3.5
+2,1,3.5
+2,2,2.0
+```
+
+A person type without `zones` of its own pays the general table, whatever its other keys: a type that rides free needs a
+table of zeros.
 
 ### `transit_access` {#transit-access}
 

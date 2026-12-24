@@ -34,6 +34,10 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const double* los
         const double* fares
         const int8_t* fare_class
+        int32_t n_fare_zones
+        const double* zone_fare
+        const int32_t* fare_zone
+        const int32_t* station_fare_zone
         const double* asc
         const double* nest_scale
         const double* time_scale
@@ -97,7 +101,7 @@ cdef const void* _data(list keep, array, dtype):
     return &view[0]
 
 
-cdef Model _model(list keep, skims, coefficients, stations, settings, parking_cost):
+cdef Model _model(list keep, skims, coefficients, stations, settings, parking_cost, zone_fares):
     cdef Model m
     m.skims.P, _, m.skims.Z, _ = skims.road.shape
     m.skims.S = skims.road_zs.shape[3]
@@ -116,6 +120,12 @@ cdef Model _model(list keep, skims, coefficients, stations, settings, parking_co
     m.fares = <const double*>_data(keep, settings.fares, np.float64)
     m.n_fares = settings.fares.shape[0]
     m.fare_class = <const int8_t*>_data(keep, settings.fare_class, np.int8)
+    m.n_fare_zones = 0
+    if zone_fares is not None:
+        m.n_fare_zones = zone_fares.fare.shape[1]
+        m.zone_fare = <const double*>_data(keep, zone_fares.fare, np.float64)
+        m.fare_zone = <const int32_t*>_data(keep, zone_fares.zone, np.int32)
+        m.station_fare_zone = <const int32_t*>_data(keep, zone_fares.station, np.int32)
     m.asc = <const double*>_data(keep, coefficients.asc, np.float64)
     m.nest_scale = <const double*>_data(keep, coefficients.nest_scale, np.float64)
     m.time_scale = <const double*>_data(keep, coefficients.time_scale, np.float64)
@@ -141,7 +151,8 @@ cdef Model _model(list keep, skims, coefficients, stations, settings, parking_co
     return m
 
 
-def destination_logsums(skims, coefficients, stations, settings, parking_cost, float[:, :, :, ::1] out):
+def destination_logsums(skims, coefficients, stations, settings, parking_cost, float[:, :, :, ::1] out,
+                        zone_fares=None):
     """
     Departure time and mode logsum for every origin, purpose, logsum segment and destination.
 
@@ -165,6 +176,8 @@ def destination_logsums(skims, coefficients, stations, settings, parking_cost, f
     out : numpy.ndarray
         float32 (Z, NP, 5 * fare classes, Z), filled with the logsums by origin, purpose, logsum segment and
         destination.
+    zone_fares : ZoneFares, optional
+        The fares between fare zones, where the settings give them.
 
     Returns
     -------
@@ -172,13 +185,13 @@ def destination_logsums(skims, coefficients, stations, settings, parking_cost, f
         The logsums are written into `out`, -inf where no mode is available.
     """
     cdef list keep = []
-    cdef Model model = _model(keep, skims, coefficients, stations, settings, parking_cost)
+    cdef Model model = _model(keep, skims, coefficients, stations, settings, parking_cost, zone_fares)
     with nogil:
         destination_logsums_kernel(model, &out[0, 0, 0, 0])
 
 
 def simulate_tours(skims, coefficients, stations, settings, parking_cost, person_id, purpose, instance, origin,
-                   destination, person_type, segment, can_drive, person_terms=None, expected=False):
+                   destination, person_type, segment, can_drive, person_terms=None, expected=False, zone_fares=None):
     """
     Departure time, mode, hours and stations of every tour.
 
@@ -218,6 +231,8 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
         float64[n, 7], utility added to each mode from person and household columns.
     expected : bool, optional
         Also return the sums of the tours' probabilities by mode, period pair, outbound hour and return hour.
+    zone_fares : ZoneFares, optional
+        The fares between fare zones, where the settings give them.
 
     Returns
     -------
@@ -239,7 +254,7 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
         - `expected_ret_hour`: float64[NP, 24], with `expected`: by purpose and return hour, as `ret_hour`.
     """
     cdef list keep = []
-    cdef Model model = _model(keep, skims, coefficients, stations, settings, parking_cost)
+    cdef Model model = _model(keep, skims, coefficients, stations, settings, parking_cost, zone_fares)
     cdef Py_ssize_t n = len(person_id)
     result = {name: np.empty(n, np.int8) for name in ("mode", "out_period", "ret_period", "out_hour", "ret_hour")}
     result |= {name: np.empty(n, np.int32) for name in ("pnr_lot", "knr_out_station", "knr_ret_station")}

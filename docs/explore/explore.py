@@ -67,6 +67,17 @@ def model_files(settings_path: str) -> str:
     return json.dumps({"tables": tables, "folder": os.path.normpath(settings.coefficients_folder)})
 
 
+def fare_tables(settings_path: str) -> str:
+    """The tables of fares between fare zones, which the settings can't load without, as JSON"""
+    try:
+        fare = yaml.safe_load(Path(settings_path).read_text(encoding="utf-8"))["skims"]["fare"]
+        names = [entry.get("zones") for entry in (fare, *(fare.get("person_type") or {}).values())]
+    except Exception:  # open_model reports it
+        names = []
+    folder = Path(settings_path).parent
+    return json.dumps([os.path.normpath(folder / name.replace("\\", "/")) for name in names if isinstance(name, str)])
+
+
 def find_pyarrow() -> None:
     """Make pandas look for pyarrow again: it looks when first imported, which is before the page loads pyarrow"""
     importlib.reload(pandas.compat.pyarrow)

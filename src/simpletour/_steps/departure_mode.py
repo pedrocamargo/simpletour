@@ -58,6 +58,7 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
             parking_cost,
             *(None if values is None else values[rows] for values in of_tours),
             expected,
+            ctx.zone_fares,
         )
 
     choices = _price_lots(ctx, simulate, expected)

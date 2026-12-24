@@ -95,6 +95,17 @@ def test_fares_by_person_type(folder):
         load_settings(path)
 
 
+def test_fare_tables_by_person_type(folder):
+    path = folder / "settings.yml"
+    (folder / "fares.csv").write_text("from,to,fare\n1,1,2.5\n")
+    edit(path, ["skims", "fare", "zones"], "fares.csv")
+    same, own = {"zones": {1: {1: 2.5}}}, {"zones": {1: {1: 1.0}}}
+    edit(path, ["skims", "fare", "person_type"], {"retired": same, "school_child": own, "preschool": {}})
+    settings = load_settings(path)
+    assert [table.fares for table in settings.fare_tables if table] == [{(1, 1): 2.5}, {(1, 1): 1.0}]
+    assert settings.fare_class.tolist() == [name == "school_child" for name in terms.PERSON_TYPES]
+
+
 def test_departure_mode_arrays(folder):
     edit(folder / "coefficients" / "departure_mode.yml", ["person_type_departure"], "shifts.csv")
     (folder / "coefficients" / "shifts.csv").write_text(

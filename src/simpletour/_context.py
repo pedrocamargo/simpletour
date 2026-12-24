@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from simpletour._data.centroids import Stations
     from simpletour._data.landuse import LandUse
     from simpletour._data.population import Population
-    from simpletour._data.settings import Coefficients, Settings
+    from simpletour._data.settings import Coefficients, Settings, ZoneFares
     from simpletour._data.skims import SkimStore
 
 
@@ -33,6 +33,7 @@ class ModelContext:
     skims: SkimStore
     stations: Stations
     centroid_ids: np.ndarray  # int64[N]: the zones, then the other centroids
+    zone_fares: ZoneFares | None = None  # fares between fare zones, where the settings give them
 
     # What the steps fill; empty until then
     # Destination logsums of the current skims, float32 (zones, purposes, logsum segments, zones): _steps.logsums

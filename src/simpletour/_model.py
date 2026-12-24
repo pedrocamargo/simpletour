@@ -21,7 +21,7 @@ from simpletour._data.centroids import read_centroids
 from simpletour._data.containers import Trips
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.population import Population
-from simpletour._data.settings import Settings, load_coefficients, load_settings
+from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
 from simpletour._steps import cars, departure_mode, destination, detours, frequency, location, logsums
@@ -59,6 +59,7 @@ class DemandModel:
         for mode in ("pnr", "knr"):
             if mode in settings.modes and not getattr(stations, mode).any():
                 raise ValueError(f"settings: modes: {mode} needs a centroid with {mode} = 1 in inputs.centroids")
+        zone_fares = load_zone_fares(settings, landuse, stations)
         warnings = _checks._warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
         for warning in warnings.itertuples(index=False):
             logger.warning("%s: %s = %s: %s", *warning)
@@ -71,7 +72,9 @@ class DemandModel:
             settings.transit_period_of,
             settings.intrazonal_ratio,
         )
-        self._context = ModelContext(settings, coefficients, landuse, population, skims, stations, centroid_ids)
+        self._context = ModelContext(
+            settings, coefficients, landuse, population, skims, stations, centroid_ids, zone_fares
+        )
         _rng.set_num_threads(settings.threads)
         if settings.long_term_paths:
             self.load_long_term_decisions(*settings.long_term_paths)

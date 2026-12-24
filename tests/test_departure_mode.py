@@ -1,4 +1,4 @@
-"""The departure-time and mode kernels against the utility definitions of INTERFACES.md, written out in numpy."""
+"""The departure-time and mode kernels against their utility definitions, written out in numpy."""
 
 import shutil
 from collections import Counter

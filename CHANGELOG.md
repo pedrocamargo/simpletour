@@ -16,11 +16,20 @@ Breaking changes:
 - `write_outputs` needs a folder, and takes a suffix for the file names.
 - The settings key `output` and `Settings.output_folder` are gone, and a settings file with `output` doesn't load.
 - The run module of the Mount Isa example writes the demand results to a `demand_results` folder in the folder of the
-  active AequilibraE scenario, in files named by iteration such as `trips_iter_01.parquet` and
-  `demand_<period>_iter_01.omx`, with `convergence.csv`, `state.npz` and `skims/` of the last iteration. It saves the
-  assignment results in the scenario's results database as `traffic_<period>_iter_<nn>`, and no longer writes
-  `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`, off by default,
-  keeps only the last iteration.
+  active AequilibraE scenario, in files named by iteration such as `trips_iter_01.parquet`, with `convergence.csv` and
+  `state.npz` of the last iteration, and every matrix to the `matrices` folder, in OMX: `demand_<period>_iter_01.omx`
+  and the skims. It saves the assignment results in the scenario's results database as `traffic_<period>_iter_<nn>`, and
+  no longer writes `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`,
+  off by default, keeps only the last iteration.
+- The run module makes the external trips and commercial vehicles in the run, from the new `vehicles` section of
+  `assignment.yml`, which replaces `road.background`. OMX files of other vehicles go in `vehicles.matrices`.
+- The run module is now several files, which import each other as the package `run`. `warm_start` takes the folder of a
+  project or scenario, and `last_run` gives a model with the skims of its last run.
+- The calibration targets of the Mount Isa example are in `development/`.
+
+The run module also assigns the pedestrians, cyclists and passengers of the last iteration, and saves them as
+`walk_<period>_iter_<nn>`, `bike_<period>_iter_<nn>` and `transit_<period>_iter_<nn>`. It can skim the timetable of the
+project's transit database, and give cyclists a choice of routes by slope, traffic and turns.
 
 Park-and-ride lots and kiss-and-ride stations are now alternatives of the departure time and mode choice itself, so
 that a change to one only moves tours to or from it. The probabilities are the same, but the simulated results of

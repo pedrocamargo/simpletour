@@ -7,7 +7,7 @@ execute:
 ---
 
 ```{python}
-from _model import code
+from _model import code, example
 ```
 
 The targets file is read by [calibration](../concepts/parameters.qmd#calibration-targets) only, never by a model run.
@@ -82,7 +82,7 @@ The example model's targets are the mode shares of the journey to work in the 20
 the [calibration example](../examples/calibration.ipynb) does that.
 
 ```{python}
-code("calibration_targets.yml")
+code("development/calibration_targets.yml", example())
 ```
 
 Toowoomba's targets come from its travel survey, with car
@@ -102,10 +102,9 @@ It writes to `demand_model/calibrated/` a copy of the coefficient files with the
 `calibration_report.csv` with the target and the initial and final model value of each. From Python, on a model:
 
 ```python
-model = DemandModel("demand_model/settings.yml")
-model.load_state("demand_results")
-report = model.calibrate("demand_model/calibration_targets.yml", max_iterations=30)
-model.write_coefficients("demand_model/calibrated")
+model = last_run("mount_isa")  # of run/simpletour_aequilibrae.py: with the skims of the project's last run
+report = model.calibrate("mount_isa/development/calibration_targets.yml", max_iterations=30)
+model.write_coefficients("mount_isa/demand_model/calibrated")
 ```
 
 `max_iterations` (default 10) and `tolerance` (default 0.01, relative to each target) set when it stops.

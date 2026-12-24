@@ -79,14 +79,13 @@ totals = pd.DataFrame({name: {core: m.sum() for core, m in matrices.items()} for
 totals.astype(int)
 
 # %% [markdown]
-# The run module writes them as OMX files, which AequilibraE reads, to `demand_results/`, for every iteration of the
-# feedback loop. The car trips of the last iteration's busiest period:
+# The run module writes them as OMX files, which AequilibraE reads, to `matrices/`, for every iteration of the feedback
+# loop, with the external vehicles beside them. The car trips of the last iteration's busiest period:
 
 # %%
-results = root / "demand_results"
-last = pd.read_csv(results / "convergence.csv").iteration.iloc[-1]
+last = pd.read_csv(root / "demand_results" / "convergence.csv").iteration.iloc[-1]
 busiest = totals.car.idxmax()
-AequilibraeMatrix.from_omx(results / f"demand_{busiest}_iter_{last:02d}.omx")["car"].sum()
+AequilibraeMatrix.from_omx(root / "matrices" / f"demand_{busiest}_iter_{last:02d}.omx")["car"].sum()
 
 # %% [markdown]
 # ## Desire lines

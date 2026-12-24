@@ -71,8 +71,8 @@ centroid_id,pnr,knr,capacity,daily_cost,fare_zone,kind
 
 ## Example
 
-The example model's centroids beyond its zones are the external stations of its [background
-demand](background.qmd), with neither park-and-ride nor kiss-and-ride:
+The example model's centroids beyond its zones are the external stations of its [external
+trips](vehicles.qmd#external), with neither park-and-ride nor kiss-and-ride:
 
 ```{python}
 frame_table(table.head())

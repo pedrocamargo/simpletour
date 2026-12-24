@@ -55,7 +55,7 @@ print((files / "assignment.yml").read_text(encoding="utf-8"))
 # ## Inputs
 #
 # The land use has a row per zone. Households and persons are the synthetic population. The centroids beyond the zones,
-# here the external stations of the background traffic, are listed in their own table.
+# here the external stations, are listed in their own table.
 
 # %%
 pd.read_parquet(files / "inputs" / "landuse.parquet").head().T
@@ -123,11 +123,12 @@ convergence.round(5)
 # %% [markdown]
 # ## Outputs
 #
-# The run writes the demand of every iteration to `demand_results/`, with the iteration's number in the file names, and
-# saves its assignments in the project's results database. The [outputs example](outputs.ipynb) reads them.
+# The run writes the tours, trips and choices of every iteration to `demand_results/` and its demand matrices to
+# `matrices/`, with the iteration's number in the file names, and saves its assignments in the project's results
+# database. The [outputs example](outputs.ipynb) reads them.
 
 # %%
-sorted(path.name for path in results.iterdir())
+sorted(path.name for path in [*results.iterdir(), *(root / "matrices").iterdir()])
 
 # %%
 tours, trips = model.tours, model.trips
@@ -152,7 +153,7 @@ _ = ax.legend(title="", fontsize=8)
 
 # %%
 assignment = yaml.safe_load((files / "assignment.yml").read_text(encoding="utf-8"))
-classes = ["car", *assignment["road"].get("background", {}).get("cores", {})]
+classes = ["car", *assignment.get("vehicles", {}).get("classes", {})]
 last = convergence.index[-1]
 flows = [project.results.get_results(f"traffic_{name}_iter_{last:02d}").set_index("link_id") for name in names]
 daily = sum(frame[[f"{c}_tot" for c in classes]].sum(axis=1) for frame in flows)

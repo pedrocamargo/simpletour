@@ -49,6 +49,10 @@ zone leaves the ids of the others, and with them their error terms, as they were
 A model whose stop purposes are all outside `purposes`, such as one of work tours only, now loads: a leg left without a
 stop purpose of positive weight has no stops.
 
+A base and its scenarios must share the seed: `save_state` stores it, and `write_outputs` puts it in the household and
+person choices, so that `load_state` and `load_long_term_decisions` refuse those of another seed. States and choices
+without a seed, such as those of earlier versions, load as before.
+
 A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
 loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,
 and a purpose without values in a section that has no `all` (mode constants aside). Paths in `settings.yml` written

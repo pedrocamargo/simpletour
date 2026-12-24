@@ -167,6 +167,24 @@ def test_fixed_long_term_decisions_reproduce_a_run(demand_model, region, tmp_pat
         pd.testing.assert_frame_equal(getattr(model, table), getattr(base, table))
 
 
+def test_another_seed_takes_no_state_or_long_term_decisions(demand_model, region, tmp_path):
+    demand_model.run()
+    demand_model.save_state(tmp_path / "base")
+    demand_model.write_outputs(tmp_path / "base")
+    folder = shutil.copytree(region.parent, tmp_path / "scenario")
+    data = yaml.safe_load((folder / region.name).read_text())
+    seed = data["seed"]
+    data["seed"] += 1
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
+    scenario = DemandModel(folder / region.name)
+    with pytest.raises(ValueError, match=f"saved with seed {seed}, but the seed of the settings is {seed + 1}"):
+        scenario.load_state(tmp_path / "base", warm_start=True)
+    with pytest.raises(ValueError, match=f"household_choices.parquet: written with seed {seed}, but .* is {seed + 1}"):
+        scenario.load_long_term_decisions(
+            tmp_path / "base" / "household_choices.parquet", tmp_path / "base" / "person_choices.parquet"
+        )
+
+
 def test_settings_fix_the_long_term_decisions(demand_model, region, tmp_path):
     demand_model.run()
     demand_model.write_outputs(tmp_path / "base")

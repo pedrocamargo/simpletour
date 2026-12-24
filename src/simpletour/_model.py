@@ -10,6 +10,8 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from simpletour import _calibration, _checks
 from simpletour import _terms as terms
@@ -181,6 +183,9 @@ class DemandModel:
     def load_long_term_decisions(self, households: str | Path, persons: str | Path) -> None:
         """Take long-term decisions that `write_outputs` wrote, which `run` then keeps
 
+        The Parquet files of `write_outputs` carry the seed of their run, which must be that of the settings, as a base
+        and its scenarios share their seed. Files without one, such as CSV files, load as they are.
+
         Parameters
         ----------
         households : str or Path
@@ -193,9 +198,10 @@ class DemandModel:
         """
         ctx, population = self._context, self._context.population
         households, persons = Path(households), Path(persons)
-        household = _choices(households, "household_id", ("cars",), population.household_id)
+        seed = ctx.settings.seed
+        household = _choices(households, "household_id", ("cars",), population.household_id, seed)
         columns = ("work_zone_id", "school_zone_id", "works_from_home")
-        person = _choices(persons, "person_id", columns, population.person_id)
+        person = _choices(persons, "person_id", columns, population.person_id, seed)
         zones = {}
         for column in ("work_zone_id", "school_zone_id"):
             ids = person[column].to_numpy()
@@ -309,7 +315,7 @@ class DemandModel:
     def write_outputs(self, folder: str | Path, suffix: str = "") -> None:
         """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
 
-        `run()` fills what they hold.
+        `run()` fills what they hold. The household and person choices carry the seed of the settings.
 
         Parameters
         ----------
@@ -322,8 +328,11 @@ class DemandModel:
         folder.mkdir(parents=True, exist_ok=True)
         self._context.tours.to_parquet(folder / f"tours{suffix}.parquet", **self._tour_columns())
         self._context.trips.to_parquet(folder / f"trips{suffix}.parquet", **self._trip_columns())
-        self.households.to_parquet(folder / f"household_choices{suffix}.parquet", index=False)
-        self.persons.to_parquet(folder / f"person_choices{suffix}.parquet", index=False)
+        seed = {b"seed": str(self.settings.seed).encode()}
+        for name, frame in (("household_choices", self.households), ("person_choices", self.persons)):
+            table = pa.Table.from_pandas(frame, preserve_index=False)
+            table = table.replace_schema_metadata(table.schema.metadata | seed)
+            pq.write_table(table, folder / f"{name}{suffix}.parquet")
 
     def save_state(self, folder: str | Path) -> None:
         """Write the skims, the shadow prices and the park-and-ride and kiss-and-ride candidates, for `load_state`
@@ -333,13 +342,14 @@ class DemandModel:
         Parameters
         ----------
         folder : str or Path
-            Created if missing. It gets state.npz and the skims folder.
+            Created if missing. It gets state.npz, which also holds the seed, and the skims folder.
         """
         folder = Path(folder)
         self._set_candidates()
         stations = self._context.stations
         self.skims._save(folder / "skims")
         arrays: dict[str, Any] = {
+            "seed": np.uint64(self.settings.seed),
             "zone_id": self.zone_ids,
             "station_id": stations.centroid_id,
             "lot_price": stations.shadow_price,
@@ -351,6 +361,8 @@ class DemandModel:
 
     def load_state(self, folder: str | Path, warm_start: bool = False) -> None:
         """Take the skims and shadow prices that `save_state` wrote
+
+        The state must have been saved with the seed of these settings, as a base and its scenarios share their seed.
 
         Parameters
         ----------
@@ -369,6 +381,10 @@ class DemandModel:
             same_zones = np.array_equal(state["zone_id"], self.zone_ids)
             if not same_zones or any(saved[name].shape != getattr(skims, name).shape for name in ("road", "transit")):
                 raise ValueError(f"{folder}: its zones or periods are not those of this model")
+            seed = int(state["seed"]) if "seed" in state else self.settings.seed  # older states have none
+            if seed != self.settings.seed:
+                own = self.settings.seed
+                raise ValueError(f"{folder}: saved with seed {seed}, but the seed of the settings is {own}")
             position = pd.Index(state["station_id"]).get_indexer(stations.centroid_id)  # -1: a new station
             known = position >= 0
             if warm_start:
@@ -526,9 +542,13 @@ def read_person_types(
     return pd.Series(types, index=pd.Index(population.person_id, name="person_id"), name="person_type")
 
 
-def _choices(path: Path, key: str, columns: tuple[str, ...], ids: np.ndarray) -> pd.DataFrame:
+def _choices(path: Path, key: str, columns: tuple[str, ...], ids: np.ndarray, seed: int) -> pd.DataFrame:
     # The rows of a file of long-term decisions in the order of `ids`, which the file's `key` must hold once each
     table = read_table(path, (key, *columns), "long_term_decisions")
+    metadata = pq.read_schema(path).metadata if path.suffix.lower() == ".parquet" else None
+    saved = int((metadata or {}).get(b"seed", seed))
+    if saved != seed:
+        raise ValueError(f"{path.name}: written with seed {saved}, but the seed of the settings is {seed}")
     found = table[key]
     unknown = found[~found.isin(ids) | found.duplicated()]
     if len(unknown):

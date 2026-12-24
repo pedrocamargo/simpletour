@@ -49,7 +49,7 @@ class DemandModel:
     tours, trips, households, persons: pd.DataFrame  # with ids, and clock hours where relevant
     def trip_matrices(self, period, transit=True) -> dict[str, np.ndarray]  # "car" vehicle, "transit" person trips
     def write_outputs(self, folder, suffix="") -> None  # the four tables as Parquet, the suffix in their names
-    def save_state(self, folder) -> None             # skims, shadow prices, station candidates
+    def save_state(self, folder) -> None             # seed, skims, shadow prices, station candidates
     def load_state(self, folder, warm_start=False) -> None  # warm_start: only road skims and shadow prices
     def calibrate(self, targets_path, max_iterations=10, tolerance=0.01) -> pd.DataFrame  # on the current skims;
         # short-term steps only where the long-term decisions were loaded

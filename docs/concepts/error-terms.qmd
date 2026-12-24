@@ -18,7 +18,9 @@ different results from run to run, and a small scenario change reshuffles choice
 - shadow prices, calibration and the feedback loop converge without Monte Carlo chatter;
 - scenario differences are policy effects.
 
-Absolute results still depend on the seed, so compare a few seeds in base-year checks.
+Absolute results still depend on the seed, so compare a few seeds in base-year checks. A base and its scenarios must
+share the seed, or their differences are mostly noise: the [saved state](feedback.qmd#saved-state-and-warm-starts) and
+the [long-term decisions](index.qmd#long-and-short-term) carry it, and loading either with another seed is an error.
 
 ## Keyed draws
 

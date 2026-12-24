@@ -24,6 +24,7 @@ MAX_CONSTANT = 10.0  # a constant of 10 multiplies the odds of a mode by 22,000
 MAX_SHIFT = 4.0  # a shift of 4 multiplies or divides the odds of a tour by 55
 MAX_DISTANCE_KM = 50.0  # beyond nearly all tours of a small or medium city
 MAX_LOGSUM = 1.0  # above it, a destination choice is not consistent with utility maximisation
+MIN_SCALE = 0.1  # below it, the single precision of the destination logsums loses accuracy
 
 # The modes that each time term of `utility` enters
 TIME_TERM_MODES = {
@@ -80,6 +81,7 @@ def _warnings(
 ) -> pd.DataFrame:
     """`check_model` of a loaded model"""
     rows = [
+        *_scales(settings, coefficients),
         *_utility(settings, coefficients),
         *_constants(settings, coefficients),
         *_destinations(settings, landuse, coefficients),
@@ -89,6 +91,18 @@ def _warnings(
     ]
     # object: `value` stays as the file gives it, an integer as an integer
     return pd.DataFrame(rows, columns=["file", "key", "value", "message"], dtype=object)
+
+
+# The scales of the period pairs and, with park-and-ride or kiss-and-ride, of the choice of lot or station
+def _scales(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
+    scales = {"time_scale": coefficients.departure_mode.time_scale}
+    if {"pnr", "knr"}.intersection(settings.modes):
+        scales["lot_scale"] = coefficients.departure_mode.lot_scale
+    for name, values in scales.items():
+        for purpose, value in zip(settings.purposes, values.tolist(), strict=True):
+            if value < MIN_SCALE:
+                message = f"below {MIN_SCALE:g}, the destination logsums, computed in single precision, lose accuracy"
+                yield "departure_mode.yml", f"nesting.{purpose}.{name}", value, message
 
 
 # The level of service coefficients of departure time and mode, and the values of time that they imply

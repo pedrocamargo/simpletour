@@ -4,6 +4,7 @@ project(
     'cython',
     default_options: ['cpp_std=c++17', 'cython_language=cpp', 'buildtype=release', 'b_ndebug=if-release'],
     version: '0.3.0',
+    meson_version: '>=1.1',  # for meson.options
     license: 'LicenseRef-simpletour',
     license_files: ['LICENSE'],
 )

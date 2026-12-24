@@ -70,15 +70,16 @@ log.addHandler(pricing)
 with Project.open(root) as project:
     model = project.run["demand_model"]()
 trajectory = pd.DataFrame(pricing.rows, columns=["location", "iteration", "error"])
-trajectory["feedback"] = (trajectory.iteration == 1).groupby(trajectory.location).cumsum()
+trajectory["pass"] = (trajectory.iteration == 1).groupby(trajectory.location).cumsum()  # of the location step
 
 # %% [markdown]
-# The first feedback iteration starts from zero prices:
+# A pass is one run of the location step. The first feedback iteration makes two, with the synthetic cars and then with
+# the model's own, and every later one a single pass. The first pass starts from zero prices:
 
 # %%
 # thumbnail: 1
 fig, ax = plt.subplots(figsize=(8, 4))
-for name, rows in trajectory[trajectory.feedback == 1].groupby("location", sort=False):
+for name, rows in trajectory[trajectory["pass"] == 1].groupby("location", sort=False):
     ax.semilogy(rows.iteration, rows.error, marker="o", label=name)
 work = yaml.safe_load((files / "coefficients" / "work_location.yml").read_text(encoding="utf-8"))
 ax.axhline(work["shadow_pricing"]["tolerance"], color="grey", linestyle=":", label="tolerance")
@@ -86,10 +87,10 @@ ax.set(title="Shadow pricing from zero", xlabel="update", ylabel="largest |expec
 _ = ax.legend()
 
 # %% [markdown]
-# The prices stay with the model, so later feedback iterations start from them and need few updates:
+# The prices stay with the model, so later passes start from them and need few updates:
 
 # %%
-trajectory.groupby(["feedback", "location"]).iteration.max().unstack()
+trajectory.groupby(["pass", "location"]).iteration.max().unstack()
 
 # %% [markdown]
 # ## Working from home

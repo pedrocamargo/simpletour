@@ -132,7 +132,7 @@ All keys are required except `intrazonal_ratio`, and `fare` when `modes` has no 
 | `max_walk_km`, `max_bike_km` | km | longest leg by walk and bike |
 | `fare.base` | currency | transit fare of a one-way leg |
 | `fare.per_extra_boarding` | currency | added for each boarding beyond the first |
-| `fare.per_km` | currency/km | added per km of road distance |
+| `fare.per_km` | currency/km | added per km of road distance, so nothing where there is no road path |
 | `fare.zones` | currency | optional: the fare from one [fare zone](#fare-zones) to another, added to the leg's fare; a `{from: {to: fare}}` mapping or the path of a table |
 | `fare.person_type.<type>` | the keys above | fare of a [person type](persons.qmd#person-types) that pays another one, such as a concession; the keys it leaves out are those of `fare` |
 | `fare.person_type.<type>.zones` | currency | the type's own table between fare zones; left out, the one of `fare.zones` |
@@ -208,5 +208,6 @@ table of zeros.
 ### `transit_access` {#transit-access}
 
 `pnr_candidates` and `knr_candidates`: the number of lots and drop-off points that each home zone chooses from, the
-nearest by free-flow car time, fixed once the model has skims ([centroids](centroids.qmd)). Each is required where
-`modes` has `pnr` or `knr`. Otherwise the section may be left out.
+nearest by free-flow car time, fixed once the model has skims ([centroids](centroids.qmd)). Each is required, and at
+least 1, where `modes` has `pnr` or `knr`; it may be 0 for a mode that isn't enabled. Without either mode the section may
+be left out.

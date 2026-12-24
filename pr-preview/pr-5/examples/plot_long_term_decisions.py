@@ -75,10 +75,10 @@ _ = slowed.plot(ax=ax, color="crimson", linewidth=1)
 
 # %% [markdown]
 # Each way of running it is an AequilibraE scenario: a copy of the project's databases in `scenarios/<name>/`, with its
-# own results database and `demand_results/`. The roads are slowed in the scenario's network, and the scenario gets its
-# own copy of the demand model's files, whose settings can then differ from the base's. With a scenario active,
-# `project.run` runs the same code on it. The run starts from the road skims and shadow prices of the base
-# (`warm_start`).
+# own results database, `demand_results/` and `matrices/`. The roads are slowed in the scenario's network, and the
+# scenario gets its own copy of the demand model's files, whose settings can then differ from the base's. With a
+# scenario active, `project.run` runs the same code on it. The run starts from the road skims and shadow prices of the
+# base (`warm_start`).
 
 
 # %%
@@ -95,7 +95,7 @@ def scenario(name, settings=""):
     files = shutil.copytree(root / "demand_model", project.project_base_path / "demand_model")
     with (files / "settings.yml").open("a", encoding="utf-8") as file:
         file.write(settings)
-    return run(warm_start="../../demand_results")
+    return run(warm_start="../..")
 
 
 # %% [markdown]

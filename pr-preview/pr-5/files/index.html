@@ -407,8 +407,8 @@ ul.task-list li input[type="checkbox"] {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/background.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Background demand</span></a>
+  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Other vehicles</span></a>
   </div>
 </li>
       </ul>
@@ -607,11 +607,10 @@ ul.task-list li input[type="checkbox"] {
 <p>The files shown on these pages are those of the <strong>example model</strong> of Mount Isa, Queensland, read as the site is built. <a href="../api/create_example.html#simpletour.examples.create_example"><code>create_example</code></a> unpacks it, an AequilibraE project whose <code>demand_model/</code> holds these files:</p>
 <pre class="text"><code>demand_model/
 ├── settings.yml            periods, purposes, modes, skim constants and file locations
-├── assignment.yml          road assignment, walk and bike skims, feedback
-├── calibration_targets.yml
+├── assignment.yml          road assignment, other vehicles, walk and bike modes, feedback
+├── external.yml            external trips
 ├── coefficients/           the values that the model applies
-├── inputs/                 land use, households, persons and centroids
-└── external/               external trips, one OMX file per period</code></pre>
+└── inputs/                 land use, households, persons, centroids and external vehicles</code></pre>
 <p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s and say so.</p>
 </section>
 <section id="data-and-licences" class="level2">
@@ -655,8 +654,8 @@ ul.task-list li input[type="checkbox"] {
 <td>every choice with a logsum</td>
 </tr>
 <tr class="even">
-<td><a href="../files/background.html">Background demand</a>, optional</td>
-<td>fixed trips assigned with the car trips, such as external ones</td>
+<td><a href="../files/vehicles.html">Other vehicles</a>, optional</td>
+<td>external trips and commercial vehicles, assigned with the car trips</td>
 <td>run module</td>
 </tr>
 <tr class="odd">
@@ -671,7 +670,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../files/assignment.html"><code>assignment.yml</code></a></td>
-<td>road assignment, walk, bike and transit skims, feedback</td>
+<td>road assignment, skims and assignment of the other modes, feedback</td>
 <td>run module</td>
 </tr>
 </tbody>

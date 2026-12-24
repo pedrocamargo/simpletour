@@ -12,6 +12,7 @@
 # changes.
 
 # %%
+import sys
 import tempfile
 
 import maps
@@ -27,6 +28,8 @@ from simpletour.examples import create_example
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
 files = root / "demand_model"  # the demand model's files
+sys.path.insert(0, str(root))  # for the run module
+from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 with Project.open(root) as project:
     project.run["demand_model"]()
@@ -37,8 +40,7 @@ def run(name, **changes):
     """A run of the demand model with changed settings, on the skims of the run above"""
     path = files / f"settings_{name}.yml"
     path.write_text(yaml.safe_dump(settings | changes, sort_keys=False), encoding="utf-8")
-    model = DemandModel(path)
-    model.load_state(root / "demand_results")
+    model = last_run(root, path)
     model.run()
     return model
 

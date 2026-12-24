@@ -71,7 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../files/background.html" rel="next">
+<link href="../files/vehicles.html" rel="next">
 <link href="../files/network.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -468,8 +468,8 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/background.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Background demand</span></a>
+  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Other vehicles</span></a>
   </div>
 </li>
       </ul>
@@ -621,7 +621,7 @@ window.Quarto = {
 <td><a href="../api/SkimStore.html#simpletour.SkimStore.set_transit"><code>set_transit</code></a>, per transit period</td>
 <td><code>ivt</code>, <code>wait</code>, <code>walk</code>, <code>boardings</code></td>
 <td>minutes, minutes, minutes, count</td>
-<td>OMX files</td>
+<td>the timetable of the project, or OMX files</td>
 </tr>
 <tr class="odd">
 <td><a href="../api/SkimStore.html#simpletour.SkimStore.set_active"><code>set_active</code></a>, once</td>
@@ -647,12 +647,12 @@ window.Quarto = {
 </section>
 <section id="transit-omx-files" class="level2">
 <h2 class="anchored" data-anchor-id="transit-omx-files">Transit OMX files</h2>
-<p>The example’s run module reads transit skims from OMX files, one per transit period, named by <code>transit.skims</code> of <a href="../files/assignment.html"><code>assignment.yml</code></a>:</p>
+<p>The example’s run module can make the transit skims from a <a href="../files/assignment.html#transit">timetable</a>, or read them from OMX files, one per transit period, named by <code>transit.skims</code> of <a href="../files/assignment.html"><code>assignment.yml</code></a>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>Toowoomba's assignment.yml (excerpt)</strong></pre>
+<pre><strong>assignment.yml (excerpt, format only)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="Toowoomba's assignment.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">transit</span><span class="kw">:</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="assignment.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">transit</span><span class="kw">:</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">skims</span><span class="kw">:</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">am</span><span class="kw">:</span><span class="at"> ../matrices/transit_am.omx</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">midday</span><span class="kw">:</span><span class="at"> ../matrices/transit_midday.omx</span></span>
@@ -664,13 +664,15 @@ window.Quarto = {
 <li>the cores <code>ivt</code>, <code>wait</code> and <code>walk</code> in minutes, and <code>boardings</code>;</li>
 <li>a mapping <code>main_index</code> of centroid ids that holds every zone and every centroid with <code>pnr</code> or <code>knr</code> = 1 (<a href="../api/DemandModel.html#simpletour.DemandModel"><code>transit_access_ids</code></a>). The model’s other centroids may be missing and get no transit; ids that aren’t the model’s are left out.</li>
 </ul>
-<p>A pair is available where <code>boardings</code> is positive and every core finite; a transit period without a file has no transit. Without transit, leave <code>walk_transit</code>, <code>pnr</code> and <code>knr</code> out of the <a href="../files/settings.html#purposes"><code>modes</code></a>: the run module stops where one of them is enabled without skim files.</p>
-<p>Toowoomba’s files come from Translink’s bus timetable.</p>
+<p>A pair is available where <code>boardings</code> is positive and every core finite; a transit period without a file has no transit. Without transit, leave <code>walk_transit</code>, <code>pnr</code> and <code>knr</code> out of the <a href="../files/settings.html#purposes"><code>modes</code></a>: the run module stops where one of them is enabled without a timetable or skim files.</p>
+<p>Toowoomba’s skims come from Translink’s bus timetable, in every run.</p>
 <p>The example model has no public transport, so none of its pairs has transit.</p>
 </section>
 <section id="saved-skims" class="level2">
 <h2 class="anchored" data-anchor-id="saved-skims">Saved skims</h2>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims to <code>skims/</code>, and calibration and warm starts read them back (<a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>). They keep the <a href="../files/assignment.html#link-types">link types</a> and intrazonal ratio of that run, so run the model again after changing either before calibrating on them.</p>
+<p>The example’s run module saves the skims of a run in the project’s <code>matrices/</code>, as OMX files over the zones and then the park-and-ride and kiss-and-ride centroids: <code>skims_road_&lt;period&gt;.omx</code>, with the cores <code>time</code>, <code>distance</code> and <code>toll</code>, <code>skims_transit_&lt;transit period&gt;.omx</code>, with those of the <a href="#transit-omx-files">transit files</a>, and <code>skims_walk_bike.omx</code>, with <code>walk_distance</code> and <code>bike_distance</code>, over the zones. Its <code>last_run</code> and <code>load_run</code> give them back to a model.</p>
+<p>They keep the <a href="../files/assignment.html#link-types">link types</a> and intrazonal ratio of that run, so run the model again after changing either before calibrating on them.</p>
+<p>Without the run module, <a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims to <code>skims/</code>, and <a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads them back for calibration and warm starts (<a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>).</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -1242,8 +1244,8 @@ window.Quarto = {
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../files/background.html" class="pagination-link" aria-label="Background demand">
-        <span class="nav-page-text">Background demand</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../files/vehicles.html" class="pagination-link" aria-label="Other vehicles">
+        <span class="nav-page-text">Other vehicles</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

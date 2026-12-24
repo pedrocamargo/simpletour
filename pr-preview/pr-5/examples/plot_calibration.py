@@ -29,7 +29,8 @@ files = root / "demand_model"  # the demand model's files
 # %% [markdown]
 # ## The base run
 #
-# A run saves its averaged skims, shadow prices and park-and-ride and kiss-and-ride candidates in `demand_results/`.
+# A run saves its averaged skims in `matrices/`, and its shadow prices and park-and-ride and kiss-and-ride candidates in
+# `demand_results/`.
 
 # %%
 with Project.open(root) as project:
@@ -56,19 +57,18 @@ with Project.open(root) as project:
 # The example's targets are the mode shares of the journey to work in the 2021 Census.
 
 # %%
-targets = files / "calibration_targets.yml"
+targets = root / "development" / "calibration_targets.yml"
 print(targets.read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Calibrate
 #
-# The run module's `calibrate` loads the state of the last run, calls
+# The run module's `calibrate` takes the model with the skims and shadow prices of the last run, calls
 # [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`) and writes the calibrated coefficients and the report
 # to `demand_model/calibrated/`:
 #
 # ```python
-# model = DemandModel(folder / settings_path)
-# model.load_state(folder / "demand_results")
+# model = last_run(folder, settings_path)
 # report = model.calibrate(folder / targets_path, max_iterations=max_iterations)
 # model.write_coefficients(folder / output_path)
 # report.to_csv(folder / output_path / "calibration_report.csv", index=False)
@@ -156,9 +156,7 @@ _ = (files / "settings_calibrated.yml").write_text(
     encoding="utf-8",
 )
 with Project.open(root) as project:
-    model = project.run["demand_model"](
-        settings_path="demand_model/settings_calibrated.yml", warm_start="demand_results"
-    )
+    model = project.run["demand_model"](settings_path="demand_model/settings_calibrated.yml", warm_start=".")
 
 # %% [markdown]
 # Mode shares of the run's tours, for the purposes with targets:

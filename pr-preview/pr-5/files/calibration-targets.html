@@ -439,8 +439,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/background.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Background demand</span></a>
+  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Other vehicles</span></a>
   </div>
 </li>
       </ul>
@@ -699,13 +699,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model’s targets are the mode shares of the journey to work in the 2021 Census. It is not calibrated to them; the <a href="../examples/calibration.html">calibration example</a> does that.</p>
-<div id="c81a5274" class="cell" data-execution_count="2">
+<div id="ddc7ab85" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>calibration_targets.yml</strong></pre>
+<pre><strong>development/calibration_targets.yml</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="calibration_targets.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Calibration targets of the Mount Isa example, from the ABS Census 2021</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="development/calibration_targets.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Calibration targets of the Mount Isa example, from the ABS Census 2021</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># (table G62, CC BY 4.0): method of travel to work of the study area's residents, excluding bus, other and</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># multiple methods, work at home and those who did not go. The model is not calibrated to them.</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
@@ -725,10 +725,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><a href="../api/DemandModel.html#simpletour.DemandModel.calibrate"><code>DemandModel.calibrate</code></a> runs the model on its current skims, such as those of a run’s <a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>. The <code>calibrate</code> function of the example’s <a href="../setup.html#run-module">run module</a> calibrates on the skims of its last run:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">aeq</span> <span class="at">-p</span> mount_isa run calibrate</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>It writes to <code>demand_model/calibrated/</code> a copy of the coefficient files with the calibrated values, and <code>calibration_report.csv</code> with the target and the initial and final model value of each. From Python, on a model:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> DemandModel(<span class="st">"demand_model/settings.yml"</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>model.load_state(<span class="st">"demand_results"</span>)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> model.calibrate(<span class="st">"demand_model/calibration_targets.yml"</span>, max_iterations<span class="op">=</span><span class="dv">30</span>)</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>model.write_coefficients(<span class="st">"demand_model/calibrated"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> last_run(<span class="st">"mount_isa"</span>)  <span class="co"># of run/simpletour_aequilibrae.py: with the skims of the project's last run</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> model.calibrate(<span class="st">"mount_isa/development/calibration_targets.yml"</span>, max_iterations<span class="op">=</span><span class="dv">30</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>model.write_coefficients(<span class="st">"mount_isa/demand_model/calibrated"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>max_iterations</code> (default 10) and <code>tolerance</code> (default 0.01, relative to each target) set when it stops.</p>
 <p>The files with calibrated values are rewritten and lose their comments. To run with them, point <code>coefficients</code> in the <a href="../files/settings.html">settings file</a> at this folder.</p>
 <p>A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier ones, so not every departure-hour profile of theirs can be reached. How each target moves the coefficients is in <a href="../concepts/parameters.html#calibration-targets">calibration</a>.</p>

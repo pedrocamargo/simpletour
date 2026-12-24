@@ -547,10 +547,11 @@ def _load_detours(settings: Settings, columns: tuple) -> dict:
     for tour in settings.purposes:
         purposes[tour] = {}
         for leg in ("outbound", "return"):
-            weights = {p: w for p, w in table.get(tour, {}).get(leg, {}).items() if p in settings.purposes}
-            total = sum(weights.values())
-            if total <= 0 or min(weights.values()) < 0:
-                raise ValueError(f"{file}: purpose.{tour}.{leg}: needs non-negative weights with a positive sum")
+            given = table.get(tour, {}).get(leg, {})
+            weights = {p: w for p, w in given.items() if p in settings.purposes}
+            if not given or min(weights.values(), default=0) < 0:
+                raise ValueError(f"{file}: purpose.{tour}.{leg}: needs weights, none negative")
+            total = sum(weights.values()) or 1.0  # 0: the leg has no stops
             purposes[tour][leg] = {p: w / total for p, w in weights.items()}
             for stop in (p for p, w in weights.items() if w > 0):
                 _check_size(location["size"].get(stop), f"{file}: location.size.{stop}")

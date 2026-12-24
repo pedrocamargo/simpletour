@@ -1,6 +1,5 @@
 ---
 title: "Demand and supply feedback"
-description: "The loop between the demand model and assignment, averaging of skims, convergence, warm starts and outputs."
 ---
 
 Demand depends on travel times, and travel times depend on demand. The two are iterated, as feedback procedures for

@@ -169,9 +169,15 @@ inline void exp_block(float* __restrict x, int n) {
 inline void log_block(float* __restrict x, int n) {
     int32_t bits[BLOCK], mantissa[BLOCK];
     float exponent[BLOCK], m[BLOCK];
+    // A subnormal has no leading 1 bit for the mantissa below: scaled by 2^24 to a normal number, and 24 taken off
+    for (int i = 0; i < n; ++i) {
+        const float tiny = x[i] < std::numeric_limits<float>::min() ? 1.0f : 0.0f;
+        x[i] *= 1.0f + tiny * 16777215.0f;
+        exponent[i] = -24.0f * tiny;
+    }
     std::memcpy(bits, x, n * sizeof(float));
     for (int i = 0; i < n; ++i) {
-        exponent[i] = static_cast<float>((bits[i] >> 23) - 126);
+        exponent[i] += static_cast<float>((bits[i] >> 23) - 126);
         mantissa[i] = (bits[i] & 0x007FFFFF) | 0x3F000000;
     }
     std::memcpy(m, mantissa, n * sizeof(float));
@@ -885,8 +891,8 @@ private:
         const double* c = model_.mode_terms + r * N_TERMS;
         constant[CAR_DRIVER] += c[COST] * c[PARKING_SHARE] * model_.parking_cost[d];
 
-        candidates(model_.pnr_candidates, model_.k_pnr, o, lots_);
-        candidates(model_.knr_candidates, model_.k_knr, o, drops_);
+        candidates(model_.pnr_candidates, model_.enabled[PNR] ? model_.k_pnr : 0, o, lots_);
+        candidates(model_.knr_candidates, model_.enabled[KNR] ? model_.k_knr : 0, o, drops_);
         legs(setup_.legs[table], r, o, d);
 
         const int n_pairs = setup_.n_pairs, n_lots = static_cast<int>(lots_.size());

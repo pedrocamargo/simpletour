@@ -22,9 +22,6 @@ Breaking changes:
   `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`, off by default,
   keeps only the last iteration.
 
-The `periods` table of the Mount Isa example's AequilibraE project has the eight periods of its settings, in seconds from
-midnight, after the whole day.
-
 Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
 section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, the
 commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,
@@ -50,6 +47,9 @@ A wrongly specified file now raises a `ValueError` that names the file and the k
 loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,
 and a purpose without values in a section that has no `all` (mode constants aside). Paths in `settings.yml` written
 with backslashes, as on Windows, now read on every platform.
+
+The `periods` table of the Mount Isa example's AequilibraE project has the eight periods of its settings, in seconds from
+midnight, after the whole day.
 
 In the documentation:
 

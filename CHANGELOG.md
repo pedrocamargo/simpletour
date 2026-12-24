@@ -22,6 +22,9 @@ Breaking changes:
   `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`, off by default,
   keeps only the last iteration.
 
+The `periods` table of the Mount Isa example's AequilibraE project has the eight periods of its settings, in seconds from
+midnight, after the whole day.
+
 Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
 section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, the
 commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,

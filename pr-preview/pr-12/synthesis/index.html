@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Start at the top. Stop at the first yes.">
+<meta name="description" content="The base for the model">
 
 <title>Synthetic populations – simpletour</title>
 <style>
@@ -68,9 +68,9 @@ div.csl-indent {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -377,12 +377,6 @@ div.csl-indent {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../synthesis/mount-isa.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Mount Isa</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../examples/synthetic_population.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Example</span></a>
   </div>
@@ -406,7 +400,7 @@ div.csl-indent {
 
 <div>
   <div class="description">
-    Start at the top. Stop at the first yes.
+    The base for the model
   </div>
 </div>
 
@@ -423,27 +417,11 @@ div.csl-indent {
 </header>
 
 
-<p>The model simulates every person in a <a href="../files/households.html">households</a> and a <a href="../files/persons.html">persons</a> table. Here is how to build them.</p>
-<div class="decision">
-<div class="step">
-<p><span class="step-number">1</span></p>
-<p><span class="question">Got a travel survey or census microdata?</span></p>
-<p><span class="answer">PopulationSim</span> <span class="citation" data-cites="populationsim">(<a href="#ref-populationsim" role="doc-biblioref">ActivitySim, n.d.</a>)</span>. Reweight your sample to each zone’s controls. Controls only for larger areas work too <span class="citation" data-cites="paul2018">(<a href="#ref-paul2018" role="doc-biblioref">Paul et al. 2018</a>)</span>.</p>
-</div>
-<p><span class="step-no">No</span></p>
-<div class="step">
-<p><span class="step-number">2</span></p>
-<p><span class="question">Can you borrow a sample from a similar place?</span></p>
-<p><span class="answer">PopulationSim</span>, on the borrowed sample: another city’s survey, <a href="https://international.ipums.org">IPUMS International</a>, <a href="https://www.census.gov/programs-surveys/acs/microdata.html">US PUMS</a> or <a href="https://dhsprogram.com">DHS</a>. Mount Isa runs on Toowoomba’s.</p>
-</div>
-<p><span class="step-no">No</span></p>
-<div class="step step-last">
-<p><span class="step-number">3</span></p>
-<p><span class="question">Nothing but zone totals and census tables?</span></p>
-<p><span class="answer">simpletour’s generator</span>. Households and persons from census tables alone, no sample needed.</p>
-<p><a href="../synthesis/generator.html" class="btn btn-primary btn-lg">Use the generator →</a> <a href="../synthesis/mount-isa.html" class="btn btn-outline-primary btn-lg">How it compares</a></p>
-</div>
-</div>
+<p>The SimpleTour framework simulates travel for every person in a modelling region, so it requires the population to be enumerated.</p>
+<p>As it is not possible to obtain a true enumerated population, transportation models have long relied on synthetic populations, which consist basically of a list of <a href="../files/households.html">households</a> (and <a href="../files/persons.html">persons</a>) distributed across the region of interest.</p>
+<p>To generate your synthetic population, we recommend the tried-and-tested <span class="citation" data-cites="populationsim">(<a href="#ref-populationsim" role="doc-biblioref">ActivitySim, n.d.</a>)</span>, the de facto industry standard as of January/2027.</p>
+<p>To use PopulationSim, however, you will need both control totals from the census and a micro-sample of households.</p>
+<p>If you don’t have a suitable microsample (for your own region or a similar one), you can use our <a href="../synthesis/generator.html">simplified population synthesiser</a></p>
 
 
 
@@ -451,9 +429,6 @@ div.csl-indent {
 <div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
 <div id="ref-populationsim" class="csl-entry" role="listitem">
 ActivitySim. n.d. <span>“<span>PopulationSim</span> Documentation.”</span> <a href="https://activitysim.github.io/populationsim/">https://activitysim.github.io/populationsim/</a>.
-</div>
-<div id="ref-paul2018" class="csl-entry" role="listitem">
-Paul, Binny Mathew, Jeff Doyle, Ben Stabler, Joel Freedman, and Alex Bettinardi. 2018. <span>“Multi-Level Population Synthesis Using Entropy Maximization Based Simultaneous List Balancing.”</span> <em>Transportation Research Board 97th Annual Meeting</em>.
 </div>
 </div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

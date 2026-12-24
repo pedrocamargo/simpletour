@@ -103,9 +103,9 @@ div.csl-indent {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -582,7 +582,7 @@ div.csl-indent {
 <td>Root logsum of departure time and mode; the shopping accessibility</td>
 <td><a href="../files/departure-mode.html"><code>departure_mode</code></a></td>
 <td><code>compute_logsums</code></td>
-<td>read by the choices</td>
+<td>choice-specific logsums</td>
 </tr>
 <tr class="even">
 <td>1 Usual location</td>
@@ -659,7 +659,7 @@ div.csl-indent {
 </div>
 <section id="when-to-fix-them" class="level3">
 <h3 class="anchored" data-anchor-id="when-to-fix-them">When to fix them</h3>
-<p>Fix them to compare transport scenarios on the same population and land use, such as changes to the network, transit services or prices: the same people then work and study in the same places and own the same cars, and only their daily choices respond. Simulate them for changes of land use or population, and for future years.</p>
+<p>Fix them to compare transport scenarios on the same population and land use, such as short-term impacts of changes to the network, transit services or prices: the same people then work and study in the same places and own the same cars, and only their daily choices respond. Simulate them for changes of land use or population, and for future years.</p>
 <p><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes a run’s long-term decisions as <code>household_choices.parquet</code> and <code>person_choices.parquet</code>, with its suffix, such as <code>_iter_05</code>, before <code>.parquet</code>. <a href="../api/DemandModel.html#simpletour.DemandModel.load_long_term_decisions"><code>load_long_term_decisions</code></a> loads them into a model of the scenario:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> DemandModel(<span class="st">"demand_model/settings_scenario.yml"</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>model.load_long_term_decisions(<span class="st">"base/household_choices.parquet"</span>, <span class="st">"base/person_choices.parquet"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

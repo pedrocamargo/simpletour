@@ -10,11 +10,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from simpletour import _terms as terms
 from simpletour._data.landuse import LandUse, read_table
 
 if TYPE_CHECKING:
-    from simpletour._data.settings import Settings
+    from simpletour._data.settings import PersonTypeRule, Settings
 
 # Household columns counted from the persons; they replace table columns of the same name
 DERIVED_COLUMNS = ("hh_size", "adults", "children", "workers")
@@ -24,6 +23,20 @@ ID_COLUMNS = {"household": ("household_id", "home_zone"), "person": ("person_id"
 def _require(ok: pd.Series, values: pd.Series, message: str) -> None:
     if not ok.all():
         raise ValueError(f"{message}: {values[~ok].iloc[0]}")
+
+
+def _applies(rule: PersonTypeRule, age: np.ndarray, worker: np.ndarray, student: np.ndarray) -> np.ndarray:
+    """Where every condition of a rule of the person types holds"""
+    holds = np.ones(len(age), bool)
+    if rule.min_age is not None:
+        holds &= age >= rule.min_age
+    if rule.max_age is not None:
+        holds &= age <= rule.max_age
+    if rule.worker is not None:
+        holds &= worker == rule.worker
+    if rule.student is not None:
+        holds &= student == rule.student
+    return holds
 
 
 def _numeric_columns(table: pd.DataFrame, ids: tuple[str, ...]) -> dict[str, np.ndarray]:
@@ -128,23 +141,20 @@ class Population:
 
         hh_size, adults, children, workers = count(age >= 0), count(age >= 18), count(age < 18), count(worker > 0)
 
-        # the first rule that applies
-        rules = {
-            "preschool": age < 6,
-            "school_child": age < 16,
-            "driving_age_student": age < 18,
-            "full_time_worker": worker == 1,
-            "university_student": np.isin(
-                student, [i + 1 for i, level in enumerate(settings.school_levels) if level == "tertiary"]
-            ),
-            "part_time_worker": worker == 2,
-            "retired": age >= 65,
-        }
-        person_type = np.select(
-            list(rules.values()),
-            [terms.PERSON_TYPES.index(name) for name in rules],
-            terms.PERSON_TYPES.index("non_worker"),
-        ).astype(np.int8)
+        if column := settings.person_type_column:
+            if column not in pp:
+                raise ValueError(f"{where}: missing column {column!r}")
+            given, names = pp[column], settings.person_types
+            if pd.api.types.is_numeric_dtype(given):  # the type's number in the names from 1, as ActivitySim's ptype
+                known, person_type = given.isin(range(1, len(names) + 1)), given.to_numpy() - 1
+            else:
+                known, person_type = given.isin(names), pd.Index(names).get_indexer(given)
+            _require(known, given, f"{where}: column {column!r}: not a person type's name or number")
+            person_type = person_type.astype(np.int8)
+        else:  # the first rule that applies
+            *rules, last = settings.person_type_rules
+            masks = [_applies(rule, age, worker, student) for rule in rules]
+            person_type = np.select(masks, [rule.person_type for rule in rules], last.person_type).astype(np.int8)
 
         derived = dict(zip(DERIVED_COLUMNS, (hh_size, adults, children, workers), strict=True))
         income = hh.income.to_numpy(np.float64)

@@ -13,7 +13,6 @@ from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
-from simpletour import _terms as terms
 from simpletour._views import _read, departure_surface, distance_decay, values_of_time
 
 # The Model files page of each node of `model_diagram`; the trips have none
@@ -202,9 +201,9 @@ def tour_frequency(settings_path: str | Path) -> Figure:
     entries = coefficients.tour_frequency
     rows = _spaced(entries)
     shifts = pd.DataFrame(
-        [[entry["person_type"].get(t, 0.0) for t in terms.PERSON_TYPES] for entry in entries.values()],
+        [[entry["person_type"][t] for t in settings.person_types] for entry in entries.values()],
         index=rows,
-        columns=_spaced(terms.PERSON_TYPES),
+        columns=_spaced(settings.person_types),
     )
     chains = [entry["constant"] for entry in entries.values()]
     max_tours = settings.max_tours.tolist()
@@ -216,7 +215,7 @@ def tour_frequency(settings_path: str | Path) -> Figure:
         index=rows,
         columns=[f"tour {k + 1}" for k in range(max(max_tours))],
     )
-    widths = [len(terms.PERSON_TYPES), len(constants.columns)]
+    widths = [len(settings.person_types), len(constants.columns)]
     fig, axes = subplots(1, 2, figsize=(8, 3.3), sharey=True, width_ratios=widths)
     for ax, values, title in zip(axes, (shifts, constants), ("person type shifts", "constants"), strict=True):
         heatmap(ax, values)

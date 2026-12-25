@@ -1,5 +1,8 @@
+import shutil
+
 import numpy as np
 import pytest
+from test_settings import TWO_TYPES, edit
 
 from simpletour import MODES, choice_tree, departure_surface, distance_decay, model_diagram, values_of_time
 
@@ -31,6 +34,18 @@ def test_departure_surface_combines_the_hourly_terms(region):
     assert np.isnan(surface.iloc[13, 4])
     shares = departure_surface(region, "work", person_type="full_time_worker", shares=True)
     assert np.nansum(shares.to_numpy()) == pytest.approx(1.0)
+
+
+def test_departure_surface_of_a_person_type_of_the_model(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    edit(folder / "settings.yml", ["population", "person_types"], TWO_TYPES)
+    edit(folder / "coefficients" / "departure_mode.yml", ["person_type_departure"], "shifts.csv")
+    shifts = "purpose,person_type,term,hour,value\nwork,child,out_hour,4,1.0\nwork,retired,out_hour,4,9.0\n"
+    (folder / "coefficients" / "shifts.csv").write_text(shifts)  # retired: a known type that the model doesn't have
+    adult, child = (departure_surface(folder / "settings.yml", "work", person_type=t) for t in ("adult", "child"))
+    assert child.iloc[4, 13] - adult.iloc[4, 13] == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="unknown person type 'retired'; the settings have adult, child"):
+        departure_surface(folder / "settings.yml", "work", person_type="retired")
 
 
 def test_values_of_time_divide_each_time_term_by_cost(region):

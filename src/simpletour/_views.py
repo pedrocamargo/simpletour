@@ -185,7 +185,7 @@ def departure_surface(
     purpose : str
         A tour purpose of the settings.
     person_type : str, optional
-        One of [](`~simpletour.PERSON_TYPES`), whose departure shifts are added.
+        A person type of the settings, whose departure shifts are added.
     shares : bool, default False
         Give the shares of tours by hour pair instead of the terms.
 
@@ -199,11 +199,11 @@ def departure_surface(
     d = coefficients.departure_mode
     if person_type is None:
         out, ret, duration = d.out_hour[r], d.ret_hour[r], d.duration[r]
-    elif person_type in terms.PERSON_TYPES:
-        t = terms.PERSON_TYPES.index(person_type)
+    elif person_type in settings.person_types:
+        t = settings.person_types.index(person_type)
         out, ret, duration = d.out_hour_pt[r, t], d.ret_hour_pt[r, t], d.duration_pt[r, t]
     else:
-        raise ValueError(f"unknown person type {person_type!r}; expected one of {', '.join(terms.PERSON_TYPES)}")
+        raise ValueError(f"unknown person type {person_type!r}; the settings have {', '.join(settings.person_types)}")
     hour = np.arange(terms.HOURS)
     away = hour[None, :] - hour[:, None]
     surface = np.where(away >= 0, out[:, None] + ret[None, :] + duration[np.maximum(away, 0)], np.nan)

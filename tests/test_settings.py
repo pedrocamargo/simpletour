@@ -8,7 +8,9 @@ from region import FILES, LANDUSE_COLUMNS
 
 from simpletour import _terms as terms
 from simpletour._data.landuse import LandUse
-from simpletour._data.settings import load_coefficients, load_settings
+from simpletour._data.settings import PersonTypeRule, load_coefficients, load_settings
+
+TWO_TYPES = {"names": ["adult", "child"], "rules": [{"type": "child", "max_age": 17}, {"type": "adult"}]}
 
 
 @pytest.fixture
@@ -31,6 +33,21 @@ def edit(path, keys, value):
         node = node[key]
     node[keys[-1]] = value
     path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
+def copy_purpose(folder, purpose, new):
+    """Give `new` the entries of `purpose` in the coefficient sections that need an entry for every purpose"""
+    for file, section in (("departure_mode.yml", "departure"), ("detours.yml", "purpose")):
+        path = folder / "coefficients" / file
+        edit(path, [section, new], yaml.safe_load(path.read_text())[section][purpose])
+
+
+def rename_work(folder):
+    """The model of the folder with work named job, still going to the usual work zone"""
+    path = folder / "settings.yml"
+    others = {name: entry for name, entry in yaml.safe_load(path.read_text())["purposes"].items() if name != "work"}
+    edit(path, ["purposes"], {"job": {"max_tours": 2, "code": 7, "usual_location": "work"}} | others)
+    copy_purpose(folder, "work", "job")
 
 
 def test_paths_written_on_windows_read_everywhere(folder):
@@ -62,8 +79,107 @@ def test_defaults_of_purposes_types_and_bands(folder):
     settings = load_settings(folder / "settings.yml")
     assert settings.usual_location == ("work", "school", None, None, None, None)
     assert settings.purposes[settings.accessibility_purpose] == "shopping"
-    assert settings.person_types == terms.PERSON_TYPES
+    assert settings.person_types == terms.PERSON_TYPES and settings.person_type_column is None
+    assert len(settings.person_type_rules) == 8 and settings.person_type_rules[4] == PersonTypeRule(2, student=3)
     assert settings.logsum_memory == 1.0 and settings.income_bands == ()
+
+    edit(folder / "settings.yml", ["population", "school_levels"], ["primary", "secondary", "college"])
+    rules = load_settings(folder / "settings.yml").person_type_rules  # no level named tertiary: no university students
+    assert [rule.person_type for rule in rules] == [7, 6, 5, 0, 1, 4, 3]
+
+
+def test_a_seventh_purpose(folder):
+    edit(folder / "settings.yml", ["purposes", "recreation"], {"max_tours": 2, "code": 7})
+    copy_purpose(folder, "social", "recreation")
+    edit(folder / "coefficients" / "tour_destination.yml", ["recreation"], {"size": {"households": 1.0}})
+    settings, coefficients = load(folder)
+    assert settings.purposes[-1] == "recreation" and settings.purpose_codes.tolist() == [1, 2, 3, 4, 5, 6, 7]
+    assert settings.usual_location[-1] is None and coefficients.tour_destination["recreation"]["logsum"] == 0.6
+    assert coefficients.departure_mode.mode_terms.shape[0] == 7
+    assert coefficients.detours["purpose"]["recreation"]["outbound"]["social"] == pytest.approx(0.3)
+
+
+def test_a_purpose_of_another_name_goes_to_the_usual_work_zone(folder):
+    rename_work(folder)
+    data = yaml.safe_load((folder / "settings.yml").read_text())
+    del data["purposes"]["shopping"]
+    (folder / "settings.yml").write_text(yaml.safe_dump(data, sort_keys=False))
+    settings, coefficients = load(folder)
+    assert settings.purposes[0] == "job" and settings.usual_location[:2] == ("work", "school")
+    assert settings.purpose_codes.tolist() == [7, 2, 3, 5, 6] and settings.accessibility_purpose == -1
+    assert "job" not in coefficients.tour_destination and coefficients.departure_mode.out_hour[0, 4] == 0.335
+
+
+def test_person_types_of_the_model(folder):
+    path = folder / "settings.yml"
+    rules = [
+        {"type": "child", "max_age": 17},
+        {"type": "worker", "worker": 1},
+        {"type": "student", "min_age": 18, "student": "tertiary"},
+        {"type": "other"},
+    ]
+    edit(path, ["population", "person_types"], {"names": ["worker", "student", "child", "other"], "rules": rules})
+    edit(path, ["skims", "fare", "person_type"], {"child": {"base": 1.0}, "retired": {"base": 0.5}})
+    edit(folder / "coefficients" / "tour_frequency.yml", ["escort", "person_type", "child"], -3.0)
+    settings, coefficients = load(folder)
+    assert settings.person_types == ("worker", "student", "child", "other")
+    expected = (PersonTypeRule(2, max_age=17), PersonTypeRule(0, worker=1), PersonTypeRule(1, 18, student=3))
+    assert settings.person_type_rules == (*expected, PersonTypeRule(3))
+    # retired, preschool and the other known types that the model doesn't have are checked and ignored
+    assert settings.fares.tolist() == [[2.0, 0.5, 0.05], [1.0, 0.5, 0.05]]
+    assert settings.fare_class.tolist() == [0, 0, 1, 0]
+    escort = coefficients.tour_frequency["escort"]["person_type"]
+    assert escort == {"worker": 0.0, "student": 0.0, "child": -3.0, "other": 0.0}
+    assert coefficients.departure_mode.out_hour_pt.shape == (6, 4, terms.HOURS)
+
+    edit(folder / "coefficients" / "tour_frequency.yml", ["escort", "person_type", "pensioner"], 1.0)
+    with pytest.raises(ValueError, match="tour_frequency.yml: escort.person_type: unknown key 'pensioner'"):
+        load(folder)
+
+
+def test_person_types_from_a_column(folder):
+    edit(folder / "settings.yml", ["population", "person_types"], {"names": ["adult", "child"], "column": "kind"})
+    settings = load_settings(folder / "settings.yml")
+    assert settings.person_types == ("adult", "child") and settings.person_type_column == "kind"
+    assert settings.person_type_rules == ()
+    edit(folder / "settings.yml", ["population", "person_types"], {"column": "ptype"})  # as ActivitySim's ptype
+    assert load_settings(folder / "settings.yml").person_types == terms.PERSON_TYPES
+
+
+def test_income_bands_and_logsum_memory(folder):
+    edit(folder / "settings.yml", ["population", "income_bands"], [52_000, 104_000])
+    edit(folder / "settings.yml", ["logsum_memory"], 0.05)
+    settings = load_settings(folder / "settings.yml")
+    assert settings.income_bands == (52_000.0, 104_000.0) and settings.logsum_memory == 0.05
+
+
+@pytest.mark.parametrize(
+    ("keys", "value", "message"),
+    [
+        (["purposes", "recreation"], {"max_tours": 2}, "purposes.recreation: needs a code"),
+        (["purposes", "recreation"], {"max_tours": 2, "code": 3}, "recreation.code: 3 is the code of escort"),
+        (["purposes", "recreation"], {"max_tours": 2, "code": 10}, "recreation.code: must be between 1 and 9"),
+        (["purposes", "escort"], {"max_tours": 2, "code": 7}, "escort.code: the code of escort is 3"),
+        (["purposes", "education"], {"max_tours": 1, "usual_location": "work"}, "education has school"),
+        (["purposes", "recreation"], {"max_tours": 1, "code": 7, "usual_location": "school"}, "of no other purpose"),
+        (["purposes", "all"], {"max_tours": 1, "code": 7}, "a purpose is named with text other than all"),
+        (["population", "person_types"], {"names": ["a", "a"], "column": "kind"}, "expected distinct names"),
+        (["population", "person_types"], {"names": ["a"]}, "person_types: expected rules or a column"),
+        (["population", "person_types"], {"names": ["a"], "rules": [{"type": "b"}]}, "unknown person type 'b'"),
+        (["population", "person_types"], TWO_TYPES | {"rules": TWO_TYPES["rules"][::-1]}, "every rule but the last"),
+        (
+            ["population", "person_types"],
+            {"names": ["a"], "rules": [{"type": "a", "student": "college"}, {"type": "a"}]},
+            r"rules\[0\].student: expected none or a school level",
+        ),
+        (["population", "income_bands"], [104_000, 52_000], "income_bands: expected at most two limits, in increasing"),
+        (["logsum_memory"], -1.0, "logsum_memory: must not be negative"),
+    ],
+)
+def test_bad_settings(folder, keys, value, message):
+    edit(folder / "settings.yml", keys, value)
+    with pytest.raises(ValueError, match=message):
+        load_settings(folder / "settings.yml")
 
 
 def test_bad_periods(folder):

@@ -165,11 +165,11 @@ def _constants(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
 def _destinations(settings: Settings, landuse: LandUse, coefficients: Coefficients) -> Iterator[Row]:
     # (file, key of the choice, its coefficients, {key of a size term: (weights, column a zone needs to be open)})
     choices = []
-    if "work" in settings.purposes:
+    if "work" in settings.usual_location:
         commute = coefficients.work_location["commute"]
         sizes = {f"commute.sector_size.{s}": (commute["sector_size"][s], f"emp_{s}") for s in settings.sectors}
         choices.append(("work_location.yml", "commute", commute, sizes))
-    if "education" in settings.purposes:
+    if "school" in settings.usual_location:
         for level in settings.school_levels:
             entry = coefficients.school_location["levels"][level]
             sizes = {f"levels.{level}.size": (entry["size"], f"enrol_{level}")}
@@ -214,7 +214,7 @@ def _distance_effect(linear: float, log: float) -> str | None:
 def _work_from_home(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
         key = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
-        if "work" in settings.purposes and tier["commute_logsum"] > 0:
+        if "work" in settings.usual_location and tier["commute_logsum"] > 0:
             message = "the easier the commute, the more workers work from home"
             yield "work_location.yml", f"{key}.commute_logsum", tier["commute_logsum"], message
 

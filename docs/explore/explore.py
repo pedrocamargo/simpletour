@@ -19,7 +19,7 @@ import yaml
 from simpletour._checks import check_model
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse, read_table
-from simpletour._data.settings import USUAL_LOCATION, _merge_purpose, load_settings
+from simpletour._data.settings import _merge_purpose, load_settings
 from simpletour._views import choice_tree, model_diagram
 
 model = {}  # the open model: its settings path, settings and warnings
@@ -230,7 +230,8 @@ def _coefficients(node: str) -> str:
     elif node == "tour_frequency":
         tables = [("By purpose", _parameters(merged(f)))]
     elif node == "tour_destination":
-        tables = [("By purpose", _parameters(merged(f, [p for p in purposes if p not in USUAL_LOCATION])))]
+        others = [p for p, usual in zip(purposes, settings.usual_location, strict=True) if usual is None]
+        tables = [("By purpose", _parameters(merged(f, others)))]
     elif node == "departure_mode":
         values = charts.time_values(model["path"])
         rows = [(term, *row) for term, row in zip(values.index, values.to_numpy().tolist(), strict=True)]
@@ -257,17 +258,36 @@ def _coefficients(node: str) -> str:
 def _settings() -> str:
     s = model["settings"]
     periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, s.transit_periods[p.transit_period]) for p in s.periods]
+    purposes = list(zip(s.purposes, s.usual_location, s.purpose_codes.tolist(), s.max_tours.tolist(), strict=True))
     lines = [
         f"<p><strong>Modes:</strong> {', '.join(s.modes).replace('_', ' ')}</p>",
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",
         f"<p><strong>Candidates:</strong> {s.pnr_candidates} park and ride lots, "
         f"{s.knr_candidates} kiss and ride points a leg</p>",
         "<h3>Purposes</h3>",
-        _table(["purpose", "max_tours"], list(zip(s.purposes, s.max_tours.tolist(), strict=True))),
+        _table(["purpose", "usual_location", "code", "max_tours"], purposes, labels=2),
+        "<h3>Person types</h3>",
+        _person_types(s),
         "<h3>Periods</h3>",
         _table(["period", "starts at", "capacity_factor", "transit_period"], periods, labels=2),
     ]
     return "".join(lines)
+
+
+def _person_types(settings) -> str:
+    """The person types, and the rules or the persons column that gives them"""
+    names = f"<p>{html.escape(', '.join(settings.person_types))}</p>"
+    if settings.person_type_column:
+        column = html.escape(settings.person_type_column)
+        return f"{names}<p>From the column <code>{column}</code> of the persons.</p>"
+    levels = ("none", *settings.school_levels)
+    rows = []
+    for rule in settings.person_type_rules:
+        student = None if rule.student is None else levels[rule.student]
+        conditions = {"min_age": rule.min_age, "max_age": rule.max_age, "worker": rule.worker, "student": student}
+        rule_text = ", ".join(f"{key} {value}" for key, value in conditions.items() if value is not None)
+        rows.append((settings.person_types[rule.person_type], rule_text or "otherwise"))
+    return names + _table(["type", "rule: the first that applies"], rows, labels=2)
 
 
 def _landuse() -> str:

@@ -22,7 +22,7 @@ section, purpose, mode, person type, zone or period is an error.
 | Section | By purpose | Entries | Value |
 | --- | --- | --- | --- |
 | `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day |
-| `mode_shares` | yes | the model's [modes](settings.qmd#purposes), by name | share of the purpose's tours |
+| `mode_shares` | yes | the model's [modes](modes.qmd), by name | share of the purpose's tours |
 | `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour |

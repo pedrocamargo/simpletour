@@ -14,8 +14,8 @@ settings = load()
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
 `demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder.
-Every top-level key is required except `transit_periods`, `transit_access` and `long_term_decisions`, and unknown keys
-are errors.
+Every top-level key is required except `transit_periods`, `transit_access`, `long_term_decisions` and `logsum_memory`,
+and unknown keys are errors.
 [](`~simpletour.DemandModel`) reads it. The settings of assignment and of the feedback loop are in
 [`assignment.yml`](assignment.qmd), which the run module reads.
 
@@ -35,6 +35,7 @@ code("settings.yml")
 | `threads` | integer | OpenMP threads; 0 is all cores. Results don't depend on it |
 | `coefficients` | path | folder of the coefficient files |
 | `day_start` | hour, 0 to 23 | first hour of the model day; hourly coefficients count from it |
+| `logsum_memory` | GiB, 0 or more; 1 if omitted | memory of the [destination logsums](../concepts/destination-choice.qmd#destination-logsums) held at once: those of as many purposes as fit are computed together, of one purpose at least ([memory](../concepts/skims-memory.qmd)). Results don't depend on it |
 
 ### `inputs` {#inputs}
 
@@ -104,10 +105,39 @@ alternatives per mode.
 
 ### `purposes` and `modes` {#purposes}
 
-`purposes` maps each purpose to `max_tours`, the largest number of tours a person makes of it, 1 to 9. The names are
-among `work`, `education`, `escort`, `shopping`, `personal_business` and `social`; work and education tours go to the
-usual locations. Their order is the order of [tour frequency](tour-frequency.qmd) and of scheduling the tours in the
-day.
+`purposes` maps each purpose to its keys. Their order is the order of [tour frequency](tour-frequency.qmd) and of
+scheduling the tours in the day.
+
+| Key | Meaning |
+| --- | --- |
+| `max_tours` | the largest number of tours a person makes of it, 1 to 9 |
+| `code` | 1 to 9, of no other purpose of the model. It keys the purpose's [error terms](../concepts/error-terms.qmd#keys) and is its digit in the tour ids, `person_id` × 100 + `code` × 10 + instance, so a model has at most nine purposes. Required for a purpose that isn't one of the six below |
+| `usual_location` | `work` or `school`: the purpose's tours go to the zone of [work](work-location.qmd) or [school location](school-location.qmd), and not by [tour destination](tour-destination.qmd). At most one purpose has each |
+
+Six purposes have their code and usual location, and can't be given others:
+
+| Purpose | `code` | `usual_location` |
+| --- | --- | --- |
+| `work` | 1 | `work` |
+| `education` | 2 | `school` |
+| `escort` | 3 | none |
+| `shopping` | 4 | none |
+| `personal_business` | 5 | none |
+| `social` | 6 | none |
+
+A purpose of another name gives its own `code`, which must never change: a new code changes every error term of the
+purpose. The coefficient files name the model's purposes. Their entries of the six purposes above that a model leaves out
+are checked and ignored, and those of any other purpose are errors. `shopping` alone has a role besides its tours: its
+accessibility is the `shopping_accessibility` term of [car ownership](car-ownership.qmd), which a model without it
+doesn't have.
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+purposes:
+  work: {max_tours: 2}
+  education: {max_tours: 1}
+  shopping: {max_tours: 3}
+  recreation: {max_tours: 2, code: 7} # destinations by tour_destination.yml
+```
 
 `modes` lists the enabled modes, among `car_driver`, `car_passenger`, `walk_transit`, `pnr`, `knr`, `walk` and `bike`,
 which are fixed in the code.
@@ -118,7 +148,53 @@ which are fixed in the code.
 | --- | --- |
 | `driving_age` | years; younger persons have no car driver or park-and-ride |
 | `sectors` | employment sectors: `industry` in the [persons](persons.qmd) counts them from 0, and the land use has `emp_<sector>` |
-| `school_levels` | `student` counts them from 1, and the land use has `enrol_<level>`; the level named `tertiary` defines university students |
+| `school_levels` | `student` counts them from 1, and the land use has `enrol_<level>`; in the default person types, the level named `tertiary` defines university students |
+| `person_types` | optional: the model's own [person types](#person-types) |
+| `income_bands` | optional: one or two limits of household `income`, in its unit and in increasing order. A household's income band is the number of limits that its income reaches, 0 to 2; without the key, every household is in band 0 |
+
+#### Person types {#person-types}
+
+Tour frequency has terms by person type, and so can the transit fares and the departure time shifts. `names` lists the
+types, the eight default ones if left out; the coefficient files, the fares and the calibration targets name them. A
+person's type comes from one of:
+
+- `rules`: the first rule that applies. A rule has a `type`, one of the names, and conditions that must all hold:
+  `min_age` and `max_age` (years, both included), `worker` (0, 1 or 2, as in the [persons](persons.qmd)) and `student`
+  (a school level, or `none`). Every rule but the last has a condition, and the last has none.
+- `column`: a column of the persons with every person's type, as one of the names or its number in them from 1. The
+  eight default types are in the order of the person types 1 to 8 of ActivitySim, so `person_types: {column: ptype}`
+  reads its `ptype` column as it is.
+
+Without `person_types`, the types and rules are the eight of the [persons](persons.qmd#person-types) page, which written
+out are:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+population:
+  person_types:
+    names: [full_time_worker, part_time_worker, university_student, non_worker, retired, driving_age_student,
+            school_child, preschool]
+    rules: # the first that applies
+      - {type: preschool, max_age: 5}
+      - {type: school_child, max_age: 15}
+      - {type: driving_age_student, max_age: 17}
+      - {type: full_time_worker, worker: 1}
+      - {type: university_student, student: tertiary} # left out without a level named tertiary
+      - {type: part_time_worker, worker: 2}
+      - {type: retired, min_age: 65}
+      - {type: non_worker}
+```
+
+The types of a synthetic population that has them:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+population:
+  person_types:
+    names: [worker, student, child, other]
+    column: person_type
+```
+
+Entries of the eight default types that a model doesn't have are checked and ignored, in the coefficient files and the
+fares; those of any other type are errors.
 
 ### `skims` {#skims}
 

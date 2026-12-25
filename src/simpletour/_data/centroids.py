@@ -60,7 +60,7 @@ class Stations:
                 continue
             measure = car_time_zs
             if terms.KINDS[table.kind[m]] == "bike_and_ride":
-                if bike_km_zs is None:
+                if bike_km_zs is None or not np.isfinite(bike_km_zs).any():
                     raise ValueError(f"{name}: bike-and-ride needs the bike distances from the zones to the stations")
                 measure = np.where(bike_km_zs <= table.max_km[m], bike_km_zs, np.inf)
             candidates[name] = _nearest(measure, self.serves[name], int(table.candidates[m]))

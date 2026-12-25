@@ -467,8 +467,8 @@ class DemandModel:
             False: take all its skims and candidates, to calibrate on; the stations and transit groups must be the
             same. True: keep this model's skims but take the road skims, which depend on demand, and the shadow prices,
             as a scenario does from its base. Stations are matched by centroid id, and new ones keep their own skims;
-            the lots of a parked mode that the state doesn't have keep their prices. Set this model's free-flow skims
-            first.
+            the lots of a parked mode that the state doesn't have keep their prices. Set this model's free-flow road
+            skims and its walk and bike distances first: the candidate stations are fixed from them here.
         """
         folder = Path(folder)
         ctx, skims, stations, table = self._context, self.skims, self._context.stations, self.settings.mode_table
@@ -481,7 +481,7 @@ class DemandModel:
                 raise ValueError(f"{folder}: its zones or periods are not those of this model")
             if "transit" in saved and saved["transit"].shape != skims.transit.shape:
                 raise ValueError(f"{folder}: its transit periods or groups are not those of this model")
-            seed = int(state["seed"]) if "seed" in state else self.settings.seed  # older states have none
+            seed = int(state["seed"])
             if seed != self.settings.seed:
                 own = self.settings.seed
                 raise ValueError(f"{folder}: saved with seed {seed}, but the seed of the settings is {own}")
@@ -524,7 +524,9 @@ class DemandModel:
           halved when its mean distance crosses the target, and doubled back up to 2 while it stays on one side.
 
         No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
-        overshoots. A mode or hour share of exactly zero, which no tour can take, is left alone.
+        overshoots. A mode or hour share of exactly zero, which no tour can take, is left alone. A mode that parks takes
+        no step up while every open lot of it has a price: its lots hold its share, and a higher constant would only
+        lower their prices by as much.
 
         The alternatives without a target take the share that the targets leave. Where they have none, as with modes
         that are not available, the targets of the others are rescaled to add up to 1.

@@ -72,6 +72,19 @@ transit:
   projected_crs: EPSG:7856
 ```
 
+## What the run module assigns {#what-the-run-module-assigns}
+
+In every iteration of the feedback loop, the road takes the residents' vehicle trips by
+[class](modes.qmd#assignment-classes): the classes that the `car_driver` modes give in `assignment`, and park-and-ride
+and kiss-and-ride in `access_assignment`. Each is a traffic class of its name, with the road's `toll_field` and
+`value_of_time`, beside the [other vehicles](vehicles.qmd); in a model with [VoT bands](departure-mode.qmd#utility), it
+is the sum of the class's bands. The road skims are those of the residents' paths.
+
+After the loop, the trips of the last iteration in the class `transit` take a transit [`service`](#transit), and those
+of the modes named `walk` and `bike`, between zones and whatever their classes, the graphs of `walk_mode` and
+`bike_mode`. Nothing else is assigned: not car passengers, the trips of other walk and bike modes, such as an e-bike, or
+the bike legs of bike-and-ride.
+
 ## Keys
 
 | Key | Required | Meaning |

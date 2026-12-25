@@ -190,16 +190,17 @@ def test_car_matrices_by_vot_band(demand_model, ctx):
     ctx.population.income_band[:3] = 0, 1, 2
     coefficients = ctx.coefficients.departure_mode
     coefficients.cost_by_band = coefficients.cost_by_band * [1.5, 1.0, 0.5]
-    ctx.tours = tours.take(np.tile(np.arange(n), 3))
-    ctx.tours.household_index[:] = np.repeat(np.arange(3), n)  # the same tours by a household of each band
+    household = np.repeat(np.arange(3), [1, 2, 3])  # of each copy of the tours: band b has b copies, from 1
+    ctx.tours = tours.take(np.tile(np.arange(n), len(household)))
+    ctx.tours.household_index[:] = np.repeat(household, n)
     got = trips.build(ctx)
     for period, single in zip((2, 5), one, strict=True):
         matrices = trips.demand(ctx, period)
         assert list(matrices) == ["car_vot1", "car_vot2", "car_vot3", "transit", "bike"]
         for band in range(3):
-            np.testing.assert_array_equal(matrices[f"car_vot{band + 1}"], single["car"])
+            np.testing.assert_array_equal(matrices[f"car_vot{band + 1}"], (band + 1) * single["car"])
         for name in ("transit", "bike"):
-            np.testing.assert_array_equal(matrices[name], 3 * single[name])
+            np.testing.assert_array_equal(matrices[name], len(household) * single[name])
     assert list(trips.demand(ctx, 2, classes=["bike", "car"])) == ["bike", "car_vot1", "car_vot2", "car_vot3"]
-    np.testing.assert_array_equal(demand_model.tours.vot_band, np.repeat([1, 2, 3], n))
-    np.testing.assert_array_equal(demand_model.trips.vot_band, got.tour_index // n + 1)
+    np.testing.assert_array_equal(demand_model.tours.vot_band, np.repeat(household + 1, n))
+    np.testing.assert_array_equal(demand_model.trips.vot_band, household[got.tour_index // n] + 1)

@@ -1,9 +1,11 @@
 import dataclasses
 
 import numpy as np
+import pandas as pd
 import pytest
 from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, SyntheticSupply, set_skims
 from test_model import bike_and_ride_model
+from test_welfare import copy_of
 
 from simpletour import DemandModel
 from simpletour import _terms as terms
@@ -295,3 +297,19 @@ def test_three_bands_with_one_cost_choose_as_one_band(region):
     for field in dataclasses.fields(Tours):
         np.testing.assert_array_equal(getattr(three.tours, field.name), getattr(one.tours, field.name), field.name)
     np.testing.assert_array_equal(three.stations.shadow_price, one.stations.shadow_price)
+
+
+# Costs that differ by band through every step: a model of three bands whose households are all in the last one makes
+# the choices of the model of one band with that band's cost, the long-term decisions included
+def test_the_last_of_three_bands_chooses_as_one_band_of_its_cost(region, tmp_path):
+    def last_band(settings):  # every income reaches both limits
+        settings["population"]["income_bands"] = [0, 1]
+
+    one = copy_of(region, tmp_path / "one", utility={"cost": -0.1})
+    three = copy_of(region, tmp_path / "three", last_band, {"cost": [-0.4, -0.25, -0.1]})
+    one.run()
+    three.run()
+    assert three._context.bands == 3 and (three._context.population.income_band == 2).all()
+    pd.testing.assert_frame_equal(three.households, one.households)
+    pd.testing.assert_frame_equal(three.persons, one.persons)
+    pd.testing.assert_frame_equal(three.tours.drop(columns="vot_band"), one.tours)

@@ -142,6 +142,12 @@ its own value of time. Each holds the trips of the travellers of its band, with 
 park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole, and
 `classes=["car"]` gives the matrices of `car` by band.
 
+The example's [run module](../setup.qmd#run-module) assigns by class only in part, as
+[`assignment.yml`](assignment.qmd#what-the-run-module-assigns) says: the classes of the vehicle trips, those of the
+`car_driver` modes and the `access_assignment` of park-and-ride and kiss-and-ride, to the road, each as the sum of its
+bands; the class `transit` to a transit service; and, by mode and whatever their classes, the trips of the modes named
+`walk` and `bike` to the walk and bike networks.
+
 ## Outputs {#outputs}
 
 The `mode` of the tours and trips, in [`tours`](`~simpletour.DemandModel.tours`),

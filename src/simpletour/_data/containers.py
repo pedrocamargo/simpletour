@@ -53,9 +53,8 @@ class Tours(_Columns):
     ret_period: np.ndarray = field(metadata=_INT8)
     out_hour: np.ndarray = field(metadata=_INT8)
     ret_hour: np.ndarray = field(metadata=_INT8)
-    pnr_lot: np.ndarray = field(metadata=_INT32)
-    knr_out_station: np.ndarray = field(metadata=_INT32)
-    knr_ret_station: np.ndarray = field(metadata=_INT32)
+    out_station: np.ndarray = field(metadata=_INT32)  # of station access: the lot, or where the traveller is dropped
+    ret_station: np.ndarray = field(metadata=_INT32)  # the lot again, or where the traveller is met
     stop_out_purpose: np.ndarray = field(metadata=_INT8)  # -1 no stop
     stop_out_zone: np.ndarray = field(metadata=_INT32)
     stop_ret_purpose: np.ndarray = field(metadata=_INT8)

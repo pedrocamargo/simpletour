@@ -58,7 +58,7 @@ tours = pd.read_parquet(results / f"tours{last}.parquet")
 tours[["tour_id", "person_id", "purpose", "origin_id", "destination_id", "mode", "out_clock_hour"]].head()
 
 # %%
-tours[["stop_out_zone_id", "stop_ret_zone_id", "pnr_lot_id", "knr_out_station_id", "knr_ret_station_id"]].head()
+tours[["stop_out_zone_id", "stop_ret_zone_id", "out_station_id", "ret_station_id"]].head()
 
 # %% [markdown]
 # Purposes and periods are positions in the settings, modes positions in `MODES`:

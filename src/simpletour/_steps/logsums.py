@@ -17,6 +17,7 @@ import numpy as np
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import destination
+from simpletour._steps.departure_mode import station_candidates
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -84,6 +85,7 @@ def need(ctx: ModelContext, purpose: int) -> int:
             ctx.skims,
             dataclasses.replace(coefficients, **arrays),  # the kernel takes the purposes from the coefficients
             ctx.stations,
+            station_candidates(ctx.stations, ctx.settings.mode_table),
             ctx.settings,
             ctx.landuse.column(ctx.settings.parking_cost_column),
             ctx.logsums,

@@ -169,12 +169,16 @@ def test_medium_city():
     assert np.flatnonzero(table.parked).tolist() == [5, 7]
 
 
-def test_modes_are_numbered_as_the_modeller_wants():
+def test_modes_and_nests_are_numbered_as_the_modeller_wants():
     cfg = yaml.safe_load(MEDIUM_CITY)
     cfg["modes"]["walk"]["code"] = 2  # a kind's code is only the default of a mode named after it
     cfg["modes"]["car_passenger"]["code"] = 99
     cfg["modes"]["bus"]["code"] = 6
-    assert table_of(cfg).code.tolist() == [1, 99, 6, 12, 13, 4, 5, 8, 2, 7, 14]
+    cfg["nests"]["car"]["code"] = 7  # and those of car, transit and active the defaults of the nests so named
+    cfg["nests"]["rail_based"]["code"] = 0
+    table = table_of(cfg)
+    assert table.code.tolist() == [1, 99, 6, 12, 13, 4, 5, 8, 2, 7, 14]
+    assert table.nest_code.tolist() == [7, 1, 0, 4, 2]
 
 
 @pytest.mark.parametrize(
@@ -193,7 +197,8 @@ def test_modes_are_numbered_as_the_modeller_wants():
         ("modes.ebike.speed_kmh", 0, "modes.ebike.speed_kmh: must be positive"),
         ("nests.rail_based.parent", "rail_access", "nests.rail_based.parent: expected root or a nest declared before"),
         ("nests.rail_based.code", DROP, "nests.rail_based: needs a code, not being one of car, transit, active"),
-        ("nests.car.code", 5, "nests.car.code: the code of car is 0"),
+        ("nests.rail_based.code", 1, "nests.rail_based.code: 1 is the code of transit"),
+        ("nests.car.code", 100, "nests.car.code: must be between 0 and 99"),
         ("nests.spare", {"code": 5}, "nests.spare: holds no mode"),
     ],
 )

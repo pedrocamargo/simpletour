@@ -30,7 +30,8 @@ KINDS = {
     "bike": 7,
     "bike_and_ride": 8,
 }
-NESTS = {"car": 0, "transit": 1, "active": 2}  # codes of the nests: their nodes' are NODE_BASE + 100 + code
+# The code of a nest of one of these names, unless it gives another: its node's is NODE_BASE + 100 + code
+NESTS = {"car": 0, "transit": 1, "active": 2}
 
 # Internal nodes of a choice tree use NODE_BASE + a code, so they never collide with zone, station or leaf ids
 NODE_BASE = 1 << 40

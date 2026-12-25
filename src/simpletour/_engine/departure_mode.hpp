@@ -54,6 +54,7 @@ struct Modes {
     const double* max_km;     // n, the range of a walk or bike mode, or of the bike leg of bike-and-ride
     const int64_t* at;       // n, where a station-access mode's (Z, k) candidates start in Model::candidates
     const int32_t* k;        // n, candidates per zone of a station-access mode
+    const uint8_t* priced;   // n, 1 for a parked mode with a capacity, whose lots are priced
     const int32_t* nest_parent;  // n_nests, nest; -1 for the root
     const int64_t* nest_code;    // n_nests, of the keyed draws of the nest's node
 
@@ -880,11 +881,13 @@ inline void destination_logsums(const Model& model, float* out) {
     const LogsumSetup setup(model);
     const StationLegs legs(model, setup.purposes);
     const int64_t Z = model.skims.Z;
-    // A workspace per thread, allocated here: an exception cannot leave a parallel region
+    // A workspace per thread, allocated here: an exception cannot leave a parallel region. The region is given their
+    // number, as another thread of the process may change the thread count meanwhile
+    const int threads = omp_get_max_threads();
     std::vector<LogsumWorker> workers;
-    workers.reserve(omp_get_max_threads());
-    for (int i = 0; i < omp_get_max_threads(); ++i) workers.emplace_back(model, setup, legs);
-#pragma omp parallel for schedule(dynamic, 1)
+    workers.reserve(threads);
+    for (int i = 0; i < threads; ++i) workers.emplace_back(model, setup, legs);
+#pragma omp parallel for num_threads(threads) schedule(dynamic, 1)
     for (int64_t o0 = 0; o0 < Z; o0 += TILE) {
         LogsumWorker& worker = workers[omp_get_thread_num()];
         const int n = static_cast<int>(std::min<int64_t>(TILE, Z - o0));
@@ -1284,11 +1287,12 @@ private:
         const int32_t leaf =
             draw_tree(tree, V_.data(), nullptr, setup_.leaf_key.data(), chooser(keys_.step_mode), cum_.data(), below);
 
-        // the probabilities cost as much as the utilities, so only the tours that need them get them
+        // the probabilities only for the tours that need them: all with expected, else those that can park at a lot of
+        // a priced mode, whose use the lot prices follow
         bool can_park = false;
         for (size_t s = 0; s < stations_.size(); ++s) {
             const int m = setup_.groups.stations[s];
-            can_park = can_park || (modes.parks(m) && !stations_[s].at.empty() && constant_[m] != NEG_INF);
+            can_park = can_park || (modes.priced[m] && !stations_[s].at.empty() && constant_[m] != NEG_INF);
         }
         if (expected || can_park) {
             double* sums = expected ? expected + r * setup_.n_sums : nullptr;
@@ -1431,10 +1435,11 @@ inline void simulate_tours(const Model& model, const Tours& tours, const DrawKey
     const int64_t lots = setup.groups.parked * model.skims.S;
     const int64_t width = lots + (expected ? model.n_purposes * setup.n_sums : 0);
     std::vector<double> partial(n_blocks * width, 0.0);
-    std::vector<TourWorker> workers;  // per thread, allocated here as in destination_logsums
-    workers.reserve(omp_get_max_threads());
-    for (int i = 0; i < omp_get_max_threads(); ++i) workers.emplace_back(model, tours, keys, setup, choices);
-#pragma omp parallel for schedule(dynamic, 1)
+    const int threads = omp_get_max_threads();
+    std::vector<TourWorker> workers;  // per thread, allocated here: see destination_logsums
+    workers.reserve(threads);
+    for (int i = 0; i < threads; ++i) workers.emplace_back(model, tours, keys, setup, choices);
+#pragma omp parallel for num_threads(threads) schedule(dynamic, 1)
     for (int64_t b = 0; b < n_blocks; ++b) {
         TourWorker& worker = workers[omp_get_thread_num()];
         double* sums = partial.data() + b * width;

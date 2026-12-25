@@ -95,10 +95,12 @@ inline void destination_choice(const Groups& d, const uint64_t* chooser_key, int
     const int64_t block = expected ? std::max<int64_t>(1, (d.n_groups + MAX_BLOCKS - 1) / MAX_BLOCKS) : 1;
     const int n_blocks = static_cast<int>((d.n_groups + block - 1) / block);
     std::vector<double> partial(expected ? n_blocks * size : 0);
-    // V and w of each thread, allocated here: an exception cannot leave a parallel region
-    std::vector<double> scratch(2 * Z * omp_get_max_threads());
+    // V and w of each thread, allocated here: an exception cannot leave a parallel region. The region is given the
+    // number of threads, as another thread of the process may change the thread count meanwhile
+    const int threads = omp_get_max_threads();
+    std::vector<double> scratch(2 * Z * threads);
 
-#pragma omp parallel for schedule(dynamic)
+#pragma omp parallel for num_threads(threads) schedule(dynamic)
     for (int b = 0; b < n_blocks; ++b) {
         double* V = scratch.data() + 2 * Z * omp_get_thread_num();
         double* w = V + Z;

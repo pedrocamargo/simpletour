@@ -7,6 +7,7 @@ import numpy as np
 from simpletour import _keys as keys
 from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
+from simpletour._steps import logsums
 
 N_CARS = 4
 
@@ -17,8 +18,12 @@ def log_income(income: np.ndarray) -> np.ndarray:
 
 
 def run(ctx: ModelContext) -> None:
-    """Choose the cars of every household; sets `ctx.cars` and `ctx.segment`"""
-    population, purposes = ctx.population, ctx.settings.purposes
+    """Choose the cars of every household; sets `ctx.cars` and `ctx.segment`
+
+    Reads the kept logsums at the work zones (`logsums.keep_usual`) and the kept accessibility of the accessibility
+    purpose (`logsums.accessibility`).
+    """
+    population, settings = ctx.population, ctx.settings
     coefficients = ctx.coefficients.car_ownership
     term = coefficients["terms"]
     home = population.home_zone
@@ -39,16 +44,14 @@ def run(ctx: ModelContext) -> None:
         utility += values[:, None] * np.array(coefficient)
 
     # The accessibility terms depend on the car sufficiency that each alternative gives the household
-    work = purposes.index("work") if "work" in purposes else None
-    commuter = np.flatnonzero(ctx.work_zone >= 0)
-    household = population.household_index[commuter]
-    shopping = ctx.shopping_accessibility if "shopping" in purposes else None
+    work = "work" in settings.usual_location
+    household = population.household_index[ctx.work_zone >= 0]  # of each commuter
+    shopping = ctx.accessibility[settings.accessibility_purpose] if settings.accessibility_purpose >= 0 else None
     for cars in range(N_CARS):
         segment = population.car_sufficiency(np.full(n, cars, np.int8))
         access = []
-        if work is not None:
-            commute_segment = ctx.person_segment(segment, commuter)
-            logsum = ctx.logsums[home[household], work, commute_segment, ctx.work_zone[commuter]]
+        if work:
+            logsum = logsums.at_usual_zone(ctx, "work", segment[household])
             access.append((term["work_accessibility"][cars], np.bincount(household, logsum, minlength=n)))
         if shopping is not None:
             access.append((term["shopping_accessibility"][cars], shopping[home, segment]))  # with the general fare

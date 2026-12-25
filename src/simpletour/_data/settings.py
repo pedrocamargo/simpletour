@@ -25,7 +25,6 @@ from simpletour._data.population import LAYOUT_COLUMNS, check_columns
 
 # The usual location of the tours of a known purpose: the zone that work or school location chooses
 USUAL_LOCATIONS = {"work": "work", "education": "school"}
-USUAL_LOCATION = tuple(USUAL_LOCATIONS)  # their purposes, until the steps read Settings.usual_location
 # The person types without population.person_types, terms.PERSON_TYPES: the first rule that applies
 PERSON_TYPE_RULES = (
     {"type": "preschool", "max_age": 5},

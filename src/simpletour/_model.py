@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ from simpletour._data.population import Population
 from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
-from simpletour._steps import cars, departure_mode, destination, detours, frequency, location, logsums
+from simpletour._steps import cars, departure_mode, detours, location, logsums, long_term, tours
 
 logger = logging.getLogger("simpletour")
 
@@ -129,61 +130,60 @@ class DemandModel:
         """
         return _calibration.coefficient_files(self._context)
 
-    @property
-    def logsums(self) -> np.ndarray:
-        """The destination logsums of departure time and mode on the current skims, read only
+    def destination_logsums(self, purpose: str) -> np.ndarray:
+        """The destination logsums of a purpose: those of departure time and mode, on the current skims and lot prices
 
-        float32 (origin zone, purpose, logsum segment, destination zone), with the zones in `zone_ids` order and the
-        purposes in the order of the settings. The logsum segments: 0 no car, 1 fewer cars than adults, 2 at least one
-        car per adult, then 3 and 4 as 1 and 2 for persons under the driving age. Where person types have fares of their
-        own, these five are repeated for each distinct fare, the general one first. Empty until `compute_logsums`.
+        float32 (origin zone, logsum segment, destination zone), a read-only copy, with the zones in `zone_ids` order.
+        The logsum segments: 0 no car, 1 fewer cars than adults, 2 at least one car per adult, then 3 and 4 as 1 and 2
+        for persons under the driving age. Where person types have fares of their own, these five are repeated for each
+        distinct fare, the general one first.
+
+        The steps compute the logsums as they reach them, for as many purposes at a time as fit in the settings'
+        `logsum_memory`. This computes those of the purpose's group, unless they are held. After a run, the
+        park-and-ride lot prices are those that the run ended with, which the next run starts from; the run's own
+        choices read the logsums of the prices it started from.
+
+        Parameters
+        ----------
+        purpose : str
+            A purpose of the settings.
         """
-        logsums = self._context.logsums.view()
-        logsums.flags.writeable = False
-        return logsums
+        ctx = self._context
+        index = _index(ctx.settings.purposes, purpose, "purpose")
+        self._ready()
+        position = logsums.need(ctx, index)
+        logsums_ = ctx.logsums[:, position].copy()
+        logsums_.flags.writeable = False
+        return logsums_
 
     def run(self) -> None:
         """Make every choice and build the trips, on the current skims
 
-        Runs `compute_logsums`, `long_term_decisions` unless those were loaded, and `short_term_decisions`.
+        Runs `long_term_decisions`, unless those were loaded, and `short_term_decisions`. It needs road skims in every
+        period.
         """
-        self.compute_logsums()
         if not self._context.fixed_long_term:
             self.long_term_decisions()
         self.short_term_decisions()
-
-    def compute_logsums(self) -> None:
-        """Destination logsums of the departure time and mode choice on the current skims, which the choices read
-
-        Also the shopping accessibility of every home zone. The first step of `run`; needs road skims in every period.
-        """
-        self._prepare()
-        self._step("logsums", logsums.run)
 
     def long_term_decisions(self) -> None:
         """Who works from home and on how many days, the usual work and school zones, and the cars of every household
 
         The zones are shadow priced to employment and enrolment. Simulating them undoes `load_long_term_decisions`, so
-        `run` simulates them again. `compute_logsums` must run first on the current skims, or call `run()`.
+        `run` simulates them again.
 
         A model with no cars yet, from neither an earlier run nor a load, chooses the zones and cars twice: the first
         zones read the synthetic cars, the second the cars of the model, as those of every later run do.
         """
-        ctx = self._context
-        ctx.fixed_long_term = False
-        for _ in range(1 if ctx.segment.size else 2):
-            self._step("location", location.run)
-            self._step("cars", cars.run)
+        self._drive(long_term.run, "logsums", "location", "cars")
 
     def short_term_decisions(self) -> None:
         """The tours, their destinations, departure times, modes and stops, and the trips
 
-        Calls `choose_tour_frequency`, `choose_tour_destinations`, `choose_departure_and_mode`, `choose_stops` and
-        `build_trips`. The long-term decisions must have been made or loaded, and `compute_logsums` must run first on
-        the current skims, or call `run()`.
+        Calls `choose_tours`, `choose_departure_and_mode`, `choose_stops` and `build_trips`. The long-term decisions
+        must have been made or loaded.
         """
-        self.choose_tour_frequency()
-        self.choose_tour_destinations()
+        self.choose_tours()
         self.choose_departure_and_mode()
         self.choose_stops()
         self.build_trips()
@@ -233,7 +233,7 @@ class DemandModel:
             "has a school zone but isn't a student": (zones["school_zone_id"] >= 0) & (population.student == 0),
             "has a wfh_tier that its work zone and works_from_home rule out": (tier != binary) & ~in_hybrid,
         }
-        if "work" in ctx.settings.purposes:
+        if "work" in ctx.settings.usual_location:
             wrong["is a worker without a work zone who doesn't work from home"] = worker & ~works
         for problem, persons_ in wrong.items():
             if persons_.any():
@@ -242,35 +242,28 @@ class DemandModel:
         ctx.segment = population.car_sufficiency(ctx.cars)
         ctx.work_zone, ctx.wfh_tier = work_zone, tier.astype(np.int8)
         ctx.school_zone = zones["school_zone_id"]
+        ctx.usual_logsum.clear()  # of the zones these replace
         ctx.fixed_long_term = True
 
-    def choose_tour_frequency(self) -> None:
-        """The tours of every person, by purpose
+    def choose_tours(self) -> None:
+        """The tours of every person, by purpose, and their destinations
 
-        `compute_logsums` must run first on the current skims, or call `run()`.
+        Tour frequency goes through the purposes in the order of the settings. Work and education tours go to the usual
+        zones, the others choose theirs, and the tours that find none are dropped. The long-term decisions must have
+        been made or loaded.
         """
-        self._step("frequency", frequency.run)
-
-    def choose_tour_destinations(self) -> None:
-        """The destination of every tour, dropping the tours that find none
-
-        `compute_logsums` must run first on the current skims, or call `run()`.
-        """
-        self._step("destination", destination.run)
+        self._drive(tours.run, "frequency", "destination", "logsums")
 
     def choose_departure_and_mode(self) -> None:
         """The departure periods and hours, the mode, and the park-and-ride lot or kiss-and-ride stations of every tour
 
         Drops the tours without an available mode. The park-and-ride lots over capacity get a price, adjusted until
-        their expected use is within capacity. `compute_logsums` must run first on the current skims, or call `run()`.
+        their expected use is within capacity.
         """
         self._step("departure_mode", departure_mode.run)
 
     def choose_stops(self) -> None:
-        """The stops of every tour, on the way out and back
-
-        `compute_logsums` must run first on the current skims, or call `run()`.
-        """
+        """The stops of every tour, on the way out and back"""
         self._step("detours", detours.run)
 
     def build_trips(self) -> None:
@@ -484,20 +477,44 @@ class DemandModel:
         _calibration.write_coefficients(self._context, folder)
 
     def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
-        _rng.set_num_threads(self.settings.threads)
+        self._ready()
         start = time.perf_counter()
         step(self._context)
         logger.info("%s: %.2f s", name, time.perf_counter() - start)
 
+    def _drive(self, driver: Callable[..., None], *names: str) -> None:
+        # A driver of several steps, which adds up the seconds of each: logged once, in the order of `names`, if it ran
+        self._ready()
+        seconds: dict[str, float] = {}
+
+        @contextmanager
+        def timer(name: str) -> Generator[None]:
+            start = time.perf_counter()
+            yield
+            seconds[name] = seconds.get(name, 0.0) + time.perf_counter() - start
+
+        driver(self._context, timer)
+        for name in names:
+            if name in seconds:
+                logger.info("%s: %.2f s", name, seconds[name])
+
+    def _ready(self) -> None:
+        # Before a step: the threads, and a fresh start on skims that changed since the steps last read them
+        if self._context.skims_version != self.skims.version:
+            self._prepare()
+        _rng.set_num_threads(self.settings.threads)
+
     def _prepare(self) -> None:
-        # Before the logsums of new skims
+        # Before the first step on new skims: what was computed from the earlier ones goes
         skims = self.skims
         missing = [name for name, road in zip(skims.periods, skims.road, strict=True) if not np.isfinite(road[0]).any()]
         if missing:
             raise ValueError(f"no road skims for {', '.join(missing)}: set them with skims.set_road, or load_state")
         self._set_candidates()
         ctx = self._context
-        ctx.od_terms, ctx.trips = None, Trips.empty(0)  # of earlier skims
+        logsums.reset(ctx)
+        ctx.od_terms, ctx.trips = None, Trips.empty(0)
+        ctx.skims_version = skims.version
 
     def _set_candidates(self) -> None:
         # Once, when the model has skims: fixed, so that the choice sets don't change between runs
@@ -553,12 +570,12 @@ def read_person_types(
     Returns
     -------
     pandas.Series
-        Categorical, with the categories `PERSON_TYPES`, indexed by person_id.
+        Categorical, with the model's person types as categories, indexed by person_id.
     """
     landuse = LandUse(np.asarray(zone_ids, np.int64), {})
     settings = load_settings(settings_path)
     population = Population.read(Path(households_path), Path(persons_path), landuse, settings)
-    types = pd.Categorical.from_codes(population.person_type, categories=terms.PERSON_TYPES)
+    types = pd.Categorical.from_codes(population.person_type, categories=settings.person_types)
     return pd.Series(types, index=pd.Index(population.person_id, name="person_id"), name="person_type")
 
 

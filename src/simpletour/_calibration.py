@@ -19,8 +19,8 @@ from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
 from simpletour._data.settings import (
-    USUAL_LOCATION,
     Coefficients,
+    Settings,
     _read_yaml,
     check_mapping,
     check_number,
@@ -28,7 +28,7 @@ from simpletour._data.settings import (
     wfh_tiers,
 )
 from simpletour._engine import _rng
-from simpletour._steps import cars, departure_mode, destination, detours, frequency, location, logsums
+from simpletour._steps import departure_mode, detours, frequency, long_term, tours
 from simpletour._steps.cars import N_CARS
 
 MEASURES = (
@@ -61,20 +61,20 @@ logger = logging.getLogger(__name__)
 def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, tolerance: float) -> pd.DataFrame:
     """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes"""
     targets, zones = _read_targets(Path(targets_path), ctx)
-    if ctx.fixed_long_term and (names := _long_term_targets(targets)):
+    if ctx.fixed_long_term and (names := _long_term_targets(targets, ctx.settings)):
         where = f"{Path(targets_path).name}: {', '.join(names)}"
         raise ValueError(f"{where}: the long-term decisions are fixed, so these targets can't be calibrated")
-    long_term = () if ctx.fixed_long_term else (location, cars)
+    simulated = not ctx.fixed_long_term
     _rng.set_num_threads(ctx.settings.threads)
     history = []  # model values with the coefficients of each iteration
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
     while True:
-        passes = 1 if ctx.segment.size else 2  # a model with no cars yet: as DemandModel.long_term_decisions
-        for step in (logsums, *long_term * passes, frequency, destination, departure_mode, detours):
-            if step is departure_mode:
-                departure_mode.run(ctx, expected=True)
-            else:
-                step.run(ctx)
+        # The logsums of each iteration are of its coefficients: tours.run drops them, and these compute them anew
+        if simulated:
+            long_term.run(ctx)
+        tours.run(ctx)
+        departure_mode.run(ctx, expected=True)
+        detours.run(ctx)
         history.append(_measure(ctx, targets, zones))
         goal = _goals(targets, history[-1])
         errors = np.abs(history[-1] / goal - 1)
@@ -90,12 +90,13 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
 
 
 # The targets that the long-term decisions make: of car ownership, work from home and the distances to work and school
-def _long_term_targets(targets: pd.DataFrame) -> list[str]:
+def _long_term_targets(targets: pd.DataFrame, settings: Settings) -> list[str]:
+    usual = {name for name, role in zip(settings.purposes, settings.usual_location, strict=True) if role}
     names = []
     for measure, purpose in zip(targets["measure"], targets["purpose"], strict=True):
         if measure in ("car_ownership", "work_from_home"):
             names.append(measure)
-        elif measure == "tour_distances" and purpose in USUAL_LOCATION:
+        elif measure == "tour_distances" and purpose in usual:
             names.append(f"{measure}.{purpose}")
     return list(dict.fromkeys(names))
 
@@ -188,7 +189,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             where = f"{file}: {measure}.{purpose}"
             if measure == "tour_rates":
                 value = value if isinstance(value, dict) else {"all": value}
-                entries = check_mapping(value, where, ("all", *terms.PERSON_TYPES), what="person type")
+                entries = check_mapping(value, where, ("all", *settings.person_types), what="person type")
                 entries = dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
             elif measure == "mode_shares":
                 entries = check_mapping(value, where, settings.modes, what="mode")
@@ -229,7 +230,7 @@ def _read_zone(zone: object, value: object, where: str, ctx: ModelContext) -> tu
     target = check_number(value["trips"], f"{where}.trips")
     if target <= 0:
         raise ValueError(f"{where}: targets must be positive")
-    others = [name for name in settings.purposes if name not in USUAL_LOCATION]
+    others = [name for name, role in zip(settings.purposes, settings.usual_location, strict=True) if not role]
     purposes = value.get("purposes", others)
     if not isinstance(purposes, list) or not purposes or any(name not in others for name in purposes):
         raise ValueError(f"{where}.purposes: expected a list of purposes among {', '.join(others)}")
@@ -292,7 +293,7 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
         if measure == "tour_rates":
             persons = len(population.person_id)
             if category != "all":
-                kind = terms.PERSON_TYPES.index(category)
+                kind = settings.person_types.index(category)
                 of_purpose &= person_type == kind
                 persons = int(np.count_nonzero(population.person_type == kind))
             values.append(np.count_nonzero(of_purpose) / max(persons, 1))
@@ -362,7 +363,7 @@ def _adjust(
             continue
         r = settings.purposes.index(purpose)
         if measure == "tour_distances":
-            for distance in _distance_terms(coefficients, purpose):
+            for distance in _distance_terms(coefficients, settings.usual_location[r], purpose):
                 for term in distance:
                     distance[term] *= math.exp(-exponent[i] * shift)  # (model / target) ** exponent
         elif measure == "tour_rates":
@@ -394,11 +395,11 @@ def _adjust(
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()
 
 
-# The distance coefficients that move a purpose's mean tour distance
-def _distance_terms(coefficients: Coefficients, purpose: str) -> list[dict]:
-    if purpose == "work":
+# The distance coefficients that move a purpose's mean tour distance: those of its usual location, if it has one
+def _distance_terms(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
+    if usual == "work":
         return [coefficients.work_location["commute"]["distance"]]
-    if purpose == "education":
+    if usual == "school":
         return [level["distance"] for level in coefficients.school_location["levels"].values()]
     return [coefficients.tour_destination[purpose]["distance"]]
 
@@ -406,12 +407,13 @@ def _distance_terms(coefficients: Coefficients, purpose: str) -> list[dict]:
 # d ln(tour rate) / d constant of a purpose's chain of binary logits (of one person type, unless "all"), from the
 # share q of persons taking each link: the mean over the tours of the sum of 1 - q up to the tour's instance
 def _sensitivity(ctx: ModelContext, purpose: str, category: str) -> float:
-    population, tours = ctx.population, ctx.tours
-    zone = frequency.usual_zones(ctx).get(purpose)
-    eligible = np.ones(len(population.person_id), bool) if zone is None else zone >= 0
+    settings, population, tours = ctx.settings, ctx.population, ctx.tours
+    r = settings.purposes.index(purpose)
+    usual = settings.usual_location[r]
+    eligible = frequency.usual_zone(ctx, usual) >= 0 if usual else np.ones(len(population.person_id), bool)
     if category != "all":
-        eligible &= population.person_type == terms.PERSON_TYPES.index(category)
-    of_purpose = (tours.purpose == ctx.settings.purposes.index(purpose)) & eligible[tours.person_index]
+        eligible &= population.person_type == settings.person_types.index(category)
+    of_purpose = (tours.purpose == r) & eligible[tours.person_index]
     counts = np.bincount(tours.instance[of_purpose])[1:]  # tours of each instance
     taking = counts / np.maximum(np.concatenate([[np.count_nonzero(eligible)], counts[:-1]]), 1)
     return float(np.sum(counts * np.cumsum(1 - taking)) / max(counts.sum(), 1))

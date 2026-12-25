@@ -8,14 +8,21 @@ import yaml
 from region import SyntheticSupply, set_skims
 
 from simpletour import DemandModel, consumer_surplus
+from simpletour import _terms as terms
 
 
-def copy_of(region, folder, change=lambda settings: None) -> DemandModel:
-    """A model of a copy of the region, with `change` made to its settings, on free-flow skims"""
+def copy_of(region, folder, change=lambda settings: None, utility=None) -> DemandModel:
+    """A model of a copy of the region, with `change` made to its settings and `utility` to the terms of all purposes in
+    departure_mode.yml, on free-flow skims"""
     folder = shutil.copytree(region.parent, folder, ignore=shutil.ignore_patterns("output"))
     settings = yaml.safe_load((folder / region.name).read_text())
     change(settings)
     (folder / region.name).write_text(yaml.safe_dump(settings, sort_keys=False))
+    if utility:
+        path = folder / "coefficients" / "departure_mode.yml"
+        entries = yaml.safe_load(path.read_text())
+        entries["utility"]["all"] |= utility
+        path.write_text(yaml.safe_dump(entries, sort_keys=False))
     model = DemandModel(folder / region.name)
     set_skims(model, SyntheticSupply(folder))
     return model
@@ -69,6 +76,37 @@ def test_a_cheaper_car_gains_in_every_purpose(demand_model, region, tmp_path):
     for purpose, name in enumerate(model.settings.purposes):
         tours = expected[f"{name}_tours"].sum()
         assert abs(simulated[purpose] - tours) < 4 * np.sqrt(model.settings.max_tours[purpose] * tours)
+
+
+# Currency is over the cost of each person's income band: a band with a smaller cost values a gain in minutes at more
+def test_currency_is_over_the_cost_of_the_persons_income_band(region, tmp_path):
+    def bands(settings, operating_cost=0.15):
+        settings["population"]["income_bands"] = [40_000, 70_000]
+        settings["skims"]["operating_cost_per_km"] = operating_cost
+
+    utility = {"cost": [-0.5, -0.25, -0.1]}  # of every purpose but work, whose cost is one number
+    base = copy_of(region, tmp_path / "base", bands, utility)
+    decisions = fixed_decisions(base, tmp_path)
+    scenario = copy_of(region, tmp_path / "cheap", lambda settings: bands(settings, 0.05), utility)
+    for model in (base, scenario):
+        model.load_long_term_decisions(*decisions)
+    coefficients = base._context.coefficients.departure_mode
+    car_time = np.abs(coefficients.mode_terms[:, terms.MODE_TERMS.index("car_time")])
+    cost = np.abs(coefficients.cost_by_band)
+    assert cost.shape == (len(base.settings.purposes), 3)
+
+    logsums = scenario.person_logsums()
+    band = logsums.income_band.to_numpy()
+    assert (np.bincount(band, minlength=3) > 100).all()
+    for purpose, name in enumerate(base.settings.purposes):  # one utility in either unit
+        currency, minutes = logsums[f"{name}_currency"], logsums[f"{name}_minutes"]
+        np.testing.assert_allclose(currency * cost[purpose, band], minutes * car_time[purpose], rtol=1e-6)
+
+    surplus = consumer_surplus(base, scenario)
+    assert (surplus[["minutes", "currency"]] > 0).all().all()
+    purpose = [base.settings.purposes.index(name) for name in surplus.purpose]
+    ratio = car_time[purpose] / cost[purpose, surplus.income_band]
+    np.testing.assert_allclose(surplus.currency / surplus.minutes, ratio, rtol=1e-3)
 
 
 def test_runs_that_compare_otherwise(region, tmp_path, caplog):

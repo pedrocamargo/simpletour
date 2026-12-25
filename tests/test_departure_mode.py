@@ -243,12 +243,19 @@ def kinds(case):
     return [terms.KINDS[kind] for kind in case.settings.mode_table.kind]
 
 
-def legs(case, r, o, d, fare_class):
-    """The legs of every mode of the table at the fares of a fare class, by period: out and ret (P,) of a direct mode;
-    a station-access mode's candidate stations from o and its legs through each, (stations, P), with the cost of a
-    parked mode's lot on the way back"""
+def utility_terms(coefficients, r, band):
+    """The utility terms of purpose r with the cost of a VoT band"""
+    return dict(zip(terms.MODE_TERMS, coefficients.mode_terms[r], strict=True)) | {
+        "cost": coefficients.cost_by_band[r, band]
+    }
+
+
+def legs(case, r, o, d, fare_class, band=0):
+    """The legs of every mode of the table at the fares of a fare class and the cost of a VoT band, by period: out and
+    ret (P,) of a direct mode; a station-access mode's candidate stations from o and its legs through each, (stations,
+    P), with the cost of a parked mode's lot on the way back"""
     table, skims, stations = case.settings.mode_table, case.skims, case.stations
-    c = dict(zip(terms.MODE_TERMS, case.coefficients.mode_terms[r], strict=True))
+    c = utility_terms(case.coefficients, r, band)
     operating = dict(zip(terms.LOS_PARAMS, case.settings.los_params, strict=True))["operating_cost_per_km"]
     n_fares, n_groups = len(case.settings.fares), len(skims.transit_groups)
     fares = np.reshape(case.settings.fares, (n_fares, n_groups, 3))
@@ -323,13 +330,13 @@ def legs(case, r, o, d, fare_class):
     return result
 
 
-def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None):
+def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0):
     """The utility of every (mode, period pair) leaf, (M, pairs), and below the leaves of a station-access mode, by
     mode, the utilities of its alternatives, (alternatives, pairs): each lot of a parked mode, each (outbound, return)
     station pair of a kiss-and-ride mode. extra: utility by mode column, from person terms"""
     table, coefficients = case.settings.mode_table, case.coefficients
     lot_scale = coefficients.lot_scale[r]
-    c = dict(zip(terms.MODE_TERMS, coefficients.mode_terms[r], strict=True))
+    c = utility_terms(coefficients, r, band)
     constant = coefficients.asc[r, segment, table.column] + (0.0 if extra is None else extra[table.column])
     kind = np.array(kinds(case))
     constant[kind == "car_driver"] += c["cost"] * c["parking_share"] * case.parking[d]
@@ -370,19 +377,23 @@ def nested(case, r, V):
 
 
 def reference_logsum(case, r, o, d):
-    """Destination logsum for the three car sufficiencies, then 1 and 2 for persons who can't drive, by fare class"""
+    """Destination logsum for the three car sufficiencies, then 1 and 2 for persons who can't drive, by VoT band and
+    fare class"""
     c = case.coefficients
     D, _ = departure_terms(case, r, c.out_hour[r], c.ret_hour[r], c.duration[r])
-    return [
-        nested(case, r, leaves(case, r, leg, D, d, segment, can_drive)[0])[0]
-        for leg in (legs(case, r, o, d, f) for f in range(len(case.settings.fares)))
-        for segment, can_drive in SEGMENTS
-    ]
+    values = []
+    for band in range(c.cost_by_band.shape[1]):
+        for fare_class in range(len(case.settings.fares)):
+            leg = legs(case, r, o, d, fare_class, band)
+            for segment, can_drive in SEGMENTS:
+                values.append(nested(case, r, leaves(case, r, leg, D, d, segment, can_drive, band=band)[0])[0])
+    return values
 
 
 def kernel_logsums(case):
-    n_zones = case.skims.road.shape[-1]
-    out = np.empty((n_zones, len(case.coefficients.time_scale), 5 * len(case.settings.fares), n_zones), np.float32)
+    n_zones, n_bands = case.skims.road.shape[-1], case.coefficients.cost_by_band.shape[1]
+    shape = (n_zones, len(case.coefficients.time_scale), 5 * len(case.settings.fares) * n_bands, n_zones)
+    out = np.empty(shape, np.float32)
     _departure_mode.destination_logsums(
         case.skims, case.coefficients, case.stations, case.candidates, case.settings, case.parking, out, case.zone_fares
     )
@@ -396,6 +407,7 @@ def assert_matches_enumeration(case):
         expected[o, r, :, d] = reference_logsum(case, r, o, d)
     assert np.isfinite(expected).mean() > 0.9
     np.testing.assert_allclose(out, expected, rtol=1e-6, atol=2e-5)
+    return out
 
 
 @pytest.mark.parametrize("n_stations", [3, 0])
@@ -525,13 +537,13 @@ def simulate(case, purposes, n_persons, origin=ORIGIN, destination=DESTINATION, 
     )
 
 
-def analytic(case, r, segment=2, busy=(), extra=None):
+def analytic(case, r, segment=2, busy=(), extra=None, band=0):
     """A tour of the tested zones and person type: the probabilities of its leaves, (modes, pairs), and its legs, the
     utilities of its leaves and of the stations below them, and its hour pairs' utilities / time_scale"""
     c, t = case.coefficients, PERSON_TYPE
     D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
-    leg = legs(case, r, ORIGIN, DESTINATION, case.settings.fare_class[t])
-    V, below = leaves(case, r, leg, D, DESTINATION, segment, extra=extra)
+    leg = legs(case, r, ORIGIN, DESTINATION, case.settings.fare_class[t], band)
+    V, below = leaves(case, r, leg, D, DESTINATION, segment, extra=extra, band=band)
     return SimpleNamespace(probabilities=nested(case, r, V)[1], leg=leg, V=V, below=below, X=X)
 
 
@@ -835,3 +847,51 @@ def test_no_available_mode(case):
     result = simulate(unreachable, (0, 3), 10, expected=True)
     for name, values in result.items():
         assert np.all(values == (0 if name.startswith("expected") else -1)), name
+
+
+# ---- VoT bands ----
+
+
+def with_bands(case, factors=(1.6, 1.0, 0.4)):
+    """The case with three VoT bands, whose costs are those of its purposes times `factors`"""
+    cost = case.coefficients.cost_by_band * np.array(factors)
+    return SimpleNamespace(**vars(case) | {"coefficients": dataclasses.replace(case.coefficients, cost_by_band=cost)})
+
+
+# The cost of a band prices the car legs, the parking, the fares between fare zones and on each group, the lots and the
+# access legs of park-and-ride, and leaves the walk and bike legs alone
+@pytest.mark.parametrize("zone_fares", [False, True])
+def test_logsums_by_band_match_the_nested_logit(tree_case, zone_fares):
+    out = assert_matches_enumeration(with_bands(with_zone_fares(tree_case) if zone_fares else tree_case))
+    segments = 5 * len(tree_case.settings.fares)  # of a band
+    assert (out[:, :, :segments] < out[:, :, -segments:]).mean() > 0.9  # the dearest band against the cheapest
+
+
+def test_tours_take_the_legs_of_their_band(tree_tours):
+    case = with_bands(with_zone_fares(tree_tours))
+    band = np.repeat(np.arange(3, dtype=np.int8), N)
+    result = simulate(case, (0,), 3 * N, band=band, expected=True)
+    tours = [analytic(case, 0, band=b) for b in range(3)]
+    assert np.abs(tours[0].probabilities - tours[2].probabilities).sum() > 0.2  # the bands choose differently
+    for b, tour in enumerate(tours):
+        rows = band == b
+        assert_shares(leaf_counts(case, result, rows), tour.probabilities)
+        of_band = {name: values[rows] for name, values in result.items() if not name.startswith("expected")}
+        assert_station_draws(case, of_band, tour)
+    column = case.settings.mode_table.column
+    expected = sum(tour.probabilities.sum(axis=1) for tour in tours)
+    np.testing.assert_allclose(result["expected_mode"][0, column] / N, expected, rtol=1e-6)
+    np.testing.assert_allclose(result["expected_lot_use"] / N, sum(lot_use(case, tour) for tour in tours), rtol=1e-6)
+
+
+# The design's gate: bands that share one cost, run as three, give each band the logsums and the choices of one band
+def test_three_bands_with_one_cost_give_the_choices_of_one_band(tree_tours):
+    one = with_zone_fares(tree_tours)
+    three = with_bands(one, factors=(1.0, 1.0, 1.0))
+    np.testing.assert_array_equal(kernel_logsums(three), np.tile(kernel_logsums(one), (1, 1, 3, 1)))
+    n = 20_000
+    band = np.repeat(np.arange(n) % 3, 2).astype(np.int8)  # the band of each person's two tours
+    expected = simulate(one, (0, 3), n, expected=True)
+    result = simulate(three, (0, 3), n, band=band, expected=True)
+    for name, values in expected.items():
+        np.testing.assert_array_equal(result[name], values, err_msg=name)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from simpletour import _keys as keys
+from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
 from simpletour._steps import logsums
@@ -48,6 +49,8 @@ def run(ctx: ModelContext) -> None:
     commuter = np.flatnonzero(ctx.work_zone >= 0)
     household = population.household_index[commuter]
     shopping = ctx.accessibility[settings.accessibility_purpose] if settings.accessibility_purpose >= 0 else None
+    band = ctx.band()  # the first segment of the household's VoT band, which the shopping accessibility reads
+    first = 0 if band is None else band.astype(np.int32) * len(settings.fares) * terms.N_LOGSUM_SEGMENTS
     for cars in range(N_CARS):
         segment = population.car_sufficiency(np.full(n, cars, np.int8))
         access = []
@@ -55,7 +58,7 @@ def run(ctx: ModelContext) -> None:
             logsum = logsums.at_usual_zone(ctx, "work", segment, commuter)
             access.append((term["work_accessibility"][cars], np.bincount(household, logsum, minlength=n)))
         if shopping is not None:
-            access.append((term["shopping_accessibility"][cars], shopping[home, segment]))  # with the general fare
+            access.append((term["shopping_accessibility"][cars], shopping[home, first + segment]))  # the general fare
         for coefficient, values in access:
             if coefficient:  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
                 utility[:, cars] += coefficient * values

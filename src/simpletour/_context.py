@@ -68,9 +68,25 @@ class ModelContext:
     shadow_prices: dict[str, np.ndarray] = field(default_factory=dict)
     fixed_long_term: bool = False  # steps 1 and 2 were loaded: `DemandModel.run` and calibration leave them
 
+    @property
+    def bands(self) -> int:
+        """The VoT bands of the departure-time and mode choice: the income bands, or one where they share their cost"""
+        return self.coefficients.departure_mode.cost_by_band.shape[1]
+
+    def band(self, households: np.ndarray | slice = slice(None)) -> np.ndarray | None:
+        """The VoT band of each of `households`, its income band, int8; None with one band"""
+        return self.population.income_band[households] if self.bands > 1 else None
+
     def person_segment(self, segment: np.ndarray, persons: np.ndarray | slice = slice(None)) -> np.ndarray:
-        """Logsum segment of `persons`, from the car sufficiency of every household"""
-        by_person = segment[self.population.household_index[persons]]
+        """Logsum segment of `persons`, from the car sufficiency of every household
+
+        (VoT band * fare classes + fare class) * 5 + the segment of the car sufficiency and the person's age.
+        """
+        household = self.population.household_index[persons]
+        by_person = segment[household]
         under_age = self.population.age[persons] < self.settings.driving_age
         fare_class = self.settings.fare_class[self.population.person_type[persons]]
-        return fare_class * N_LOGSUM_SEGMENTS + by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))
+        own = fare_class * N_LOGSUM_SEGMENTS + by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))
+        if (band := self.band(household)) is None:
+            return own
+        return own + band.astype(np.int32) * len(self.settings.fares) * N_LOGSUM_SEGMENTS  # wider than int8

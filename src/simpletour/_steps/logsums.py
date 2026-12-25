@@ -116,8 +116,8 @@ def accessibility(ctx: ModelContext, purpose: int) -> np.ndarray:
 def keep_usual(ctx: ModelContext, usual: str) -> None:
     """Keep the logsums at the usual zones of `usual`, "work" or "school", of the purpose whose tours go there
 
-    `ctx.usual_logsum[usual]`, float32 (persons with such a zone, car sufficiencies): with the person's fare class and
-    age, for each car sufficiency that the household may have.
+    `ctx.usual_logsum[usual]`, float32 (persons with such a zone, car sufficiencies): with the person's VoT band, fare
+    class and age, for each car sufficiency that the household may have.
     """
     position = need(ctx, ctx.settings.usual_location.index(usual))
     zone = _zones(ctx, usual)
@@ -154,4 +154,4 @@ def _zones(ctx: ModelContext, usual: str) -> np.ndarray:
 
 
 def _segments(ctx: ModelContext) -> int:
-    return len(ctx.settings.fares) * terms.N_LOGSUM_SEGMENTS
+    return ctx.bands * len(ctx.settings.fares) * terms.N_LOGSUM_SEGMENTS

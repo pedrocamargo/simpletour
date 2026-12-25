@@ -6,7 +6,8 @@ Both kernels take the objects that hold their arrays: `SkimStore` (skims, with t
 where a mode is bike-and-ride), `DepartureModeCoefficients` (coefficients), `Stations` (stations; `Stations.empty` for a
 region without them) and `Settings` (settings, whose `mode_table` gives the modes and nests), plus the candidate stations
 of every station-access mode and the parking cost of every zone (float64[Z]). A mode's constants, person terms and
-expected sums are at its `column` in the table, an index of the last axis of `coefficients.asc`.
+expected sums are at its `column` in the table, an index of the last axis of `coefficients.asc`. The VoT bands are the
+columns of `coefficients.cost_by_band`: each has its own cost coefficient, and the other terms of `mode_terms`.
 """
 
 from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t
@@ -51,7 +52,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
     cdef struct Model:
         Skims skims
         Modes modes
-        int32_t n_purposes, n_fares
+        int32_t n_purposes, n_fares, n_bands
         const double* mode_terms
         const double* los
         const double* fares
@@ -87,6 +88,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const int8_t* person_type
         const int8_t* segment
         const uint8_t* can_drive
+        const int8_t* band
         const double* person_terms
 
     cdef struct DrawKeys:
@@ -120,9 +122,6 @@ cdef const void* _data(list keep, array, dtype):
 
 cdef Model _model(list keep, skims, coefficients, stations, candidates, settings, parking_cost, zone_fares):
     cdef Model m
-    if coefficients.cost_by_band.shape[1] > 1:
-        raise ValueError("departure_mode.yml: utility.cost differs between income bands, which the kernels don't take "
-                         "yet: give one cost to every band")
     m.skims.P, _, m.skims.Z, _ = skims.road.shape
     m.skims.S = skims.road_zs.shape[3]
     m.skims.PT = len(skims.transit_periods)
@@ -166,7 +165,11 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.candidates = <const int32_t*>_data(keep, np.concatenate(tables), np.int32)
 
     m.n_purposes = coefficients.mode_terms.shape[0]
-    m.mode_terms = <const double*>_data(keep, coefficients.mode_terms, np.float64)
+    # the terms of each purpose with the cost of each VoT band
+    m.n_bands = coefficients.cost_by_band.shape[1]
+    mode_terms = np.repeat(coefficients.mode_terms[:, None], m.n_bands, axis=1)
+    mode_terms[:, :, terms.MODE_TERMS.index("cost")] = coefficients.cost_by_band
+    m.mode_terms = <const double*>_data(keep, mode_terms, np.float64)
     m.los = <const double*>_data(keep, settings.los_params, np.float64)
     # the fare of every fare class on every transit group
     m.n_fares = settings.fares.shape[0]
@@ -208,7 +211,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
 
     It is the root logsum of the nested logit over all modes and period pairs, with the purpose-level departure terms
     and without person terms. The logsum segments are the car sufficiencies 0, 1 and 2, then 1 and 2 without the modes
-    that need a driver, for persons who can't drive; these five are repeated for every fare class.
+    that need a driver, for persons who can't drive; these five are repeated for every fare class, and those of the
+    fare classes for every VoT band: segment (band * fare classes + fare class) * 5 + s.
 
     Parameters
     ----------
@@ -216,7 +220,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
         Road, transit and active level of service between zones, and between zones and stations; by bike too where a
         mode is bike-and-ride.
     coefficients : DepartureModeCoefficients
-        Departure time and mode coefficients. The purposes are the rows of its arrays.
+        Departure time and mode coefficients. The purposes are the rows of its arrays, and the VoT bands the columns of
+        its `cost_by_band`.
     stations : Stations
         Stations; `Stations.empty` for a region without them. Its `daily_cost`, `capacity` and `shadow_price` have one
         row per parked mode, park-and-ride or bike-and-ride, in table order, or one by station for the same lots in
@@ -230,8 +235,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
     parking_cost : numpy.ndarray
         float64[Z], the parking cost of every zone.
     out : numpy.ndarray
-        float32 (Z, NP, 5 * fare classes, Z), filled with the logsums by origin, purpose, logsum segment and
-        destination.
+        float32 (Z, NP, 5 * fare classes * VoT bands, Z), filled with the logsums by origin, purpose, logsum segment
+        and destination.
     zone_fares : ZoneFares, optional
         The fares between fare zones, where the settings give them: `fare` by fare class and transit group, or by fare
         class with one group.
@@ -248,7 +253,7 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
 
 
 def simulate_tours(skims, coefficients, stations, candidates, settings, parking_cost, person_id, purpose, instance,
-                   origin, destination, person_type, segment, can_drive, person_terms=None, expected=False,
+                   origin, destination, person_type, segment, can_drive, band=None, person_terms=None, expected=False,
                    zone_fares=None):
     """
     Departure time, mode, hours and stations of every tour.
@@ -288,6 +293,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
         int8[n], the household's car sufficiency: 0 no car, 1 fewer cars than adults, 2 otherwise.
     can_drive : numpy.ndarray
         bool[n], whether the person is of driving age.
+    band : numpy.ndarray, optional
+        int8[n], the VoT band of the person, a column of `coefficients.cost_by_band`; all in the first without.
     person_terms : numpy.ndarray, optional
         float64 (n, columns of `coefficients.asc`), utility added to each mode from person and household columns.
     expected : bool, optional
@@ -333,6 +340,9 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     tours.person_type = <const int8_t*>_data(keep, person_type, np.int8)
     tours.segment = <const int8_t*>_data(keep, segment, np.int8)
     tours.can_drive = <const uint8_t*>_data(keep, can_drive, np.uint8)
+    tours.band = NULL
+    if band is not None:
+        tours.band = <const int8_t*>_data(keep, band, np.int8)
     tours.person_terms = NULL
     if person_terms is not None:
         tours.person_terms = <const double*>_data(keep, person_terms, np.float64)

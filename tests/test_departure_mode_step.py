@@ -2,9 +2,10 @@ import dataclasses
 
 import numpy as np
 import pytest
-from region import SyntheticSupply
+from region import SyntheticSupply, set_skims
 from test_model import bike_and_ride_model
 
+from simpletour import DemandModel
 from simpletour import _terms as terms
 from simpletour._data.containers import Tours
 from simpletour._data.modes import load_modes
@@ -233,3 +234,62 @@ def test_a_station_the_bike_skims_do_not_reach_is_never_a_candidate(region, tmp_
     departure_mode.run(ctx)
     ridden = ctx.tours.mode == table.column[bike_and_ride]
     assert ridden.any() and not np.isin(ctx.tours.out_station[ridden], [0, 1]).any()
+
+
+# ---- VoT bands ----
+
+
+def three_bands(population):
+    """Income bands of households alike: the band of each is its position modulo 3"""
+    population.income_band = (np.arange(len(population.household_id)) % 3).astype(np.int8)
+
+
+# Each tour takes the cost of its household's band: the tours of a band choose as they do where every band has its cost
+def test_tours_take_the_cost_of_their_households_band(model):
+    three_bands(model.population)
+    model.stations.capacity[:] = np.inf  # no lot prices, which would tie the tours of the bands together
+    coefficients, tours = model.coefficients.departure_mode, model.tours
+    cost, factors = coefficients.cost_by_band, (3.0, 1.0, 0.3)
+    coefficients.cost_by_band = cost * factors
+    model.tours = tours.take(slice(None))
+    departure_mode.run(model)
+    by_band = model.tours
+    band = model.population.income_band[by_band.household_index]
+    shares = [np.bincount(by_band.mode[band == b], minlength=128) / np.count_nonzero(band == b) for b in (0, 2)]
+    assert np.abs(shares[0] - shares[1]).sum() > 0.05  # the bands choose differently
+    for b, factor in enumerate(factors):
+        coefficients.cost_by_band = cost * factor  # one band, at the cost of band b
+        model.tours = tours.take(slice(None))
+        departure_mode.run(model)
+        own = model.population.income_band[model.tours.household_index] == b
+        for field in dataclasses.fields(Tours):
+            values = getattr(model.tours, field.name)[own]
+            np.testing.assert_array_equal(getattr(by_band, field.name)[band == b], values, field.name)
+
+
+# The design's gate: income bands that share one cost, run as three bands in the kernels, make every choice of one band
+def test_three_bands_with_one_cost_choose_as_one_band(region):
+    runs = []
+    for bands in (1, 3):
+        demand_model = DemandModel(region)
+        set_skims(demand_model, SyntheticSupply(region.parent))
+        demand_model._prepare()
+        ctx = demand_model._context
+        three_bands(ctx.population)
+        coefficients = ctx.coefficients.departure_mode
+        coefficients.cost_by_band = np.repeat(coefficients.cost_by_band, bands, axis=1)
+        long_term.run(ctx)
+        tours.run(ctx)
+        departure_mode.run(ctx)
+        runs.append(ctx)
+    one, three = runs
+    assert (one.bands, three.bands) == (1, 3)
+    # The segments of a band follow those of the band before it: (band * fare classes + fare class) * 5 + segment
+    per_band = len(one.settings.fares) * terms.N_LOGSUM_SEGMENTS
+    segment, band = three.person_segment(three.segment), three.population.income_band[three.population.household_index]
+    np.testing.assert_array_equal(segment, band * per_band + one.person_segment(one.segment))
+    for name in ("work_zone", "school_zone", "wfh_tier", "cars"):
+        np.testing.assert_array_equal(getattr(three, name), getattr(one, name), name)
+    for field in dataclasses.fields(Tours):
+        np.testing.assert_array_equal(getattr(three.tours, field.name), getattr(one.tours, field.name), field.name)
+    np.testing.assert_array_equal(three.stations.shadow_price, one.stations.shadow_price)

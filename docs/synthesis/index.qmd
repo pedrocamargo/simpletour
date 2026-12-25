@@ -1,0 +1,15 @@
+---
+title: "Synthetic populations"
+description: "The base for the model"
+---
+
+The SimpleTour framework simulates travel for every person in a modelling region, so it requires the population to be enumerated.
+
+As it is not possible to obtain a true enumerated population, transportation models have long relied on synthetic populations, which
+consist basically of a list of [households](../files/households.qmd) (and [persons](../files/persons.qmd)) distributed across the region of interest.
+
+To generate your synthetic population, we recommend the tried-and-tested [@populationsim], the de facto industry standard as of January/2027.
+
+To use PopulationSim, however, you will need both control totals from the census and a micro-sample of households.
+
+If you don't have a suitable microsample (for your own region or a similar one), you can use our [simplified population synthesiser](generator.qmd)

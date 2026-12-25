@@ -73,7 +73,8 @@ Base-year calibration, [`calibrate`](`~simpletour.DemandModel.calibrate`), runs 
 skims, without changing them and without assignment, and adjusts coefficient values until the model matches the
 [targets](../files/calibration-targets.qmd). It leaves the road supply alone: adjust that by hand, against counts and
 travel times, with the [settings by link type](../files/assignment.qmd#link-types) and the [intrazonal
-ratio](../files/skims.qmd#intrazonal).
+ratio](../files/skims.qmd#intrazonal). With [fixed long-term decisions](index.qmd#long-and-short-term) it runs the
+short-term steps only, and targets of `car_ownership`, and of `tour_distances` for work and education, are errors.
 
 | Target | Meaning | Adjusts |
 | --- | --- | --- |
@@ -93,8 +94,8 @@ The skims are those of a run's [saved state](feedback.qmd#saved-state-and-warm-s
 
 ```python
 model = DemandModel("demand_model/settings.yml")
-model.load_state("demand_model/output")
-report = model.calibrate("demand_model/calibration_targets.yml", max_iterations=30)
+model.load_state("state")  # a folder of save_state; last_run of the run module for those of a project's last run
+report = model.calibrate("development/calibration_targets.yml", max_iterations=30)
 model.write_coefficients("demand_model/calibrated")
 ```
 

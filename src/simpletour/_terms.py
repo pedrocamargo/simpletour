@@ -15,7 +15,7 @@ TRANSIT_MODES = ("walk_transit", "pnr", "knr")
 CAR_SUFFICIENCY = ("no_car", "insufficient", "sufficient")
 N_SEGMENTS = 3
 # The segments of the destination logsums: the car sufficiencies, then 1 and 2 of persons under the driving age, who
-# have no car driver or park-and-ride. In car sufficiency 0 nobody has them.
+# have no car driver or park-and-ride. In car sufficiency 0 nobody has them. Each fare class has its own five, in order.
 N_LOGSUM_SEGMENTS = 5
 
 PERSON_TYPES = (
@@ -28,7 +28,7 @@ PERSON_TYPES = (
     "school_child",
     "preschool",
 )
-"""The person types that tour frequency and departure time shifts are by"""
+"""The person types that tour frequency, transit fares and departure time shifts are by"""
 
 # Utility terms of the departure-time and mode choice, one row per purpose (float64[n_purposes, len(MODE_TERMS)])
 MODE_TERMS = (
@@ -53,9 +53,13 @@ LOS_PARAMS = (
     "bike_speed_kmh",
     "max_walk_km",
     "max_bike_km",
-    "fare_base",
-    "fare_per_extra_boarding",
-    "fare_per_km",
+)
+
+# The transit fare of a leg, one row per fare class (float64[n_fares, len(FARE_PARAMS)])
+FARE_PARAMS = (
+    "base",
+    "per_extra_boarding",  # per boarding beyond the first
+    "per_km",  # per km of road distance
 )
 
 # Skim fields, in the order of the SkimStore arrays' second axis

@@ -1,13 +1,84 @@
 /*-- scss:defaults --*/
 
-$primary: #0f6b63;
-$link-color: #0f6b63;
-$body-color: #1d2327;
-$navbar-bg: #ffffff;
-$navbar-fg: #4a5258;
-$navbar-hl: #0f6b63;
-$code-bg: #f2f4f4;
-$code-block-bg: #f2f4f4;
-$code-color: #1d2327;
+// Brand tokens, light (theme/tokens.css)
+$surface: #F4F3EF;
+$surface-raised: #FFFFFF;
+$surface-sunken: #EAE9E4;
+$line: #DDDDD8;
+$line-strong: #7E8287;
+$ink: #16191D;
+$ink-muted: #4E5257;
+$graphite: #16191D;
+$graphite-90: #2C2F32;
+$on-graphite: #F4F3EF;
+$accent: #0F7A70;
+$accent-ink: #0F6B63;
+$accent-ink-hover: #0A4A45;
+$accent-bright: #5CC4B8;
+$accent-soft: #DCEFEB;
+$success: #2A7042;
+$success-soft: #E3F0E6;
+$warning: #8A5A00;
+$warning-soft: #FAEFD6;
+$danger: #B3261E;
+
+// Bootstrap mapping
+$body-bg: $surface;
+$body-color: $ink;
+$body-secondary-color: $ink-muted;
+$text-muted: $ink-muted;
+$headings-color: $ink;
+$link-color: $accent-ink;
+$link-hover-color: $accent-ink-hover;
+$border-color: $line;
+$primary: $graphite;
+$secondary: $ink-muted;
+$info: $accent-ink;
+$light: $surface-sunken;
+$dark: $graphite;
+
+$code-bg: $surface-sunken;
+$code-color: $ink;
+$btn-code-copy-color: $accent-ink;
+$btn-code-copy-color-active: $accent-ink-hover;
+
+$input-bg: $surface-raised;
+$input-color: $ink;
+$input-border-color: $line-strong;
+$input-focus-border-color: $accent;
+$input-placeholder-color: $ink-muted;
+$dropdown-bg: $surface-raised;
+$dropdown-border-color: $line;
+$dropdown-link-color: $ink;
+$dropdown-link-hover-bg: $surface-sunken;
+$popover-bg: $surface-raised;
+
+$navbar-bg: $surface-raised;
+$navbar-fg: $ink-muted;
+$navbar-hl: $accent-ink;
+$navbar-brand: $ink;
+$navbar-brand-hl: $ink;
+
+$sidebar-bg: $surface;
+$sidebar-fg: $ink-muted;
+$sidebar-hl: $accent-ink;
+$toc-color: $ink-muted;
+$toc-active-border: $accent-ink;
+$toc-inactive-border: $line;
+$footer-bg: $graphite;
+$footer-fg: $on-graphite;
+
+$table-border-color: $line;
+$table-group-separator-color: $line-strong;
+
+$callout-color-note: $accent-ink;
+$callout-color-tip: $success;
+$callout-color-warning: $warning;
+$callout-color-caution: $danger;
+$callout-color-important: $ink;
 
 @import "defaults";
+
+/*-- scss:rules --*/
+
+@import "rules";

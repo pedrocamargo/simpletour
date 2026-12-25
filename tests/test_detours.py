@@ -153,6 +153,15 @@ def test_stops_use_the_skims_of_their_leg_and_period(ctx):
     np.testing.assert_array_equal(tours.stop_ret_zone, np.full(len(tours), on_the_way_back))
 
 
+def test_a_leg_without_stop_purposes_has_no_stops(ctx):
+    for name in ctx.settings.purposes:
+        ctx.coefficients.detours["purpose"][name]["outbound"] = {}
+    tours = random_tours(ctx, 5_000)
+    detours.run(ctx)
+    assert (tours.stop_out_zone == -1).all() and (tours.stop_out_purpose == -1).all()
+    assert (tours.stop_ret_zone >= 0).any()
+
+
 def test_stops_depend_only_on_the_seed_and_the_tour(ctx):
     tours = random_tours(ctx, 5_000)
     detours.run(ctx)

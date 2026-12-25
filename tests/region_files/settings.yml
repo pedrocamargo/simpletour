@@ -8,7 +8,6 @@ inputs:
   persons: persons.parquet
   centroids: centroids.csv # optional: the centroids beyond the zones, such as park-and-ride stations
 coefficients: coefficients # folder with one YAML file per step
-output: output
 
 day_start: 3 # hour of day at which the model day starts; hour indices run 0..23 from here
 periods: # in order; each runs until the next one starts, the last until day_start

@@ -5,6 +5,8 @@ project:
     - "*.qmd"
     - "concepts/*.qmd"
     - "files/*.qmd"
+    - "explore/*.qmd"
+    - "synthesis/*.qmd"
     - "examples/**/*.qmd"
     - "examples/**/*.ipynb"
     - "api/*.qmd"
@@ -18,20 +20,22 @@ website:
   site-url: https://pedrocamargo.github.io/simpletour/
   repo-url: https://github.com/pedrocamargo/simpletour
   page-navigation: true
+  bread-crumbs: false
   navbar:
     title: "simpletour"
+    pinned: true
     search: true
     left:
       - text: "Concepts"
         href: concepts/index.qmd
       - text: "Model setup"
         href: setup.qmd
-      - text: "Model files"
-        href: files/index.qmd
+      - text: "Synthetic populations"
+        href: synthesis/index.qmd
+      - text: "Explore"
+        href: explore/index.qmd
       - text: "Examples"
         href: examples/index.qmd
-      - text: "Benchmarks"
-        href: benchmarks.qmd
       - text: "API reference"
         href: api/index.qmd
       - text: "Development"
@@ -59,33 +63,82 @@ website:
         - concepts/skims-memory.qmd
         - concepts/performance.qmd
         - concepts/parameters.qmd
-    - id: files
-      title: "Model files"
+    - id: setup
+      title: "Model setup"
       style: docked
       contents:
-        - files/index.qmd
-        - section: "Input data"
+        - setup.qmd
+        - section: "Model files"
+          href: files/index.qmd
           contents:
-            - files/landuse.qmd
-            - files/households.qmd
-            - files/persons.qmd
-            - files/centroids.qmd
-            - files/network.qmd
-            - files/skims.qmd
-            - files/background.qmd
-        - files/settings.qmd
-        - files/assignment.qmd
-        - section: "Coefficient files"
+            - section: "Input data"
+              contents:
+                - files/landuse.qmd
+                - files/households.qmd
+                - files/persons.qmd
+                - files/centroids.qmd
+                - files/network.qmd
+                - files/skims.qmd
+                - files/vehicles.qmd
+            - files/settings.qmd
+            - files/assignment.qmd
+            - section: "Coefficient files"
+              contents:
+                - files/work-location.qmd
+                - files/school-location.qmd
+                - files/car-ownership.qmd
+                - files/tour-frequency.qmd
+                - files/tour-destination.qmd
+                - files/departure-mode.qmd
+                - files/detours.qmd
+                - files/person-type-departure.qmd
+            - files/calibration-targets.qmd
+            - files/checks.qmd
+    - id: development
+      title: "Development"
+      style: docked
+      contents:
+        - development.qmd
+        - benchmarks.qmd
+    - id: synthesis
+      title: "Synthetic populations"
+      style: docked
+      contents:
+        - synthesis/index.qmd
+        - synthesis/generator.qmd
+        - text: "Example"
+          href: examples/synthetic_population.ipynb
+    - id: examples
+      title: "Examples"
+      style: docked
+      contents:
+        - examples/index.qmd
+        - section: "Full runs"
           contents:
-            - files/work-location.qmd
-            - files/school-location.qmd
-            - files/car-ownership.qmd
-            - files/tour-frequency.qmd
-            - files/tour-destination.qmd
-            - files/departure-mode.qmd
-            - files/detours.qmd
-            - files/person-type-departure.qmd
-        - files/calibration-targets.qmd
+            - examples/aequilibrae_project.ipynb
+            - examples/long_term_decisions.ipynb
+        - section: "Step by step"
+          contents:
+            - examples/usual_locations.ipynb
+            - examples/car_ownership.ipynb
+            - examples/tour_frequency.ipynb
+            - examples/tour_destination.ipynb
+            - examples/departure_mode.ipynb
+            - examples/detours.ipynb
+            - examples/trips_demand.ipynb
+            - examples/skim_averaging.ipynb
+            - examples/keyed_draws.ipynb
+            - examples/outputs.ipynb
+        - section: "Model parameters"
+          contents:
+            - examples/parameter_views.ipynb
+            - examples/choice_tree.ipynb
+        - section: "Synthetic populations"
+          contents:
+            - examples/synthetic_population.ipynb
+        - section: "Calibration"
+          contents:
+            - examples/calibration.ipynb
   page-footer:
     left: "© 2026 simpletour Developers"
     right: "Works well with [AequilibraE](https://www.aequilibrae.com)"
@@ -120,13 +173,29 @@ quartodoc:
       contents:
         - DemandModel
         - SkimStore
+    - title: "Inspecting a model"
+      desc: "Diagrams, tables and checks of a model's parameters, read from its files without the population."
+      contents:
+        - check_model
         - choice_tree
+        - model_diagram
+        - departure_surface
+        - values_of_time
+        - distance_decay
     - title: "Population"
       desc: "The vocabulary of modes and person types, and the person types of a population before there is a model."
       contents:
         - MODES
         - PERSON_TYPES
         - read_person_types
+    - title: "Synthetic populations"
+      desc: "Households and persons drawn from zone totals and tables, without a sample."
+      package: simpletour.synthesis
+      contents:
+        - synthesise_population
+        - SyntheticPopulation
+        - TYPES
+        - ROLES
     - title: "Example model"
       desc: "The small model of Mount Isa that ships with the package."
       package: simpletour.examples
@@ -135,10 +204,19 @@ quartodoc:
 
 format:
   html:
+    grid:
+      sidebar-width: 300px
+      body-width: 960px
+      margin-width: 260px
     theme:
       light: theme/light.scss
       dark: theme/dark.scss
-    css: theme/site.css
+    css:
+      - theme/tokens.css
+      - theme/site.css
+    highlight-style:
+      light: theme/highlight-light.theme
+      dark: theme/highlight-dark.theme
     respect-user-color-scheme: true
     toc: true
     code-copy: true

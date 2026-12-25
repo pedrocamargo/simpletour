@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1]
@@ -101,8 +102,24 @@ def api() -> None:
         page.write_text(f'---\npagetitle: "{heading}"\n---\n\n{text}', encoding="utf-8")
 
 
+def bundle() -> None:
+    """Write the Python that the Explore page runs in the browser, and copy the example model it offers"""
+    package = DOCS.parent / "src" / "simpletour"
+    with zipfile.ZipFile(DOCS / "explore" / "simpletour_views.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(package.rglob("*.py")):
+            name = path.relative_to(package)
+            if name == Path("__init__.py"):  # the package's own imports the compiled engine
+                archive.writestr("simpletour/__init__.py", "")
+            elif name.parts[0] != "_engine":
+                archive.write(path, Path("simpletour") / name)
+        archive.write(DOCS / "files" / "_charts.py", "_charts.py")
+        archive.write(DOCS / "explore" / "explore.py", "explore.py")
+    shutil.copy(package / "examples" / "mount_isa.zip", DOCS / "explore")
+
+
 def render() -> None:
     """Render the site with Quarto into docs/_site"""
+    bundle()
     quarto = shutil.which("quarto")
     if quarto is None:
         sys.exit("Quarto is not on PATH: https://quarto.org/docs/download/")

@@ -25,10 +25,19 @@ outputs.
 | `emp_<sector>` | number, jobs at the place of work | one per `population.sectors` | capacity and size of the [usual work location](work-location.qmd) |
 | `enrol_<level>` | number, students enrolled | one per `population.school_levels` | capacity of the [usual school location](school-location.qmd) |
 | parking cost | number, currency per tour | the column that `skims.parking_cost_column` names | car driver cost at the tour's destination |
+| `fare_zone` | integer code | with [`skims.fare.zones`](settings.qmd#fare-zones) | transit fares between fare zones |
 | any other | number | when a coefficient file names it | [size terms](tour-destination.qmd) and `zone_columns` |
 
 Every numeric or boolean column is read and must be complete and finite; text columns are ignored. A duplicated
 `zone_id` is an error.
+
+With zone fares:
+
+```{.text filename="landuse.csv (format only)"}
+zone_id,households,emp_retail,parking_cost,fare_zone
+101,520,35,0.0,2
+102,310,410,6.5,1
+```
 
 ## How the columns enter the utilities
 

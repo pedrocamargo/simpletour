@@ -5,9 +5,10 @@ The Model files section of the documentation (https://pedrocamargo.github.io/sim
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -17,11 +18,13 @@ import yaml
 
 from simpletour import _keys as keys
 from simpletour import _terms as terms
-from simpletour._data.landuse import LandUse
+from simpletour._data.centroids import Stations
+from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.population import check_columns
 
 USUAL_LOCATION = ("work", "education")
 DEPARTURE_TERMS = ("out_hour", "ret_hour", "duration")
+LOT_PRICING = {"max_iterations": 20, "tolerance": 0.01}  # defaults of shadow_pricing in departure_mode.yml
 CAR_TERMS = (
     "constant",
     "adults",
@@ -44,6 +47,23 @@ class Period:
 
 
 @dataclass(frozen=True)
+class FareTable:
+    """The fares between fare zones that the settings give"""
+
+    where: str = field(compare=False)  # the table's file, or its key in the settings: named by errors
+    fares: dict[tuple[int, int], float]  # by (from, to) fare zone
+
+
+@dataclass(frozen=True)
+class ZoneFares:
+    """The fares between the model's fare zones, whose indices follow their codes, and the fare zones of its places"""
+
+    fare: np.ndarray  # float64[F, N, N], by fare class, from and to fare zone; 0 for a class without a table
+    zone: np.ndarray  # int32[Z], of every zone
+    station: np.ndarray  # int32[S], of every station
+
+
+@dataclass(frozen=True)
 class Settings:
     """The settings file and the arrays derived from it"""
 
@@ -55,7 +75,7 @@ class Settings:
     persons_path: Path
     centroids_path: Path | None
     coefficients_folder: Path
-    output_folder: Path
+    long_term_paths: tuple[Path, Path] | None  # households and persons of the fixed decisions
     day_start: int
     periods: tuple[Period, ...]
     transit_periods: tuple[str, ...]
@@ -69,6 +89,9 @@ class Settings:
     reference_period: int
     intrazonal_ratio: float
     los_params: np.ndarray
+    fares: np.ndarray
+    fare_class: np.ndarray
+    fare_tables: tuple[FareTable | None, ...]  # of each row of `fares`; None: no fare zones
     parking_cost_column: str
     pnr_candidates: int
     knr_candidates: int
@@ -98,6 +121,7 @@ class DepartureModeCoefficients:
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
     person_columns: dict[str, dict[str, float]]
+    shadow_pricing: dict[str, float]  # of the park-and-ride lots
 
 
 @dataclass
@@ -113,8 +137,27 @@ class Coefficients:
     detours: dict
 
 
+class _Loader(yaml.SafeLoader):
+    """yaml.SafeLoader, but a key given twice in a mapping is an error: the last one would silently win"""
+
+    def compose_mapping_node(self, anchor: str) -> yaml.MappingNode:
+        node = super().compose_mapping_node(anchor)
+        seen = set()
+        for key, _ in node.value:
+            if isinstance(key, yaml.ScalarNode):
+                if (key.tag, key.value) in seen:
+                    raise yaml.MarkedYAMLError(problem=f"key {key.value!r} given twice", problem_mark=key.start_mark)
+                seen.add((key.tag, key.value))
+        return node
+
+
 def _read_yaml(path: Path) -> Any:
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not path.is_file():
+        raise ValueError(f"{path.name}: no file {path}")
+    try:
+        return yaml.load(path.read_text(encoding="utf-8"), _Loader)
+    except (yaml.YAMLError, UnicodeDecodeError) as error:
+        raise ValueError(f"{path.name}: {error}") from None
 
 
 def _sub(where: str, key: object) -> str:
@@ -138,6 +181,12 @@ def check_mapping(
     for key in required:
         if key not in value:
             raise ValueError(f"{where}: missing key {key!r}")
+    return value
+
+
+def check_list(value: Any, where: str) -> list:
+    if not isinstance(value, list):
+        raise ValueError(f"{where}: expected a list, got {value!r}")  # noqa: TRY004 (bad input, not a bug)
     return value
 
 
@@ -183,10 +232,20 @@ def _merge_purpose(section: dict, purpose: str) -> dict:
 
 
 def _by_purpose(
-    value: Any, spec: dict, purposes: Iterable[str], where: str, allowed: Iterable[str] = tuple(keys.PURPOSES)
+    value: Any,
+    spec: dict,
+    purposes: Iterable[str],
+    where: str,
+    allowed: Iterable[str] = tuple(keys.PURPOSES),
+    optional: bool = False,
 ) -> dict[str, dict]:
-    """The `all` entry overridden key by key, one level deep, by each purpose's entry"""
+    """The `all` entry overridden key by key, one level deep, by each purpose's entry
+
+    Without `all`, a section with entries needs one for every purpose, unless `optional`.
+    """
     section = check_mapping(value, where, ("all", *allowed), what="purpose")
+    if section and "all" not in section and not optional:
+        check_mapping(section, where, required=purposes)
     for name, entry in section.items():
         _fill(entry, spec, _sub(where, name))  # so that errors name the entry they come from
     return {purpose: _fill(_merge_purpose(section, purpose), spec, _sub(where, purpose)) for purpose in purposes}
@@ -195,6 +254,57 @@ def _by_purpose(
 def _check_size(size: dict[str, float] | None, where: str) -> None:
     if not size or min(size.values()) < 0 or max(size.values()) == 0:
         raise ValueError(f"{where}: a size term needs non-negative coefficients, at least one of them positive")
+
+
+def _load_fare_table(value: Any, where: str, folder: Path) -> FareTable:
+    """A {from: {to: fare}} mapping, or the path of a table with the columns from, to and fare"""
+    if isinstance(value, str):
+        path = folder / value.replace("\\", "/")
+        table = read_table(path, ("from", "to", "fare"), where)
+        rows, where = table[["from", "to", "fare"]].itertuples(index=False, name=None), path.name
+    else:
+        rows = [
+            (a, b, fare)
+            for a, row in check_mapping(value, where).items()
+            for b, fare in check_mapping(row, _sub(where, a)).items()
+        ]
+    fares = {}
+    for a, b, fare in rows:
+        pair = check_number(a, where, int), check_number(b, where, int)
+        at = f"{where}: from {pair[0]} to {pair[1]}"
+        if pair in fares:
+            raise ValueError(f"{at}: given twice")
+        fares[pair] = check_number(fare, at)
+        if fares[pair] < 0:
+            raise ValueError(f"{at}: negative fare")
+    return FareTable(where, fares)
+
+
+def _load_fares(value: Any, where: str, folder: Path) -> tuple[np.ndarray, np.ndarray, tuple[FareTable | None, ...]]:
+    """The distinct fares, the general one first, the row of each person type's fare and each row's fare table"""
+    names = terms.FARE_PARAMS
+    entry_keys = (*names, "zones")
+    general = check_mapping(value, where, (*entry_keys, "person_type"), names)
+    where_types = _sub(where, "person_type")
+    by_type = check_mapping(general.get("person_type"), where_types, terms.PERSON_TYPES, what="person type")
+
+    def fare(entry: dict, at: str) -> list[float]:
+        return [check_number(entry[name], _sub(at, name)) for name in names]
+
+    def table(entry: dict, at: str, default: FareTable | None = None) -> FareTable | None:
+        return _load_fare_table(entry["zones"], _sub(at, "zones"), folder) if "zones" in entry else default
+
+    fares = [(fare(general, where), table(general, where))]
+    fare_class = np.zeros(len(terms.PERSON_TYPES), np.int8)
+    for person_type, entry in by_type.items():
+        at = _sub(where_types, person_type)
+        entry = check_mapping(entry, at, entry_keys)
+        own = fare(general | entry, at), table(entry, at, fares[0][1])
+        if own not in fares:
+            fares.append(own)
+        fare_class[terms.PERSON_TYPES.index(person_type)] = fares.index(own)
+    numbers, tables = zip(*fares, strict=True)
+    return np.array(numbers), fare_class, tables
 
 
 def load_settings(path: str | Path) -> Settings:
@@ -216,7 +326,6 @@ def load_settings(path: str | Path) -> Settings:
         "threads",
         "inputs",
         "coefficients",
-        "output",
         "day_start",
         "periods",
         "purposes",
@@ -224,7 +333,8 @@ def load_settings(path: str | Path) -> Settings:
         "population",
         "skims",
     )
-    cfg = check_mapping(_read_yaml(path), file, (*top, "transit_periods", "transit_access"), top)
+    optional = ("transit_periods", "transit_access", "long_term_decisions")
+    cfg = check_mapping(_read_yaml(path), file, (*top, *optional), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
         return check_mapping(value, f"{file}: {where}", (*required, *optional), required)
@@ -232,28 +342,47 @@ def load_settings(path: str | Path) -> Settings:
     def number(value: Any, where: str, kind: type = float) -> Any:
         return check_number(value, f"{file}: {where}", kind)
 
+    def names(value: Any, where: str) -> list:
+        return check_list(value, f"{file}: {where}")
+
+    def file_path(value: Any, where: str) -> Path:
+        if not isinstance(value, str):
+            raise ValueError(f"{file}: {where}: expected a path, got {value!r}")  # noqa: TRY004
+        return folder / value.replace("\\", "/")  # a path written on Windows reads everywhere
+
     inputs = section(cfg["inputs"], "inputs", ("landuse", "households", "persons"), ("centroids",))
     population = section(cfg["population"], "population", ("driving_age", "sectors", "school_levels"))
-    los_keys = [name for name in terms.LOS_PARAMS if not name.startswith("fare_")]
-    skim_keys = (*los_keys, "reference_period", "parking_cost_column")
+    skim_keys = (*terms.LOS_PARAMS, "reference_period", "parking_cost_column")
     skims = section(cfg["skims"], "skims", skim_keys, ("fare", "intrazonal_ratio"))
 
-    modes = cfg["modes"]
+    long_term = None
+    if "long_term_decisions" in cfg:
+        tables = ("households", "persons")
+        entry = section(cfg["long_term_decisions"], "long_term_decisions", tables)
+        households, persons = (file_path(entry[name], f"long_term_decisions.{name}") for name in tables)
+        long_term = households, persons
+
+    modes = names(cfg["modes"], "modes")
     unknown = [mode for mode in modes if mode not in terms.MODES]
     if unknown:
         raise ValueError(f"{file}: modes: unknown mode {unknown[0]!r}")
-    fare = dict.fromkeys(("base", "per_extra_boarding", "per_km"), 0.0)
+    fare = dict.fromkeys(terms.FARE_PARAMS, 0.0)
     if "fare" in skims or set(modes) & set(terms.TRANSIT_MODES):
-        fare = section(skims.get("fare"), "skims.fare", tuple(fare))
+        fare = skims.get("fare")
+    fares, fare_class, fare_tables = _load_fares(fare, f"{file}: skims.fare", folder)
+    if not set(modes) & set(terms.TRANSIT_MODES):  # the fares then change nothing: one set of logsums
+        fares, fare_class, fare_tables = fares[:1], np.zeros_like(fare_class), (None,)
     candidate_keys = ("pnr_candidates", "knr_candidates")
     needed = [key for key in candidate_keys if key.removesuffix("_candidates") in modes]
     access = check_mapping(cfg.get("transit_access"), f"{file}: transit_access", candidate_keys, needed)
 
     day_start = number(cfg["day_start"], "day_start", int)
     period_keys = ("name", "start", "capacity_factor")
-    entries = [section(entry, "periods", period_keys, ("transit_period",)) for entry in cfg["periods"]]
+    entries = [
+        section(entry, "periods", period_keys, ("transit_period",)) for entry in names(cfg["periods"], "periods")
+    ]
     services = [entry.get("transit_period", "all") for entry in entries]  # the transit period of each period
-    transit_periods = tuple(cfg.get("transit_periods") or dict.fromkeys(services))
+    transit_periods = tuple(names(cfg.get("transit_periods") or list(dict.fromkeys(services)), "transit_periods"))
     starts = [number(entry["start"], "periods.start", int) for entry in entries]
     offsets = [(start - day_start) % 24 for start in starts]
     in_day = all(0 <= hour < 24 for hour in (day_start, *starts))
@@ -285,8 +414,7 @@ def load_settings(path: str | Path) -> Settings:
         if not 1 <= max_tours[-1] <= 9:  # tour ids hold the instance in one digit
             raise ValueError(f"{file}: {where}.max_tours: must be between 1 and 9")
 
-    los = skims | {f"fare_{name}": value for name, value in fare.items()}
-    los_params = np.array([number(los[name], f"skims.{name}") for name in terms.LOS_PARAMS])
+    los_params = np.array([number(skims[name], f"skims.{name}") for name in terms.LOS_PARAMS])
     for name in ("walk_speed_kmh", "bike_speed_kmh"):
         if los_params[terms.LOS_PARAMS.index(name)] <= 0:
             raise ValueError(f"{file}: skims.{name}: must be positive")
@@ -296,16 +424,22 @@ def load_settings(path: str | Path) -> Settings:
     seed = number(cfg["seed"], "seed", int)
     if not 0 <= seed < 2**64:
         raise ValueError(f"{file}: seed: must be from 0 to 2^64 - 1")
+    candidates = {key: number(access.get(key, 0), f"transit_access.{key}", int) for key in candidate_keys}
+    for key, count in candidates.items():
+        if count < 0:
+            raise ValueError(f"{file}: transit_access.{key}: must not be negative")
+        if count == 0 and key in needed:
+            raise ValueError(f"{file}: transit_access.{key}: must be at least 1 when its mode is enabled")
     return Settings(
         folder=folder,
         seed=seed,
         threads=number(cfg["threads"], "threads", int),
-        landuse_path=folder / inputs["landuse"],
-        households_path=folder / inputs["households"],
-        persons_path=folder / inputs["persons"],
-        centroids_path=folder / inputs["centroids"] if inputs.get("centroids") else None,
-        coefficients_folder=folder / cfg["coefficients"],
-        output_folder=folder / cfg["output"],
+        landuse_path=file_path(inputs["landuse"], "inputs.landuse"),
+        households_path=file_path(inputs["households"], "inputs.households"),
+        persons_path=file_path(inputs["persons"], "inputs.persons"),
+        centroids_path=file_path(inputs["centroids"], "inputs.centroids") if inputs.get("centroids") else None,
+        coefficients_folder=file_path(cfg["coefficients"], "coefficients"),
+        long_term_paths=long_term,
         day_start=day_start,
         periods=tuple(periods),
         transit_periods=transit_periods,
@@ -314,30 +448,65 @@ def load_settings(path: str | Path) -> Settings:
         purpose_codes=np.array([keys.PURPOSES[name] for name in purposes], np.int64),
         modes_enabled=np.array([mode in modes for mode in terms.MODES], np.uint8),
         driving_age=number(population["driving_age"], "population.driving_age", int),
-        sectors=tuple(population["sectors"]),
-        school_levels=tuple(population["school_levels"]),
+        sectors=tuple(names(population["sectors"], "population.sectors")),
+        school_levels=tuple(names(population["school_levels"], "population.school_levels")),
         reference_period=period_names.index(skims["reference_period"]),
         intrazonal_ratio=intrazonal_ratio,
         los_params=los_params,
+        fares=fares,
+        fare_class=fare_class,
+        fare_tables=fare_tables,
         parking_cost_column=skims["parking_cost_column"],
-        pnr_candidates=number(access.get("pnr_candidates", 0), "transit_access.pnr_candidates", int),
-        knr_candidates=number(access.get("knr_candidates", 0), "transit_access.knr_candidates", int),
+        pnr_candidates=candidates["pnr_candidates"],
+        knr_candidates=candidates["knr_candidates"],
         hour_period=np.repeat(np.arange(len(periods), dtype=np.int8), lengths),
         pairs=np.column_stack(np.triu_indices(len(periods))).astype(np.int8),
         transit_period_of=np.array([period.transit_period for period in periods], np.int32),
     )
 
 
-def load_coefficients(settings: Settings, landuse: LandUse) -> Coefficients:
+def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) -> ZoneFares | None:
+    """The fare zones of the zones and stations, `fare_zone` in their tables, and the fares between them
+
+    None when the settings give no fares between fare zones.
+    """
+    if all(table is None for table in settings.fare_tables):
+        return None
+    found = []
+    for path, key, ids, values in (
+        (settings.landuse_path, "zone_id", landuse.zone_ids, landuse.columns.get("fare_zone")),
+        (settings.centroids_path, "centroid_id", stations.centroid_id, stations.fare_zone),
+    ):
+        values = np.full(len(ids), np.nan) if values is None else values
+        bad = ids[~np.isfinite(values) | (values != np.round(values))]
+        if bad.size:
+            name = path.name if path else "centroids"
+            raise ValueError(f"{name}: zone fares need a whole number fare_zone for {key} {bad[0]}")
+        found.append(values.astype(np.int64))
+    used, index = np.unique(np.concatenate(found), return_inverse=True)
+    fare = np.zeros((len(settings.fare_tables), len(used), len(used)))
+    for f, table in enumerate(settings.fare_tables):
+        if table is None:
+            continue
+        for (i, a), (j, b) in itertools.product(enumerate(used.tolist()), repeat=2):
+            if (a, b) not in table.fares:
+                raise ValueError(f"{table.where}: no fare from fare zone {a} to fare zone {b}")
+            fare[f, i, j] = table.fares[a, b]
+    index = index.astype(np.int32)
+    return ZoneFares(fare, index[: len(landuse.zone_ids)], index[len(landuse.zone_ids) :])
+
+
+def load_coefficients(settings: Settings, landuse: LandUse, population: bool = True) -> Coefficients:
     """Read and validate the coefficient files
 
     Parameters
     ----------
     settings : Settings
-        Gives the coefficients folder, the purposes, sectors and school levels, and the household and person tables,
-        which are read when the files name columns of theirs.
+        Gives the coefficients folder, the purposes, sectors and school levels, and the household and person tables.
     landuse : LandUse
         Must have every land-use column that the settings and coefficient files name.
+    population : bool, default True
+        Check that the household and person columns that the files name are complete numbers, which reads those tables.
 
     Returns
     -------
@@ -352,6 +521,8 @@ def load_coefficients(settings: Settings, landuse: LandUse) -> Coefficients:
             raise ValueError(f"settings: {key}: land use has no column {column!r}")
 
     folder = settings.coefficients_folder
+    if not folder.is_dir():
+        raise ValueError(f"settings: coefficients: no folder {folder}")
     columns = (tuple(landuse.columns), float, "land-use column")
     named = (None, float, "column")
     location = {"logsum": float, "distance": {"linear": float, "log": float}, "intrazonal": float}
@@ -425,7 +596,8 @@ def load_coefficients(settings: Settings, landuse: LandUse) -> Coefficients:
         named += [("tour_frequency.yml", household, name) for name in entry["household_columns"]]
     for columns_of_mode in departure.person_columns.values():
         named += [("departure_mode.yml", either, name) for name in columns_of_mode]
-    check_columns(settings.households_path, settings.persons_path, named)
+    if population:
+        check_columns(settings.households_path, settings.persons_path, named)
 
     return Coefficients(
         departure_mode=departure,
@@ -461,10 +633,11 @@ def _load_detours(settings: Settings, columns: tuple) -> dict:
     for tour in settings.purposes:
         purposes[tour] = {}
         for leg in ("outbound", "return"):
-            weights = {p: w for p, w in table.get(tour, {}).get(leg, {}).items() if p in settings.purposes}
-            total = sum(weights.values())
-            if total <= 0 or min(weights.values()) < 0:
-                raise ValueError(f"{file}: purpose.{tour}.{leg}: needs non-negative weights with a positive sum")
+            given = table.get(tour, {}).get(leg, {})
+            weights = {p: w for p, w in given.items() if p in settings.purposes}
+            if not given or min(weights.values(), default=0) < 0:
+                raise ValueError(f"{file}: purpose.{tour}.{leg}: needs weights, none negative")
+            total = sum(weights.values()) or 1.0  # 0: the leg has no stops
             purposes[tour][leg] = {p: w / total for p, w in weights.items()}
             for stop in (p for p, w in weights.items() if w > 0):
                 _check_size(location["size"].get(stop), f"{file}: location.size.{stop}")
@@ -474,19 +647,24 @@ def _load_detours(settings: Settings, columns: tuple) -> dict:
 def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
     sections = ("nesting", "utility", "constants", "person_columns", "departure", "person_type_departure")
+    sections += ("shadow_pricing",)
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes = settings.purposes
 
-    def by_purpose(name: str, spec: dict) -> dict[str, dict]:
-        return _by_purpose(raw.get(name), spec, purposes, f"{file}: {name}")
+    def by_purpose(name: str, spec: dict, optional: bool = False) -> dict[str, dict]:
+        return _by_purpose(raw.get(name), spec, purposes, f"{file}: {name}", optional=optional)
 
     scales = {"nest_scale": dict.fromkeys(terms.NESTS, float), "time_scale": float, "lot_scale": float}
     nesting = by_purpose("nesting", scales)
     utility = by_purpose("utility", dict.fromkeys(terms.MODE_TERMS, float))
-    constants = by_purpose("constants", dict.fromkeys(terms.MODES, terms.N_SEGMENTS))
+    # optional: no constants is a meaningful set, and calibration may write them for one purpose only
+    constants = by_purpose("constants", dict.fromkeys(terms.MODES, terms.N_SEGMENTS), optional=True)
     departure = by_purpose("departure", dict.fromkeys(DEPARTURE_TERMS, terms.HOURS))
     person_spec = (terms.MODES, (None, float, "column"), "mode")
     person_columns = _fill(raw.get("person_columns"), person_spec, f"{file}: person_columns")
+    where = f"{file}: shadow_pricing"
+    pricing = LOT_PRICING | check_mapping(raw.get("shadow_pricing"), where, tuple(LOT_PRICING))
+    pricing = {key: check_number(pricing[key], _sub(where, key), type(value)) for key, value in LOT_PRICING.items()}
 
     nest_scale = np.array([[nesting[p]["nest_scale"][nest] for nest in terms.NESTS] for p in purposes])
     time_scale = np.array([nesting[p]["time_scale"] for p in purposes])
@@ -500,8 +678,11 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     hourly = {term: np.array([departure[p][term] for p in purposes]) for term in DEPARTURE_TERMS}
     n_types = len(terms.PERSON_TYPES)
     by_type = {term: np.repeat(values[:, None, :], n_types, axis=1) for term, values in hourly.items()}
-    if raw.get("person_type_departure"):
-        _add_person_type_shifts(settings.coefficients_folder / raw["person_type_departure"], purposes, by_type)
+    if name := raw.get("person_type_departure"):
+        path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
+        if path is None or not path.is_file():
+            raise ValueError(f"{file}: person_type_departure: no file {name!r}")
+        _add_person_type_shifts(path, purposes, by_type)
 
     return DepartureModeCoefficients(
         mode_terms=np.array([[utility[p][term] for term in terms.MODE_TERMS] for p in purposes]),
@@ -516,11 +697,15 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
         ret_hour_pt=by_type["ret_hour"],
         duration_pt=by_type["duration"],
         person_columns=person_columns,
+        shadow_pricing=pricing,
     )
 
 
 def _add_person_type_shifts(path: Path, purposes: tuple[str, ...], by_type: dict[str, np.ndarray]) -> None:
-    table = pd.read_csv(path)
+    try:
+        table = pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        table = pd.DataFrame()
     allowed = {
         "purpose": tuple(keys.PURPOSES),
         "person_type": terms.PERSON_TYPES,

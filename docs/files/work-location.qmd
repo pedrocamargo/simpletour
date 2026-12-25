@@ -72,6 +72,32 @@ All three are required; see [shadow pricing](../concepts/destination-choice.qmd#
 
 The targets are `emp_<sector>`, scaled to the commuters.
 
+## Parameter views
+
+### Distance decay
+
+The factor by which distance alone multiplies the odds of a zone as a commuter's work zone, against an equal zone at
+0 km: $\exp(\beta_1 d + \beta_2 \ln(1 + d))$ ([](`~simpletour.distance_decay`)). The size, logsum and intrazonal
+terms are not in the curve.
+
+```{python}
+from _charts import work_decay
+from _model import settings_file
+
+_ = work_decay(settings_file())
+```
+
+### Size terms
+
+The weight $\gamma_{sc}$ of each land-use column (across) in the size term of each sector (down). Read a row as what
+draws the commuters of a sector: the darker the cell, the more one unit of the column counts.
+
+```{python}
+from _charts import work_size_terms
+
+_ = work_size_terms(settings_file())
+```
+
 ## Where the values come from
 
 The example's file, shown above, is a copy of Toowoomba's estimates, made from the travel survey. Usual work location is a multinomial logit over all zones, estimated with

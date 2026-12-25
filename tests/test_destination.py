@@ -35,7 +35,7 @@ def random_case(n, n_zones, seed=0):
         "chooser_keys": rng.integers(0, 2**63, n, dtype=np.uint64)[order],
         "base": base,
         "logsums": logsums,
-        "ls_coef": np.array([0.6, 1.0, 0.0, 0.5]),
+        "ls_coef": np.array([-0.6, 1.0, 0.0, 0.5]),
         "od_terms": rng.uniform(0, 30, (n_terms, n_zones, n_zones)).astype(np.float32),
         "od_coef": rng.uniform(-0.3, 0.0, (n_types, n_terms)),
         "intrazonal": rng.uniform(0, 2, n_types),

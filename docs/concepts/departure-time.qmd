@@ -85,7 +85,8 @@ of $q$. Congested peaks therefore lose tours to their shoulders.
 | Walk, bike | time at the settings' speed | distance beyond the maximum |
 | Park-and-ride, kiss-and-ride | see [park-and-ride and kiss-and-ride](park-and-ride.qmd) | no candidate station |
 
-The fare is a base fare plus an amount per extra boarding and per road kilometre; fares aren't skimmed. The car driver
+The fare is a base fare plus an amount per extra boarding and per road kilometre, and, where the settings give
+[fare zones](../files/settings.qmd#fare-zones), a fare between those of the leg's ends; fares aren't skimmed. The car driver
 also pays a share of the destination's parking cost. The person and household terms of `person_columns` apply at tour
 level.
 

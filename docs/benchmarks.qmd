@@ -323,7 +323,8 @@ table(rows, ["Peak GB", *[people(n) for n in sizes]])
 [Shadow prices](concepts/destination-choice.qmd) make the expected choosers of each zone match its employment or
 enrolment. An iteration computes the expected choosers at the current prices and moves the prices; for work location,
 it redoes the work-from-home choice too. The first feedback iteration starts from zero prices and later ones from the
-previous iteration's. The error is the largest of any zone, |expected - target| / target.
+previous iteration's. The first also chooses the locations twice, the second time with the cars of the model, so its
+iterations are those of both. The error is the largest of any zone, |expected - target| / target.
 
 The trajectories of the first feedback iteration:
 
@@ -364,8 +365,9 @@ table(rows, ["Persons", "Work: iterations", "Work: s each", "School: iterations"
 
 ### Park-and-ride lot prices
 
-The capacity prices of the lots don't iterate within a step: departure time and mode moves them once, from the expected
-use of each lot, and the next feedback iteration reads them.
+Departure time and mode adjusts the capacity prices of the lots, and repeats its choices, until their expected use is
+within capacity, starting from the prices of the previous feedback iteration. The table gives what the first pass of each
+iteration found.
 
 ```{python}
 #| output: asis

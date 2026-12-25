@@ -4,3 +4,4 @@
 **/*.quarto_ipynb
 /objects.json
 /api/*
+/explore/*.zip

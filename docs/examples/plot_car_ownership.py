@@ -11,6 +11,7 @@
 # its zone, the logsums of its workers' commutes and the shopping accessibility of its home.
 
 # %%
+import sys
 import tempfile
 
 import maps
@@ -19,12 +20,13 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour import DemandModel
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
 files = root / "demand_model"  # the demand model's files
+sys.path.insert(0, str(root))  # for the run module
+from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 # %% [markdown]
 # ## Coefficients
@@ -106,8 +108,7 @@ _ = (files / "settings_richer.yml").write_text(yaml.safe_dump(settings, sort_key
 
 def run(settings_file):
     """A run of the demand model on the skims of the run above"""
-    demand_model = DemandModel(files / settings_file)
-    demand_model.load_state(files / "output")
+    demand_model = last_run(root, files / settings_file)
     demand_model.run()
     return demand_model
 

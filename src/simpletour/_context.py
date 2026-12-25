@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from simpletour._data.containers import Tours, Trips
-from simpletour._terms import N_SEGMENTS
+from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
 if TYPE_CHECKING:
     from simpletour._data.centroids import Stations
     from simpletour._data.landuse import LandUse
     from simpletour._data.population import Population
-    from simpletour._data.settings import Coefficients, Settings
+    from simpletour._data.settings import Coefficients, Settings, ZoneFares
     from simpletour._data.skims import SkimStore
 
 
@@ -33,19 +33,20 @@ class ModelContext:
     skims: SkimStore
     stations: Stations
     centroid_ids: np.ndarray  # int64[N]: the zones, then the other centroids
+    zone_fares: ZoneFares | None = None  # fares between fare zones, where the settings give them
 
     # What the steps fill; empty until then
     # Destination logsums of the current skims, float32 (zones, purposes, logsum segments, zones): _steps.logsums
     logsums: np.ndarray = _empty(np.float32)
+    shopping_accessibility: np.ndarray = _empty(np.float64, (0, 5))  # (zones, logsum segments): of the logsums step
     # Distance terms of the location choices, float32 (2, zones, zones), of the current skims: _steps.destination
     od_terms: np.ndarray | None = None
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
     work_zone: np.ndarray = _empty()
     school_zone: np.ndarray = _empty()
-    # Step 2, per household: simulated cars 0..3 (3 = 3 or more) and their car sufficiency
+    # Step 2, per household: cars 0..3 (3 = 3 or more) and their car sufficiency
     cars: np.ndarray = _empty(np.int8)
     segment: np.ndarray = _empty(np.int8)
-    shopping_accessibility: np.ndarray = _empty(np.float64, (0, 5))  # (zones, logsum segments): step 2, read by step 3
     # Steps 3-7 and the trip builder
     tours: Tours = field(default_factory=lambda: Tours.empty(0))
     trips: Trips = field(default_factory=lambda: Trips.empty(0))
@@ -54,9 +55,10 @@ class ModelContext:
     expected_departure: dict[str, np.ndarray] = field(default_factory=dict)
     # Carried between runs as warm starts: "work" (sectors, zones), "school" (levels, zones)
     shadow_prices: dict[str, np.ndarray] = field(default_factory=dict)
+    fixed_long_term: bool = False  # steps 1 and 2 were loaded: `DemandModel.run` and calibration leave them
 
     def location_segment(self) -> np.ndarray:
-        """Car sufficiency per household for the location choices: synthetic cars until step 2 has run once"""
+        """Car sufficiency per household for the location choices: synthetic cars until step 2 has run or been loaded"""
         if self.segment.size:
             return self.segment
         return self.population.car_sufficiency(self.population.cars_synthetic)
@@ -65,4 +67,5 @@ class ModelContext:
         """Logsum segment of `persons`, from the car sufficiency of every household"""
         by_person = segment[self.population.household_index[persons]]
         under_age = self.population.age[persons] < self.settings.driving_age
-        return by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))
+        fare_class = self.settings.fare_class[self.population.person_type[persons]]
+        return fare_class * N_LOGSUM_SEGMENTS + by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))

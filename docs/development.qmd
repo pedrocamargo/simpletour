@@ -79,18 +79,20 @@ A new public function or class needs a line under `quartodoc.sections` in `docs/
 `plot_<name>.py` file with a `title`, `description`, `categories` and `order` in its front matter.
 
 The `Documentation` workflow builds the site and checks its links on pull requests. On pushes to `main` and on releases
-it also publishes the site to <https://pedrocamargo.github.io/simpletour/>.
+it also publishes the site to <https://pedrocamargo.github.io/simpletour/>. A pull request from a branch of this
+repository, not from a fork, gets a preview at `https://pedrocamargo.github.io/simpletour/pr-preview/pr-<number>/`,
+linked in a comment on the pull request and removed when it closes.
 
 ## Releases
 
 ### One-time setup
 
-In the settings of the [GitHub repository](https://github.com/pedrocamargo/simpletour), before the first push to `main`
-(or re-run the failed `Documentation` run afterwards):
+In the settings of the [GitHub repository](https://github.com/pedrocamargo/simpletour):
 
-- **Pages**: set the source to GitHub Actions.
-- **Environments**: create `pypi` and `github-pages`. In `github-pages`, under Deployment branches and tags, allow the
-  branch `main` and add the tag rule `v*`, or GitHub rejects the deployments from releases.
+- **Pages**: once the first push to `main` has created the `gh-pages` branch, deploy from that branch, folder `/ (root)`.
+  The workflow publishes the site and the previews there.
+- **Environments**: create `pypi`. If the `github-pages` environment limits its Deployment branches and tags, allow the
+  branch `gh-pages`, or GitHub rejects the deployments of the site.
 
 On PyPI, add a [trusted publisher](https://docs.pypi.org/trusted-publishers/), so that no token is stored. Until the
 first release creates the project, it is a
@@ -113,8 +115,8 @@ publishing settings:
 2. Tag that commit and push the tag:
 
    ```bash
-   git tag v0.2.0
-   git push origin v0.2.0
+   git tag v0.3.0
+   git push origin v0.3.0
    ```
 
 3. Publish a GitHub release for the tag, with the changelog entry as its notes.

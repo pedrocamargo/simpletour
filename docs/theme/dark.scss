@@ -1,18 +1,85 @@
 /*-- scss:defaults --*/
 
-$body-bg: #14181b;
-$body-color: #e6e9ea;
-$primary: #5cc4b8;
-$link-color: #5cc4b8;
-$border-color: #2b3236;
-$navbar-bg: #1b2024;
-$navbar-fg: #aeb6bb;
-$navbar-hl: #5cc4b8;
-$sidebar-bg: #14181b;
-$footer-bg: #14181b;
-$code-bg: #1b2024;
-$code-block-bg: #1b2024;
-$code-color: #e6e9ea;
-$pre-color: #e6e9ea; // printed cell output, black otherwise
+// Brand tokens, dark (theme/tokens.css)
+$surface: #111316;
+$surface-raised: #1A1D21;
+$surface-sunken: #0B0C0E;
+$line: #272B30;
+$line-strong: #646A72;
+$ink: #ECEDEE;
+$ink-muted: #A6ABB0;
+$graphite: #08090B;
+$graphite-90: #2C2F32;
+$on-graphite: #F4F3EF;
+$accent: #5CC4B8;
+$accent-ink: #5CC4B8;
+$accent-ink-hover: #A6E3DB;
+$accent-bright: #5CC4B8;
+$accent-soft: #12302C;
+$success: #72CF91;
+$success-soft: #13261A;
+$warning: #E8B85A;
+$warning-soft: #352A10;
+$danger: #F28B82;
+
+// Bootstrap mapping
+$body-bg: $surface;
+$body-color: $ink;
+$body-secondary-color: $ink-muted;
+$text-muted: $ink-muted;
+$headings-color: $ink;
+$link-color: $accent-ink;
+$link-hover-color: $accent-ink-hover;
+$border-color: $line;
+$primary: $ink;
+$secondary: $ink-muted;
+$info: $accent-ink;
+$light: $surface-sunken;
+$dark: $surface-raised;
+
+$code-bg: $surface-sunken;
+$code-color: $ink;
+$pre-color: $ink; // printed cell output, black otherwise
+$btn-code-copy-color: $accent-ink;
+$btn-code-copy-color-active: $accent-ink-hover;
+
+$input-bg: $surface-raised;
+$input-color: $ink;
+$input-border-color: $line-strong;
+$input-focus-border-color: $accent;
+$input-placeholder-color: $ink-muted;
+$dropdown-bg: $surface-raised;
+$dropdown-border-color: $line;
+$dropdown-link-color: $ink;
+$dropdown-link-hover-bg: $surface-sunken;
+$popover-bg: $surface-raised;
+
+$navbar-bg: $surface-raised;
+$navbar-fg: $ink-muted;
+$navbar-hl: $accent-ink;
+$navbar-brand: $ink;
+$navbar-brand-hl: $ink;
+
+$sidebar-bg: $surface;
+$sidebar-fg: $ink-muted;
+$sidebar-hl: $accent-ink;
+$toc-color: $ink-muted;
+$toc-active-border: $accent-ink;
+$toc-inactive-border: $line;
+$footer-bg: $graphite;
+$footer-fg: $on-graphite;
+
+$table-border-color: $line;
+$table-group-separator-color: $line-strong;
+
+$callout-color-note: $accent-ink;
+$callout-color-tip: $success;
+$callout-color-warning: $warning;
+$callout-color-caution: $danger;
+$callout-color-important: $ink;
 
 @import "defaults";
+
+/*-- scss:rules --*/
+
+@import "rules";

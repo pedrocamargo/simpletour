@@ -49,6 +49,21 @@ f = load("coefficients/tour_frequency.yml")
 side_by_side({purpose: merged(f, purpose) for purpose in purposes()}, missing=0.0)
 ```
 
+## Parameter views
+
+### Person types and links of the chain
+
+On the left, the shift that each person type adds to the utility of a tour of the purpose; a type that the file leaves
+out is 0, the base. On the right, the constant of the 1st, 2nd and 3rd tour of the purpose, up to its `max_tours`. Blue
+raises the chance of a tour and orange lowers it, on a separate scale in each panel.
+
+```{python}
+from _charts import tour_frequency
+from _model import settings_file
+
+_ = tour_frequency(settings_file())
+```
+
 ## Where the values come from
 
 The example's file, shown above, is a copy of Toowoomba's estimates of each purpose's chain, from the surveyed persons. Person types explain most; licence holders make more tours,

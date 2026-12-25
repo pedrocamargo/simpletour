@@ -26,6 +26,8 @@ def run(ctx: ModelContext) -> None:
     tours = ctx.tours
     tour, leg = _stop_legs(ctx, tours)
     purpose = _stop_purposes(ctx, tours, tour, leg)
+    found = purpose >= 0  # not on a leg without stop purposes
+    tour, leg, purpose = tour[found], leg[found], purpose[found]
     zone = _stop_zones(ctx, tours, tour, leg, purpose)
     fields = (
         (tours.stop_out_purpose, tours.stop_out_zone),

@@ -12,6 +12,7 @@
 # person's earlier tours.
 
 # %%
+import sys
 import tempfile
 
 import matplotlib.pyplot as plt
@@ -20,12 +21,14 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour import MODES, DemandModel
+from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
 files = root / "demand_model"  # the demand model's files
+sys.path.insert(0, str(root))  # for the run module
+from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 # %% [markdown]
 # ## Coefficients
@@ -82,7 +85,7 @@ shares.round(3)
 # calibrated, so the two differ: [calibration](calibration.ipynb) closes the gap.
 
 # %%
-targets = yaml.safe_load((files / "calibration_targets.yml").read_text(encoding="utf-8"))
+targets = yaml.safe_load((root / "development" / "calibration_targets.yml").read_text(encoding="utf-8"))
 census = pd.Series(targets["mode_shares"]["work"])
 pd.DataFrame({"model": shares.loc["work", census.index], "Census": census}).round(3)
 
@@ -135,8 +138,7 @@ _ = (files / "settings_charged.yml").write_text(yaml.safe_dump(settings, sort_ke
 
 def run(settings_file):
     """A run of the demand model on the skims of the run above"""
-    demand_model = DemandModel(files / settings_file)
-    demand_model.load_state(files / "output")
+    demand_model = last_run(root, files / settings_file)
     demand_model.run()
     return demand_model.tours
 

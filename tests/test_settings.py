@@ -33,6 +33,23 @@ def edit(path, keys, value):
     path.write_text(yaml.safe_dump(data, sort_keys=False))
 
 
+def test_paths_written_on_windows_read_everywhere(folder):
+    (folder / "inputs").mkdir()
+    (folder / "landuse.parquet").rename(folder / "inputs" / "landuse.parquet")
+    edit(folder / "settings.yml", ["inputs", "landuse"], "inputs\\landuse.parquet")
+    assert load_settings(folder / "settings.yml").landuse_path.is_file()
+
+
+def test_long_term_decisions_need_both_files(folder):
+    assert load_settings(folder / "settings.yml").long_term_paths is None
+    edit(folder / "settings.yml", ["long_term_decisions"], {"households": "base/h.parquet"})
+    with pytest.raises(ValueError, match="settings.yml: long_term_decisions: missing key 'persons'"):
+        load_settings(folder / "settings.yml")
+    edit(folder / "settings.yml", ["long_term_decisions", "persons"], "base\\p.parquet")
+    paths = load_settings(folder / "settings.yml").long_term_paths
+    assert paths == (folder.resolve() / "base/h.parquet", folder.resolve() / "base/p.parquet")
+
+
 def test_periods_and_derived_arrays(folder):
     settings = load_settings(folder / "settings.yml")
     np.testing.assert_array_equal(settings.hour_period, np.repeat(np.arange(8), [3, 1, 1, 1, 6, 2, 2, 8]))
@@ -56,6 +73,37 @@ def test_keys_that_dont_apply_are_optional(folder):
     (folder / "settings.yml").write_text(yaml.safe_dump(data, sort_keys=False))
     settings = load_settings(folder / "settings.yml")
     assert settings.transit_periods == ("all",) and not settings.transit_period_of.any()
+
+
+def test_fares_by_person_type(folder):
+    path = folder / "settings.yml"
+    settings = load_settings(path)
+    assert settings.fares.tolist() == [[2.0, 0.5, 0.05]] and not settings.fare_class.any()
+
+    student = {"base": 1.0, "per_km": 0.0}
+    by_type = {"school_child": student, "retired": {"base": 0.5}, "driving_age_student": student, "preschool": {}}
+    edit(path, ["skims", "fare", "person_type"], by_type)
+    settings = load_settings(path)
+    assert settings.fares.tolist() == [[2.0, 0.5, 0.05], [1.0, 0.5, 0.0], [0.5, 0.5, 0.05]]  # each distinct one once
+    classes = dict(zip(terms.PERSON_TYPES, settings.fare_class.tolist(), strict=True))
+    assert {name: c for name, c in classes.items() if c} == {"school_child": 1, "driving_age_student": 1, "retired": 2}
+    edit(path, ["modes"], ["car_driver", "car_passenger", "walk", "bike"])
+    assert load_settings(path).fares.shape == (1, 3)  # without transit the fares change nothing
+
+    edit(path, ["skims", "fare", "person_type"], {"pensioner": student})
+    with pytest.raises(ValueError, match="skims.fare.person_type: unknown person type 'pensioner'"):
+        load_settings(path)
+
+
+def test_fare_tables_by_person_type(folder):
+    path = folder / "settings.yml"
+    (folder / "fares.csv").write_text("from,to,fare\n1,1,2.5\n")
+    edit(path, ["skims", "fare", "zones"], "fares.csv")
+    same, own = {"zones": {1: {1: 2.5}}}, {"zones": {1: {1: 1.0}}}
+    edit(path, ["skims", "fare", "person_type"], {"retired": same, "school_child": own, "preschool": {}})
+    settings = load_settings(path)
+    assert [table.fares for table in settings.fare_tables if table] == [{(1, 1): 2.5}, {(1, 1): 1.0}]
+    assert settings.fare_class.tolist() == [name == "school_child" for name in terms.PERSON_TYPES]
 
 
 def test_departure_mode_arrays(folder):

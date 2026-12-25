@@ -11,7 +11,6 @@ from simpletour import _keys as keys
 from simpletour._data.settings import USUAL_LOCATION
 from simpletour._engine import _destination, _rng
 from simpletour._steps.common import ln_size, od_terms, zone_constants
-from simpletour._terms import N_LOGSUM_SEGMENTS
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -36,7 +35,7 @@ class GroupedChoice:
     kind : np.ndarray
         int [n]: kind of each chooser, 0..K-1.
     segment : np.ndarray
-        int [n]: logsum segment of each chooser, 0..4 (`ModelContext.person_segment`).
+        int [n]: logsum segment of each chooser (`ModelContext.person_segment`).
     purpose_of_kind : array-like
         int [K]: purpose index whose destination logsums each kind uses.
     coefficients : list of dict
@@ -54,21 +53,19 @@ class GroupedChoice:
         coefficients: list[dict],
     ):
         kind = kind.astype(np.int64)  # industry codes are int8
-        self.order, origin, types, self.offsets = _destination.group_choosers(
-            origin, kind * N_LOGSUM_SEGMENTS + segment
-        )
+        n_segments = self.n_segments = ctx.logsums.shape[2]
+        self.order, origin, types, self.offsets = _destination.group_choosers(origin, kind * n_segments + segment)
         self.group = np.empty(self.order.size, np.int32)
         self.group[self.order] = np.repeat(np.arange(types.size, dtype=np.int32), np.diff(self.offsets))
-        purpose = np.asarray(purpose_of_kind)[types // N_LOGSUM_SEGMENTS]
+        purpose = np.asarray(purpose_of_kind)[types // n_segments]
 
         def per_type(values: list) -> np.ndarray:
-            return np.repeat(np.array(values, np.float64), N_LOGSUM_SEGMENTS, axis=0)
+            return np.repeat(np.array(values, np.float64), n_segments, axis=0)
 
         self.arguments = {
             "group_origin": origin,
             "group_type": types,
-            "group_ls_row": (origin * len(ctx.settings.purposes) + purpose) * N_LOGSUM_SEGMENTS
-            + types % N_LOGSUM_SEGMENTS,
+            "group_ls_row": (origin * len(ctx.settings.purposes) + purpose) * n_segments + types % n_segments,
             "logsums": ctx.logsums.reshape(-1, ctx.logsums.shape[-1]),
             "ls_coef": per_type([c["logsum"] for c in coefficients]),
             "od_terms": od,
@@ -81,7 +78,7 @@ class GroupedChoice:
         return _destination.destination_choice(
             offsets=offsets,
             chooser_keys=chooser_keys,
-            base=np.repeat(base, N_LOGSUM_SEGMENTS, axis=0),
+            base=np.repeat(base, self.n_segments, axis=0),
             choose=chooser_keys is not None,
             **self.arguments,
             **expected,
@@ -97,7 +94,7 @@ class GroupedChoice:
         return self._kernel(
             base,
             np.concatenate([[0], counts.cumsum()]),
-            expected_row_of_type=np.repeat(np.arange(len(base)), N_LOGSUM_SEGMENTS),
+            expected_row_of_type=np.repeat(np.arange(len(base)), self.n_segments),
             n_expected_rows=len(base),
         )[2]
 
@@ -134,20 +131,20 @@ def accessibility(ctx: ModelContext, purpose_index: int) -> np.ndarray:
     Returns
     -------
     np.ndarray
-        float64 [Z, 5], by home zone and logsum segment; -inf where no destination is available.
+        float64 [Z, logsum segments], by home zone and segment; -inf where no destination is available.
     """
-    n_zones = len(ctx.landuse.zone_ids)
+    n_zones, n_segments = len(ctx.landuse.zone_ids), ctx.logsums.shape[2]
     coefficients = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose_index]]
     choice = GroupedChoice(
         ctx,
         distance_terms(ctx),
-        origin=np.repeat(np.arange(n_zones), N_LOGSUM_SEGMENTS),
-        kind=np.zeros(n_zones * N_LOGSUM_SEGMENTS, np.int64),
-        segment=np.tile(np.arange(N_LOGSUM_SEGMENTS), n_zones),
+        origin=np.repeat(np.arange(n_zones), n_segments),
+        kind=np.zeros(n_zones * n_segments, np.int64),
+        segment=np.tile(np.arange(n_segments), n_zones),
         purpose_of_kind=[purpose_index],
         coefficients=[coefficients],
     )
-    return choice.logsums(_zone_utility(ctx, coefficients)[None]).reshape(n_zones, N_LOGSUM_SEGMENTS)
+    return choice.logsums(_zone_utility(ctx, coefficients)[None]).reshape(n_zones, n_segments)
 
 
 def run(ctx: ModelContext) -> None:

@@ -3,7 +3,7 @@
 # title: "Calibrating a base year"
 # description: "Calibrate on the skims of a base run, save the coefficients and run the calibrated model."
 # categories: [Calibration]
-# order: 13
+# order: 14
 # ---
 
 # %% [markdown]
@@ -29,7 +29,8 @@ files = root / "demand_model"  # the demand model's files
 # %% [markdown]
 # ## The base run
 #
-# A run saves its averaged skims, shadow prices and park-and-ride and kiss-and-ride candidates in its output folder.
+# A run saves its averaged skims in `matrices/`, and its shadow prices and park-and-ride and kiss-and-ride candidates in
+# `demand_results/`.
 
 # %%
 with Project.open(root) as project:
@@ -56,19 +57,18 @@ with Project.open(root) as project:
 # The example's targets are the mode shares of the journey to work in the 2021 Census.
 
 # %%
-targets = files / "calibration_targets.yml"
+targets = root / "development" / "calibration_targets.yml"
 print(targets.read_text(encoding="utf-8"))
 
 # %% [markdown]
 # ## Calibrate
 #
-# The run module's `calibrate` loads the state of the last run, calls
+# The run module's `calibrate` takes the model with the skims and shadow prices of the last run, calls
 # [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`) and writes the calibrated coefficients and the report
 # to `demand_model/calibrated/`:
 #
 # ```python
-# model = DemandModel(folder / settings_path)
-# model.load_state(model.settings.output_folder)
+# model = last_run(folder, settings_path)
 # report = model.calibrate(folder / targets_path, max_iterations=max_iterations)
 # model.write_coefficients(folder / output_path)
 # report.to_csv(folder / output_path / "calibration_report.csv", index=False)
@@ -146,19 +146,17 @@ pd.DataFrame(constants).T.round(3)
 # ## Running with them
 #
 # A copy of the settings points at the calibrated coefficients, and the run starts from the road skims and shadow prices
-# of the base run. The calibrated model makes other tours than the one the skims came from, so its congestion differs.
-# Running it with the feedback, and calibrating again on the new skims, closes that gap.
+# of the base run, whose results it replaces. The calibrated model makes other tours than the one the skims came from,
+# so its congestion differs. Running it with the feedback, and calibrating again on the new skims, closes that gap.
 
 # %%
 settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
 _ = (files / "settings_calibrated.yml").write_text(
-    yaml.safe_dump(settings | {"coefficients": "calibrated", "output": "output_calibrated"}, sort_keys=False),
+    yaml.safe_dump(settings | {"coefficients": "calibrated"}, sort_keys=False),
     encoding="utf-8",
 )
 with Project.open(root) as project:
-    model = project.run["demand_model"](
-        settings_path="demand_model/settings_calibrated.yml", warm_start="demand_model/output"
-    )
+    model = project.run["demand_model"](settings_path="demand_model/settings_calibrated.yml", warm_start=".")
 
 # %% [markdown]
 # Mode shares of the run's tours, for the purposes with targets:

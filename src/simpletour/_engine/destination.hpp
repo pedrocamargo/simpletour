@@ -97,7 +97,7 @@ inline void destination_choice(const Groups& d, const uint64_t* chooser_key, int
             double vmax = NINF;
             int32_t jmax = 0;
             for (int64_t j = 0; j < Z; ++j) {
-                if (!(V[j] > NINF)) V[j] = NINF;  // also 0 * -inf from a zero logsum coefficient
+                if (!std::isfinite(V[j])) V[j] = NINF;  // a -inf logsum gives NaN times a 0 coefficient, +inf times < 0
                 if (V[j] > vmax) {
                     vmax = V[j];
                     jmax = static_cast<int32_t>(j);

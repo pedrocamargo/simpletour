@@ -3,8 +3,6 @@
 /.github export-ignore
 /.gitignore export-ignore
 /CHANGELOG.md export-ignore
-/INTERFACES.md export-ignore
-/PLAN.md export-ignore
 /benchmarks export-ignore
 /docs export-ignore
 /scripts export-ignore

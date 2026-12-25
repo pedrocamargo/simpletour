@@ -1,0 +1,104 @@
+---
+title: "Other vehicles"
+description: "The vehicles that residents don't drive, such as external trips and commercial vehicles, assigned together with their cars."
+aliases:
+  - background.html
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from IPython.display import display
+
+from _model import code, external_samples, get, load, subsection
+
+vehicles = get(load("assignment.yml"), "vehicles")
+```
+
+The run module can make vehicle trips that the demand model doesn't, such as external and commercial ones, and assigns
+them with the car trips of each period. They are set in `vehicles` of [`assignment.yml`](assignment.qmd), which is
+optional, and the code is in `run/vehicles.py`.
+
+## Settings
+
+| Key | Meaning |
+| --- | --- |
+| `external` | file of the [external trips](#external), made once in a run, on free-flow times |
+| `commercial` | file of the [commercial vehicles](#commercial), distributed in every iteration on the times so far |
+| `matrices` | [OMX file](#matrices) of each period, with `{period}` for its name, of vehicles that are taken as they are |
+| `classes` | the classes of all of them, none named `car`, each with a passenger-car equivalent or a mapping |
+| `classes.<class>.pce` | passenger-car equivalent, positive |
+| `classes.<class>.toll_field` | its own toll field; by default the road's |
+| `classes.<class>.value_of_time` | its own value of time, currency per hour; by default the road's |
+
+At least one of `external`, `commercial` and `matrices` is needed, with paths relative to `assignment.yml`. A class given
+as a number, such as `light: 1.0`, takes it as its passenger-car equivalent and the car's toll and value of time. A class
+with a `toll_field` needs a value of time, its own or the road's.
+
+Each class is a traffic class of the multi-class assignment, with the car's mode and cost field. The link flows have
+`<class>_ab`, `<class>_ba` and `<class>_tot` beside the car's, and `PCE_tot` totals all classes. The demand matrices of a
+[run](../concepts/feedback.qmd#outputs) have a core of each. Skims and convergence measures leave them out.
+
+The example model has external trips only:
+
+```{python}
+subsection("assignment.yml", "vehicles")
+```
+
+## External trips {#external}
+
+Vehicles that enter, leave or cross the study area at its external stations, which are [centroids](centroids.qmd) of the
+model. Their numbers are fixed, such as those of traffic counts, and the run finds their other end.
+
+```{python}
+code("external.yml")
+```
+
+| Key | Meaning |
+| --- | --- |
+| `stations` | CSV table of the vehicles that enter and leave at each station: `centroid_id`, `class`, `period`, `entering`, `leaving` |
+| `through` | CSV table of those that pass from a station to another: `class`, `period`, `entry`, `exit`, `vehicles`. `stations` includes them |
+| `zone_size` | for each class, the weights of the columns of the [land use](landuse.qmd) in the size of a zone |
+
+The vehicles that don't pass through have one end in a zone, chosen by its size times $e^{-t/\bar t}$, where $t$ is the
+free-flow time between the zone and the station and $\bar t$ the mean time between zones, as in the Quick Response
+Freight Manual II of the US Federal Highway Administration.
+
+```{python}
+#| output: asis
+if get(vehicles, "external"):
+    period, rows, totals = external_samples()
+    print(f"The example model's stations in the {period} period, its busiest:\n")
+    display(rows)
+    print("\nVehicles of each period, and those passing through (station to station):\n")
+    display(totals)
+```
+
+## Commercial vehicles {#commercial}
+
+Trips between zones, from the land use. In each period, as many vehicles go to a zone as leave it, and AequilibraE's
+doubly constrained synthetic gravity model distributes them with the friction $e^{-\beta t}$ of the road time $t$. The
+example model has none. Toowoomba's, with the trip rates, hourly shares and friction factors of the US Quick Response
+Freight Manual:
+
+```{.yaml filename="Toowoomba's commercial.yml (excerpt)"}
+scale: 0.94 # on every trip rate, or one for each class
+trip_rates: # daily trips from a zone, and as many to it, per job and per household
+  jobs_agriculture_mining_construction: {lcv: 1.110, mcv: 0.289, hcv: 0.174}
+  jobs_manufacturing_transport_wholesale: {lcv: 0.938, mcv: 0.242, hcv: 0.104}
+  emp_retail: {lcv: 0.888, mcv: 0.253, hcv: 0.065}
+  emp_office: {lcv: 0.437, mcv: 0.068, hcv: 0.009}
+  emp_service: {lcv: 0.437, mcv: 0.068, hcv: 0.009}
+  households: {lcv: 0.251, mcv: 0.099, hcv: 0.038}
+hourly: # share of the daily trips in each hour of the day, 0 to 23
+  hcv: [0.1, 0.1, 0.3, 0.2, 1.2, 1.9, 2.3, 3.4, 4.7, 4.7, 4.3, 4.2, 3.6, 3.3, 3.3, 2.6, 1.7, 0.8, 0.8, 0.5, 0.4, 0.1, 0.1, 0.0]
+beta: {lcv: 0.08, mcv: 0.1, hcv: 0.03} # friction, per minute
+```
+
+`trip_rates` are by column of the land use. Jobs of `emp_other` take the mean rate of the others.
+
+## Matrices {#matrices}
+
+Vehicles made by other means, in an OMX file for each period, with a core for each class that the others don't make and a
+mapping `main_index` of centroid ids. Trips are vehicles per period, and every id must be a centroid of the model.

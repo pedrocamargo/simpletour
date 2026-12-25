@@ -1,5 +1,105 @@
 # Changelog
 
+## 0.3.0
+
+Long-term and short-term decisions are separate, so that a scenario can keep the long-term ones of its base.
+`DemandModel.long_term_decisions` makes the work from home, usual work and school zone and car ownership choices, and
+the new `short_term_decisions` those of the tours, their destinations, times, modes and stops, and the trips.
+`load_long_term_decisions`, or the optional `long_term_decisions` key of the settings, takes the household and person
+choices that a run wrote; `run` and `calibrate` then make the short-term choices only, and `calibrate` refuses targets
+of car ownership and of the distance to work or school. The shopping accessibility is computed with the destination
+logsums.
+
+Breaking changes:
+
+- `choose_car_ownership` is gone: `long_term_decisions` chooses the cars too.
+- `write_outputs` needs a folder, and takes a suffix for the file names.
+- The settings key `output` and `Settings.output_folder` are gone, and a settings file with `output` doesn't load.
+- The run module of the Mount Isa example writes the demand results to a `demand_results` folder in the folder of the
+  active AequilibraE scenario, in files named by iteration such as `trips_iter_01.parquet`, with `convergence.csv` and
+  `state.npz` of the last iteration, and every matrix to the `matrices` folder, in OMX: `demand_<period>_iter_01.omx`
+  and the skims. It saves the assignment results in the scenario's results database as `traffic_<period>_iter_<nn>`, and
+  no longer writes `link_flows_<period>.parquet`. `last_iteration_only` in the `feedback` section of `assignment.yml`,
+  off by default, keeps only the last iteration.
+- The run module makes the external trips and commercial vehicles in the run, from the new `vehicles` section of
+  `assignment.yml`, which replaces `road.background`. OMX files of other vehicles go in `vehicles.matrices`.
+- The run module is now several files, which import each other as the package `run`. `warm_start` takes the folder of a
+  project or scenario, and `last_run` gives a model with the skims of its last run.
+- The calibration targets of the Mount Isa example are in `development/`.
+
+The run module also assigns the pedestrians, cyclists and passengers of the last iteration, and saves them as
+`walk_<period>_iter_<nn>`, `bike_<period>_iter_<nn>` and `transit_<period>_iter_<nn>`. It can skim the timetable of the
+project's transit database, and give cyclists a choice of routes by slope, traffic and turns.
+
+Park-and-ride lots and kiss-and-ride stations are now alternatives of the departure time and mode choice itself, so
+that a change to one only moves tours to or from it. The probabilities are the same, but the simulated results of
+park-and-ride and kiss-and-ride tours change.
+
+Results depend much less on how often a model has run on the same skims. Departure time and mode now prices full
+park-and-ride lots within its step, until their expected use is within capacity, where it moved the prices once a run;
+the optional `shadow_pricing` in `departure_mode.yml` has `max_iterations` and `tolerance`. A lot of unlimited capacity
+that starts from a negative price no longer fails. A model without cars yet chooses the usual locations and cars twice
+in its first run, the second time with its own cars instead of the synthetic ones, and so does the first iteration of
+`calibrate`, which now matches `run`.
+
+Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
+section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, the
+commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,
+`DemandModel.logsums` repeats its five segments for every distinct fare, the general one first.
+
+Transit fares can depend on fare zones: `fare.zones`, a mapping or a CSV or Parquet table of fares from one fare zone
+to another, is added to the fare of each leg, by the `fare_zone` column of the land use and of the park-and-ride and
+kiss-and-ride centroids, and person types can have tables of their own. Without it nothing changes.
+
+`simpletour.model_diagram`, `departure_surface`, `values_of_time` and `distance_decay`, like `choice_tree`, read a
+model's files without its population: they give its chain of steps as a Mermaid diagram, and its departure terms,
+values of time and distance decay as DataFrames.
+
+`simpletour.check_model` warns of parameters that load but are implausible, such as a positive time coefficient,
+farther destinations that are more attractive, or a `time_scale` or `lot_scale` below 0.1, where single precision loses
+accuracy, and `DemandModel` logs the warnings when it loads a model.
+
+The new module `simpletour.synthesis` draws a synthetic population without a sample, for regions with only zone totals
+and regional tables. `synthesise_population` matches each zone's households and persons exactly and, as the sample-free
+methods of Gargiulo et al. (2010) and Barthelemy and Toint (2013) do, forms households from tables of household type and
+size, relationship in the household by age and sex, and births by the mother's age, the last two optional: couples and
+lone parents are adults, and children live with parents of a likely age. Work, study, industry, cars and income come
+from their own tables, each per zone or for the whole region, with keyed draws and a fit report. It raises a
+`ValueError` on persons in zones without households, unknown household types and rate rows that add up to more than 1.
+A new docs section, Synthetic populations, says what to use with what data, describes the generator and compares it with
+PopulationSim on the Mount Isa example; a new example shows it.
+
+`synthesise_population` numbers households and persons within their zone, as `zone_id * 10**7 + n`, so a change to one
+zone leaves the ids of the others, and with them their error terms, as they were.
+
+A model whose stop purposes are all outside `purposes`, such as one of work tours only, now loads: a leg left without a
+stop purpose of positive weight has no stops.
+
+A base and its scenarios must share the seed: `save_state` stores it, and `write_outputs` puts it in the household and
+person choices, so that `load_state` and `load_long_term_decisions` refuse those of another seed. States and choices
+without a seed, such as those of earlier versions, load as before.
+
+A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
+loaded silently: missing files, broken YAML, values of the wrong type, a candidate count that is negative, or 0 for an
+enabled park-and-ride or kiss-and-ride, a key given twice, in calibration targets too, and a purpose without values in a
+section that has no `all` (mode constants aside). Paths in `settings.yml` written with backslashes, as on Windows, now
+read on every platform.
+
+Two numerical errors are fixed: the single-precision logarithm in the destination logsums was wrong for very small
+values, and destination choice with a negative `logsum` coefficient could choose an unreachable zone.
+
+The `periods` table of the Mount Isa example's AequilibraE project has the eight periods of its settings, in seconds from
+midnight, after the whole day.
+
+In the documentation:
+
+- The Model files page has a clickable map of the model, and so does the data flow of the Concepts page
+- Each coefficient page draws the example model's parameters in a "Parameter views" section
+- A new example, Parameter views, in a gallery category of its own for model parameters
+- A new page, Explore your model, opens your own model folder in the browser: its map, parameter charts and values, and
+  the model checks
+- A new page, Checking a model, lists the errors and warnings, with the reason for each rule
+
 ## 0.2.0
 
 simpletour is now the demand model and its calibration alone, behind one class, `simpletour.DemandModel`: it takes skims

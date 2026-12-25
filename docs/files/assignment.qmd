@@ -1,6 +1,6 @@
 ---
 title: "Assignment settings"
-description: "assignment.yml: road assignment, walk, bike and transit skims and the feedback loop, read by the run module."
+description: "assignment.yml: road assignment, other vehicles, pedestrians, cyclists and passengers, and the feedback loop, read by the run module."
 jupyter: python3
 execute:
   echo: false
@@ -11,9 +11,9 @@ from _model import code
 ```
 
 `assignment.yml`, next to the settings file, holds what the [run module](../setup.qmd#run-module) needs beyond the
-demand model: the road assignment, the walk, bike and transit skims, and the stopping rules of the [feedback
-loop](../concepts/feedback.qmd). The run module reads and checks it, and unknown keys of the file, `road` and `feedback`
-are errors. simpletour itself doesn't read it. Paths in it are relative to its folder.
+demand model: the road assignment, the vehicles that residents don't drive, the skims and assignment of the other modes,
+and the stopping rules of the [feedback loop](../concepts/feedback.qmd). The run module reads and checks it, and unknown
+keys are errors. simpletour itself doesn't read it. Paths in it are relative to its folder.
 
 ## Example
 
@@ -21,7 +21,8 @@ are errors. simpletour itself doesn't read it. Paths in it are relative to its f
 code("assignment.yml")
 ```
 
-The example model has no toll and no transit. Toowoomba's assignment settings have both:
+The example model has no toll, no commercial vehicles, no transit and no route choice of cyclists. Toowoomba's assignment
+settings have them all:
 
 ```{.yaml filename="Toowoomba's assignment.yml (excerpt)"}
 road:
@@ -47,22 +48,28 @@ road:
     living_street: {capacity: 0.5, speed: 0.85, tau: 102.4}
     service: {capacity: 0.5, speed: 0.85, tau: 102.4}
   block_centroid_flows: true
-  background: # external trips and commercial vehicles
-    path: background/background_{period}.omx
-    cores:
-      light: 1.0
-      heavy: {pce: 2.03, toll_field: toll_heavy, value_of_time: 66.62}
-      lcv: {pce: 1.00, toll_field: toll_car, value_of_time: 69.01}
-      mcv: {pce: 1.40, toll_field: toll_heavy, value_of_time: 50.35}
-      hcv: {pce: 3.21, toll_field: toll_heavy, value_of_time: 96.70}
+vehicles: # made in the run, besides the residents' cars
+  external: external.yml
+  commercial: commercial.yml
+  classes:
+    light: 1.0
+    heavy: {pce: 2.03, toll_field: toll_heavy, value_of_time: 66.62}
+    lcv: {pce: 1.00, toll_field: toll_car, value_of_time: 69.01}
+    mcv: {pce: 1.40, toll_field: toll_heavy, value_of_time: 50.35}
+    hcv: {pce: 3.21, toll_field: toll_heavy, value_of_time: 96.70}
 walk_mode: w
 bike_mode: b
+bike_routes: cycling.yml
 transit:
-  skims:
-    am: ../matrices/transit_am.omx
-    midday: ../matrices/transit_midday.omx
-    pm: ../matrices/transit_pm.omx
-    offpeak: ../matrices/transit_offpeak.omx
+  service: {am: [6, 9], midday: [9, 15], pm: [15, 19], offpeak: [19, 24]}
+  walk_speed_kmh: 4.8
+  walk_detour: 1.3
+  max_access_m: 1200
+  max_served_m: 2000
+  max_transfer_m: 400
+  boarding_penalty_min: 5
+  max_wait_min: 30
+  projected_crs: EPSG:7856
 ```
 
 ## Keys
@@ -70,8 +77,10 @@ transit:
 | Key | Required | Meaning |
 | --- | --- | --- |
 | [`road`](#road) | yes | the road network and its assignment |
-| `walk_mode`, `bike_mode` | no | modes of the walk and bike graphs, whose shortest distances are the walk and bike skims; without one, the free-flow road distance is used |
-| `transit` | with a transit mode | `skims`: the [transit skim OMX file](skims.qmd#transit-omx-files) of each transit period, or `null` without transit |
+| `vehicles` | no | the [vehicles that residents don't drive](vehicles.qmd), such as external trips and commercial vehicles |
+| `walk_mode`, `bike_mode` | no | modes of the walk and bike graphs, whose shortest distances are the walk and bike skims, and whose shortest paths the trips of the last iteration take. Without one, the free-flow road distance is the skim and the trips are not assigned |
+| [`bike_routes`](#bike-routes) | no | file of the parameters with which cyclists choose their routes, instead of the shortest paths |
+| [`transit`](#transit) | with a transit mode | where the transit skims come from, or `null` without transit |
 | [`feedback`](#feedback) | yes | when the demand and assignment loop stops |
 
 ### `road` {#road}
@@ -89,7 +98,6 @@ transit:
 | `toll_field` | no | link toll, currency per crossing, or `null`; empty values are 0 |
 | `value_of_time` | with `toll_field` | currency per vehicle-hour, at which route choice weighs tolls against time |
 | `block_centroid_flows` | no, `true` | no paths through centroids; `false` where zone centroids are ordinary road nodes |
-| `background` | no | [fixed demand](background.qmd) assigned with the car trips, or `null` |
 | `link_types` | no | capacity, speed and `vdf_parameters` [by link type](#link-types) |
 
 The [road network](network.qmd) page describes the fields and centroids of the project.
@@ -114,17 +122,43 @@ road:
     residential: {speed: 0.75, capacity: 0.5, alpha: 0.5}
 ```
 
-The entries apply to the free-flow paths and to every assigned class, the [background demand](background.qmd) included.
+The entries apply to the free-flow paths and to every assigned class, the [other vehicles](vehicles.qmd) included.
 Link types that aren't listed keep their fields. A link type that no link of `mode` has is an error.
 
-### `feedback` {#feedback}
+### `transit` {#transit}
 
-All three are required.
+With a `service`, the run module skims the timetable of the project's transit database, `public_transport.sqlite`, and
+assigns the passengers of the last iteration to it, with AequilibraE's optimal strategies. `run/transit.py` replaces the
+walking links and frequencies of AequilibraE's graph with those of these keys, all required:
 
 | Key | Meaning |
 | --- | --- |
-| `max_iterations` | largest number of demand and assignment iterations |
-| `skim_change` | stop when the demand-weighted mean relative change of car time between iterations is below this |
-| `demand_change` | and the sum of the absolute changes of car trips by OD pair and period, as a share of the previous trips, below this |
+| `service` | the hours of the timetable that each transit period of the settings takes, such as `am: [6, 9]` |
+| `walk_speed_kmh`, `walk_detour` | walking speed, and the length of a walk over the straight line |
+| `max_access_m` | centroids reach every stop within this straight line, or the nearest one if none is |
+| `max_served_m` | centroids farther than this from every stop have no transit |
+| `max_transfer_m` | longest walk between stops to change lines |
+| `boarding_penalty_min` | minutes that a boarding adds in the choice of path, not in the skims |
+| `max_wait_min` | longest expected wait for a line, which is otherwise half its mean headway |
+| `projected_crs` | a coordinate system in metres |
+
+Alternatively, `skims` has the [transit skim OMX file](skims.qmd#transit-omx-files) of each transit period, made by other
+means. Passengers are not assigned then.
+
+### `bike_routes` {#bike-routes}
+
+A file of parameters, relative to `assignment.yml`, for `run/cycling.py`: a path-size logit of the route, after Broach,
+Dill and Gliebe (2012), on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares
+of each link's length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields `slope_2_4_ab`,
+`slope_4_6_ab` and `slope_6up_ab`, and the same with `_ba`. The [bike skims](skims.qmd) stay the shortest distances.
+
+### `feedback` {#feedback}
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `max_iterations` | yes | largest number of demand and assignment iterations |
+| `skim_change` | yes | stop when the demand-weighted mean relative change of car time between iterations is below this |
+| `demand_change` | yes | and the sum of the absolute changes of car trips by OD pair and period, as a share of the previous trips, below this |
+| `last_iteration_only` | no, `false` | keep only the last iteration's assignments and demand [results](../concepts/feedback.qmd#outputs), not those of every iteration |
 
 The [measures](../concepts/feedback.qmd#convergence) are compared from the second iteration on.

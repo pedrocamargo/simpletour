@@ -55,8 +55,11 @@ for period in model.settings.periods:
 model.skims.set_active(walk_distance=walk_km, bike_distance=bike_km)  # set_transit too, for the transit modes
 model.run()
 model.trip_matrices("am1")["car"]  # for the assignment of a period
-model.write_outputs()
+model.write_outputs("demand_results")  # tours, trips, and the household and person choices
 ```
+
+A scenario can keep the long-term decisions of its base, who works and studies where and how many cars each household
+owns, with `model.load_long_term_decisions(households, persons)` or the `long_term_decisions` key of its settings.
 
 See [setting up a model](https://pedrocamargo.github.io/simpletour/setup.html).
 

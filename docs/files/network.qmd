@@ -28,7 +28,6 @@ toll in currency.
   car, walk and bike.
 - Every `centroid_id` of the [centroids table](centroids.qmd) (P&R stations, traffic generators, external stations,
   etc.) likewise, with car connectors.
-- Centroids that only the background demand has are also nodes of the project.
 
 ## Example
 

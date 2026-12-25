@@ -64,6 +64,9 @@ lint = ["ruff==0.17.8", "ty==1.5.0", "overturemaps", { include-group = "docs" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A test still running after 5 minutes prints every thread's stack and ends the run
+faulthandler_timeout = 300
+faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 line-length = 120
@@ -78,7 +81,7 @@ known-first-party = ["simpletour"]  # compiled modules have no .py for ruff to f
 "docs/examples/*.py" = ["B018"]  # a last expression is shown in the page
 
 [tool.ty.environment]
-extra-paths = ["tests"]  # benchmarks/ imports the region of the tests
+extra-paths = ["tests", "docs/files"]  # benchmarks/ imports the tests' region, docs/explore/ the charts
 
 [tool.ty.analysis]
 # Cython extension modules have no stubs, and AequilibraE sets many attributes dynamically

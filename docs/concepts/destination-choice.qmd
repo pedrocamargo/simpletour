@@ -64,6 +64,10 @@ cars take their logsums wherever a logsum of theirs enters: usual locations, the
 frequency and tour destinations. The shopping accessibility of car ownership is a household's, so it takes segments 0 to
 2. The five segments share each mode's sum over period pairs; only the sums over modes and nests are repeated.
 
+Where the settings give some [person types their own transit fare](../files/settings.qmd#skims), the five segments are
+repeated for every distinct fare, and a person takes those of the type's fare. Only the transit modes, and the sums over
+modes and nests, are computed again.
+
 ## Grouped enumeration
 
 ```{mermaid}
@@ -113,7 +117,9 @@ education tours.
 
 Purposes without a usual location choose once per tour, with the size terms of the purpose and the logsum of the
 purpose for the person's logsum segment. There are no shadow prices. The same enumeration from every zone gives the
-purpose's accessibility, used by [tour frequency and car ownership](index.qmd).
+purpose's accessibility, used by [tour frequency](index.qmd#daily-per-person) and, for shopping, by [car
+ownership](index.qmd#long-term). That of shopping is computed with the logsums, so that it follows the current skims
+where car ownership is [fixed](index.qmd#long-and-short-term).
 
 ## Stop locations
 

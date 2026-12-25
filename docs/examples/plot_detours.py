@@ -3,7 +3,7 @@
 # title: "Detours"
 # description: "Stops on the way to and from the primary destination: how many, what for and where."
 # categories: [Step by step]
-# order: 8
+# order: 7
 # ---
 
 # %% [markdown]

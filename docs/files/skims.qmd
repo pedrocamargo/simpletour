@@ -22,7 +22,7 @@ unavailable:
 | Setter | Arrays | Units | In the example's run module, from |
 | --- | --- | --- | --- |
 | [`set_road`](`~simpletour.SkimStore.set_road`), per period | `time`, `distance`, `toll` | minutes, km, currency | assignment on the [road network](network.qmd) |
-| [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | OMX files |
+| [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | the timetable of the project, or OMX files |
 | [`set_active`](`~simpletour.SkimStore.set_active`), once | `walk_distance`, `bike_distance` | km | the walk and bike graphs of the project |
 
 Demand periods map to transit periods by `transit_period` of the [periods](settings.qmd#periods). Walking time is the
@@ -51,10 +51,10 @@ skims:
 
 ## Transit OMX files
 
-The example's run module reads transit skims from OMX files, one per transit period, named by `transit.skims` of
-[`assignment.yml`](assignment.qmd):
+The example's run module can make the transit skims from a [timetable](assignment.qmd#transit), or read them from OMX
+files, one per transit period, named by `transit.skims` of [`assignment.yml`](assignment.qmd):
 
-```{.yaml filename="Toowoomba's assignment.yml (excerpt)"}
+```{.yaml filename="assignment.yml (excerpt, format only)"}
 transit:
   skims:
     am: ../matrices/transit_am.omx
@@ -72,9 +72,9 @@ Each file has
 
 A pair is available where `boardings` is positive and every core finite; a transit period without a file has no
 transit. Without transit, leave `walk_transit`, `pnr` and `knr` out of the [`modes`](settings.qmd#purposes): the run
-module stops where one of them is enabled without skim files.
+module stops where one of them is enabled without a timetable or skim files.
 
-Toowoomba's files come from Translink's bus timetable.
+Toowoomba's skims come from Translink's bus timetable, in every run.
 
 ```{python}
 #| output: asis
@@ -94,10 +94,17 @@ else:
 
 ## Saved skims
 
-[`save_state`](`~simpletour.DemandModel.save_state`) writes the skims to `skims/`, and calibration and warm starts read
-them back ([saved state](../concepts/feedback.qmd#saved-state-and-warm-starts)). They keep the [link
-types](assignment.qmd#link-types) and intrazonal ratio of that run, so run the model again after changing either before
-calibrating on them.
+The example's run module saves the skims of a run in the project's `matrices/`, as OMX files over the zones and then the
+park-and-ride and kiss-and-ride centroids: `skims_road_<period>.omx`, with the cores `time`, `distance` and `toll`,
+`skims_transit_<transit period>.omx`, with those of the [transit files](#transit-omx-files), and `skims_walk_bike.omx`,
+with `walk_distance` and `bike_distance`, over the zones. Its `last_run` and `load_run` give them back to a model.
+
+They keep the [link types](assignment.qmd#link-types) and intrazonal ratio of that run, so run the model again after
+changing either before calibrating on them.
+
+Without the run module, [`save_state`](`~simpletour.DemandModel.save_state`) writes the skims to `skims/`, and
+[`load_state`](`~simpletour.DemandModel.load_state`) reads them back for calibration and warm starts ([saved
+state](../concepts/feedback.qmd#saved-state-and-warm-starts)).
 
 | File | float32 array, with $P$ periods, $T$ transit periods, $Z$ zones and $S$ park-and-ride and kiss-and-ride centroids |
 | --- | --- |

@@ -60,6 +60,33 @@ f = load("coefficients/tour_destination.yml")
 side_by_side({p: merged(f, p) for p in purposes() if p not in ("work", "education")}, missing=0.0)
 ```
 
+## Parameter views
+
+### Distance decay
+
+The factor by which distance alone multiplies the odds of a destination of each purpose, against an equal zone at 0 km
+([](`~simpletour.distance_decay`)): the lower the curve, the closer to home the purpose's tours stay. The size, logsum
+and intrazonal terms are not in it.
+
+```{python}
+from _charts import destination_decay
+from _model import settings_file
+
+_ = destination_decay(settings_file())
+```
+
+### Size terms
+
+What each land-use column adds to the size term of a purpose, summed over the example's zones: its weight $\gamma_c$
+times the column's total, as a share of the whole. Read a bar as what draws the tours of the purpose, before distance
+and the logsum.
+
+```{python}
+from _charts import destination_size_terms
+
+_ = destination_size_terms(settings_file())
+```
+
 ## Where the values come from
 
 The example's file, shown above, is a copy of Toowoomba's estimates: a multinomial logit over all zones for each purpose, estimated with Biogeme. The land-use columns of each size term are

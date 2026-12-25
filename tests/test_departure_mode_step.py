@@ -86,6 +86,7 @@ def test_same_choices_and_lot_prices_for_any_thread_count(model):
 
 def test_expected_departure(model):
     tours = model.tours.take(slice(None))
+    model.stations.capacity[:] = 1  # several passes of the lot prices, whose sums are still over every tour
     departure_mode.run(model)
     assert not model.expected_departure
     chosen = model.tours.mode
@@ -102,41 +103,48 @@ def test_expected_departure(model):
         np.testing.assert_allclose(sums.sum(axis=1), per_purpose)
 
 
-def test_lot_capacity(model, expected_use):
+def test_closed_and_unused_lots(model, expected_use):
     stations = model.stations
     unused = np.flatnonzero(~stations.pnr)[0]  # no zone's candidate lot
-    stations.capacity[:] = 1
-    stations.shadow_price[unused] = -2.0
+    stations.capacity[unused], stations.shadow_price[unused] = 1, -2.0
+    tours = model.tours.take(slice(None))
     departure_mode.run(model)
-
-    use, count = expected_use[-1], (model.tours.mode == terms.PNR).sum()
-    assert (use > 1).any() and use[unused] == 0
-    lot_scale = model.coefficients.departure_mode.lot_scale.min()
-    np.testing.assert_allclose(stations.shadow_price[use > 1], -lot_scale * np.log(use[use > 1]))
-    assert stations.shadow_price[unused] == 0
-
-    departure_mode.run(model)  # the next choices pay the price
-    assert (model.tours.mode == terms.PNR).sum() < count
+    assert expected_use[-1][unused] == 0 and stations.shadow_price[unused] == 0  # a price that nobody pays goes
 
     closed = np.argmax(expected_use[-1])
     stations.capacity[closed] = 0
+    model.tours = tours
     departure_mode.run(model)
     assert expected_use[-1][closed] == 0 and not (model.tours.pnr_lot == closed).any()
 
 
 def test_lot_prices_bring_use_to_capacity(model, expected_use):
     model.coefficients.departure_mode.asc[:, :, terms.PNR] += 3  # enough park-and-ride tours to fill the lots
-    stations = model.stations
+    stations, tours = model.stations, model.tours.take(slice(None))
     stations.capacity[:] = np.inf  # no limit
     departure_mode.run(model)
-    stations.capacity[:] = np.ceil(expected_use[-1] / 2)
+    assert len(expected_use) == 1 and not stations.shadow_price.any()  # one pass where no lot is full
+    stations.capacity[:] = np.ceil(expected_use[0] / 2)
     full = stations.capacity > 0
 
-    for _ in range(12):
-        departure_mode.run(model)
-    ratios = np.array([use[full] / stations.capacity[full] for use in expected_use[1:]])
-    assert ratios[0].min() > 1.5
-    np.testing.assert_allclose(ratios[-3:], 1, atol=0.01)
+    model.tours = tours.take(slice(None))
+    departure_mode.run(model)
+    passes = len(expected_use) - 1
+    np.testing.assert_allclose(expected_use[-1][full] / stations.capacity[full], 1, atol=0.01)
+    assert 1 < passes < 10 and (stations.shadow_price[full] < 0).all()
+
+    # The next run is one pass over every tour at the same prices, which chooses as the passes did
+    chosen, model.tours = model.tours, tours.take(slice(None))
+    departure_mode.run(model)
+    assert len(expected_use) == passes + 2
+    for field in dataclasses.fields(Tours):
+        np.testing.assert_array_equal(getattr(model.tours, field.name), getattr(chosen, field.name), field.name)
+
+    stations.capacity[full] *= 100  # room for everyone: the prices go back to 0
+    stations.capacity[np.argmax(full)] = np.inf  # one with a price loses its limit altogether
+    model.tours = tours
+    departure_mode.run(model)
+    assert not stations.shadow_price.any()
 
 
 def test_person_and_household_columns(model):

@@ -21,6 +21,7 @@ from simpletour._context import ModelContext
 from simpletour._data.settings import (
     USUAL_LOCATION,
     Coefficients,
+    _read_yaml,
     check_mapping,
     check_number,
     load_coefficients,
@@ -46,6 +47,8 @@ EXPECTED = {"mode_shares": "mode", "departure_hours": "out_hour", "return_hours"
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
+# Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
+OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("detours.yml", "frequency")}
 MAX_STEP = 2.0  # largest step of one adjustment, in logs of the share, rate or odds
 MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
 
@@ -55,11 +58,16 @@ logger = logging.getLogger(__name__)
 def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, tolerance: float) -> pd.DataFrame:
     """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes"""
     targets, zones = _read_targets(Path(targets_path), ctx)
+    if ctx.fixed_long_term and (names := _long_term_targets(targets)):
+        where = f"{Path(targets_path).name}: {', '.join(names)}"
+        raise ValueError(f"{where}: the long-term decisions are fixed, so these targets can't be calibrated")
+    long_term = () if ctx.fixed_long_term else (location, cars)
     _rng.set_num_threads(ctx.settings.threads)
     history = []  # model values with the coefficients of each iteration
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
     while True:
-        for step in (logsums, location, cars, frequency, destination, departure_mode, detours):
+        passes = 1 if ctx.segment.size else 2  # a model with no cars yet: as DemandModel.long_term_decisions
+        for step in (logsums, *long_term * passes, frequency, destination, departure_mode, detours):
             if step is departure_mode:
                 departure_mode.run(ctx, expected=True)
             else:
@@ -76,6 +84,17 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
         _adjust(ctx, targets, zones, goal, history[-1], exponent)
+
+
+# The targets that the long-term decisions make: of car ownership, and of the distances to work and school
+def _long_term_targets(targets: pd.DataFrame) -> list[str]:
+    names = []
+    for measure, purpose in zip(targets["measure"], targets["purpose"], strict=True):
+        if measure == "car_ownership":
+            names.append(measure)
+        elif measure == "tour_distances" and purpose in USUAL_LOCATION:
+            names.append(f"{measure}.{purpose}")
+    return list(dict.fromkeys(names))
 
 
 def coefficient_files(ctx: ModelContext) -> dict[str, dict]:
@@ -96,7 +115,7 @@ def write_coefficients(ctx: ModelContext, folder: str | Path) -> None:
 def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     """The coefficient files by name as YAML data with the current values, and the names of the changed ones"""
     settings, new = ctx.settings, ctx.coefficients
-    old = load_coefficients(settings, ctx.landuse)
+    old = load_coefficients(settings, ctx.landuse, population=False)  # checked when the model loaded
     changes = []  # (file, keys down to the value, value)
 
     def compare(file: str, keys: tuple, value: object, before: object) -> None:
@@ -134,6 +153,8 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     }
     for file, path, value in changes:
         node = files[file.removesuffix(".yml")]
+        if (file, path[0]) in OPTIONAL_PURPOSE_SECTIONS and not node.get(path[0]):
+            node[path[0]] = {"all": {}}  # a new section: `all` keeps the defaults of the purposes it doesn't list
         for key in path[:-1]:
             node[key] = node = dict(node.get(key) or {})
         node[path[-1]] = value
@@ -143,7 +164,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
 # The targets, and by zone id the purposes, mode index and period index (None: any) that each zone target counts
 def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple]]:
     settings, file = ctx.settings, path.name
-    raw = check_mapping(yaml.safe_load(path.read_text(encoding="utf-8")), file, MEASURES, what="section")
+    raw = check_mapping(_read_yaml(path), file, MEASURES, what="section")
     rows, zones = [], {}
     for measure, section in raw.items():
         if measure == "zone_arrivals":

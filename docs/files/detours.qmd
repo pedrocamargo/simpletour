@@ -51,8 +51,8 @@ table(["tour purpose", "term", "none", "outbound", "return", "both"], rows, labe
 ## `purpose`
 
 `<tour purpose>: {outbound: {<stop purpose>: weight}, return: {...}}`: the weights of the stop's purpose by tour purpose
-and leg. They are non-negative, with a positive sum, and are normalised to shares; stop purposes that the settings leave
-out are dropped. Every tour purpose needs both legs. The example's shares:
+and leg. They are non-negative and are normalised to shares; stop purposes that the settings leave out are dropped, and
+a leg left without a positive weight has no stops. Every tour purpose needs both legs. The example's shares:
 
 ```{python}
 names = purposes()
@@ -82,6 +82,31 @@ with $\alpha_{pj}$ the zone's [constant](tour-destination.qmd#keys) of purpose $
 
 The impedances are not positive. There is no intrazonal transit, so a transit tour reaches a stop in its origin or
 destination zone on foot.
+
+## Parameter views
+
+### Purpose of the stop
+
+The share of each stop purpose by the tour's purpose (down), for stops on the way out and on the way back. Read a bar as
+what a tour that stops on that leg stops for.
+
+```{python}
+from _charts import stop_purposes
+from _model import settings_file
+
+_ = stop_purposes(settings_file())
+```
+
+### Number of stops
+
+The constant of each alternative of the stop frequency by tour purpose, against no stop at 0. The more orange a cell,
+the rarer that pattern, before the duration and mode terms.
+
+```{python}
+from _charts import stop_numbers
+
+_ = stop_numbers(settings_file())
+```
 
 ## Where the values come from
 

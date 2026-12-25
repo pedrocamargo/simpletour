@@ -539,9 +539,6 @@ def load_settings(path: str | Path) -> Settings:
                 raise ValueError(f"{where}: expected the transit groups, by name")
             groups = {name: check_mapping(group, f"{where}.{name}", ("fare",)) for name, group in groups.items()}
         table = declared = load_modes(cfg["modes"], cfg.get("nests"), file, tuple(groups), los_params)
-        for name, kind in zip(table.names, table.kind.tolist(), strict=True):
-            if terms.KINDS[kind] == "bike_and_ride":  # until the kernels have its bike leg
-                raise ValueError(f"{file}: modes.{name}.kind: bike_and_ride is not available yet")
         enabled = np.isin(terms.MODES, table.names).astype(np.uint8)
 
     # The fare of each transit group: its own, or skims.fare, which a model with transit needs for the groups without

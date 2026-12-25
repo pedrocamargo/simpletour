@@ -124,7 +124,7 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
         The modes in the order of `modes` and the nests in the order of `nests`, which give `column` and `nest_column`;
         the classes in the order in which the modes first name them, each mode's `assignment` before its
         `access_assignment`. A mode named after its kind has the kind's code of `keys.KINDS` unless it gives another,
-        and the nests `car`, `transit` and `active` have theirs of `keys.NESTS`.
+        and a nest named `car`, `transit` or `active` has its code of `keys.NESTS` likewise.
     """
     from simpletour._data.settings import check_mapping, check_number  # settings.py imports this module
 
@@ -163,13 +163,10 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
         parent = entry.get("parent", "root")
         if parent != "root" and parent not in nest_names:
             raise ValueError(f"{at}.parent: expected root or a nest declared before it, got {parent!r}")
-        known = keys.NESTS.get(name)
-        if known is None and "code" not in entry:
+        if name not in keys.NESTS and "code" not in entry:
             raise ValueError(f"{at}: needs a code, not being one of {', '.join(keys.NESTS)}")
         nest_parent.append(nest_names.index(parent) if parent != "root" else -1)
-        nest_code[name] = code(entry.get("code", known), at, 0, nest_code)
-        if known is not None and nest_code[name] != known:
-            raise ValueError(f"{at}.code: the code of {name} is {known}")
+        nest_code[name] = code(entry.get("code", keys.NESTS.get(name)), at, 0, nest_code)
         nest_names.append(name)
 
     where = f"{file}: modes"

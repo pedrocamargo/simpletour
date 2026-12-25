@@ -3,13 +3,15 @@
 The order of every tuple here is part of the kernels' interface: never reorder, only append.
 """
 
-# Modes and nests are fixed in the kernels; settings can only disable modes
+# Settings can only disable modes; the kernels take the others, and the nests that hold them, as a mode table
 MODES = ("car_driver", "car_passenger", "walk_transit", "pnr", "knr", "walk", "bike")
 """The modes: the `mode` of a tour or trip is its position here"""
 CAR_DRIVER, CAR_PASSENGER, WALK_TRANSIT, PNR, KNR, WALK, BIKE = range(7)
 NESTS = ("car", "transit", "active")
 MODE_NEST = (0, 0, 1, 1, 1, 2, 2)
 TRANSIT_MODES = ("walk_transit", "pnr", "knr")
+# The kinds of mode, each with its utility formula in the kernels: every mode is an instance of one
+KINDS = ("car_driver", "car_passenger", "transit", "park_and_ride", "kiss_and_ride", "walk", "bike")
 
 # Car sufficiency: 0 no car, 1 fewer cars than adults, 2 at least one car per adult
 CAR_SUFFICIENCY = ("no_car", "insufficient", "sufficient")

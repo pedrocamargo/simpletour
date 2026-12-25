@@ -85,7 +85,6 @@ div.csl-indent {
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
@@ -100,14 +99,14 @@ div.csl-indent {
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -168,6 +167,7 @@ window.Quarto = {
 };
 </script>
 
+<link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
 </head>
 
@@ -376,16 +376,16 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
 <span class="menu-text">Examples</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../benchmarks.html"> 
-<span class="menu-text">Benchmarks</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../api/index.html"> 
@@ -419,9 +419,9 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../concepts/destination-choice.html">Destination choice</a></li></ol></nav>
-        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-        </a>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Destination choice</h1>
+        </a>     
     </div>
   </nav>
 </header>
@@ -513,7 +513,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Destination choice</h1>
+<h1 class="title d-none d-lg-block">Destination choice</h1>
 </div>
 
 <div>
@@ -580,7 +580,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>The keys of these terms are in the files of <a href="../files/work-location.html">work location</a>, <a href="../files/school-location.html">school location</a> and <a href="../files/tour-destination.html">tour destination</a>. The entry of shopping tours in the example model, for example, gives the size term and the distance terms:</p>
-<div id="b2b7dff6" class="cell" data-execution_count="2">
+<div id="bf8ec70d" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -643,6 +643,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>Segments 3 and 4 have the mode constants of segments 1 and 2. Persons under <code>population.driving_age</code> in households with cars take their logsums wherever a logsum of theirs enters: usual locations, the commute term of car ownership, tour frequency and tour destinations. The shopping accessibility of car ownership is a household’s, so it takes segments 0 to 2. The five segments share each mode’s sum over period pairs; only the sums over modes and nests are repeated.</p>
+<p>Where the settings give some <a href="../files/settings.html#skims">person types their own transit fare</a>, the five segments are repeated for every distinct fare, and a person takes those of the type’s fare. Only the transit modes, and the sums over modes and nests, are computed again.</p>
 </section>
 <section id="grouped-enumeration" class="level2">
 <h2 class="anchored" data-anchor-id="grouped-enumeration">Grouped enumeration</h2>
@@ -696,7 +697,7 @@ window.Quarto = {
 </section>
 <section id="tour-destinations" class="level2">
 <h2 class="anchored" data-anchor-id="tour-destinations">Tour destinations</h2>
-<p>Purposes without a usual location choose once per tour, with the size terms of the purpose and the logsum of the purpose for the person’s logsum segment. There are no shadow prices. The same enumeration from every zone gives the purpose’s accessibility, used by <a href="../concepts/index.html">tour frequency and car ownership</a>.</p>
+<p>Purposes without a usual location choose once per tour, with the size terms of the purpose and the logsum of the purpose for the person’s logsum segment. There are no shadow prices. The same enumeration from every zone gives the purpose’s accessibility, used by <a href="../concepts/index.html#daily-per-person">tour frequency</a> and, for shopping, by <a href="../concepts/index.html#long-term">car ownership</a>. That of shopping is computed with the logsums, so that it follows the current skims where car ownership is <a href="../concepts/index.html#long-and-short-term">fixed</a>.</p>
 </section>
 <section id="stop-locations" class="level2">
 <h2 class="anchored" data-anchor-id="stop-locations">Stop locations</h2>

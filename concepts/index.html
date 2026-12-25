@@ -27,6 +27,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 /* CSS for citations */
 div.csl-bib-body { }
 div.csl-entry {
@@ -50,7 +85,6 @@ div.csl-indent {
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
@@ -64,14 +98,14 @@ div.csl-indent {
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -103,6 +137,7 @@ div.csl-indent {
 <link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
 
 
+<link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
 </head>
 
@@ -311,16 +346,16 @@ div.csl-indent {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
 <span class="menu-text">Examples</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../benchmarks.html"> 
-<span class="menu-text">Benchmarks</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../api/index.html"> 
@@ -354,9 +389,9 @@ div.csl-indent {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../concepts/index.html">Model structure</a></li></ol></nav>
-        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-        </a>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Model structure</h1>
+        </a>     
     </div>
   </nav>
 </header>
@@ -431,8 +466,13 @@ div.csl-indent {
    
   <ul>
   <li><a href="#data-flow" id="toc-data-flow" class="nav-link active" data-scroll-target="#data-flow">Data flow</a></li>
+  <li><a href="#long-and-short-term" id="toc-long-and-short-term" class="nav-link" data-scroll-target="#long-and-short-term">Long-term and short-term decisions</a>
+  <ul class="collapse">
+  <li><a href="#when-to-fix-them" id="toc-when-to-fix-them" class="nav-link" data-scroll-target="#when-to-fix-them">When to fix them</a></li>
+  <li><a href="#the-same-draws" id="toc-the-same-draws" class="nav-link" data-scroll-target="#the-same-draws">The same draws</a></li>
+  </ul></li>
   <li><a href="#long-term" id="toc-long-term" class="nav-link" data-scroll-target="#long-term">Long term</a></li>
-  <li><a href="#daily-per-person" id="toc-daily-per-person" class="nav-link" data-scroll-target="#daily-per-person">Daily, per person</a></li>
+  <li><a href="#daily-per-person" id="toc-daily-per-person" class="nav-link" data-scroll-target="#daily-per-person">Short term: daily, per person</a></li>
   <li><a href="#trips-and-demand" id="toc-trips-and-demand" class="nav-link" data-scroll-target="#trips-and-demand">Trips and demand</a></li>
   <li><a href="#vocabulary" id="toc-vocabulary" class="nav-link" data-scroll-target="#vocabulary">Vocabulary</a></li>
   </ul>
@@ -444,7 +484,7 @@ div.csl-indent {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Model structure</h1>
+<h1 class="title d-none d-lg-block">Model structure</h1>
 </div>
 
 <div>
@@ -469,6 +509,7 @@ div.csl-indent {
 <p>The model builds home-based tours: each has one primary destination and, optionally, a stop on the way out, on the way back or both. All choices are multinomial or nested logit <span class="citation" data-cites="benakiva1985 train2009">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span>, and every person of the synthetic population is simulated.</p>
 <section id="data-flow" class="level2">
 <h2 class="anchored" data-anchor-id="data-flow">Data flow</h2>
+<p>The chain of the example model, drawn from its files by <a href="../api/model_diagram.html#simpletour.model_diagram"><code>model_diagram</code></a>. Click a step or an input to read about it.</p>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
@@ -476,29 +517,55 @@ div.csl-indent {
 <div>
 
 <pre class="mermaid mermaid-js">flowchart TD
-  IN[("Land use, households, persons,&lt;br/&gt;centroids, settings, coefficients")] --&gt; LS["Destination logsums"]
-  SK[("Skims: road, transit,&lt;br/&gt;walk and bike")] --&gt; LS
-  LS --&gt; long
+  subgraph inputs["Inputs"]
+    direction TB
+    settings[("Settings&lt;br/&gt;6 purposes, 4 modes, 8 periods")]
+    landuse[("Land use&lt;br/&gt;52 zones")]
+    households[("Households")]
+    persons[("Persons")]
+    centroids[("Centroids&lt;br/&gt;4 besides the zones")]
+  end
+  skims[("Skims&lt;br/&gt;road, walk and bike")]
+  inputs --&gt; logsums["Destination logsums&lt;br/&gt;departure_mode.yml"]
+  skims --&gt; logsums
+  logsums --&gt; long
   subgraph long["Long term"]
     direction LR
-    S1["1 Usual work and&lt;br/&gt;school location"] --&gt; S2["2 Car&lt;br/&gt;ownership"]
+    work_location["Work from home and work zone&lt;br/&gt;work_location.yml"] --&gt; car_ownership
+    school_location["School zone&lt;br/&gt;primary, secondary, tertiary&lt;br/&gt;school_location.yml"] --&gt; car_ownership
+    car_ownership["Car ownership&lt;br/&gt;0, 1, 2, 3+ cars&lt;br/&gt;car_ownership.yml"]
   end
   long --&gt; daily
-  subgraph daily["Daily, per person"]
+  subgraph daily["Short term: daily, per person"]
     direction LR
-    S3["3 Tour&lt;br/&gt;frequency"] --&gt; S4["4 Tour&lt;br/&gt;destination"]
-    S4 --&gt; S56["5 and 6 Departure&lt;br/&gt;time and mode"] --&gt; S7["7 Detours"]
+    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; detours["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;detours.yml"]
   end
-  daily --&gt; TR["Trips and demand&lt;br/&gt;matrices per period"]
-  TR --&gt; AS["Assignment and skimming,&lt;br/&gt;outside the package"]
-  AS --&gt; NX["Averaged into the skims&lt;br/&gt;of the next iteration"]
+  daily --&gt; trips["Trips and demand matrices&lt;br/&gt;8 periods"]
+  trips -.-&gt; assignment["Assignment and skimming&lt;br/&gt;around the model"]
+  skims -. "congested, next iteration" .- assignment
+  click settings href "../files/settings.html"
+  click landuse href "../files/landuse.html"
+  click households href "../files/households.html"
+  click persons href "../files/persons.html"
+  click centroids href "../files/centroids.html"
+  click skims href "feedback.html"
+  click logsums href "destination-choice.html#destination-logsums"
+  click work_location href "destination-choice.html"
+  click school_location href "destination-choice.html"
+  click car_ownership href "../files/car-ownership.html"
+  click tour_frequency href "../files/tour-frequency.html"
+  click tour_destination href "destination-choice.html"
+  click departure_mode href "departure-time.html"
+  click detours href "../files/detours.html"
+  click assignment href "feedback.html"
+  click trips href "#trips-and-demand"
 </pre>
 </div>
 <p></p></figure><p></p>
 </div>
 </div>
 </div>
-<p>Each step is a method of <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a>, and <a href="../api/DemandModel.html#simpletour.DemandModel.run"><code>run</code></a> calls them all in order. The whole chain reruns in every <a href="../concepts/feedback.html">feedback iteration</a>. The <a href="../concepts/error-terms.html">error terms</a> are fixed, so a choice only moves when its utilities move. The <a href="../files/index.html">Model files</a> section documents each input.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.run"><code>run</code></a> of <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> computes the destination logsums, makes the <a href="#long-and-short-term">long-term decisions</a>, unless they are fixed, and then the short-term ones. It runs in every <a href="../concepts/feedback.html">feedback iteration</a>, on the skims of the assignment, averaged with those of the iterations before. The <a href="../concepts/error-terms.html">error terms</a> are fixed, so a choice only moves when its utilities move. The <a href="../files/index.html">Model files</a> section documents each input.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -512,10 +579,10 @@ div.csl-indent {
 <tbody>
 <tr class="odd">
 <td>Destination logsums</td>
-<td>Root logsum of departure time and mode</td>
+<td>Root logsum of departure time and mode; the shopping accessibility</td>
 <td><a href="../files/departure-mode.html"><code>departure_mode</code></a></td>
 <td><code>compute_logsums</code></td>
-<td>read by the choices</td>
+<td>choice-specific logsums</td>
 </tr>
 <tr class="even">
 <td>1 Usual location</td>
@@ -528,7 +595,7 @@ div.csl-indent {
 <td>2 Car ownership</td>
 <td>MNL over 0, 1, 2 and 3+ cars</td>
 <td><a href="../files/car-ownership.html"><code>car_ownership</code></a></td>
-<td><code>choose_car_ownership</code></td>
+<td><code>long_term_decisions</code></td>
 <td><code>households</code></td>
 </tr>
 <tr class="even">
@@ -569,13 +636,47 @@ div.csl-indent {
 </tbody>
 </table>
 </section>
+<section id="long-and-short-term" class="level2">
+<h2 class="anchored" data-anchor-id="long-and-short-term">Long-term and short-term decisions</h2>
+<p>Who works from home, where people work and study, and how many cars a household owns are <strong>long-term decisions</strong>: steps 1 and 2, which <a href="../api/DemandModel.html#simpletour.DemandModel.long_term_decisions"><code>long_term_decisions</code></a> makes. The tours of a day, their destinations, times, modes and stops, and so the trips, are <strong>short-term decisions</strong>: steps 3 to 7 and the trips, which <a href="../api/DemandModel.html#simpletour.DemandModel.short_term_decisions"><code>short_term_decisions</code></a> makes. The long-term decisions can be taken from another run and kept fixed.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TD
+  logsums["Destination logsums and&lt;br/&gt;shopping accessibility"] --&gt; fixed{"Long-term decisions&lt;br/&gt;fixed?"}
+  fixed -- "no" --&gt; simulate["Long term: work from home,&lt;br/&gt;work and school zones,&lt;br/&gt;car ownership"]
+  fixed -- "yes" --&gt; loaded[("Long term: household and&lt;br/&gt;person choices&lt;br/&gt;of another run")]
+  simulate --&gt; daily["Short term: tour frequency and destinations,&lt;br/&gt;departure time and mode, stops, trips"]
+  loaded --&gt; daily
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<section id="when-to-fix-them" class="level3">
+<h3 class="anchored" data-anchor-id="when-to-fix-them">When to fix them</h3>
+<p>Fix them to compare transport scenarios on the same population and land use, such as short-term impacts of changes to the network, transit services or prices: the same people then work and study in the same places and own the same cars, and only their daily choices respond. Simulate them for changes of land use or population, and for future years.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes a run’s long-term decisions as <code>household_choices.parquet</code> and <code>person_choices.parquet</code>, with its suffix, such as <code>_iter_05</code>, before <code>.parquet</code>. <a href="../api/DemandModel.html#simpletour.DemandModel.load_long_term_decisions"><code>load_long_term_decisions</code></a> loads them into a model of the scenario:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> DemandModel(<span class="st">"demand_model/settings_scenario.yml"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>model.load_long_term_decisions(<span class="st">"base/household_choices.parquet"</span>, <span class="st">"base/person_choices.parquet"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Or name them in the scenario’s settings file, with the <a href="../files/settings.html#long-term-decisions"><code>long_term_decisions</code></a> key, and the model loads them itself. The files must hold the model’s households and persons, and no zone it doesn’t have, and Parquet files must be of a run with the same seed. From then on <code>run</code> keeps them, in every feedback iteration, and <a href="../concepts/parameters.html#calibration-targets">calibration</a> takes no target of car ownership or of the distance to work or school.</p>
+</section>
+<section id="the-same-draws" class="level3">
+<h3 class="anchored" data-anchor-id="the-same-draws">The same draws</h3>
+<p>Every <a href="../concepts/error-terms.html">error term</a> is keyed by the seed, the step and the person or household, so a short-term choice draws the same error whether the long-term decisions were simulated or loaded. Loading a run’s own long-term decisions, on the same skims and from the same park-and-ride lot prices, gives its tours and trips again, and between scenarios a short-term choice moves only where the scenario moves its utilities.</p>
+</section>
+</section>
 <section id="long-term" class="level2">
 <h2 class="anchored" data-anchor-id="long-term">Long term</h2>
 <p><strong>Usual work and school location.</strong> Workers first choose whether they work from home full time, given their personal terms and the logsum of their commute destination choice. Commuters then choose a work zone, by employment sector. Students choose a school zone by level. Both are <a href="../concepts/destination-choice.html">destination choices</a> over all zones, with shadow prices that match zonal employment and enrolment.</p>
 <p><strong>Car ownership.</strong> Households choose 0, 1, 2 or 3 or more cars from their composition, income, density, their workers’ logsums to the usual work locations and the home zone’s shopping accessibility.</p>
 </section>
 <section id="daily-per-person" class="level2">
-<h2 class="anchored" data-anchor-id="daily-per-person">Daily, per person</h2>
+<h2 class="anchored" data-anchor-id="daily-per-person">Short term: daily, per person</h2>
 <p><strong>Tour frequency.</strong> For each purpose, in the order of the settings file: at least one tour or none, then another, up to the purpose’s maximum. Tours already chosen enter later models, and so does the accessibility of the purpose, so that tour-making responds to congestion. Only commuters make work tours and only students with a school zone make education tours.</p>
 <p><strong>Tour destination.</strong> Work and education tours go to the usual location. Other purposes choose among all zones. Tours that find no available zone are dropped.</p>
 <p><strong>Departure time and mode.</strong> A pair of outbound and return periods and one of seven modes, as <a href="../concepts/departure-time.html">one nested logit</a>. The tours of a person don’t overlap in hours. Tours with no available mode are dropped.</p>
@@ -640,7 +741,7 @@ A household’s: no car; fewer cars than adults; at least one car per adult.
 </dd>
 <dt>Logsum segment</dt>
 <dd>
-A person’s segment of the destination logsums: the car sufficiency, with two further segments without car driver and park-and-ride for persons under the driving age in households with a car, <a href="../concepts/destination-choice.html#destination-logsums">five in all</a>.
+A person’s segment of the destination logsums: the car sufficiency, with two further segments without car driver and park-and-ride for persons under the driving age in households with a car, <a href="../concepts/destination-choice.html#destination-logsums">five in all</a> for each distinct transit fare.
 </dd>
 <dt>Person types</dt>
 <dd>

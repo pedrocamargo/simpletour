@@ -66,12 +66,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
+<link href="../examples/outputs.html" rel="next">
+<link href="../examples/skim_averaging.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -79,14 +80,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,10 +116,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 
 
+<link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
 </head>
 
-<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+<body class="nav-sidebar docked nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
     const toggleBodyColorMode = (bsSheetEl) => {
       const mode = bsSheetEl.getAttribute("data-mode");
       const bodyEl = window.document.querySelector("body");
@@ -323,16 +325,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../examples/index.html"> 
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link active" href="../examples/index.html" aria-current="page"> 
 <span class="menu-text">Examples</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../benchmarks.html"> 
-<span class="menu-text">Benchmarks</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../api/index.html"> 
@@ -361,10 +363,169 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
             <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Keyed draws: explicit error terms</h1>
+        </a>     
+    </div>
+  </nav>
 </header>
 <!-- content -->
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
 <!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Examples</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Full runs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/aequilibrae_project.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A full run on an AequilibraE project</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/long_term_decisions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A scenario with long-term decisions fixed</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Step by step</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/usual_locations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Usual work and school locations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/car_ownership.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Car ownership</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/tour_frequency.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour frequency</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/tour_destination.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour destination</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/departure_mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure time and mode</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/detours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Detours</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/trips_demand.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Trips and demand matrices</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/skim_averaging.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Skim averaging in the feedback loop</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/keyed_draws.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Keyed draws: explicit error terms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading the outputs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Model parameters</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/parameter_views.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Parameter views</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/choice_tree.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Choice tree</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/synthetic_population.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A population without a sample</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Calibrating a base year</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
         <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
@@ -385,7 +546,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Keyed draws: explicit error terms</h1>
+<h1 class="title d-none d-lg-block">Keyed draws: explicit error terms</h1>
   <div class="quarto-categories">
     <div class="quarto-category">Step by step</div>
   </div>
@@ -411,44 +572,68 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Every error term is a hash of the seed, the step, the chooser and the alternative (<a href="../concepts/error-terms.html">explicit error terms</a>): never stored, never redrawn. A scenario therefore moves only the choices that it changes.</p>
-<div id="e18937cd" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-23T07:11:59.173437Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-23T07:11:59.173314Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-23T07:12:01.403780Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-23T07:12:01.403110Z&quot;}}" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> maps</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> DemandModel</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(temporary.name)  <span class="co"># the example's AequilibraE project</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span>  <span class="co"># the demand model's files</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    project.run[<span class="st">"demand_model"</span>]()</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> yaml.safe_load((files <span class="op">/</span> <span class="st">"settings.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(name, <span class="op">**</span>changes):</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A run of the demand model with changed settings, on the skims of the run above"""</span></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> files <span class="op">/</span> <span class="ss">f"settings_</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">.yml"</span></span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    path.write_text(yaml.safe_dump(settings <span class="op">|</span> changes, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> DemandModel(path)</span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    model.load_state(files <span class="op">/</span> <span class="st">"output"</span>)</span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    model.run()</span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> model</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="fe719864" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-25T02:37:40.449339Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-25T02:37:40.449191Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-25T02:37:43.423860Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-25T02:37:43.423177Z&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> maps</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> DemandModel</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(temporary.name)  <span class="co"># the example's AequilibraE project</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span>  <span class="co"># the demand model's files</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="bu">str</span>(root))  <span class="co"># for the run module</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> run.simpletour_aequilibrae <span class="im">import</span> last_run  <span class="co"># noqa: E402  # ty: ignore</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    project.run[<span class="st">"demand_model"</span>]()</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> yaml.safe_load((files <span class="op">/</span> <span class="st">"settings.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(name, <span class="op">**</span>changes):</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A run of the demand model with changed settings, on the skims of the run above"""</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> files <span class="op">/</span> <span class="ss">f"settings_</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">.yml"</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    path.write_text(yaml.safe_dump(settings <span class="op">|</span> changes, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> last_run(root, path)</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    model.run()</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> model</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
+tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
+</div>
 </div>
 <section id="draws-depend-on-nothing-else" class="level2">
 <h2 class="anchored" data-anchor-id="draws-depend-on-nothing-else">Draws depend on nothing else</h2>
 <p>A chooser’s key comes from the seed, the step and the person’s own ids; an alternative’s key from its id. So the same inputs give the same choices with any number of threads:</p>
-<div id="07a0237d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-23T07:12:01.405297Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-23T07:12:01.405152Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-23T07:12:01.618504Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-23T07:12:01.617914Z&quot;}}" data-execution_count="2">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>base <span class="op">=</span> run(<span class="st">"base"</span>)</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>one_thread <span class="op">=</span> run(<span class="st">"one_thread"</span>, threads<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(base.tours)<span class="sc">:,}</span><span class="ss"> tours, the same with one thread: </span><span class="sc">{</span>base<span class="sc">.</span>tours<span class="sc">.</span>equals(one_thread.tours)<span class="sc">}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="ee0f0dda" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-25T02:37:43.425482Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-25T02:37:43.425285Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-25T02:37:43.723215Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-25T02:37:43.722606Z&quot;}}" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>base <span class="op">=</span> run(<span class="st">"base"</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>one_thread <span class="op">=</span> run(<span class="st">"one_thread"</span>, threads<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(base.tours)<span class="sc">:,}</span><span class="ss"> tours, the same with one thread: </span><span class="sc">{</span>base<span class="sc">.</span>tours<span class="sc">.</span>equals(one_thread.tours)<span class="sc">}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
+tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015
+work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
+tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
+</div>
 <div class="cell-output cell-output-stdout">
 <pre><code>17,864 tours, the same with one thread: True</code></pre>
 </div>
@@ -457,35 +642,43 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="a-new-shopping-centre" class="level2">
 <h2 class="anchored" data-anchor-id="a-new-shopping-centre">A new shopping centre</h2>
 <p>Add 500 retail jobs to a zone with many households and few shops, and run the model again.</p>
-<div id="2b5279e5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-23T07:12:01.619739Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-23T07:12:01.619600Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-23T07:12:01.732550Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-23T07:12:01.732213Z&quot;}}" data-execution_count="3">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>landuse <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"landuse.parquet"</span>)</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"households.parquet"</span>).home_zone.value_counts()</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>ratio <span class="op">=</span> households.reindex(landuse.zone_id, fill_value<span class="op">=</span><span class="dv">0</span>).to_numpy() <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> landuse.emp_retail.to_numpy())</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>new <span class="op">=</span> landuse.zone_id.iloc[np.argmax(ratio)]</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>landuse.loc[landuse.zone_id <span class="op">==</span> new, <span class="st">"emp_retail"</span>] <span class="op">+=</span> <span class="dv">500</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>landuse.to_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"landuse_centre.parquet"</span>)</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>centre <span class="op">=</span> run(<span class="st">"centre"</span>, inputs<span class="op">=</span>settings[<span class="st">"inputs"</span>] <span class="op">|</span> {<span class="st">"landuse"</span>: <span class="st">"inputs/landuse_centre.parquet"</span>})</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>shopping <span class="op">=</span> <span class="bu">list</span>(base.settings.purposes).index(<span class="st">"shopping"</span>)</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compare(scenario):</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The shopping tours of both the base and a scenario, and their destinations in each"""</span></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    tours <span class="op">=</span> base.tours.merge(scenario.tours, on<span class="op">=</span><span class="st">"tour_id"</span>, suffixes<span class="op">=</span>(<span class="st">"_before"</span>, <span class="st">"_after"</span>))</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> tours[tours.purpose_before <span class="op">==</span> shopping]</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>keyed <span class="op">=</span> compare(centre)</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>moved <span class="op">=</span> keyed.destination_id_before <span class="op">!=</span> keyed.destination_id_after</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"zone </span><span class="sc">{</span>new<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>moved<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(keyed)<span class="sc">:,}</span><span class="ss"> shopping tours change destination"</span>)</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"of those, </span><span class="sc">{</span>(keyed.destination_id_after[moved] <span class="op">==</span> new)<span class="sc">.</span>mean()<span class="sc">:.1%}</span><span class="ss"> go to the new centre"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="667cabf1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-25T02:37:43.724457Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-25T02:37:43.724313Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-25T02:37:43.876985Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-25T02:37:43.876320Z&quot;}}" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>landuse <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"landuse.parquet"</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"households.parquet"</span>).home_zone.value_counts()</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>ratio <span class="op">=</span> households.reindex(landuse.zone_id, fill_value<span class="op">=</span><span class="dv">0</span>).to_numpy() <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> landuse.emp_retail.to_numpy())</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>new <span class="op">=</span> landuse.zone_id.iloc[np.argmax(ratio)]</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>landuse.loc[landuse.zone_id <span class="op">==</span> new, <span class="st">"emp_retail"</span>] <span class="op">+=</span> <span class="dv">500</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>landuse.to_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"landuse_centre.parquet"</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>centre <span class="op">=</span> run(<span class="st">"centre"</span>, inputs<span class="op">=</span>settings[<span class="st">"inputs"</span>] <span class="op">|</span> {<span class="st">"landuse"</span>: <span class="st">"inputs/landuse_centre.parquet"</span>})</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>shopping <span class="op">=</span> <span class="bu">list</span>(base.settings.purposes).index(<span class="st">"shopping"</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> compare(scenario):</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The shopping tours of both the base and a scenario, and their destinations in each"""</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    tours <span class="op">=</span> base.tours.merge(scenario.tours, on<span class="op">=</span><span class="st">"tour_id"</span>, suffixes<span class="op">=</span>(<span class="st">"_before"</span>, <span class="st">"_after"</span>))</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> tours[tours.purpose_before <span class="op">==</span> shopping]</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>keyed <span class="op">=</span> compare(centre)</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>moved <span class="op">=</span> keyed.destination_id_before <span class="op">!=</span> keyed.destination_id_after</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"zone </span><span class="sc">{</span>new<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>moved<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(keyed)<span class="sc">:,}</span><span class="ss"> shopping tours change destination"</span>)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"of those, </span><span class="sc">{</span>(keyed.destination_id_after[moved] <span class="op">==</span> new)<span class="sc">.</span>mean()<span class="sc">:.1%}</span><span class="ss"> go to the new centre"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
+tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
+</div>
 <div class="cell-output cell-output-stdout">
 <pre><code>zone 25: 429 of 1,418 shopping tours change destination
 of those, 100.0% go to the new centre</code></pre>
 </div>
 </div>
 <p>Better access to shops also adds shopping tours:</p>
-<div id="386c3e89" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-23T07:12:01.734320Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-23T07:12:01.734173Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-23T07:12:01.741692Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-23T07:12:01.741248Z&quot;}}" data-execution_count="4">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>pd.Series({name: <span class="bu">int</span>((m.tours.purpose <span class="op">==</span> shopping).<span class="bu">sum</span>()) <span class="cf">for</span> name, m <span class="kw">in</span> ((<span class="st">"base"</span>, base), (<span class="st">"new centre"</span>, centre))})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="6311e1a2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-25T02:37:43.878182Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-25T02:37:43.878047Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-25T02:37:43.885372Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-25T02:37:43.884827Z&quot;}}" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>pd.Series({name: <span class="bu">int</span>((m.tours.purpose <span class="op">==</span> shopping).<span class="bu">sum</span>()) <span class="cf">for</span> name, m <span class="kw">in</span> ((<span class="st">"base"</span>, base), (<span class="st">"new centre"</span>, centre))})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="4">
 <pre><code>base          1418
 new centre    1563
@@ -495,11 +688,25 @@ dtype: int64</code></pre>
 </section>
 <section id="without-fixed-errors" class="level2">
 <h2 class="anchored" data-anchor-id="without-fixed-errors">Without fixed errors</h2>
-<p>A model that draws new random numbers in every run is like one with another seed. Run the base with another seed: nothing about the city changes, but most destinations do.</p>
-<div id="94a836e2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-23T07:12:01.742882Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-23T07:12:01.742772Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-23T07:12:01.844539Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-23T07:12:01.843963Z&quot;}}" data-execution_count="5">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>redrawn <span class="op">=</span> compare(run(<span class="st">"seed"</span>, seed<span class="op">=</span>settings[<span class="st">"seed"</span>] <span class="op">+</span> <span class="dv">1</span>))</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>changed <span class="op">=</span> redrawn.destination_id_before <span class="op">!=</span> redrawn.destination_id_after</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>changed<span class="sc">.</span>mean()<span class="sc">:.0%}</span><span class="ss"> of the shopping tours change destination"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A model that draws new random numbers in every run is like one with another seed. Run the base with another seed: nothing about the city changes, but most destinations do. <code>load_state</code> refuses the state of another seed, as scenarios must share their base’s, so this model takes the base’s skims array by array.</p>
+<div id="67417efe" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-25T02:37:43.886661Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-25T02:37:43.886530Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-25T02:37:44.019424Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-25T02:37:44.018742Z&quot;}}" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>path <span class="op">=</span> files <span class="op">/</span> <span class="st">"settings_seed.yml"</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>path.write_text(yaml.safe_dump(settings <span class="op">|</span> {<span class="st">"seed"</span>: settings[<span class="st">"seed"</span>] <span class="op">+</span> <span class="dv">1</span>}, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>other <span class="op">=</span> DemandModel(path)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> array <span class="kw">in</span> (<span class="st">"road"</span>, <span class="st">"road_zs"</span>, <span class="st">"road_sz"</span>, <span class="st">"transit"</span>, <span class="st">"transit_zs"</span>, <span class="st">"transit_sz"</span>, <span class="st">"active"</span>):</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">getattr</span>(other.skims, array)[:] <span class="op">=</span> <span class="bu">getattr</span>(base.skims, array)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>other.run()</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>redrawn <span class="op">=</span> compare(other)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>changed <span class="op">=</span> redrawn.destination_id_before <span class="op">!=</span> redrawn.destination_id_after</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>changed<span class="sc">.</span>mean()<span class="sc">:.0%}</span><span class="ss"> of the shopping tours change destination"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
+tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
+</div>
 <div class="cell-output cell-output-stdout">
 <pre><code>85% of the shopping tours change destination</code></pre>
 </div>
@@ -508,19 +715,19 @@ dtype: int64</code></pre>
 <section id="where-tours-move" class="level2">
 <h2 class="anchored" data-anchor-id="where-tours-move">Where tours move</h2>
 <p>Net change of the shopping tours arriving in each zone: lost (red) and gained (blue).</p>
-<div id="61ac2e52" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-23T07:12:01.845753Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-23T07:12:01.845617Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-23T07:12:02.306391Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-23T07:12:02.305782Z&quot;}}" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> net(tours):</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    changed <span class="op">=</span> tours[tours.destination_id_before <span class="op">!=</span> tours.destination_id_after]</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    gained <span class="op">=</span> changed.destination_id_after.value_counts().reindex(base.zone_ids, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    lost <span class="op">=</span> changed.destination_id_before.value_counts().reindex(base.zone_ids, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (gained <span class="op">-</span> lost).to_numpy()</span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="fl">5.5</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
-<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, change, title <span class="kw">in</span> ((axes[<span class="dv">0</span>], net(keyed), <span class="st">"A new centre"</span>), (axes[<span class="dv">1</span>], net(redrawn), <span class="st">"Another seed"</span>)):</span>
-<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>    values <span class="op">=</span> np.sign(change) <span class="op">*</span> np.log10(<span class="dv">1</span> <span class="op">+</span> np.<span class="bu">abs</span>(change))</span>
-<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>    limit <span class="op">=</span> <span class="bu">max</span>(np.<span class="bu">abs</span>(values).<span class="bu">max</span>(), <span class="dv">1</span>)</span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    maps.zone_map(ax, root, base.zone_ids, values, <span class="ss">f"</span><span class="sc">{</span>title<span class="sc">}</span><span class="ss">: ±log10(1 + tours)"</span>, cmap<span class="op">=</span><span class="st">"RdBu"</span>, vmin<span class="op">=-</span>limit, vmax<span class="op">=</span>limit)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="48d611fb" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-25T02:37:44.020667Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-25T02:37:44.020535Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-25T02:37:44.569693Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-25T02:37:44.569079Z&quot;}}" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> net(tours):</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    changed <span class="op">=</span> tours[tours.destination_id_before <span class="op">!=</span> tours.destination_id_after]</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    gained <span class="op">=</span> changed.destination_id_after.value_counts().reindex(base.zone_ids, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    lost <span class="op">=</span> changed.destination_id_before.value_counts().reindex(base.zone_ids, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (gained <span class="op">-</span> lost).to_numpy()</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="fl">5.5</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, change, title <span class="kw">in</span> ((axes[<span class="dv">0</span>], net(keyed), <span class="st">"A new centre"</span>), (axes[<span class="dv">1</span>], net(redrawn), <span class="st">"Another seed"</span>)):</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    values <span class="op">=</span> np.sign(change) <span class="op">*</span> np.log10(<span class="dv">1</span> <span class="op">+</span> np.<span class="bu">abs</span>(change))</span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>    limit <span class="op">=</span> <span class="bu">max</span>(np.<span class="bu">abs</span>(values).<span class="bu">max</span>(), <span class="dv">1</span>)</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>    maps.zone_map(ax, root, base.zone_ids, values, <span class="ss">f"</span><span class="sc">{</span>title<span class="sc">}</span><span class="ss">: ±log10(1 + tours)"</span>, cmap<span class="op">=</span><span class="st">"RdBu"</span>, vmin<span class="op">=-</span>limit, vmax<span class="op">=</span>limit)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1062,6 +1269,18 @@ dtype: int64</code></pre>
   <script type="application/javascript">
   window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
   </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../examples/skim_averaging.html" class="pagination-link" aria-label="Skim averaging in the feedback loop">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Skim averaging in the feedback loop</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../examples/outputs.html" class="pagination-link" aria-label="Reading the outputs">
+        <span class="nav-page-text">Reading the outputs</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

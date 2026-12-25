@@ -66,7 +66,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
@@ -80,14 +79,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -116,6 +115,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 
 
+<link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
 </head>
 
@@ -324,16 +324,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
 <span class="menu-text">Examples</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../benchmarks.html"> 
-<span class="menu-text">Benchmarks</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../api/index.html"> 
@@ -367,9 +367,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../concepts/parameters.html">Parameters</a></li></ol></nav>
-        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-        </a>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Parameters</h1>
+        </a>     
     </div>
   </nav>
 </header>
@@ -456,7 +456,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Parameters</h1>
+<h1 class="title d-none d-lg-block">Parameters</h1>
 </div>
 
 <div>
@@ -501,7 +501,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="merging-purpose-entries">Merging purpose entries</h2>
 <p>Sections with an <code>all</code> entry and entries by purpose (<code>tour_frequency.yml</code>, <code>tour_destination.yml</code>, the frequency section of <code>detours.yml</code> and the sections of <code>departure_mode.yml</code>) merge the two: <strong>a purpose’s entry replaces values of <code>all</code> key by key, one level deep</strong>. A mapping such as <code>distance</code> merges by key; numbers and lists replace.</p>
 <p>In the example model’s <a href="../files/departure-mode.html">departure time and mode</a> file, for example, work tours change some of the utility coefficients of <code>all</code>:</p>
-<div id="3235e75a" class="cell" data-execution_count="2">
+<div id="e0818e37" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -514,7 +514,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<div id="4e1cd641" class="cell" data-execution_count="3">
+<div id="2e15e436" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -526,7 +526,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>so work tours are chosen with</p>
-<div id="6d962abe" class="cell" data-execution_count="4">
+<div id="f2139011" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -621,7 +621,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="calibration-targets" class="level2">
 <h2 class="anchored" data-anchor-id="calibration-targets">Calibration targets</h2>
-<p>Base-year calibration, <a href="../api/DemandModel.html#simpletour.DemandModel.calibrate"><code>calibrate</code></a>, runs the application steps on the current skims, without changing them and without assignment, and adjusts coefficient values until the model matches the <a href="../files/calibration-targets.html">targets</a>. It leaves the road supply alone: adjust that by hand, against counts and travel times, with the <a href="../files/assignment.html#link-types">settings by link type</a> and the <a href="../files/skims.html#intrazonal">intrazonal ratio</a>.</p>
+<p>Base-year calibration, <a href="../api/DemandModel.html#simpletour.DemandModel.calibrate"><code>calibrate</code></a>, runs the application steps on the current skims, without changing them and without assignment, and adjusts coefficient values until the model matches the <a href="../files/calibration-targets.html">targets</a>. It leaves the road supply alone: adjust that by hand, against counts and travel times, with the <a href="../files/assignment.html#link-types">settings by link type</a> and the <a href="../files/skims.html#intrazonal">intrazonal ratio</a>. With <a href="../concepts/index.html#long-and-short-term">fixed long-term decisions</a> it runs the short-term steps only, and targets of <code>car_ownership</code>, and of <code>tour_distances</code> for work and education, are errors.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -671,8 +671,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive, and shares add up to at most 1. The modes, hours or numbers of cars not listed share what the listed ones leave; where none of them is available, for example without transit and stations, the listed shares are rescaled to add up to 1.</p>
 <p>The skims are those of a run’s <a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>, or any set on the model:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> DemandModel(<span class="st">"demand_model/settings.yml"</span>)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>model.load_state(<span class="st">"demand_model/output"</span>)</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> model.calibrate(<span class="st">"demand_model/calibration_targets.yml"</span>, max_iterations<span class="op">=</span><span class="dv">30</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>model.load_state(<span class="st">"state"</span>)  <span class="co"># a folder of save_state; last_run of the run module for those of a project's last run</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> model.calibrate(<span class="st">"development/calibration_targets.yml"</span>, max_iterations<span class="op">=</span><span class="dv">30</span>)</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>model.write_coefficients(<span class="st">"demand_model/calibrated"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The example’s <a href="../setup.html#run-module">run module</a> does this in its <code>calibrate</code>. Calibration stops once every model value is within <code>tolerance</code> of its target, relative to the target, or after <code>max_iterations</code> adjustments. The model keeps the calibrated coefficients, and <a href="../api/DemandModel.html#simpletour.DemandModel.write_coefficients"><code>write_coefficients</code></a> writes a copy of the coefficient files with them. The files with calibrated values are rewritten and lose their comments; to run with them, point the settings’ <code>coefficients</code> at the new folder.</p>
 <p>The <a href="../examples/calibration.html">calibration example</a> shows it.</p>

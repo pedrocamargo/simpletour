@@ -6,7 +6,6 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="The loop between the demand model and assignment, averaging of skims, convergence, warm starts and outputs.">
 
 <title>Demand and supply feedback – simpletour</title>
 <style>
@@ -85,7 +84,6 @@ div.csl-indent {
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
@@ -100,14 +98,14 @@ div.csl-indent {
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -168,6 +166,7 @@ window.Quarto = {
 };
 </script>
 
+<link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
 </head>
 
@@ -376,16 +375,16 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
 <span class="menu-text">Examples</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../benchmarks.html"> 
-<span class="menu-text">Benchmarks</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../api/index.html"> 
@@ -419,9 +418,9 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../concepts/feedback.html">Demand and supply feedback</a></li></ol></nav>
-        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-        </a>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Demand and supply feedback</h1>
+        </a>     
     </div>
   </nav>
 </header>
@@ -497,6 +496,7 @@ window.Quarto = {
   <ul>
   <li><a href="#the-loop" id="toc-the-loop" class="nav-link active" data-scroll-target="#the-loop">The loop</a></li>
   <li><a href="#convergence" id="toc-convergence" class="nav-link" data-scroll-target="#convergence">Convergence</a></li>
+  <li><a href="#carried-state" id="toc-carried-state" class="nav-link" data-scroll-target="#carried-state">Carried state</a></li>
   <li><a href="#assignment-and-skims" id="toc-assignment-and-skims" class="nav-link" data-scroll-target="#assignment-and-skims">Assignment and skims</a></li>
   <li><a href="#saved-state-and-warm-starts" id="toc-saved-state-and-warm-starts" class="nav-link" data-scroll-target="#saved-state-and-warm-starts">Saved state and warm starts</a></li>
   <li><a href="#outputs" id="toc-outputs" class="nav-link" data-scroll-target="#outputs">Outputs</a></li>
@@ -509,14 +509,9 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Demand and supply feedback</h1>
+<h1 class="title d-none d-lg-block">Demand and supply feedback</h1>
 </div>
 
-<div>
-  <div class="description">
-    The loop between the demand model and assignment, averaging of skims, convergence, warm starts and outputs.
-  </div>
-</div>
 
 
 <div class="quarto-title-meta">
@@ -543,24 +538,26 @@ window.Quarto = {
 <pre class="mermaid mermaid-js">flowchart TD
   A["Free-flow road skims, transit skims,&lt;br/&gt;walk and bike distances"] --&gt; W["Warm start, optional:&lt;br/&gt;road skims and shadow prices&lt;br/&gt;of an earlier run"]
   W --&gt; C["Iteration k: run the demand model"]
-  C --&gt; E["For each period: assign the car trips,&lt;br/&gt;skim the congested network"]
-  E --&gt; F["Average the new skims in&lt;br/&gt;with weight 1/k"]
+  C --&gt; E["For each period: assign the car trips,&lt;br/&gt;save the assignment and skim the&lt;br/&gt;congested network"]
+  E --&gt; F["Average the new skims in with&lt;br/&gt;weight 1/k, write the demand"]
   F --&gt; G{"Converged, or&lt;br/&gt;k = max_iterations?"}
   G -- "no" --&gt; C
-  G -- "yes" --&gt; H["Write the outputs,&lt;br/&gt;skims and shadow prices"]
+  G -- "yes" --&gt; H["Write the convergence measures,&lt;br/&gt;skims and shadow prices"]
 </pre>
 </div>
 <p></p></figure><p></p>
 </div>
 </div>
 </div>
-<p>The heart of the run module’s loop, where <code>road</code> is its AequilibraE road network:</p>
+<p>The heart of the run module’s loop, where <code>road</code> is its AequilibraE road network and <code>others</code> makes the <a href="../files/vehicles.html">other vehicles</a>:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, max_iterations <span class="op">+</span> <span class="dv">1</span>):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    model.run()</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> period <span class="kw">in</span> model.settings.periods:</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, period <span class="kw">in</span> <span class="bu">enumerate</span>(model.settings.periods):</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        demand <span class="op">=</span> model.trip_matrices(period.name, transit<span class="op">=</span><span class="va">False</span>)[<span class="st">"car"</span>]</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        skims <span class="op">=</span> road.assign(period, demand)  <span class="co"># time, distance and toll over model.centroid_ids</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        change <span class="op">=</span> model.skims.set_road(period.name, <span class="op">**</span>skims, weight<span class="op">=</span><span class="dv">1</span> <span class="op">/</span> k, demand<span class="op">=</span>demand)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        classes <span class="op">=</span> {<span class="st">"car"</span>: demand, <span class="op">**</span>others.trips(i)}  <span class="co"># with the external trips and commercial vehicles</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        skims <span class="op">=</span> road.assign(period, classes)  <span class="co"># time, distance and toll over model.centroid_ids</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        change <span class="op">=</span> model.skims.set_road(period.name, <span class="op">**</span>skims, weight<span class="op">=</span><span class="dv">1</span> <span class="op">/</span> k, demand<span class="op">=</span>demand)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    model.write_outputs(<span class="st">"demand_results"</span>, suffix<span class="op">=</span><span class="ss">f"_iter_</span><span class="sc">{</span>k<span class="sc">:02d}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><a href="../api/SkimStore.html#simpletour.SkimStore.set_road"><code>set_road</code></a> with weight <span class="math inline">\(1/k\)</span> updates each stored skim <span class="math inline">\(S\)</span> with the new one <span class="math inline">\(S^{new}\)</span> in place:</p>
 <p><span class="math display">\[S_k = S_{k-1} + \frac{S^{new} - S_{k-1}}{k}\]</span></p>
 <p>so the first iteration replaces the free-flow skims and later ones count for less and less. One period is assigned, skimmed and blended at a time, which keeps <a href="../concepts/skims-memory.html#memory">memory</a> down.</p>
@@ -573,23 +570,33 @@ window.Quarto = {
 <li><strong>Demand change:</strong> <span class="math inline">\(\sum \lvert D_k - D_{k-1} \rvert \big/ \sum D_{k-1}\)</span> over the OD pairs of the period car matrices <span class="math inline">\(D\)</span>. Trips that move between OD pairs or periods count, even where the total stays the same.</li>
 </ul>
 <p>The loop stops, from the second iteration on, when both are below the thresholds of <a href="../files/assignment.html#feedback"><code>feedback</code></a> in <code>assignment.yml</code>, or after its <code>max_iterations</code>. Fixed <a href="../concepts/error-terms.html">error terms</a> mean that there is no Monte Carlo noise for the loop to chase. The <a href="../examples/aequilibrae_project.html">AequilibraE project example</a> shows both over the iterations of a run, and the <a href="../examples/skim_averaging.html">skim averaging example</a> writes the loop out.</p>
-<p>The same model runs in every iteration, so some state is carried from one to the next: the simulated cars, which set the car sufficiency of the location choices; the shadow prices of the usual locations, as a starting point; and the capacity prices of the park-and-ride lots.</p>
+</section>
+<section id="carried-state" class="level2">
+<h2 class="anchored" data-anchor-id="carried-state">Carried state</h2>
+<p>The same model runs in every iteration, so some state is carried from one to the next:</p>
+<ul>
+<li><strong>Cars,</strong> which set the car sufficiency of the location choices. A model without cars yet chooses the usual locations and cars twice in its first run, the second time with its own cars instead of the synthetic ones.</li>
+<li><strong>Shadow prices of the usual locations,</strong> as a starting point.</li>
+<li><strong><a href="../concepts/park-and-ride.html#lot-capacity">Lot prices</a>,</strong> which departure time and mode starts from, and adjusts until the lots are within capacity. The destination logsums, and so the choices before departure time and mode, read the prices that a run starts with. A new model’s first run has none, so where lots fill up, some of its destinations differ from those of later runs on the same skims.</li>
+</ul>
+<p>With <a href="../concepts/index.html#long-and-short-term">fixed long-term decisions</a>, every iteration keeps them, and only the short-term choices respond to the new skims.</p>
 </section>
 <section id="assignment-and-skims" class="level2">
 <h2 class="anchored" data-anchor-id="assignment-and-skims">Assignment and skims</h2>
 <p>The run module builds the road network once, with the model’s centroids. Each assignment scales the link capacities by the period’s <code>capacity_factor</code>, which turns hourly capacity into period capacity, and runs a <code>TrafficAssignment</code> with the algorithm, volume-delay function and convergence criteria of <a href="../files/assignment.html"><code>assignment.yml</code></a>. The skims come from <code>skim_congested</code>, in memory, with no file in between. With a <code>toll_field</code>, route choice and the free-flow paths minimise time plus toll, at <code>value_of_time</code>.</p>
-<p>Transit skims don’t change between iterations, as there is no crowding, so they are read once. The model doesn’t assign transit: it writes each period’s transit demand, for assignment outside the loop. What a project must provide is on the <a href="../files/network.html">road network</a> page.</p>
+<p>Transit skims don’t change between iterations, as there is no crowding, so they are made or read once. Pedestrians, cyclists and passengers don’t slow each other either, so the run module assigns those of the last iteration only, after the loop. What a project must provide is on the <a href="../files/network.html">road network</a> page.</p>
 </section>
 <section id="saved-state-and-warm-starts" class="level2">
 <h2 class="anchored" data-anchor-id="saved-state-and-warm-starts">Saved state and warm starts</h2>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims (<code>skims/</code>, one <code>.npy</code> file per array) and <code>state.npz</code>: the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and candidates, and the shadow prices of the usual locations. The run module saves the state of every run in its output folder.</p>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads it back: all the skims, to <a href="../concepts/parameters.html#calibration-targets">calibrate</a> on, or with <code>warm_start=True</code> only the road skims and shadow prices, as a scenario starts from its base. With the example’s run module, for a scenario’s settings file:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>project.run[<span class="st">"demand_model"</span>](settings_path<span class="op">=</span><span class="st">"demand_model/settings_2031.yml"</span>, warm_start<span class="op">=</span><span class="st">"demand_model/output"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new ones keep their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base’s prices, so that their differences don’t include the non-convergence of the pricing.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims (<code>skims/</code>, one <code>.npy</code> file per array) and <code>state.npz</code>: the seed, the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and candidates, and the shadow prices of the usual locations. The run module keeps the state of its last run in the project instead: <code>state.npz</code> in <code>demand_results/</code>, and the <a href="../files/skims.html#saved-skims">skims as OMX files</a> in <code>matrices/</code>.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads it back: all the skims, to <a href="../concepts/parameters.html#calibration-targets">calibrate</a> on, or with <code>warm_start=True</code> only the road skims and shadow prices, as a scenario starts from its base. The run module does the same with a project’s files, in <code>last_run</code> and with <code>warm_start</code>. For a scenario’s settings file:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>project.run[<span class="st">"demand_model"</span>](settings_path<span class="op">=</span><span class="st">"demand_model/settings_2031.yml"</span>, warm_start<span class="op">=</span><span class="st">"."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>warm_start</code> is the folder of a project or scenario, relative to that of the project or of its active scenario: from an AequilibraE scenario, in <code>scenarios/&lt;name&gt;/</code>, the base is <code>../..</code>. A run replaces the results of the last one in the same folder, so a scenario that keeps those of its base runs in <a href="../setup.html#running-the-model">a scenario of its own</a>. The <a href="../examples/long_term_decisions.html">scenario example</a> does that, with the long-term decisions of the base fixed and simulated.</p>
+<p>The seed, zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new ones keep their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base’s prices, so that their differences don’t include the non-convergence of the pricing.</p>
 </section>
 <section id="outputs" class="level2">
 <h2 class="anchored" data-anchor-id="outputs">Outputs</h2>
-<p>The run module writes to the output folder of the settings:</p>
+<p>The run module writes in the project folder or in that of its active scenario. <code>&lt;nn&gt;</code> is the feedback iteration, from 01. To <code>demand_results/</code>:</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -600,34 +607,24 @@ window.Quarto = {
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>tours.parquet</code></td>
+<td><code>tours_iter_&lt;nn&gt;.parquet</code></td>
 <td>One row per tour, with person, household, zone and centroid ids and clock hours next to the indices; -1 where a tour has no stop, lot or station</td>
 <td><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a></td>
 </tr>
 <tr class="even">
-<td><code>trips.parquet</code></td>
+<td><code>trips_iter_&lt;nn&gt;.parquet</code></td>
 <td>One row per trip, with person, household and centroid ids and the clock hour</td>
 <td><code>write_outputs</code></td>
 </tr>
 <tr class="odd">
-<td><code>household_choices.parquet</code></td>
-<td><code>household_id</code>, simulated <code>cars</code> (3 is 3 or more) and <code>segment</code>: 0 no car, 1 fewer cars than adults, 2 at least one per adult</td>
+<td><code>household_choices_iter_&lt;nn&gt;.parquet</code></td>
+<td><code>household_id</code>, <code>cars</code> (3 is 3 or more) and <code>segment</code>: 0 no car, 1 fewer cars than adults, 2 at least one per adult</td>
 <td><code>write_outputs</code></td>
 </tr>
 <tr class="even">
-<td><code>person_choices.parquet</code></td>
+<td><code>person_choices_iter_&lt;nn&gt;.parquet</code></td>
 <td><code>person_id</code>, the usual <code>work_zone_id</code> and <code>school_zone_id</code> (-1 none) and <code>works_from_home</code></td>
 <td><code>write_outputs</code></td>
-</tr>
-<tr class="odd">
-<td><code>demand_&lt;period&gt;.omx</code></td>
-<td><code>car</code> vehicle trips and <code>transit</code> person trips over the centroids</td>
-<td>the run module</td>
-</tr>
-<tr class="even">
-<td><code>link_flows_&lt;period&gt;.parquet</code></td>
-<td>Link results of the period’s last assignment</td>
-<td>the run module</td>
 </tr>
 <tr class="odd">
 <td><code>convergence.csv</code></td>
@@ -635,13 +632,56 @@ window.Quarto = {
 <td>the run module</td>
 </tr>
 <tr class="even">
-<td><code>skims/</code>, <code>state.npz</code></td>
-<td><a href="#saved-state-and-warm-starts">Averaged skims and shadow prices</a></td>
+<td><code>state.npz</code></td>
+<td><a href="#saved-state-and-warm-starts">Shadow prices</a></td>
 <td><code>save_state</code></td>
 </tr>
 </tbody>
 </table>
-<p>It also saves each period’s last assignment in the project’s results database, <code>results_database.sqlite</code>, as <code>&lt;output folder&gt;_&lt;period&gt;</code>, where AequilibraE, QGIS and its QAequilibraE plugin list it.</p>
+<p>To <code>matrices/</code>, as OMX files that AequilibraE lists with the project’s matrices:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>demand_&lt;period&gt;_iter_&lt;nn&gt;.omx</code></td>
+<td>Vehicle trips over the centroids, of <code>car</code> and each class of the <a href="../files/vehicles.html">other vehicles</a>, and person trips by <code>car_passenger</code>, <code>walk</code>, <code>bike</code> and <code>transit</code></td>
+</tr>
+<tr class="even">
+<td><code>skims_road_&lt;period&gt;.omx</code>, <code>skims_transit_&lt;transit period&gt;.omx</code>, <code>skims_walk_bike.omx</code></td>
+<td><a href="../files/skims.html#saved-skims">Averaged skims</a> of the last iteration</td>
+</tr>
+</tbody>
+</table>
+<p>To the results database, <code>results_database.sqlite</code>, where AequilibraE, QGIS and its QAequilibraE plugin list them:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>traffic_&lt;period&gt;_iter_&lt;nn&gt;</code></td>
+<td>Link flows by class, congested times and volume over capacity</td>
+</tr>
+<tr class="even">
+<td><code>walk_&lt;period&gt;_iter_&lt;nn&gt;</code>, <code>bike_&lt;period&gt;_iter_&lt;nn&gt;</code></td>
+<td>Pedestrians and cyclists on each link, of the last iteration</td>
+</tr>
+<tr class="odd">
+<td><code>transit_&lt;period&gt;_iter_&lt;nn&gt;</code>, <code>transit_stops_&lt;period&gt;_iter_&lt;nn&gt;</code></td>
+<td>Passengers between stops by route, and boarding and alighting, of the last iteration, with a transit <a href="../files/assignment.html#transit"><code>service</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>The routes that cyclists choose among, with <a href="../files/assignment.html#bike-routes"><code>bike_routes</code></a>, are in <code>path_files/bike_&lt;period&gt;_iter_&lt;nn&gt;/</code>.</p>
+<p>A run first deletes the files and results of the iterations of earlier runs there. With <a href="../files/assignment.html#feedback"><code>last_iteration_only</code></a>, only those of the last iteration are kept.</p>
 <p>The <a href="../examples/outputs.html">outputs example</a> reads each of them.</p>
 
 

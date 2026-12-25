@@ -30,7 +30,6 @@ ul.task-list li input[type="checkbox"] {
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
@@ -44,14 +43,14 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -80,6 +79,7 @@ ul.task-list li input[type="checkbox"] {
 }</script>
 
 
+<link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
 </head>
 
@@ -288,16 +288,16 @@ ul.task-list li input[type="checkbox"] {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
 <span class="menu-text">Examples</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../benchmarks.html"> 
-<span class="menu-text">Benchmarks</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../api/index.html" aria-current="page"> 
@@ -331,9 +331,9 @@ ul.task-list li input[type="checkbox"] {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../api/index.html">API reference</a></li></ol></nav>
-        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-        </a>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title"></h1>
+        </a>     
     </div>
   </nav>
 </header>
@@ -367,20 +367,58 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text">SkimStore</span></a>
   </div>
 </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/check_model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check_model</span></a>
+  </div>
+</li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/choice_tree.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">choice_tree</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/model_diagram.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">model_diagram</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/departure_surface.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">departure_surface</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/values_of_time.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">values_of_time</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/distance_decay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">distance_decay</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/MODES.html" class="sidebar-item-text sidebar-link">
@@ -403,10 +441,42 @@ ul.task-list li input[type="checkbox"] {
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/synthesise_population.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">synthesise_population</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/SyntheticPopulation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">SyntheticPopulation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TYPES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ROLES</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/create_example.html" class="sidebar-item-text sidebar-link">
@@ -428,7 +498,9 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#api-reference" id="toc-api-reference" class="nav-link active" data-scroll-target="#api-reference">API reference</a>
   <ul class="collapse">
   <li><a href="#the-demand-model" id="toc-the-demand-model" class="nav-link" data-scroll-target="#the-demand-model">The demand model</a></li>
+  <li><a href="#inspecting-a-model" id="toc-inspecting-a-model" class="nav-link" data-scroll-target="#inspecting-a-model">Inspecting a model</a></li>
   <li><a href="#population" id="toc-population" class="nav-link" data-scroll-target="#population">Population</a></li>
+  <li><a href="#synthetic-populations" id="toc-synthetic-populations" class="nav-link" data-scroll-target="#synthetic-populations">Synthetic populations</a></li>
   <li><a href="#example-model" id="toc-example-model" class="nav-link" data-scroll-target="#example-model">Example model</a></li>
   </ul></li>
   </ul>
@@ -456,9 +528,37 @@ ul.task-list li input[type="checkbox"] {
 <td><a href="../api/SkimStore.html#simpletour.SkimStore">SkimStore</a></td>
 <td>The skims of a demand model, its <code>skims</code> attribute.</td>
 </tr>
+</tbody>
+</table>
+</section>
+<section id="inspecting-a-model" class="level2">
+<h2 class="anchored" data-anchor-id="inspecting-a-model">Inspecting a model</h2>
+<p>Diagrams, tables and checks of a model’s parameters, read from its files without the population.</p>
+<table class="caption-top table">
+<tbody>
 <tr class="odd">
+<td><a href="../api/check_model.html#simpletour.check_model">check_model</a></td>
+<td>Warnings on parameters of a model that load but are implausible</td>
+</tr>
+<tr class="even">
 <td><a href="../api/choice_tree.html#simpletour.choice_tree">choice_tree</a></td>
 <td>The nested logit tree of departure time and mode of one purpose, as a Mermaid flowchart</td>
+</tr>
+<tr class="odd">
+<td><a href="../api/model_diagram.html#simpletour.model_diagram">model_diagram</a></td>
+<td>The steps of a demand model, in the order they run, and the files that feed them, as a Mermaid flowchart</td>
+</tr>
+<tr class="even">
+<td><a href="../api/departure_surface.html#simpletour.departure_surface">departure_surface</a></td>
+<td>The hourly departure terms of a purpose, combined for every pair of outbound and return hours</td>
+</tr>
+<tr class="odd">
+<td><a href="../api/values_of_time.html#simpletour.values_of_time">values_of_time</a></td>
+<td>The values of time that the departure-time and mode coefficients imply, by purpose</td>
+</tr>
+<tr class="even">
+<td><a href="../api/distance_decay.html#simpletour.distance_decay">distance_decay</a></td>
+<td>How the pull of a destination falls with distance, for every destination choice of a model</td>
 </tr>
 </tbody>
 </table>
@@ -474,11 +574,35 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../api/PERSON_TYPES.html#simpletour.PERSON_TYPES">PERSON_TYPES</a></td>
-<td>The person types that tour frequency and departure time shifts are by</td>
+<td>The person types that tour frequency, transit fares and departure time shifts are by</td>
 </tr>
 <tr class="odd">
 <td><a href="../api/read_person_types.html#simpletour.read_person_types">read_person_types</a></td>
 <td>The person type that a model with these settings gives every person of a synthetic population</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="synthetic-populations" class="level2">
+<h2 class="anchored" data-anchor-id="synthetic-populations">Synthetic populations</h2>
+<p>Households and persons drawn from zone totals and tables, without a sample.</p>
+<table class="caption-top table">
+<tbody>
+<tr class="odd">
+<td><a href="../api/synthesise_population.html#simpletour.synthesis.synthesise_population">synthesise_population</a></td>
+<td>Households and persons drawn from zone totals and tables, without a sample</td>
+</tr>
+<tr class="even">
+<td><a href="../api/SyntheticPopulation.html#simpletour.synthesis.SyntheticPopulation">SyntheticPopulation</a></td>
+<td>Households and persons in simpletour’s columns, and their fit to the tables they were drawn from</td>
+</tr>
+<tr class="odd">
+<td><a href="../api/TYPES.html#simpletour.synthesis.TYPES">TYPES</a></td>
+<td>Household types: a person alone, a couple without children, a couple with children, a lone parent with children,</td>
+</tr>
+<tr class="even">
+<td><a href="../api/ROLES.html#simpletour.synthesis.ROLES">ROLES</a></td>
+<td>Relationships in the household: a person alone, a partner of a couple, a lone parent, a child (of any age) of a</td>
 </tr>
 </tbody>
 </table>

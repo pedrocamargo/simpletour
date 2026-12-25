@@ -66,14 +66,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../files/assignment.html" rel="next">
-<link href="../files/background.html" rel="prev">
+<link href="../files/vehicles.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -81,14 +80,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -146,6 +145,7 @@ window.Quarto = {
 };
 </script>
 
+<link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
 </head>
 
@@ -350,20 +350,20 @@ window.Quarto = {
 <span class="menu-text">Concepts</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../setup.html"> 
+    <a class="nav-link active" href="../setup.html" aria-current="page"> 
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link active" href="../files/index.html" aria-current="page"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
 <span class="menu-text">Examples</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../benchmarks.html"> 
-<span class="menu-text">Benchmarks</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../api/index.html"> 
@@ -397,9 +397,9 @@ window.Quarto = {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../files/settings.html">Settings</a></li></ol></nav>
-        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-        </a>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Settings</h1>
+        </a>     
     </div>
   </nav>
 </header>
@@ -411,16 +411,25 @@ window.Quarto = {
     <ul class="list-unstyled mt-1">
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Model files</span></a>
+  <a href="../setup.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -459,30 +468,30 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/background.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Background demand</span></a>
+  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Other vehicles</span></a>
   </div>
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
 </li>
-        <li class="sidebar-item sidebar-item-section">
+          <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -533,12 +542,20 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Checking a model</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -554,6 +571,7 @@ window.Quarto = {
   <ul class="collapse">
   <li><a href="#top-level" id="toc-top-level" class="nav-link" data-scroll-target="#top-level">Top level</a></li>
   <li><a href="#inputs" id="toc-inputs" class="nav-link" data-scroll-target="#inputs"><code>inputs</code></a></li>
+  <li><a href="#long-term-decisions" id="toc-long-term-decisions" class="nav-link" data-scroll-target="#long-term-decisions"><code>long_term_decisions</code></a></li>
   <li><a href="#periods" id="toc-periods" class="nav-link" data-scroll-target="#periods"><code>periods</code> and <code>transit_periods</code></a></li>
   <li><a href="#purposes" id="toc-purposes" class="nav-link" data-scroll-target="#purposes"><code>purposes</code> and <code>modes</code></a></li>
   <li><a href="#population" id="toc-population" class="nav-link" data-scroll-target="#population"><code>population</code></a></li>
@@ -569,7 +587,7 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Settings</h1>
+<h1 class="title d-none d-lg-block">Settings</h1>
 </div>
 
 <div>
@@ -591,10 +609,10 @@ window.Quarto = {
 </header>
 
 
-<p>One YAML file describes the structure of a demand model and names its other files; in a project it is <code>demand_model/settings.yml</code> (<a href="../setup.html">setting up a model</a>). Paths in it are relative to its folder. Every top-level key is required except <code>transit_periods</code> and <code>transit_access</code>, and unknown keys are errors. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> reads it. The settings of assignment and of the feedback loop are in <a href="../files/assignment.html"><code>assignment.yml</code></a>, which the run module reads.</p>
+<p>One YAML file describes the structure of a demand model and names its other files; in a project it is <code>demand_model/settings.yml</code> (<a href="../setup.html">setting up a model</a>). Paths in it are relative to its folder. Every top-level key is required except <code>transit_periods</code>, <code>transit_access</code> and <code>long_term_decisions</code>, and unknown keys are errors. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> reads it. The settings of assignment and of the feedback loop are in <a href="../files/assignment.html"><code>assignment.yml</code></a>, which the run module reads.</p>
 <section id="the-examples-settings" class="level2">
 <h2 class="anchored" data-anchor-id="the-examples-settings">The example’s settings</h2>
-<div id="2f730c5c" class="cell" data-execution_count="2">
+<div id="2172f37b" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -611,42 +629,41 @@ window.Quarto = {
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">persons</span><span class="kw">:</span><span class="at"> inputs/persons.parquet</span></span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">centroids</span><span class="kw">:</span><span class="at"> inputs/centroids.csv</span><span class="co"> # the centroids beyond the zones</span></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="fu">coefficients</span><span class="kw">:</span><span class="at"> coefficients</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="fu">output</span><span class="kw">:</span><span class="at"> output</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="fu">day_start</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="fu">periods</span><span class="kw">:</span><span class="co"> # capacity factor: car driver departures of the period over its busiest hour (Toowoomba survey 2019-20)</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> early</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">6</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">7</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am3</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">8</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">9</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.7</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">}</span></span>
-<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">15</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">16</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.4</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> night</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">19</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="fu">transit_periods</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">am</span><span class="kw">,</span><span class="at"> midday</span><span class="kw">,</span><span class="at"> pm</span><span class="kw">,</span><span class="at"> offpeak</span><span class="kw">]</span></span>
-<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="fu">purposes</span><span class="kw">:</span></span>
-<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">work</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">education</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">}</span></span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">escort</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">shopping</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">personal_business</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">social</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="fu">modes</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">car_driver</span><span class="kw">,</span><span class="at"> car_passenger</span><span class="kw">,</span><span class="at"> walk</span><span class="kw">,</span><span class="at"> bike</span><span class="kw">]</span><span class="co"> # no public transport in the open timetables</span></span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="fu">population</span><span class="kw">:</span></span>
-<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">driving_age</span><span class="kw">:</span><span class="at"> </span><span class="dv">17</span><span class="co"> # Queensland provisional licence</span></span>
-<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">sectors</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">retail</span><span class="kw">,</span><span class="at"> service</span><span class="kw">,</span><span class="at"> office</span><span class="kw">,</span><span class="at"> industrial</span><span class="kw">,</span><span class="at"> other</span><span class="kw">]</span></span>
-<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">school_levels</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">primary</span><span class="kw">,</span><span class="at"> secondary</span><span class="kw">,</span><span class="at"> tertiary</span><span class="kw">]</span></span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">reference_period</span><span class="kw">:</span><span class="at"> midday</span></span>
-<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">operating_cost_per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.145</span><span class="co"> # AUD, fuel at the pump 2019-20 (Toowoomba)</span></span>
-<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.8</span></span>
-<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">15.0</span></span>
-<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_walk_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">5.0</span></span>
-<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_bike_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">20.0</span></span>
-<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">parking_cost_column</span><span class="kw">:</span><span class="at"> parking_cost</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">day_start</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="fu">periods</span><span class="kw">:</span><span class="co"> # capacity factor: car driver departures of the period over its busiest hour (Toowoomba survey 2019-20)</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> early</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">6</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">7</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am3</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">8</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">9</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.7</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">}</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">15</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">16</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.4</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> night</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">19</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="fu">transit_periods</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">am</span><span class="kw">,</span><span class="at"> midday</span><span class="kw">,</span><span class="at"> pm</span><span class="kw">,</span><span class="at"> offpeak</span><span class="kw">]</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="fu">purposes</span><span class="kw">:</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">work</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">education</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">}</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">escort</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">shopping</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">personal_business</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">social</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">max_tours</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="fu">modes</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">car_driver</span><span class="kw">,</span><span class="at"> car_passenger</span><span class="kw">,</span><span class="at"> walk</span><span class="kw">,</span><span class="at"> bike</span><span class="kw">]</span><span class="co"> # no public transport in the open timetables</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="fu">population</span><span class="kw">:</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">driving_age</span><span class="kw">:</span><span class="at"> </span><span class="dv">17</span><span class="co"> # Queensland provisional licence</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">sectors</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">retail</span><span class="kw">,</span><span class="at"> service</span><span class="kw">,</span><span class="at"> office</span><span class="kw">,</span><span class="at"> industrial</span><span class="kw">,</span><span class="at"> other</span><span class="kw">]</span></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">school_levels</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">primary</span><span class="kw">,</span><span class="at"> secondary</span><span class="kw">,</span><span class="at"> tertiary</span><span class="kw">]</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">reference_period</span><span class="kw">:</span><span class="at"> midday</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">operating_cost_per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.145</span><span class="co"> # AUD, fuel at the pump 2019-20 (Toowoomba)</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.8</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">15.0</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_walk_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">5.0</span></span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_bike_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">20.0</span></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">parking_cost_column</span><span class="kw">:</span><span class="at"> parking_cost</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -667,7 +684,7 @@ window.Quarto = {
 <tr class="odd">
 <td><code>seed</code></td>
 <td>integer</td>
-<td>seed of all <a href="../concepts/error-terms.html">error terms</a></td>
+<td>seed of all <a href="../concepts/error-terms.html">error terms</a>, the same in a base and its scenarios</td>
 </tr>
 <tr class="even">
 <td><code>threads</code></td>
@@ -680,11 +697,6 @@ window.Quarto = {
 <td>folder of the coefficient files</td>
 </tr>
 <tr class="even">
-<td><code>output</code></td>
-<td>path</td>
-<td>folder that outputs are written to</td>
-</tr>
-<tr class="odd">
 <td><code>day_start</code></td>
 <td>hour, 0 to 23</td>
 <td>first hour of the model day; hourly coefficients count from it</td>
@@ -726,6 +738,46 @@ window.Quarto = {
 </tbody>
 </table>
 </section>
+<section id="long-term-decisions" class="level3">
+<h3 class="anchored" data-anchor-id="long-term-decisions"><code>long_term_decisions</code></h3>
+<p>Optional. It fixes the <a href="../concepts/index.html#long-and-short-term">long-term decisions</a>, work from home, the usual work and school zones and car ownership, to those of another run: <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> loads them with the model, as <a href="../api/DemandModel.html#simpletour.DemandModel.load_long_term_decisions"><code>load_long_term_decisions</code></a> does, and its runs make the short-term choices only. Both keys are required, each the path of a Parquet or CSV file as <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes it.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Key</th>
+<th>File</th>
+<th>Columns read</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>households</code></td>
+<td><code>household_choices</code></td>
+<td><code>household_id</code>, <code>cars</code></td>
+</tr>
+<tr class="even">
+<td><code>persons</code></td>
+<td><code>person_choices</code></td>
+<td><code>person_id</code>, <code>work_zone_id</code> and <code>school_zone_id</code> (-1 none), <code>works_from_home</code></td>
+</tr>
+</tbody>
+</table>
+<p>The files must hold the households and persons of the model, each once, with cars from 0 to 3 and only zones it has. Only workers may have a work zone or work from home, and where work is a purpose every worker must; only students may have a school zone. Car sufficiency follows from the cars. The Parquet files carry the seed of their run, which must be that of these settings; files without one, such as CSV files, load as they are.</p>
+<p>Take them from another scenario’s results: the run module clears the <code>_iter_</code> files of a run’s own <code>demand_results</code> when the run starts. A scenario of the AequilibraE project keeps its own <code>demand_model/</code> and <code>demand_results/</code> in <code>scenarios/&lt;name&gt;/</code>, and points at the last iteration of the base, the last row of the base’s <code>convergence.csv</code>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>scenarios/&lt;name&gt;/demand_model/settings.yml</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="scenarios/<name>/demand_model/settings.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">long_term_decisions</span><span class="kw">:</span><span class="co">  # the base's last iteration</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">households</span><span class="kw">:</span><span class="at"> ../../../demand_results/household_choices_iter_08.parquet</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">persons</span><span class="kw">:</span><span class="at"> ../../../demand_results/person_choices_iter_08.parquet</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
 <section id="periods" class="level3">
 <h3 class="anchored" data-anchor-id="periods"><code>periods</code> and <code>transit_periods</code></h3>
 <p><code>periods</code> is a list of demand periods in the order of the day, each running until the next one starts, the last until <code>day_start</code>:</p>
@@ -760,7 +812,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p><code>transit_periods</code> is an optional list of the names of the transit service periods. Without it, they are those the periods name; with it, the <code>transit_period</code> of every period must be in it. The example’s periods:</p>
-<div id="bc143c6e" class="cell" data-execution_count="3">
+<div id="b6e2c8d4" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -858,7 +910,7 @@ window.Quarto = {
 </section>
 <section id="skims" class="level3">
 <h3 class="anchored" data-anchor-id="skims"><code>skims</code></h3>
-<p>All keys are required except <code>intrazonal_ratio</code>, and <code>fare</code> when <code>modes</code> has no transit mode (<code>walk_transit</code>, <code>pnr</code> or <code>knr</code>). A <code>fare</code> needs all three of its keys.</p>
+<p>All keys are required except <code>intrazonal_ratio</code>, and <code>fare</code> when <code>modes</code> has no transit mode (<code>walk_transit</code>, <code>pnr</code> or <code>knr</code>). A <code>fare</code> needs <code>base</code>, <code>per_extra_boarding</code> and <code>per_km</code>.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -901,14 +953,29 @@ window.Quarto = {
 <tr class="odd">
 <td><code>fare.per_km</code></td>
 <td>currency/km</td>
-<td>added per km of road distance</td>
+<td>added per km of road distance, so nothing where there is no road path</td>
 </tr>
 <tr class="even">
+<td><code>fare.zones</code></td>
+<td>currency</td>
+<td>optional: the fare from one <a href="#fare-zones">fare zone</a> to another, added to the leg’s fare; a <code>{from: {to: fare}}</code> mapping or the path of a table</td>
+</tr>
+<tr class="odd">
+<td><code>fare.person_type.&lt;type&gt;</code></td>
+<td>the keys above</td>
+<td>fare of a <a href="../files/persons.html#person-types">person type</a> that pays another one, such as a concession; the keys it leaves out are those of <code>fare</code></td>
+</tr>
+<tr class="even">
+<td><code>fare.person_type.&lt;type&gt;.zones</code></td>
+<td>currency</td>
+<td>the type’s own table between fare zones; left out, the one of <code>fare.zones</code></td>
+</tr>
+<tr class="odd">
 <td><code>parking_cost_column</code></td>
 <td>land-use column</td>
 <td>parking cost per tour at the destination, before the purpose’s <code>parking_share</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>intrazonal_ratio</code></td>
 <td>positive, 0.5</td>
 <td><a href="../files/skims.html#intrazonal">intrazonal</a> road time and distance, and walk and bike distance, as a share of those to the nearest zone</td>
@@ -919,13 +986,65 @@ window.Quarto = {
 <div class="code-with-filename-file">
 <pre><strong>settings.yml (excerpt, format only)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">intrazonal_ratio</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="co"> # beside the required keys</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">intrazonal_ratio</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="co"> # beside the required keys</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">fare</span><span class="kw">:</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.0</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.05</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">person_type</span><span class="kw">:</span><span class="co"> # everybody else pays the fare above</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">retired</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">}</span><span class="co"> # and per_km 0.05</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">school_child</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<p>A type’s fare applies wherever its persons weigh transit: in the mode of their tours, and through their <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> in their usual locations, the commute term of car ownership, tour frequency and destinations. With a transit mode in <code>modes</code>, every distinct fare adds a set of logsums, with <a href="../concepts/skims-memory.html">its memory</a>. The shopping accessibility of car ownership is a household’s, and has the fare of <code>fare</code> itself.</p>
+<section id="fare-zones" class="level4">
+<h4 class="anchored" data-anchor-id="fare-zones">Fare zones</h4>
+<p>With <code>fare.zones</code>, the fare of a transit leg also depends on the fare zones at its two ends:</p>
+<p><span class="math display">\[\text{fare} = \text{base} + \text{zones}_{\text{from},\,\text{to}} + \text{per\_extra\_boarding} \times
+(\text{boardings} - 1) + \text{per\_km} \times \text{road km}\]</span></p>
+<p>The ends of a leg are its origin and destination zones, or the park-and-ride lot or kiss-and-ride station where it starts or ends. Their fare zones are the integer codes of the <code>fare_zone</code> column of the <a href="../files/landuse.html">land use</a> and of the <a href="../files/centroids.html">centroids</a>. Every pair of the fare zones that these use needs a fare, each direction and each zone to itself included, and no fare may be negative. <code>base</code> is 0 where the table holds the whole fare. A system of two fare zones:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>settings.yml (excerpt, format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">fare</span><span class="kw">:</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="co"> # the table holds the whole fare</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">zones</span><span class="kw">:</span><span class="co"> # from: {to: fare}</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">3.5</span><span class="kw">}</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">3.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.0</span><span class="kw">}</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">person_type</span><span class="kw">:</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">retired</span><span class="kw">:</span><span class="co"> # a concession table of their own</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">zones</span><span class="kw">:</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">}</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">2</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With many fare zones, give the path of a CSV or Parquet table with the columns <code>from</code>, <code>to</code> and <code>fare</code>, resolved like the other paths of this file:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>settings.yml (excerpt, format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">fare</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">zones</span><span class="kw">:</span><span class="at"> fares.csv</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>fares.csv (format only)</strong></pre>
+</div>
+<pre class="text" data-filename="fares.csv (format only)"><code>from,to,fare
+1,1,2.0
+1,2,3.5
+2,1,3.5
+2,2,2.0</code></pre>
+</div>
+<p>A person type without <code>zones</code> of its own pays the general table, whatever its other keys: a type that rides free needs a table of zeros.</p>
+</section>
 </section>
 <section id="transit-access" class="level3">
 <h3 class="anchored" data-anchor-id="transit-access"><code>transit_access</code></h3>
-<p><code>pnr_candidates</code> and <code>knr_candidates</code>: the number of lots and drop-off points that each home zone chooses from, the nearest by free-flow car time, fixed once the model has skims (<a href="../files/centroids.html">centroids</a>). Each is required where <code>modes</code> has <code>pnr</code> or <code>knr</code>. Otherwise the section may be left out.</p>
+<p><code>pnr_candidates</code> and <code>knr_candidates</code>: the number of lots and drop-off points that each home zone chooses from, the nearest by free-flow car time, fixed once the model has skims (<a href="../files/centroids.html">centroids</a>). Each is required, and at least 1, where <code>modes</code> has <code>pnr</code> or <code>knr</code>; it may be 0 for a mode that isn’t enabled. Without either mode the section may be left out.</p>
 
 
 </section>
@@ -1458,8 +1577,8 @@ window.Quarto = {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../files/background.html" class="pagination-link" aria-label="Background demand">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Background demand</span>
+      <a href="../files/vehicles.html" class="pagination-link" aria-label="Other vehicles">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Other vehicles</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

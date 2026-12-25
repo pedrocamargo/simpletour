@@ -3,7 +3,7 @@
 # title: "Keyed draws: explicit error terms"
 # description: "A new shopping centre moves only the tours it attracts, because every error term is fixed."
 # categories: [Step by step]
-# order: 11
+# order: 10
 # ---
 
 # %% [markdown]
@@ -12,6 +12,7 @@
 # changes.
 
 # %%
+import sys
 import tempfile
 
 import maps
@@ -27,6 +28,8 @@ from simpletour.examples import create_example
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
 files = root / "demand_model"  # the demand model's files
+sys.path.insert(0, str(root))  # for the run module
+from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 with Project.open(root) as project:
     project.run["demand_model"]()
@@ -37,8 +40,7 @@ def run(name, **changes):
     """A run of the demand model with changed settings, on the skims of the run above"""
     path = files / f"settings_{name}.yml"
     path.write_text(yaml.safe_dump(settings | changes, sort_keys=False), encoding="utf-8")
-    model = DemandModel(path)
-    model.load_state(files / "output")
+    model = last_run(root, path)
     model.run()
     return model
 
@@ -91,10 +93,17 @@ pd.Series({name: int((m.tours.purpose == shopping).sum()) for name, m in (("base
 # ## Without fixed errors
 #
 # A model that draws new random numbers in every run is like one with another seed. Run the base with another seed:
-# nothing about the city changes, but most destinations do.
+# nothing about the city changes, but most destinations do. `load_state` refuses the state of another seed, as scenarios
+# must share their base's, so this model takes the base's skims array by array.
 
 # %%
-redrawn = compare(run("seed", seed=settings["seed"] + 1))
+path = files / "settings_seed.yml"
+path.write_text(yaml.safe_dump(settings | {"seed": settings["seed"] + 1}, sort_keys=False), encoding="utf-8")
+other = DemandModel(path)
+for array in ("road", "road_zs", "road_sz", "transit", "transit_zs", "transit_sz", "active"):
+    getattr(other.skims, array)[:] = getattr(base.skims, array)
+other.run()
+redrawn = compare(other)
 changed = redrawn.destination_id_before != redrawn.destination_id_after
 print(f"{changed.mean():.0%} of the shopping tours change destination")
 

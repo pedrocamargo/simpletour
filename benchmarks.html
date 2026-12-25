@@ -66,12 +66,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <script src="site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="site_libs/quarto-nav/headroom.min.js"></script>
 <script src="site_libs/clipboard/clipboard.min.js"></script>
 <script src="site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./development.html" rel="prev">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -79,14 +79,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="site_libs/quarto-html/anchor.min.js"></script>
 <link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-59bf076a57e22ec52fb79fa9941b2dee.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="site_libs/quarto-html/quarto-syntax-highlighting-66ea254134ae72c257ee8149dff603ac.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-b32f5f77b695480cf7e13ffafbef8352.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-58be4b38c62a2b697b42a8667a72410e.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,10 +115,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 
 
+<link rel="stylesheet" href="theme/tokens.css">
 <link rel="stylesheet" href="theme/site.css">
 </head>
 
-<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+<body class="nav-sidebar docked nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
     const toggleBodyColorMode = (bsSheetEl) => {
       const mode = bsSheetEl.getAttribute("data-mode");
       const bodyEl = window.document.querySelector("body");
@@ -323,23 +324,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="./files/index.html"> 
-<span class="menu-text">Model files</span></a>
+    <a class="nav-link" href="./synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./explore/index.html"> 
+<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./examples/index.html"> 
 <span class="menu-text">Examples</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link active" href="./benchmarks.html" aria-current="page"> 
-<span class="menu-text">Benchmarks</span></a>
-  </li>  
-  <li class="nav-item">
     <a class="nav-link" href="./api/index.html"> 
 <span class="menu-text">API reference</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="./development.html"> 
+    <a class="nav-link active" href="./development.html" aria-current="page"> 
 <span class="menu-text">Development</span></a>
   </li>  
   <li class="nav-item">
@@ -361,10 +362,39 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
             <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Benchmarks</h1>
+        </a>     
+    </div>
+  </nav>
 </header>
 <!-- content -->
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
 <!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./development.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Development</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./benchmarks.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Benchmarks</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
         <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
@@ -393,7 +423,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Benchmarks</h1>
+<h1 class="title d-none d-lg-block">Benchmarks</h1>
 </div>
 
 <div>
@@ -545,7 +575,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="time-per-component" class="level2">
 <h2 class="anchored" data-anchor-id="time-per-component">Time per component</h2>
 <p>Seconds of a typical feedback iteration against the number of persons. Zones and stations grow with the persons, so these are not scaling laws in the persons alone. Each panel has its own scale.</p>
-<div id="f1b51607" class="cell" data-execution_count="5">
+<div id="5e2361cd" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -744,7 +774,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="share-of-each-component" class="level2">
 <h2 class="anchored" data-anchor-id="share-of-each-component">Share of each component</h2>
 <p>Where the demand model’s time goes in a typical iteration. Demand matrices are counted with the trips, and car ownership with skim averaging.</p>
-<div id="32f097d3" class="cell" data-execution_count="7">
+<div id="ea55f996" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -862,7 +892,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="memory" class="level2">
 <h2 class="anchored" data-anchor-id="memory">Memory</h2>
-<div id="c4f012e6" class="cell" data-execution_count="9">
+<div id="0dc3badd" class="cell" data-execution_count="9">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1063,9 +1093,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="iterative-procedures">Iterative procedures</h2>
 <section id="shadow-pricing" class="level3">
 <h3 class="anchored" data-anchor-id="shadow-pricing">Shadow pricing of work and school locations</h3>
-<p><a href="./concepts/destination-choice.html">Shadow prices</a> make the expected choosers of each zone match its employment or enrolment. An iteration computes the expected choosers at the current prices and moves the prices; for work location, it redoes the work-from-home choice too. The first feedback iteration starts from zero prices and later ones from the previous iteration’s. The error is the largest of any zone, |expected - target| / target.</p>
+<p><a href="./concepts/destination-choice.html">Shadow prices</a> make the expected choosers of each zone match its employment or enrolment. An iteration computes the expected choosers at the current prices and moves the prices; for work location, it redoes the work-from-home choice too. The first feedback iteration starts from zero prices and later ones from the previous iteration’s. The first also chooses the locations twice, the second time with the cars of the model, so its iterations are those of both. The error is the largest of any zone, |expected - target| / target.</p>
 <p>The trajectories of the first feedback iteration:</p>
-<div id="fe2e1442" class="cell" data-execution_count="11">
+<div id="0b27267b" class="cell" data-execution_count="11">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1147,13 +1177,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="park-and-ride-lot-prices" class="level3">
 <h3 class="anchored" data-anchor-id="park-and-ride-lot-prices">Park-and-ride lot prices</h3>
-<p>The capacity prices of the lots don’t iterate within a step: departure time and mode moves them once, from the expected use of each lot, and the next feedback iteration reads them.</p>
+<p>Departure time and mode adjusts the capacity prices of the lots, and repeats its choices, until their expected use is within capacity, starting from the prices of the previous feedback iteration. The table gives what the first pass of each iteration found.</p>
 <p>No lot is over capacity in any feedback iteration of these runs, so every price stays at zero.</p>
 </section>
 <section id="feedback-loop" class="level3">
 <h3 class="anchored" data-anchor-id="feedback-loop">Feedback loop</h3>
 <p>Each <a href="./concepts/feedback.html">feedback iteration</a> runs the model and the supply and averages the skims. The dashed lines are the thresholds of the runs’ settings, below which a run would have stopped.</p>
-<div id="0a79b263" class="cell" data-execution_count="14">
+<div id="0a9e2da7" class="cell" data-execution_count="14">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1324,7 +1354,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="calibration" class="level3">
 <h3 class="anchored" data-anchor-id="calibration">Calibration</h3>
 <p><a href="./concepts/parameters.html#calibration-targets">Calibration</a> runs the model on fixed skims, here the free-flow ones of the synthetic supply, and adjusts the coefficients towards made-up targets, up to ten times or until every value is within 1% of its target. An iteration is one run of the model, after the first with one adjustment. The targets are the same at every size, so the errors show how calibration behaves, not how well the model fits.</p>
-<div id="add8a810" class="cell" data-execution_count="16">
+<div id="30926ab6" class="cell" data-execution_count="16">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1408,7 +1438,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="thread-scaling" class="level2">
 <h2 class="anchored" data-anchor-id="thread-scaling">Thread scaling</h2>
 <p>The model on 2,500,000 persons and 2,000 zones, with the second of two feedback iterations. Threads are set with <code>OMP_NUM_THREADS</code> and <code>settings.threads</code>, and are not pinned to cores. The processor has 8 performance cores (the grey line) and 16 efficiency cores. More threads than performance cores need efficiency cores, which are slower, so the ideal speed-up of alike cores (dashed) is out of reach.</p>
-<div id="77c68c20" class="cell" data-execution_count="19">
+<div id="2a402d0a" class="cell" data-execution_count="19">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1570,7 +1600,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> benchmarks/components.py <span class="at">--grid</span> smoke    <span class="co"># tiny sizes, to test the code</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> docs/scripts/build.py                    <span class="co"># rebuild these pages from the results</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>tests/region.py</code> generates the regions, from the files in <code>tests/region_files/</code>, and they are written to the temporary folder, once. A run’s outputs go there too and are deleted after it. <code>docs/benchmarks/results.json</code> is written when the whole grid has run.</p>
-<div id="a00201cf" class="cell" data-execution_count="21">
+<div id="5b8b0d49" class="cell" data-execution_count="21">
 <details class="code-fold">
 <summary>benchmarks/components.py</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Benchmarks of each component of simpletour on generated regions of 250,000 to 20 million persons.</span></span>
@@ -2542,6 +2572,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <script type="application/javascript">
   window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
   </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./development.html" class="pagination-link" aria-label="Development">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Development</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+  </div>
+</nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

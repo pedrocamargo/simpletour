@@ -28,7 +28,18 @@ purposes: # order is the tour frequency and scheduling order; work and education
   shopping: {max_tours: 3}
   personal_business: {max_tours: 3}
   social: {max_tours: 2}
-modes: [car_driver, car_passenger, walk_transit, pnr, knr, walk, bike] # enabled modes (subset of the fixed seven)
+modes: # today's seven, in order, with their codes; candidates: stations per zone, nearest by free-flow car time
+  car_driver: {kind: car_driver, nest: car, assignment: car} # code 1; vehicle trips, class car
+  car_passenger: {kind: car_passenger, nest: car} # code 2; not assigned
+  walk_transit: {kind: transit, code: 3, nest: transit, assignment: transit}
+  pnr: {kind: park_and_ride, code: 4, nest: transit, candidates: 5, assignment: transit, access_assignment: car}
+  knr: {kind: kiss_and_ride, code: 5, nest: transit, candidates: 3, assignment: transit, access_assignment: car}
+  walk: {kind: walk, nest: active} # code 6
+  bike: {kind: bike, nest: active} # code 7
+nests: # under the root, codes 0, 1 and 2
+  car: {}
+  transit: {}
+  active: {}
 
 population:
   driving_age: 16
@@ -44,7 +55,3 @@ skims:
   max_bike_km: 20.0
   fare: {base: 2.0, per_extra_boarding: 0.5, per_km: 0.05} # per_km applies to the road distance
   parking_cost_column: parking_cost # land-use column, cost per tour before the purpose's parking_share
-
-transit_access:
-  pnr_candidates: 5 # lots per home zone, nearest by free-flow car time, fixed for the scenario
-  knr_candidates: 3

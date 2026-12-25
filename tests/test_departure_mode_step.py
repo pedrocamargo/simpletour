@@ -7,6 +7,7 @@ from test_model import bike_and_ride_model
 
 from simpletour import _terms as terms
 from simpletour._data.containers import Tours
+from simpletour._data.modes import load_modes
 from simpletour._engine import _rng
 from simpletour._steps import departure_mode, long_term, tours
 
@@ -162,8 +163,9 @@ def test_person_and_household_columns(model):
 
 
 def test_tours_without_a_mode_are_dropped(model):
-    only_driver = np.array([mode == "car_driver" for mode in terms.MODES], np.uint8)
-    model.settings = dataclasses.replace(model.settings, modes_enabled=only_driver)
+    driver = {"car_driver": {"kind": "car_driver", "nest": "car"}}  # a model of that one mode
+    table = load_modes(driver, {"car": {}}, "settings.yml", ("transit",), model.settings.los_params)
+    model.settings = dataclasses.replace(model.settings, declared_modes=table)
     n = len(model.tours)
     departure_mode.run(model)
     assert 0 < len(model.tours) < n and (model.tours.mode == terms.CAR_DRIVER).all()

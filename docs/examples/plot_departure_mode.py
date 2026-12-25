@@ -21,7 +21,6 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -55,13 +54,13 @@ with Project.open(root) as project:
 
 tours = model.tours
 purposes = np.array(model.settings.purposes)
-modes = np.array(MODES)
+modes = model.modes  # the names of the modes by code, the `mode` of the tours
 periods = np.array([p.name for p in model.settings.periods])
 pd.DataFrame(
     {
         "tour_id": tours.tour_id,
         "purpose": purposes[tours.purpose],
-        "mode": modes[tours["mode"]],
+        "mode": tours["mode"].map(modes),
         "out": periods[tours.out_period],
         "back": periods[tours.ret_period],
         "leaves": tours.out_clock_hour,
@@ -72,11 +71,11 @@ pd.DataFrame(
 # %% [markdown]
 # ## Mode shares
 #
-# Shares of the modes that the settings enable: Mount Isa has no public transport.
+# Shares of the modes that the settings declare: Mount Isa has no public transport.
 
 # %%
-shares = pd.crosstab(purposes[tours.purpose], modes[tours["mode"]], normalize="index")
-shares = shares.reindex(index=purposes, columns=list(model.settings.modes), fill_value=0)
+shares = pd.crosstab(purposes[tours.purpose], tours["mode"].map(modes), normalize="index")
+shares = shares.reindex(index=purposes, columns=list(modes.values()), fill_value=0)
 shares = shares.rename_axis(index="purpose", columns="mode")
 shares.round(3)
 
@@ -146,10 +145,10 @@ def run(settings_file):
 before, after = run("settings.yml"), run("settings_charged.yml")
 pd.DataFrame(
     {
-        name: pd.Series(modes[t["mode"][t.destination_id.isin(charged)]]).value_counts()
+        name: t["mode"][t.destination_id.isin(charged)].map(modes).value_counts()
         for name, t in (("before", before), ("after", after))
     }
-).reindex(list(model.settings.modes)).fillna(0).astype(int).assign(change=lambda t: t.after - t.before)
+).reindex(list(modes.values())).fillna(0).astype(int).assign(change=lambda t: t.after - t.before)
 
 # %% [markdown]
 # Of the tours to the charged zones, those that still go there change mode or not, and the others go elsewhere:
@@ -162,4 +161,4 @@ print(f"{len(charged_before):,} tours went to the charged zones: {len(stay):,} s
 print(f"{(stay.mode_before != stay.mode_after).sum():,} of those change mode")
 elsewhere = both[~both.destination_id_before.isin(charged)]
 print(f"{(elsewhere.mode_before != elsewhere.mode_after).sum():,} of {len(elsewhere):,} other tours change mode")
-pd.crosstab(modes[stay.mode_before], modes[stay.mode_after], rownames=["from"], colnames=["to"])
+pd.crosstab(stay.mode_before.map(modes), stay.mode_after.map(modes), rownames=["from"], colnames=["to"])

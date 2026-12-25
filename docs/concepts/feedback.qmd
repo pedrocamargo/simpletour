@@ -134,8 +134,8 @@ To `matrices/`, as OMX files that AequilibraE lists with the project's matrices:
 
 | File | Content |
 | --- | --- |
-| `demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of `car` and each class of the [other vehicles](../files/vehicles.qmd), and person trips by `car_passenger`, `walk`, `bike` and `transit` |
-| `skims_road_<period>.omx`, `skims_transit_<transit period>.omx`, `skims_walk_bike.omx` | [Averaged skims](../files/skims.qmd#saved-skims) of the last iteration |
+| `demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of the class `car` and each class of the [other vehicles](../files/vehicles.qmd), and person trips of the modes `car_passenger`, `walk` and `bike` and of the class `transit`, those that the model has |
+| `skims_road_<period>.omx`, `skims_transit_<transit period>.omx` (by group with several, `skims_transit_<group>_<transit period>.omx`), `skims_walk_bike.omx` | [Averaged skims](../files/skims.qmd#saved-skims) of the last iteration |
 
 To the results database, `results_database.sqlite`, where AequilibraE, QGIS and its QAequilibraE plugin list them:
 

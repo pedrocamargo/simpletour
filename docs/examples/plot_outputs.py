@@ -23,7 +23,6 @@ import yaml
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from aequilibrae.project.project import Project
 
-from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -61,11 +60,12 @@ tours[["tour_id", "person_id", "purpose", "origin_id", "destination_id", "mode",
 tours[["stop_out_zone_id", "stop_ret_zone_id", "out_station_id", "ret_station_id"]].head()
 
 # %% [markdown]
-# Purposes and periods are positions in the settings, modes positions in `MODES`:
+# Purposes and periods are positions in the settings, and modes the codes of the settings' modes, whose names
+# `model.modes` gives:
 
 # %%
 purpose = np.array(config.purposes)[tours.purpose]
-mode = np.array(MODES)[tours["mode"]]
+mode = tours["mode"].map(model.modes)
 pd.crosstab(purpose, mode).rename_axis(index="purpose", columns="mode")
 
 # %% [markdown]

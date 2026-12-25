@@ -143,7 +143,8 @@ walking links and frequencies of AequilibraE's graph with those of these keys, a
 | `projected_crs` | a coordinate system in metres |
 
 Alternatively, `skims` has the [transit skim OMX file](skims.qmd#transit-omx-files) of each transit period, made by other
-means. Passengers are not assigned then.
+means. Passengers are not assigned then. A `service` skims one transit group: a model with several
+[groups](settings.qmd#transit-groups) gives the files of each in `skims`, by the group's name.
 
 ### `bike_routes` {#bike-routes}
 

@@ -24,7 +24,6 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -183,11 +182,10 @@ pd.DataFrame({name: response(models[name]) for name in ("fixed", "simulated")})
 # Share of tours by mode (%), and the change from the base in percentage points:
 
 # %%
-modes = np.array(MODES)
 shares = pd.DataFrame(
-    {name: pd.Series(modes[model.tours["mode"]]).value_counts(normalize=True) for name, model in models.items()}
+    {name: model.tours["mode"].map(model.modes).value_counts(normalize=True) for name, model in models.items()}
 )
-shares = 100 * shares.reindex(list(base.settings.modes))
+shares = 100 * shares.reindex(list(base.modes.values()))
 shares.round(2)
 
 # %%

@@ -106,12 +106,16 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     ]
     config["transit_periods"] = ["peak", "offpeak"]
     config["skims"]["reference_period"] = periods[len(periods) // 2][0]
-    config["modes"] = [mode for mode in terms.MODES if mode != "bike"]
+    del config["modes"]["bike"]
     config["skims"]["fare"]["person_type"] = {
         "retired": {"base": 0.0, "per_extra_boarding": 0.0, "per_km": 0.0},
         "university_student": {"base": 0.8, "per_km": 0.2},
     }
     (folder / "settings.yml").write_text(yaml.safe_dump(config, sort_keys=False))
+    path = folder / "coefficients" / "departure_mode.yml"
+    data = yaml.safe_load(path.read_text())
+    del data["constants"]["all"]["bike"]
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
     columns = {name: rng.uniform(0, 10, n_zones) for name in LANDUSE_COLUMNS}
     pd.DataFrame({"zone_id": np.arange(1, n_zones + 1)} | columns).to_parquet(folder / "landuse.parquet")
 
@@ -598,7 +602,7 @@ def assert_station_draws(case, result, tour):
 
 
 def test_shares_match_the_nested_logit(case):
-    extra = np.zeros(7)
+    extra = np.zeros(6)
     extra[terms.WALK_TRANSIT], extra[terms.WALK] = 0.4, -0.3
     result = simulate(case, (0,), N, person_terms=np.tile(extra, (N, 1)), expected=True)
     tour = analytic(case, 0, extra=extra)
@@ -736,7 +740,7 @@ def test_tours_of_a_person_do_not_overlap(case):
     assert len(persons) > 2000
     assert_shares(leaf_counts(case, result, persons * 4 + 1), analytic(case, 3, busy=[(a, b)]).probabilities)
     # Expected outputs include the time windows of the simulated earlier tours
-    share = np.bincount(result["mode"][result["mode"] >= 0], minlength=7) / len(result["mode"])
+    share = np.bincount(result["mode"][result["mode"] >= 0], minlength=6) / len(result["mode"])
     np.testing.assert_allclose(result["expected_mode"].sum(axis=0) / len(result["mode"]), share, atol=0.004)
     for name in ("out_hour", "ret_hour"):
         share = np.bincount(result[name][result["mode"] >= 0], minlength=24) / len(result["mode"])

@@ -51,6 +51,7 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
         population.person_type[person],
         ctx.segment[tours.household_index],
         population.age[person] >= settings.driving_age,
+        ctx.band(tours.household_index),
         _person_terms(ctx, tours),
     )
     parking_cost = ctx.landuse.column(settings.parking_cost_column)

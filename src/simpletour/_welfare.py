@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 CHUNK = 2048  # persons whose chains of tour frequency are evaluated at a time, in the cache
 BY = ("income_band", "purpose", "home_zone_id")  # what consumer_surplus groups by
 DIGESTS = ("long_term_decisions", "destination_utilities")  # what it compares, in the person_logsums' metadata
-UNITS = {"minutes": "car_time", "currency": "cost"}  # the term of departure_mode.yml that each unit divides by
+UNITS = ("minutes", "currency")  # over |car_time| and over |cost| of the VoT band, in departure_mode.yml
 
 
 def tables(ctx: ModelContext) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -83,7 +83,8 @@ def consumer_surplus(
     pandas.DataFrame
         One row per group of `by`: the groups, `tours_base` and `tours_scenario` (the expected tours of all its
         persons), `minutes` and `currency` (the surplus of the day, positive for a gain), and `excluded`, the persons
-        left out, summed over the purposes of the row. A purpose whose `car_time` or `cost` is 0 has no value in that
+        left out, summed over the purposes of the row. Currency is over the `cost` of each person's income band. A
+        purpose whose `car_time` is 0, or whose `cost` is 0 in the band of any of its persons, has no value in that
         unit: NaN in its rows, and left out of rows of several purposes.
 
     Raises
@@ -162,7 +163,7 @@ def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
                 np.tile(np.repeat(np.arange(n_purposes), n_segments), len(zone_ids)),
                 [ctx.settings.purposes[purpose] for purpose in purposes],
             ),
-            "segment": np.tile(np.arange(n_segments, dtype=np.int8), len(zone_ids) * n_purposes),
+            "segment": np.tile(np.arange(n_segments, dtype=np.int16), len(zone_ids) * n_purposes),  # bands pass int8
             "minutes": minutes.ravel(),
         }
     )
@@ -172,6 +173,7 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
     population = ctx.population
     household = population.household_index
     home, segment = population.home_zone[household], ctx.person_segment(ctx.segment)
+    band = ctx.band(household)
     tours = _expected_tours(ctx, at_zone, by_zone, home, segment)
     columns = {
         "person_id": population.person_id,
@@ -182,7 +184,7 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
         utility = at_zone[purpose] if purpose in at_zone else by_zone[purpose][1][home, segment]
         columns[f"{name}_tours"] = np.where(np.isfinite(utility), tours[purpose], 0.0)  # a tour that can't be made
         for unit in UNITS:
-            columns[f"{name}_{unit}"] = _per_unit(ctx, purpose, utility, unit)
+            columns[f"{name}_{unit}"] = _per_unit(ctx, purpose, utility, unit, band)
     frame = pd.DataFrame(columns)
     frame.attrs.update(_digests(ctx))
     return frame
@@ -235,11 +237,19 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
     return tours
 
 
-def _per_unit(ctx: ModelContext, purpose: int, utility: np.ndarray, unit: str) -> np.ndarray:
-    """A utility of the departure-time and mode choice in a unit, float32: over |car_time| or |cost| of the purpose;
-    NaN where it isn't finite, or for a term of 0"""
-    coefficient = abs(ctx.coefficients.departure_mode.mode_terms[purpose, terms.MODE_TERMS.index(UNITS[unit])])
-    value = utility / coefficient if coefficient else np.full(utility.shape, np.nan)
+def _per_unit(
+    ctx: ModelContext, purpose: int, utility: np.ndarray, unit: str, band: np.ndarray | None = None
+) -> np.ndarray:
+    """A utility of the departure-time and mode choice in a unit, float32: over |car_time| of the purpose, or over
+    |cost| of the purpose and VoT band, by the `band` of each value (`ModelContext.band`); NaN where it isn't finite, or
+    for a term of 0"""
+    coefficients = ctx.coefficients.departure_mode
+    if unit == "minutes":
+        coefficient = np.abs(coefficients.mode_terms[purpose, terms.MODE_TERMS.index("car_time")])
+    else:
+        coefficient = np.abs(coefficients.cost_by_band[purpose, 0 if band is None else band])
+    with np.errstate(divide="ignore", invalid="ignore"):  # a term of 0 gives inf or NaN
+        value = utility / coefficient
     return np.where(np.isfinite(value), value, np.nan).astype(np.float32)
 
 

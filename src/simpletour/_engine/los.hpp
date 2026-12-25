@@ -46,14 +46,14 @@ struct Skims {
     const float* transit_sz_of(int g) const { return transit_sz + g * PT * N_TRANSIT * S * Z; }
 };
 
-// Utility per unit of each skim of a transit leg, for one purpose and fare class
+// Utility per unit of each skim of a transit leg, for one purpose, VoT band and fare class
 struct TransitCoef {
     float ivt, wait, walk, boarding, fare_flat, fare_km;  // boarding and fares include the cost coefficient
     const float* zone_fare;  // N, N: the flat fare between fare zones, in place of fare_flat; null without zone fares
 };
 
-// Utility per unit of each skim of a mode's own leg, for one purpose: that of a car, walk or bike mode, or a
-// station-access mode's leg to its station
+// Utility per unit of each skim of a mode's own leg, for one purpose and VoT band: that of a car, walk or bike mode, or
+// a station-access mode's leg to its station
 struct LegCoef {
     float time, km, toll;     // car legs
     float km_active, max_km;  // walk and bike legs, and the bike leg of bike-and-ride

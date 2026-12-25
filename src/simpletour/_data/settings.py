@@ -20,6 +20,7 @@ from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse, read_table
+from simpletour._data.modes import ModeTable
 from simpletour._data.population import check_columns
 
 # The usual location of the tours of a known purpose: the zone that work or school location chooses
@@ -134,6 +135,11 @@ class Settings:
     def modes(self) -> tuple[str, ...]:
         """The enabled modes"""
         return tuple(mode for mode, enabled in zip(terms.MODES, self.modes_enabled, strict=True) if enabled)
+
+    @property
+    def mode_table(self) -> ModeTable:
+        """The enabled modes and their nests, as the kernels take them"""
+        return ModeTable.legacy(self.modes_enabled, self.los_params)
 
 
 @dataclass

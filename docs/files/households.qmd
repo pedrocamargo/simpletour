@@ -39,7 +39,7 @@ Four more columns are counted from the persons, and replace table columns of the
 | a car per adult | at least as many cars as adults |
 
 The [segments of the destination logsums](../concepts/destination-choice.qmd#destination-logsums) are these three, and
-two more for persons under the driving age in households with a car, who have no car driver or park-and-ride.
+two more for persons under the driving age in households with a car, who have no car driver or park-and-ride mode.
 
 ## From PopulationSim {#populationsim}
 

@@ -15,8 +15,8 @@ from _model import load, merged, side_by_side, subsection
 
 A run is described by YAML files, like AequilibraE's `parameters.yml`:
 
-- **one settings file**: periods, purposes, modes, population vocabulary, skim constants, park-and-ride and
-  kiss-and-ride candidates and file locations;
+- **one settings file**: periods, purposes, modes and nests, population vocabulary, skim constants and file
+  locations;
 - **one coefficient file per step**, with values only. Each step has a fixed vocabulary of terms implemented in code, so
   there is no expression language. A missing term is zero.
 
@@ -30,12 +30,13 @@ The [Model files](../files/index.qmd) section documents every file, key by key, 
 
 [](`~simpletour.DemandModel`) checks the files once, when it loads, so that the steps don't check again:
 
-- unknown keys, purposes, modes, person types, sectors, school levels and columns are errors;
+- unknown keys, purposes, modes, nests, person types, sectors, school levels and columns are errors;
 - the land-use, household and person columns that the files name exist and have no missing or infinite values;
 - numbers are finite, and integers are whole;
 - walk and bike speeds are positive;
 - the impedance coefficients of stop locations are not positive;
-- the scales of departure time and mode satisfy `0 < lot_scale <= time_scale <= nest_scale <= 1`.
+- the scales of departure time and mode satisfy `0 < lot_scale <= time_scale`, `time_scale` is at most the scale of
+  every nest that holds a mode, and every nest's scale is at most its parent's and at most 1.
 
 ## Merging purpose entries
 
@@ -90,7 +91,8 @@ education, are errors.
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive, and shares add
 up to at most 1. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave; where
-none of them is available, for example without transit and stations, the listed shares are rescaled to add up to 1.
+none of them is available, as when the targets name every mode of the model, the listed shares are rescaled to add up
+to 1.
 
 The skims are those of a run's [saved state](feedback.qmd#saved-state-and-warm-starts), or any set on the model:
 

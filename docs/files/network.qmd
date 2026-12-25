@@ -26,8 +26,8 @@ toll in currency.
 
 - Every `zone_id` of the [land use](landuse.qmd) is the node id of a centroid of the project, with connectors for the
   car, walk and bike.
-- Every `centroid_id` of the [centroids table](centroids.qmd) (P&R stations, traffic generators, external stations,
-  etc.) likewise, with car connectors.
+- Every `centroid_id` of the [centroids table](centroids.qmd) (stations, traffic generators, external stations, etc.)
+  likewise, with car connectors.
 
 ## Example
 

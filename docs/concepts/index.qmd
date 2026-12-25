@@ -48,7 +48,7 @@ section documents each input.
 | 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `long_term_decisions` | `households` |
 | 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `choose_tours` | `tours` |
 | 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `choose_tours` | destinations of `tours` |
-| 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `choose_departure_and_mode` | mode, periods, hours, lots and stations of `tours` |
+| 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `choose_departure_and_mode` | mode, periods, hours and stations of `tours` |
 | 7 Detours | MNL: number of stops, their purpose and zone | [`detours`](../files/detours.qmd) | `choose_stops` | stops of `tours` |
 | Trips | None: trips follow from the tours | none | `build_trips` | `trips` |
 
@@ -115,8 +115,8 @@ school.
 
 Every [error term](error-terms.qmd) is keyed by the seed, the step and the person or household, so a short-term choice
 draws the same error whether the long-term decisions were simulated or loaded. Loading a run's own long-term decisions,
-on the same skims and from the same park-and-ride lot prices, gives its tours and trips again, and between scenarios a
-short-term choice moves only where the scenario moves its utilities.
+on the same skims and from the same lot prices, gives its tours and trips again, and between scenarios a short-term
+choice moves only where the scenario moves its utilities.
 
 ## Long term
 
@@ -141,32 +141,31 @@ purposes choose among all zones, as tour frequency reaches them, while their des
 [`choose_tours`](`~simpletour.DemandModel.choose_tours`) makes both steps. Tours that find no available zone are
 dropped.
 
-**Departure time and mode.** A pair of outbound and return periods and one of seven modes, as
-[one nested logit](departure-time.qmd). The tours of a person don't overlap in hours. Tours with no available mode are
-dropped.
+**Departure time and mode.** A pair of outbound and return periods and one of the model's
+[modes](../files/modes.qmd), as [one nested logit](departure-time.qmd). The tours of a person don't overlap in hours.
+Tours with no available mode are dropped.
 
 **Detours.** No stop, a stop on the outbound leg, on the return leg or on both. The stop's purpose is drawn from a table
-by tour purpose and leg, and its zone from all zones on the added impedance of the tour's mode. Park-and-ride and
-kiss-and-ride tours make no stops.
+by tour purpose and leg, and its zone from all zones on the added impedance of the tour's mode. The tours of the
+station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, make no stops.
 
 ## Trips and demand
 
-A leg is one trip, or two through its stop, park-and-ride lot or kiss-and-ride station. Car driver trips are vehicle
-trips, so there are no occupancy factors; the other modes are person trips. Each period's demand has a car matrix for
-road assignment and a transit matrix.
+A leg is one trip, or two through its stop or station. Car driver trips are vehicle trips, so there are no occupancy
+factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other trips are person trips.
+Each period's demand has a matrix for each [assignment class](../files/modes.qmd#assignment-classes) that the modes
+name, such as `car` for road assignment and `transit`.
 
-| Tour mode | Assigned as |
+| Tour mode, by kind | Assigned as |
 | --- | --- |
-| Car driver | car |
-| Car passenger, walk, bike | not assigned |
-| Walk-transit | transit |
-| Park-and-ride | car to and from the lot, transit beyond it |
-| Kiss-and-ride | transit beyond the station, plus the car trips of the driver, who is not simulated |
+| Car driver, car passenger, transit, walk, bike | the mode's `assignment`, or not assigned |
+| Park-and-ride, bike-and-ride | `access_assignment` to and from the station, `assignment` beyond it |
+| Kiss-and-ride | `assignment` beyond the station, plus the car trips of the driver, who is not simulated, in `access_assignment` |
 
 ## Vocabulary
 
 Centroids
-: The zones, then the other centroids (P&R stations, traffic generators, external stations, etc.), in the order of the
+: The zones, then the other centroids (stations, traffic generators, external stations, etc.), in the order of the
   [centroids table](../files/centroids.qmd). Skims and trip matrices are over them.
 
 Purposes
@@ -176,16 +175,17 @@ Purposes
   `work` and `education` do, and the accessibility of `shopping` enters car ownership.
 
 Modes and nests
-: Fixed: car (`car_driver`, `car_passenger`), transit (`walk_transit`, `pnr`, `knr`) and active (`walk`, `bike`).
-  Settings can disable modes.
+: The model's own, declared in the settings ([modes and nests](../files/modes.qmd)): each mode an instance of one of
+  eight kinds, `car_driver`, `car_passenger`, `transit`, `park_and_ride`, `kiss_and_ride`, `walk`, `bike` and
+  `bike_and_ride`, under a tree of nests of any depth.
 
 Car sufficiency
 : A household's: no car; fewer cars than adults; at least one car per adult.
 
 Logsum segment
-: A person's segment of the destination logsums: the car sufficiency, with two further segments without car driver and
-  park-and-ride for persons under the driving age in households with a car, [five in
-  all](destination-choice.qmd#destination-logsums) for each distinct transit fare.
+: A person's segment of the destination logsums: the car sufficiency, with two further segments without the modes of
+  the kinds `car_driver` and `park_and_ride` for persons under the driving age in households with a car, [five in
+  all](destination-choice.qmd#destination-logsums) for each [fare class](../files/settings.qmd#fare-classes).
 
 Person types
 : The model's, from rules or a persons column of the [settings](../files/settings.qmd#person-types). Without them, the

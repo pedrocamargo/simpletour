@@ -26,12 +26,12 @@ page.
 flowchart LR
   A["float64 arrays<br/>over the centroids"] --> B["Convert to float32 and<br/>split into blocks"]
   B --> C["Blend in place<br/>(MSA)"]
-  C --> D[("SkimStore:<br/>zone x zone,<br/>zone x P&R and K&R,<br/>P&R and K&R x zone")]
+  C --> D[("SkimStore:<br/>zone x zone,<br/>zone x station,<br/>station x zone")]
   D -->|"no copies"| E["Kernels"]
 ```
 
 [](`~simpletour.SkimStore`), a model's `skims`, keeps one float32 array per kind of skim and block, shared with the
-kernels without copies. The rest is dropped: what is between park-and-ride and kiss-and-ride centroids, and to or from
+kernels without copies. The rest is dropped: what is between the stations of the station-access modes, and to or from
 the other centroids.
 
 - A road or walk and bike value is infinite where unavailable. Intrazonal values, which AequilibraE leaves at zero, are
@@ -65,12 +65,12 @@ Each further transit group adds 32 matrices at 8 transit periods, 2.0 GB here, a
 The bike distances of bike-and-ride, $(Z, S)$ and $(S, Z)$, take 6 MB.
 
 A purpose's destination logsums take $Z^2$ × 5 [logsum segments](destination-choice.qmd#destination-logsums) × 4 bytes
-for each distinct transit fare that [person types](../files/settings.qmd#skims) pay: 0.32 GB here with one fare. The
+for each [fare class](../files/settings.qmd#fare-classes) of the person types: 0.32 GB here with one class. The
 steps compute those of as many purposes at a time as fit in [`logsum_memory`](../files/settings.qmd#top-level), 2 GiB
 unless set, and of one purpose at least ([model structure](index.qmd)). Up to about 4,230 zones with six purposes and one
 fare, all of them fit, and are computed together. The memory stays allocated between runs, at the size of the largest
 group. While they are computed, the transit legs between the stations and the zones take $2 P S Z$ × 4 bytes more for
-each purpose held and fare: 0.05 GB here.
+each purpose held, fare class and transit group that a station-access mode rides: 0.05 GB here.
 
 Holding fewer costs time in the logsum step. Each group is a call of the kernel, which reads the skims again. When the
 purposes without a usual location that come before `shopping` don't fit with it, as with one purpose at a time, the
@@ -91,7 +91,7 @@ The [benchmarks](../benchmarks.qmd#memory) measure the peak working set of whole
 periods and a closed-form stand-in for assignment that returns each period's skims as AequilibraE does, and every
 purpose's logsums held at once:
 
-| Persons | Zones | P&R and K&R | Tours | Trips | Peak |
+| Persons | Zones | Stations | Tours | Trips | Peak |
 | --- | --- | --- | --- | --- | --- |
 | 2.5 million | 2,000 | 100 | 6.0 million | 13.8 million | 3.1 GB |
 | 5 million | 3,000 | 150 | 12.2 million | 28.1 million | 6.4 GB |

@@ -30,13 +30,14 @@ sum of access, egress and transfer walking. [Intrazonal values](#intrazonal) and
 rules](../concepts/skims-memory.qmd#the-store).
 
 Transit skims come in groups, each with skims of its own in every transit period: one group, unless the model's transit
-modes use different skims (bus and rail, say). `set_transit` takes a group's name in `group`, which a model with one
-group leaves out. `set_active` keeps the walk and bike distances between zones and, in a model with bike-and-ride, the
-bike distances from zones to stations and back.
+modes use different skims (bus and rail, say), the groups of [`skims.transit`](settings.qmd#transit-groups) in the
+settings. `set_transit` takes a group's name in `group`, which a model with one group leaves out. `set_active` keeps
+the walk and bike distances between zones and, in a model with bike-and-ride, the bike distances from zones to
+stations and back.
 
-In the utilities, road skims give car time, operating cost (`distance` times `operating_cost_per_km`) and tolls of
-each leg; transit skims in-vehicle, waiting and walking time, boardings and the fare; walk and bike distances the time at
-the settings' speeds. [Departure time and mode](departure-mode.qmd#leg-utility) has the formulas. The road distance of
+In the utilities, road skims give car time, operating cost (`distance` times `operating_cost_per_km`) and tolls of each
+leg; transit skims in-vehicle, waiting and walking time, boardings and the fare; walk and bike distances the time at the
+speeds of the modes. [Departure time and mode](departure-mode.qmd#leg-utility) has the formulas. The road distance of
 the reference period is the distance of the [destination choices](../concepts/destination-choice.qmd#utility), and
 [detours](detours.qmd) use road time, transit time and walk and bike distance.
 
@@ -71,13 +72,13 @@ transit:
 Each file has
 
 - the cores `ivt`, `wait` and `walk` in minutes, and `boardings`;
-- a mapping `main_index` of centroid ids that holds every zone and every centroid with `pnr` or `knr` = 1
+- a mapping `main_index` of centroid ids that holds every zone and every station of a station-access mode
   ([`transit_access_ids`](`~simpletour.DemandModel`)). The model's other centroids may be missing and get no transit;
   ids that aren't the model's are left out.
 
 A pair is available where `boardings` is positive and every core finite; a transit period without a file has no
-transit. Without transit, leave `walk_transit`, `pnr` and `knr` out of the [`modes`](settings.qmd#purposes): the run
-module stops where one of them is enabled without a timetable or skim files.
+transit. Without transit, declare no mode with transit legs, of the kind `transit` or a station-access kind, in
+[`modes`](modes.qmd): the run module stops where one is declared without a timetable or skim files.
 
 Toowoomba's skims come from Translink's bus timetable, in every run.
 
@@ -100,9 +101,9 @@ else:
 ## Saved skims
 
 The example's run module saves the skims of a run in the project's `matrices/`, as OMX files over the zones and then the
-park-and-ride and kiss-and-ride centroids: `skims_road_<period>.omx`, with the cores `time`, `distance` and `toll`,
-`skims_transit_<transit period>.omx`, with those of the [transit files](#transit-omx-files), and `skims_walk_bike.omx`,
-with `walk_distance` and `bike_distance`, over the zones. Its `last_run` and `load_run` give them back to a model.
+stations: `skims_road_<period>.omx`, with the cores `time`, `distance` and `toll`, `skims_transit_<transit period>.omx`,
+with those of the [transit files](#transit-omx-files), and `skims_walk_bike.omx`, with `walk_distance` and
+`bike_distance`, over the zones. Its `last_run` and `load_run` give them back to a model.
 
 They keep the [link types](assignment.qmd#link-types) and intrazonal ratio of that run, so run the model again after
 changing either before calibrating on them.
@@ -111,14 +112,14 @@ Without the run module, [`save_state`](`~simpletour.DemandModel.save_state`) wri
 [`load_state`](`~simpletour.DemandModel.load_state`) reads them back for calibration and warm starts ([saved
 state](../concepts/feedback.qmd#saved-state-and-warm-starts)).
 
-| File | float32 array, with $P$ periods, $T$ transit periods, $G$ transit groups, $Z$ zones and $S$ park-and-ride and kiss-and-ride centroids |
+| File | float32 array, with $P$ periods, $T$ transit periods, $G$ transit groups, $Z$ zones and $S$ stations |
 | --- | --- |
 | `road.npy` | $(P, 3, Z, Z)$: time, distance, toll |
 | `transit.npy` | $(G \cdot T, 4, Z, Z)$: ivt, wait, walk, boardings, the transit periods of each group in turn |
 | `active.npy` | $(2, Z, Z)$: walk and bike distance |
-| `road_zs.npy`, `road_sz.npy` | from zones to lots and stations and back, as `road.npy` |
+| `road_zs.npy`, `road_sz.npy` | from zones to stations and back, as `road.npy` |
 | `transit_zs.npy`, `transit_sz.npy` | as `transit.npy` |
-| `bike_zs.npy`, `bike_sz.npy` | $(Z, S)$ and $(S, Z)$: bike distance from zones to lots and stations and back, in a model with bike-and-ride only |
+| `bike_zs.npy`, `bike_sz.npy` | $(Z, S)$ and $(S, Z)$: bike distance from zones to stations and back, in a model with bike-and-ride only |
 
 With `{python} periods` periods and `{python} zones` zones, the example model's road skims take
 `{python} f"{periods * 3 * zones**2 * 4 / 1e6:.1f}"` MB.

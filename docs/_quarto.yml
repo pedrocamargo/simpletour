@@ -82,6 +82,7 @@ website:
                 - files/skims.qmd
                 - files/vehicles.qmd
             - files/settings.qmd
+            - files/modes.qmd
             - files/assignment.qmd
             - section: "Coefficient files"
               contents:
@@ -188,9 +189,8 @@ quartodoc:
         - values_of_time
         - distance_decay
     - title: "Population"
-      desc: "The vocabulary of modes and person types, and the person types of a population before there is a model."
+      desc: "The default person types, and the person types of a population before there is a model."
       contents:
-        - MODES
         - PERSON_TYPES
         - read_person_types
     - title: "Synthetic populations"

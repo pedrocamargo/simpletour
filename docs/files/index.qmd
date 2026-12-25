@@ -59,12 +59,12 @@ data were processed from those of the Australian Bureau of Statistics and the St
 | --- | --- | --- |
 | [Land use](landuse.qmd) | zones, jobs, enrolments, parking cost | every step |
 | [Households](households.qmd) and [persons](persons.qmd) | the synthetic population | every step |
-| [Centroids](centroids.qmd), optional | centroids beyond the zones (P&R stations, traffic generators, etc.) | skims and trip matrices; park-and-ride and kiss-and-ride |
+| [Centroids](centroids.qmd), optional | centroids beyond the zones (stations, traffic generators, etc.) | skims and trip matrices; the station-access modes |
 | [Road network](network.qmd) | free-flow and congested car skims, walk and bike distances | run module |
 | [Skims](skims.qmd) | transit times and boardings; what the store holds | every choice with a logsum |
 | [Other vehicles](vehicles.qmd), optional | external trips and commercial vehicles, assigned with the car trips | run module |
 | [Long-term decisions](settings.qmd#long-term-decisions), optional | cars and usual locations of another run, kept fixed | short-term choices |
-| [`settings.yml`](settings.qmd) | structure of the model, constants and file locations | everything |
+| [`settings.yml`](settings.qmd) | structure of the model, its [modes and nests](modes.qmd), constants and file locations | everything |
 | [`assignment.yml`](assignment.qmd) | road assignment, skims and assignment of the other modes, feedback | run module |
 
 ## Coefficient files

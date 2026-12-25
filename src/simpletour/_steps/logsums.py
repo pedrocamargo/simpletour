@@ -120,12 +120,15 @@ def keep_usual(ctx: ModelContext, usual: str) -> None:
     position = need(ctx, ctx.settings.usual_location.index(usual))
     zone = _zones(ctx, usual)
     persons = np.flatnonzero(zone >= 0)
-    population = ctx.population
+    population, (zones, held, segments, _) = ctx.population, ctx.logsums.shape
     home, destination = population.home_zone[population.household_index[persons]], zone[persons]
+    at = (home * held + position).astype(np.int64) * segments  # the first row of each person's block of segments
+    with_car = ctx.person_segment(np.ones(len(population.household_id), np.int8), persons)  # of car sufficiency 1
+    flat = ctx.logsums.reshape(-1)
     table = np.empty((persons.size, terms.N_SEGMENTS), np.float32)
-    for sufficiency in range(terms.N_SEGMENTS):
-        segment = ctx.person_segment(np.full(len(population.household_id), sufficiency, np.int8), persons)
-        table[:, sufficiency] = ctx.logsums[home, position, segment, destination]
+    # car sufficiency 0 takes the first of the person's five segments, 2 the one after that of 1
+    for sufficiency, segment in enumerate((with_car - with_car % terms.N_LOGSUM_SEGMENTS, with_car, with_car + 1)):
+        table[:, sufficiency] = flat[(at + segment) * zones + destination]
     ctx.usual_logsum[usual] = table
 
 

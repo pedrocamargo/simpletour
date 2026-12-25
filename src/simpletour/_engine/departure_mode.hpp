@@ -27,10 +27,15 @@
 #include "rng.hpp"
 #include "tree.hpp"
 
+#ifdef _MSC_VER
+#include <xmmintrin.h>
+#endif
+
 namespace simpletour {
 
 constexpr int BLOCK = 64;         // destinations per vector block
 constexpr int TILE = 8;           // origins whose return-leg skim columns are gathered together
+constexpr int STRIP = 512;        // destinations gathered at a time for a tile, a multiple of BLOCK
 constexpr int PERSON_BLOCK = 256;  // persons per unit of work and of fixed-order reduction
 constexpr int SPARE = 16;          // doubles left unused at the end of each buffer of a TourWorker
 constexpr float LOWEST = -1e30f;  // starting value of maxima: exp(-inf - LOWEST) = 0
@@ -441,13 +446,22 @@ struct LogsumSetup {
     }
 };
 
+// Asks for the cache line of an address that will be read soon. A hint, which never faults, even past an array's end
+inline void prefetch(const float* address) {
+#ifdef _MSC_VER
+    _mm_prefetch(reinterpret_cast<const char*>(address), _MM_HINT_T0);
+#else
+    __builtin_prefetch(address);
+#endif
+}
+
 // One thread's buffers and the kernel for a block of destinations of one (origin, purpose)
 class LogsumWorker {
 public:
     LogsumWorker(const Model& model, const LogsumSetup& setup, const StationLegs& legs)
-        : model_(model), setup_(setup), legs_(legs), Z_(model.skims.Z), P_(model.skims.P), M_(model.modes.n),
-          ret_road_(P_ * N_ROAD * TILE * Z_),
-          ret_transit_(model.skims.n_transit * model.skims.PT * N_TRANSIT * TILE * Z_), ret_active_(2 * TILE * Z_),
+        : model_(model), setup_(setup), legs_(legs), Z_(model.skims.Z), W_(std::min<int64_t>(STRIP, Z_)),
+          P_(model.skims.P), M_(model.modes.n), ret_road_(P_ * N_ROAD * TILE * W_),
+          ret_transit_(model.skims.n_transit * model.skims.PT * N_TRANSIT * TILE * W_), ret_active_(2 * TILE * W_),
           xo_(P_ * BLOCK), xr_(P_ * BLOCK), value_(M_ * BLOCK), entry_((M_ + model.modes.n_nests) * BLOCK),
           stations_(setup.groups.stations.size()) {
         int most = 0;
@@ -460,19 +474,34 @@ public:
         }
         lo_.resize(most * P_ * BLOCK);
         lr_.resize(most * P_ * BLOCK);
-        flat_out_.resize(model.n_fare_zones ? model.n_fares * Z_ : 0);
+        flat_out_.resize(model.n_fare_zones ? model.n_fares * W_ : 0);
         flat_ret_.resize(flat_out_.size());
     }
 
-    // Transposes the skim columns of origins o0 .. o0 + n - 1, the return legs, into contiguous rows
-    void gather(int64_t o0, int n) {
+    // Transposes the skim columns of origins o0 .. o0 + n - 1 over destinations jb .. je - 1, the return legs, into
+    // contiguous rows. A block of rows at a time goes through a buffer that stays in the L1 cache, so that the loads
+    // and the stores don't alternate.
+    void gather(int64_t o0, int n, int64_t jb, int64_t je) {
         o0_ = o0;
+        jb_ = jb;
+        je_ = je;
         const Skims& s = model_.skims;
         auto columns = [&](const float* skim, float* rows, int64_t matrices) {
+            const int64_t Z = Z_, W = W_;
+            float stage[TILE * BLOCK];
             for (int64_t i = 0; i < matrices; ++i) {
-                for (int64_t j = 0; j < Z_; ++j) {
-                    const float* from = skim + (i * Z_ + j) * Z_ + o0;
-                    for (int t = 0; t < n; ++t) rows[(i * TILE + t) * Z_ + j] = from[t];
+                const float* __restrict base = skim + i * Z * Z + o0;
+                float* __restrict to = rows + i * TILE * W;
+                for (int64_t j0 = jb; j0 < je; j0 += BLOCK) {
+                    const int64_t m = std::min<int64_t>(BLOCK, je - j0);
+                    for (int64_t k = 0; k < m; ++k) {
+                        const float* __restrict from = base + (j0 + k) * Z;
+                        prefetch(from + 16 * Z);  // the row 16 destinations on
+                        for (int t = 0; t < n; ++t) stage[t * BLOCK + k] = from[t];
+                    }
+                    for (int t = 0; t < n; ++t) {
+                        std::memcpy(to + t * W + (j0 - jb), stage + t * BLOCK, m * sizeof(float));
+                    }
                 }
             }
         };
@@ -481,7 +510,8 @@ public:
         columns(s.active, ret_active_.data(), 2);
     }
 
-    // out: Z, NP, n_fares * N_LOGSUM_SEGMENTS, Z. o must be within the gathered tile.
+    // out: Z, NP, n_fares * N_LOGSUM_SEGMENTS, Z. The gathered destinations of origin o, which must be within the
+    // gathered tile.
     void origin(int64_t o, int r, float* out) {
         o_ = o;
         t_ = static_cast<int>(o - o0_);
@@ -489,8 +519,8 @@ public:
         station_legs();
         if (model_.n_fare_zones) flat_fare_rows();
         float* row = out + (o * model_.n_purposes + r) * model_.n_fares * N_LOGSUM_SEGMENTS * Z_;
-        for (int64_t j0 = 0; j0 < Z_; j0 += BLOCK) {
-            block(j0, static_cast<int>(std::min<int64_t>(BLOCK, Z_ - j0)), row);
+        for (int64_t j0 = jb_; j0 < je_; j0 += BLOCK) {
+            block(j0, static_cast<int>(std::min<int64_t>(BLOCK, je_ - j0)), row);
         }
     }
 
@@ -504,18 +534,19 @@ private:
     const Model& model_;
     const LogsumSetup& setup_;
     const StationLegs& legs_;
-    const int64_t Z_;
+    const int64_t Z_, W_;  // W_: the length of a gathered row, the widest strip
     const int P_, M_;
-    int64_t o0_ = 0, o_ = 0;
+    int64_t o0_ = 0, o_ = 0, jb_ = 0, je_ = 0;  // the gathered tile from o0_ and strip jb_ .. je_ - 1
     int t_ = 0, r_ = 0, f_ = 0;  // f_: fare class of the transit legs
-    std::vector<float> ret_road_, ret_transit_, ret_active_;
+    std::vector<float> ret_road_, ret_transit_, ret_active_;  // (matrix, origin of the tile) rows of W_
     std::vector<float> xo_, xr_, lo_, lr_;  // rows of BLOCK: period, (station, period)
     std::vector<float> value_;  // M rows of BLOCK: the inclusive value of each mode, over its parent's scale
     std::vector<float> entry_;  // M + n_nests rows of BLOCK: of each mode and nest, as its parent takes it
     std::vector<Station> stations_;  // of each station-access mode
-    std::vector<float> flat_out_, flat_ret_;  // fare class, Z: the flat fares between the origin's and every fare zone
+    // fare class, W_: the flat fares between the origin's fare zone and that of each destination of the strip
+    std::vector<float> flat_out_, flat_ret_;
 
-    const float* ret_transit(int g) const { return ret_transit_.data() + g * model_.skims.PT * N_TRANSIT * TILE * Z_; }
+    const float* ret_transit(int g) const { return ret_transit_.data() + g * model_.skims.PT * N_TRANSIT * TILE * W_; }
     float* row(int m) { return value_.data() + m * BLOCK; }
     float* entry(int item) { return entry_.data() + item * BLOCK; }
 
@@ -540,15 +571,15 @@ private:
         }
     }
 
-    // The flat fares of the transit legs from the origin to every destination, and back
+    // The flat fares of the transit legs from the origin to every destination of the strip, and back
     void flat_fare_rows() {
         const int32_t N = model_.n_fare_zones, a = model_.zone_of(o_);
         for (int f = 0; f < model_.n_fares; ++f) {
             const TransitCoef& k = setup_.purposes[r_].transit[f];
-            for (int64_t j = 0; j < Z_; ++j) {
+            for (int64_t j = jb_; j < je_; ++j) {
                 const int32_t b = model_.zone_of(j);
-                flat_out_[f * Z_ + j] = flat_fare(k, a, b, N);
-                flat_ret_[f * Z_ + j] = flat_fare(k, b, a, N);
+                flat_out_[f * W_ + j - jb_] = flat_fare(k, a, b, N);
+                flat_ret_[f * W_ + j - jb_] = flat_fare(k, b, a, N);
             }
         }
     }
@@ -587,9 +618,9 @@ private:
         const float inv = 1.0f / setup_.purposes[r_].time_scale;
         for (int p = 0; p < P_; ++p) {
             const float* out = s.road + ((p * N_ROAD) * Z_ + o_) * Z_ + j0;
-            const float* ret = ret_road_.data() + ((p * N_ROAD) * TILE + t_) * Z_ + j0;
+            const float* ret = ret_road_.data() + ((p * N_ROAD) * TILE + t_) * W_ + (j0 - jb_);
             car_row(xo_.data() + p * BLOCK, out, Z_ * Z_, n, k_time * inv, k_km * inv, k_toll * inv);
-            car_row(xr_.data() + p * BLOCK, ret, TILE * Z_, n, k_time * inv, k_km * inv, k_toll * inv);
+            car_row(xr_.data() + p * BLOCK, ret, TILE * W_, n, k_time * inv, k_km * inv, k_toll * inv);
         }
         from_legs(value, n);
     }
@@ -628,21 +659,22 @@ private:
         const float* transit = s.transit_of(g);
         const float* transit_back = ret_transit(g);
         const float inv = 1.0f / setup_.purposes[r_].time_scale;
-        const float* flat_out = k.zone_fare ? flat_out_.data() + f_ * Z_ + j0 : nullptr;
-        const float* flat_ret = k.zone_fare ? flat_ret_.data() + f_ * Z_ + j0 : nullptr;
+        const float* flat_out = k.zone_fare ? flat_out_.data() + f_ * W_ + (j0 - jb_) : nullptr;
+        const float* flat_ret = k.zone_fare ? flat_ret_.data() + f_ * W_ + (j0 - jb_) : nullptr;
         for (int p = 0; p < P_; ++p) {
             const int64_t tp = s.transit_period[p];
             transit_row(xo_.data() + p * BLOCK, transit + ((tp * N_TRANSIT) * Z_ + o_) * Z_ + j0, Z_ * Z_,
                         s.road + ((p * N_ROAD + R_DISTANCE) * Z_ + o_) * Z_ + j0, flat_out, n, k, inv);
-            transit_row(xr_.data() + p * BLOCK, transit_back + ((tp * N_TRANSIT) * TILE + t_) * Z_ + j0, TILE * Z_,
-                        ret_road_.data() + ((p * N_ROAD + R_DISTANCE) * TILE + t_) * Z_ + j0, flat_ret, n, k, inv);
+            transit_row(xr_.data() + p * BLOCK, transit_back + ((tp * N_TRANSIT) * TILE + t_) * W_ + (j0 - jb_),
+                        TILE * W_, ret_road_.data() + ((p * N_ROAD + R_DISTANCE) * TILE + t_) * W_ + (j0 - jb_),
+                        flat_ret, n, k, inv);
         }
         from_legs(value, n);
     }
 
     void active(float* __restrict value, int field, int64_t j0, int n, float k_km, float max_km) {
         const float* __restrict out = model_.skims.active + (field * Z_ + o_) * Z_ + j0;
-        const float* __restrict ret = ret_active_.data() + (field * TILE + t_) * Z_ + j0;
+        const float* __restrict ret = ret_active_.data() + (field * TILE + t_) * W_ + (j0 - jb_);
         const float flat = setup_.purposes[r_].ln_sum;
         for (int i = 0; i < n; ++i) value[i] = active_leg(out[i], k_km, max_km) + active_leg(ret[i], k_km, max_km) + flat;
     }
@@ -812,9 +844,11 @@ inline void destination_logsums(const Model& model, float* out) {
     for (int64_t o0 = 0; o0 < Z; o0 += TILE) {
         LogsumWorker& worker = workers[omp_get_thread_num()];
         const int n = static_cast<int>(std::min<int64_t>(TILE, Z - o0));
-        worker.gather(o0, n);
-        for (int r = 0; r < model.n_purposes; ++r) {
-            for (int t = 0; t < n; ++t) worker.origin(o0 + t, r, out);
+        for (int64_t jb = 0; jb < Z; jb += STRIP) {
+            worker.gather(o0, n, jb, std::min<int64_t>(Z, jb + STRIP));
+            for (int r = 0; r < model.n_purposes; ++r) {
+                for (int t = 0; t < n; ++t) worker.origin(o0 + t, r, out);
+            }
         }
     }
 }

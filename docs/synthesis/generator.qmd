@@ -26,7 +26,7 @@ population = synthesise_population(
     person_attributes={"licence": licence},  # any other person column, by age and sex
     seed=1,
 )
-population.write("inputs")  # households.parquet and persons.parquet
+population.write("inputs")  # synthetic_households.parquet and synthetic_persons.parquet
 ```
 
 The [example](../examples/synthetic_population.ipynb) draws one from the example model's tables and the Census', and
@@ -57,6 +57,10 @@ The relationships are a person alone (`lone`), a partner of a couple
 members of group households. 
 
 Households take the type, and persons the relationship, in the `type` and `relationship` columns of the result.
+
+The result has the model's [households](../files/households.qmd) and [persons](../files/persons.qmd), with `PNUM`, the
+person's number in the household from 1. `write` saves them with PopulationSim's file names, in Parquet, and the
+settings' `inputs` name them for the model.
 
 ## Other censuses
 

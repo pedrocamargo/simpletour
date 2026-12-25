@@ -11,5 +11,11 @@ consist basically of a list of [households](../files/households.qmd) (and [perso
 To generate your synthetic population, we recommend the tried-and-tested [@populationsim], the de facto industry standard as of January/2027.
 
 To use PopulationSim, however, you will need both control totals from the census and a micro-sample of households.
+The model reads its two files, `synthetic_households.csv` and `synthetic_persons.csv`, as PopulationSim writes them,
+and forms the person ids that they lack from the household and the person's number in it, `PNUM`
+([reading PopulationSim's output](../files/households.qmd#populationsim)).
 
-If you don't have a suitable microsample (for your own region or a similar one), you can use our [simplified population synthesiser](generator.qmd)
+If you don't have a suitable microsample (for your own region or a similar one), you can use our [simplified population synthesiser](generator.qmd).
+It writes the same two tables, in Parquet: `synthetic_households.parquet` and `synthetic_persons.parquet`, with
+`household_id`, `home_zone_id`, `person_id` and `PNUM` under the names that ActivitySim reads. Any tool that shows the
+populations of PopulationSim and ActivitySim shows them too.

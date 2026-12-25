@@ -150,7 +150,8 @@ class DemandModel:
         The logsum segments: 0 no car, 1 fewer cars than adults, 2 at least one car per adult, then 3 and 4 as 1 and 2
         for persons under the driving age. Where person types have fares of their own, these five are repeated for each
         distinct fare, the general one first; where `cost` in departure_mode.yml differs between income bands, those of
-        the fares are repeated for each band: segment (band * fares + fare) * 5 + the segment of the car sufficiency.
+        the fares are repeated for each band: segment ((band - 1) * fares + fare) * 5 + the segment of the car
+        sufficiency, with the bands from 1 and the fares from 0.
 
         The steps compute the logsums as they reach them, for as many purposes at a time as fit in the settings'
         `logsum_memory`. This computes those of the purpose's group, unless they are held. After a run, the lot prices
@@ -275,6 +276,7 @@ class DemandModel:
         their expected use is within capacity.
         """
         self._step("departure_mode", departure_mode.run)
+        logsums.reset(self._context)  # the lot prices may have moved: logsums held by a read since the tours are stale
 
     def choose_stops(self) -> None:
         """The stops of every tour, on the way out and back"""
@@ -368,11 +370,11 @@ class DemandModel:
         Returns
         -------
         pandas.DataFrame
-            One row per person: `person_id`, `home_zone_id`, `income_band` (0 without `population.income_bands`) and,
-            per purpose, `<purpose>_tours`, the expected tours, and the utility of a tour in `<purpose>_minutes` and
-            `<purpose>_currency`, float32: over the purpose's `|car_time|`, and over its `|cost|` in the person's income
-            band, in departure_mode.yml. The utility is NaN for a person who can't make such a tour, without a usual
-            zone or a destination within reach.
+            One row per person: `person_id`, `home_zone_id`, `income_band` (from 1; 1 without
+            `population.income_bands`) and, per purpose, `<purpose>_tours`, the expected tours, and the utility of a
+            tour in `<purpose>_minutes` and `<purpose>_currency`, float32: over the purpose's `|car_time|`, and over its
+            `|cost|` in the person's income band, in departure_mode.yml. The utility is NaN for a person who can't make
+            such a tour, without a usual zone or a destination within reach.
         """
         self._ready()
         return _welfare.tables(self._context)[0]
@@ -551,6 +553,7 @@ class DemandModel:
             target, and the initial and final model values.
         """
         self._prepare()
+        self._context.trips = Trips.empty(0)
         return _calibration.calibrate(self._context, targets_path, max_iterations, tolerance)
 
     def write_coefficients(self, folder: str | Path) -> None:
@@ -568,6 +571,7 @@ class DemandModel:
 
     def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
         self._ready()
+        self._context.trips = Trips.empty(0)  # of the choices that the step replaces
         start = time.perf_counter()
         step(self._context)
         logger.info("%s: %.2f s", name, time.perf_counter() - start)
@@ -575,6 +579,7 @@ class DemandModel:
     def _drive(self, driver: Callable[..., None], *names: str) -> None:
         # A driver of several steps, which adds up the seconds of each: logged once, in the order of `names`, if it ran
         self._ready()
+        self._context.trips = Trips.empty(0)
         seconds: dict[str, float] = {}
 
         @contextmanager
@@ -589,13 +594,14 @@ class DemandModel:
                 logger.info("%s: %.2f s", name, seconds[name])
 
     def _ready(self) -> None:
-        # Before a step: the threads, and a fresh start on skims that changed since the steps last read them
+        # Before a step or a read: the threads, and a fresh start on skims that changed since they were last read
         if self._context.skims_version != self.skims.version:
             self._prepare()
         _rng.set_num_threads(self.settings.threads)
 
     def _prepare(self) -> None:
-        # Before the first step on new skims: what was computed from the earlier ones goes
+        # Before the first step or read on new skims: what was computed from the earlier ones goes; the choices and
+        # trips of a run stay until a step replaces them
         skims = self.skims
         missing = [name for name, road in zip(skims.periods, skims.road, strict=True) if not np.isfinite(road[0]).any()]
         if missing:
@@ -603,7 +609,7 @@ class DemandModel:
         self._set_candidates()
         ctx = self._context
         logsums.reset(ctx)
-        ctx.od_terms, ctx.trips = None, Trips.empty(0)
+        ctx.od_terms = None
         ctx.skims_version = skims.version
 
     def _set_candidates(self) -> None:

@@ -116,6 +116,17 @@ def test_first_run_locations_read_modelled_cars(demand_model):
     assert (demand_model.persons.work_zone_id != first.work_zone_id).mean() < 0.005
 
 
+def test_tables_on_new_skims_leave_the_trips(demand_model, region):
+    demand_model.run()
+    trips, matrices = demand_model.trips, demand_model.trip_matrices("am2")
+    road = SyntheticSupply(region.parent).free_flow_road()
+    demand_model.skims.set_road("am1", time=road[0], distance=road[1], toll=road[2])  # as after an assignment
+    demand_model.person_logsums()
+    pd.testing.assert_frame_equal(demand_model.trips, trips)
+    for name, matrix in demand_model.trip_matrices("am2").items():
+        np.testing.assert_array_equal(matrix, matrices[name])
+
+
 def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "scenario", ignore=shutil.ignore_patterns("output"))
     data = yaml.safe_load((folder / region.name).read_text())

@@ -49,6 +49,8 @@ def test_tour_destinations(model):
         chooser_keys = _rng.chooser_keys(settings.seed, keys.TOUR_DESTINATION, population.person_id, code, np.ones(n))
         errors = _rng.gumbels(chooser_keys, _rng.alt_keys(model.landuse.zone_ids))
         np.testing.assert_array_equal(chosen[rows], (utility(model, index, origin, segment) + errors).argmax(axis=1))
+    none = np.empty(0, np.int8)
+    assert destination.run(model, none, none, none).size == 0  # the purposes waiting made no tours
 
 
 def test_accessibility(model):

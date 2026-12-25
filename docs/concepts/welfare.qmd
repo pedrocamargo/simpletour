@@ -88,7 +88,7 @@ then `person_logsums`. [`accessibility`](`~simpletour.DemandModel.accessibility`
 
 | Table | Columns |
 | --- | --- |
-| `person_logsums` (`person_logsums<suffix>.parquet`) | `person_id`, `home_zone_id`, `income_band` (0 without [`population.income_bands`](../files/settings.qmd#population)) and, per purpose, `<purpose>_tours`, the expected tours, and $W$ in `<purpose>_minutes` and `<purpose>_currency`, float32. $W$ is NaN for a person who can't make such a tour, without a usual zone or a destination within reach, who makes none. |
+| `person_logsums` (`person_logsums<suffix>.parquet`) | `person_id`, `home_zone_id`, `income_band` (from 1; 1 without [`population.income_bands`](../files/settings.qmd#population)) and, per purpose, `<purpose>_tours`, the expected tours, and $W$ in `<purpose>_minutes` and `<purpose>_currency`, float32. $W$ is NaN for a person who can't make such a tour, without a usual zone or a destination within reach, who makes none. |
 | `zone_accessibility` (`zone_accessibility<suffix>.parquet`) | `zone_id`, `purpose`, `segment` and `minutes`: $W$ by home zone and logsum segment, for the purposes without a usual location |
 | [`consumer_surplus`](`~simpletour.consumer_surplus`) | One row per group of `by`, any of `income_band`, `purpose` and `home_zone_id`: `tours_base` and `tours_scenario`, the expected tours; `minutes` and `currency`, the surplus of the day, positive for a gain; and `excluded`, the persons left out because their $W$ is finite in one run only: they gain or lose all access to the purpose, which the measure can't value |
 
@@ -106,10 +106,10 @@ between runs with the same coefficients do.
    simulation is its skims and lot prices: a comparison on given skims has no noise at all, and one with
    [feedback](feedback.qmd) has the difference of two assignments, which the keyed draws keep to the tours whose
    utilities changed.
-4. **Purposes with `logsum: 0`** are exact when their destination utilities are the same in both runs. The person
-   logsums carry a digest of those utilities without the logsum (sizes, distance terms and zone terms), and
-   `consumer_surplus` warns when it differs, as when a scenario changes the road distances or the land use: the surplus
-   of those purposes then includes the moves between destinations.
+4. **Purposes with `logsum: 0`** are exact when their destination utilities and the zones within reach are the same in
+   both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance terms and zone
+   terms), and `consumer_surplus` warns when it differs, as when a scenario changes the road distances or the land use:
+   the surplus of those purposes then includes the moves between destinations.
 
 ## Example
 

@@ -238,14 +238,14 @@ def values_of_time(settings_path: str | Path) -> pd.DataFrame:
     -------
     pandas.DataFrame
         By purpose (index) and term (columns). Where `cost` differs between the bands of `population.income_bands`, by
-        purpose and `income_band` (0 to 2), each band over its own cost.
+        purpose and `income_band` (from 1), each band over its own cost.
     """
     settings, _, coefficients = _read(settings_path)
     d = coefficients.departure_mode
     bands = d.cost_by_band.shape[1]  # 1 where every band has the same cost
     index = pd.Index(settings.purposes, name="purpose")
     if bands > 1:
-        index = pd.MultiIndex.from_product([settings.purposes, range(bands)], names=["purpose", "income_band"])
+        index = pd.MultiIndex.from_product([settings.purposes, range(1, bands + 1)], names=["purpose", "income_band"])
     utility = pd.DataFrame(np.repeat(d.mode_terms, bands, axis=0), index, terms.MODE_TERMS)
     utility["cost"] = d.cost_by_band.ravel()
     values = utility[list(TIME_TERMS)].div(utility["cost"], axis=0) * 60

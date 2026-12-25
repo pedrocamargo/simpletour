@@ -17,7 +17,8 @@ assignment state at every iteration.
 
 Transit skims can map to fewer service periods than demand periods, and come in groups, each with skims of its own:
 one group, unless the model's transit modes use different skims. A model with bike-and-ride also keeps the bike
-distances from the zones to the stations and back. The fields, units and files are on the [skims](../files/skims.qmd) page.
+distances from the zones to the stations and back. The fields, units and files are on the [skims](../files/skims.qmd)
+page.
 
 ## The store
 
@@ -67,10 +68,18 @@ A purpose's destination logsums take $Z^2$ × 5 [logsum segments](destination-ch
 for each distinct transit fare that [person types](../files/settings.qmd#skims) pay: 0.32 GB here with one fare. The
 steps compute those of as many purposes at a time as fit in [`logsum_memory`](../files/settings.qmd#top-level), 1 GiB
 unless set, and of one purpose at least ([model structure](index.qmd)). Up to 2,990 zones with six purposes and one
-fare, all of them fit, and are computed together. A smaller `logsum_memory` holds fewer, for some more time: the kernel
-reads the skims once per call. The memory stays allocated between runs, at the size of the largest group. While they
-are computed, the transit legs between the stations and the zones take $2 P S Z$ × 4 bytes more for each purpose held
-and fare: 0.05 GB here.
+fare, all of them fit, and are computed together. The memory stays allocated between runs, at the size of the largest
+group. While they are computed, the transit legs between the stations and the zones take $2 P S Z$ × 4 bytes more for
+each purpose held and fare: 0.05 GB here.
+
+Holding fewer costs time in the logsum step. Each group is a call of the kernel, which reads the skims again. When the
+purposes without a usual location that come before `shopping` don't fit with it, as with one purpose at a time, the
+logsums of `shopping` are computed twice in a run: for car ownership, and again for its tours. And the logsums at the
+usual work and school zones are kept for car ownership and tour frequency when their purpose's logsums go first. On
+the benchmark regions, with one fare and 8 periods, `logsum_memory: 0.05` made the logsum step a third longer at 1,000
+zones, where two purposes fit at a time, and half as long again at 2,000 zones, with one at a time, while the peak
+memory fell by 0.08 and 0.39 GB and the whole run took about as long as before. With the default, a 4,000-zone model
+holds three of its six purposes at a time, 0.96 GB less, for 6% more in the logsum step.
 
 The run module's loop also keeps each period's car demand of the previous iteration, in float32, for its demand change: about
 0.6 GB more.

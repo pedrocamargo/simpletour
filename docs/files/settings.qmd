@@ -219,8 +219,9 @@ fares; those of any other type are errors.
 in the files, such as those of [PopulationSim](households.qmd#populationsim). It covers the columns of those pages:
 `household_id`, `home_zone_id`, `income` and `cars`, and `person_id`, `PNUM`, `age`, `worker`, `student` and
 `industry`. One mapping serves both tables, as `household_id` is in both. The files' columns are renamed as they are
-read, so the coefficient files name them by the model's names, and a renamed column replaces a column of the file that
-has the model's name. Any other column has the name of the files, where the settings or a coefficient file name it.
+read, so the coefficient files name them by the model's names, and a mapped column is read under its name in the files
+only: in either file, a column of the model's name is dropped. Any other column has the name of the files, where the
+settings or a coefficient file name it.
 
 ```{.yaml filename="settings.yml (excerpt, format only)"}
 population:

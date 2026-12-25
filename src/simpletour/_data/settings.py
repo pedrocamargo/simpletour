@@ -92,6 +92,7 @@ class Settings:
     """The settings file and the arrays derived from it"""
 
     folder: Path
+    file: str  # the settings file's name, which errors give
     seed: int
     threads: int
     logsum_memory: float  # GiB of destination logsums held at once; one purpose is always held
@@ -356,7 +357,7 @@ def _person_types(
     if not names or not all(isinstance(name, str) for name in names) or len(set(names)) < len(names) or "all" in names:
         raise ValueError(f"{_sub(where, 'names')}: expected distinct names, other than all")
     if ("rules" in entry) == ("column" in entry):
-        raise ValueError(f"{where}: expected rules or a column, not both")
+        raise ValueError(f"{where}: expected rules or a column, one of the two")
     if "column" in entry:
         if not isinstance(entry["column"], str):
             raise ValueError(f"{_sub(where, 'column')}: expected a column name, got {entry['column']!r}")
@@ -630,6 +631,7 @@ def load_settings(path: str | Path) -> Settings:
         raise ValueError(f"{file}: logsum_memory: must not be negative")
     return Settings(
         folder=folder,
+        file=file,
         seed=seed,
         threads=number(cfg["threads"], "threads", int),
         logsum_memory=logsum_memory,
@@ -727,12 +729,12 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     needed += [("population.school_levels", f"enrol_{level}") for level in settings.school_levels]
     for key, column in needed:
         if column not in landuse.columns:
-            raise ValueError(f"settings: {key}: land use has no column {column!r}")
+            raise ValueError(f"{settings.file}: {key}: land use has no numeric column {column!r}")
 
     folder = settings.coefficients_folder
     if not folder.is_dir():
-        raise ValueError(f"settings: coefficients: no folder {folder}")
-    columns = (tuple(landuse.columns), float, "land-use column")
+        raise ValueError(f"{settings.file}: coefficients: no folder {folder}")
+    columns = (tuple(landuse.columns), float, "numeric land-use column")
     named = (None, float, "column")
     location = {"logsum": float, "distance": {"linear": float, "log": float}, "intrazonal": float}
     shadow = {"max_iterations": int, "tolerance": float, "damping": float}
@@ -770,7 +772,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     car_spec = {
         "terms": dict.fromkeys(CAR_TERMS, 4),
         "household_columns": (None, 4, "column"),
-        "zone_columns": (tuple(landuse.columns), 4, "land-use column"),
+        "zone_columns": (tuple(landuse.columns), 4, "numeric land-use column"),
     }
     car = _fill(_read_yaml(folder / "car_ownership.yml"), car_spec, "car_ownership.yml")
 
@@ -897,6 +899,9 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     time_scale = np.array([nesting[p]["time_scale"] for p in purposes])
     lot_scale = np.array([nesting[p]["lot_scale"] for p in purposes])
     scale = np.column_stack([nest_scale[:, table.nest_column], np.ones(len(purposes))])  # the table's nests, the root
+    if len(unscaled := np.argwhere(scale[:, :-1] <= 0)):  # such as a declared nest that the file leaves out
+        p, n = unscaled[0]
+        raise ValueError(f"{file}: nesting.{purposes[p]}.nest_scale.{table.nests[n]}: needs a value above 0")
     ordered = (lot_scale > 0) & (lot_scale <= time_scale)
     ordered &= time_scale <= scale[:, table.nest].min(axis=1, initial=1.0)  # of each mode's nest; -1: the root
     ordered &= (scale[:, :-1] <= scale[:, table.nest_parent]).all(axis=1)

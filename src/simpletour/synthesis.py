@@ -100,7 +100,9 @@ def synthesise_population(
     Worker, student and the other person attributes come from rates by age and sex, industry for the workers, and cars
     and income for the households, each drawn independently. Counts come from systematic sampling, within one of their
     expected values. A zone's draws are keyed by the seed, the zone and the table, so the same inputs give the same
-    population and a zone's population, ids included, doesn't depend on other zones' totals.
+    population and a zone's population, ids included, doesn't depend on other zones' totals. It does depend on their
+    rows of `households` and `income`, as the fall-off of households beyond the largest size and the shape of the top
+    income band come from all zones.
 
     Tables of households or persons by category are counts or shares, either a DataFrame indexed by zone id with a
     column per category, for each zone, or a Series indexed by category, for the whole region. A zone with an empty row
@@ -113,7 +115,7 @@ def synthesise_population(
     zones : DataFrame
         Indexed by zone id, with integer columns `households` and `persons`, persons at least as many as households, and
         none without one. Zone ids go up to 922,337,202, and a zone has fewer than 10**7 persons, for the ids to fit in
-        int64.
+        int64. Memory grows with the square of a zone's persons: about 4.7 GB for a zone of 64,000.
     households : DataFrame or Series
         Households by type and number of persons, the categories (type, size) pairs: one of `TYPES`, and 1, 2, ..., k,
         the last meaning k or more. The tilt counts the last at its mean size, with sizes beyond k falling off
@@ -170,23 +172,25 @@ def synthesise_population(
     by_size = total.groupby(level=1).sum()
     sizes = by_size.index.to_numpy(np.int64)
     grid = pd.MultiIndex.from_product([TYPES, sizes])
-    _, type_shares = _shares(households, zones.index, grid)
+    _, type_shares = _shares("households", households, zones.index, grid)
     cell_type, cell_size = np.repeat(np.arange(len(TYPES)), len(sizes)), np.tile(sizes, len(TYPES))
     ratio = min(by_size.iloc[-2] / by_size.iloc[-3], 0.75)  # beyond the last size, households fall off geometrically
     mean_size = np.where(cell_size == sizes[-1], sizes[-1] + ratio / (1 - ratio), cell_size)
     tilted = _tilt(type_shares, mean_size, n_persons / np.maximum(n_households, 1))
-    age_categories, age_shares = _shares(age_sex, zones.index)
+    age_categories, age_shares = _shares("age_sex", age_sex, zones.index)
     year, sex_code, category = _single_years(age_categories)
     year_shares = age_shares[:, category] / np.bincount(category)[category]
     adult = year >= ADULT_AGE
+    sexes = np.unique(sex_code)  # those of every rate table
+    if female not in sexes:
+        raise ValueError(f"female: {female} is not a sex code of age_sex: {', '.join(map(str, sexes))}")
     given = relationship is not None
     if relationship is None:  # the persons under ADULT_AGE are children, and adults take the adults' places alike
-        sexes = np.unique(sex_code)
         rows = [[0, 0, 0, 1, 0]] * len(sexes) + [[1, 1, 1, 0, 1]] * len(sexes)
         relationship = pd.DataFrame(rows, pd.MultiIndex.from_product([[0, ADULT_AGE], sexes]), list(ROLES))
     if birth_age is None:  # mothers of 15 to 44, all ages alike
         birth_age = pd.Series(1.0, index=[15, 30])
-    _, role_bands, role_sexes, role_rates = _rates(relationship[list(ROLES)], zones.index)
+    _, role_bands, role_sexes, role_rates = _rates("relationship", relationship[list(ROLES)], zones.index, sexes)
     share = role_rates[:, np.searchsorted(role_bands, year, "right"), np.searchsorted(role_sexes, sex_code)]
     share = np.where(share.sum(axis=2, keepdims=True) > 0, share, share.sum(axis=0))  # empty cells take all zones'
     total = share.sum(axis=2, keepdims=True)
@@ -199,10 +203,10 @@ def synthesise_population(
     for name, table in rate_tables.items():
         if (table.sum(axis=1) > 1 + 1e-6).any():  # such as counts or percentages
             raise ValueError(f"{name}: the rates of an age and sex add up to more than 1")
-    rates = {name: _rates(table, zones.index) for name, table in rate_tables.items()}
-    industry_codes, industry_shares = _shares(industry, zones.index)
-    car_categories, car_shares = _shares(cars, zones.index)
-    bands, income_shares = _shares(income, zones.index)
+    rates = {name: _rates(name, table, zones.index, sexes) for name, table in rate_tables.items()}
+    industry_codes, industry_shares = _shares("industry", industry, zones.index)
+    car_categories, car_shares = _shares("cars", cars, zones.index)
+    bands, income_shares = _shares("income", income, zones.index)
     income_lower = bands.to_numpy(float)
     income_width = np.diff(income_lower, append=income_lower[-1])
     top = (income.sum() if isinstance(income, pd.DataFrame) else income).to_numpy(float)[-2:]
@@ -373,10 +377,11 @@ def synthesise_population(
             )
         )
 
-    households_out = pd.concat(household_frames, ignore_index=True).astype({"cars": np.int8})
-    persons = pd.concat(person_frames, ignore_index=True)
+    households_out = pd.concat(household_frames, ignore_index=True)
+    households_out["cars"] = pd.to_numeric(households_out.cars, downcast="integer")  # int8 where the codes fit
+    persons = pd.concat(person_frames, ignore_index=True).astype({"PNUM": np.int16, "age": np.int16})
     small = persons.columns.drop(["person_id", "household_id", "PNUM", "age", "relationship"])
-    persons = persons.astype({"PNUM": np.int16, "age": np.int16} | dict.fromkeys(small, np.int8))
+    persons = persons.assign(**{name: pd.to_numeric(persons[name], downcast="integer") for name in small})
     fit = pd.concat(
         {
             name: pd.DataFrame(
@@ -399,10 +404,14 @@ def _draws(seed: int, zone: int, table: str) -> np.random.Generator:
     return np.random.default_rng([seed, int(zone), zlib.crc32(table.encode())])
 
 
-def _shares(table: Table, index: pd.Index, categories: pd.Index | None = None) -> tuple[pd.Index, np.ndarray]:
+def _shares(
+    name: str, table: Table, index: pd.Index, categories: pd.Index | None = None
+) -> tuple[pd.Index, np.ndarray]:
     """The categories of a table, or `categories`, and their shares in each zone (zones, categories)"""
     if isinstance(table, pd.Series):
         table = pd.DataFrame(np.tile(table.to_numpy(float), (len(index), 1)), index, table.index)
+    elif len(missing := index.difference(table.index)):
+        raise ValueError(f"{name}: missing zones {', '.join(map(str, missing))}")
     if categories is not None:
         table = table.reindex(columns=categories, fill_value=0)
     values = table.loc[index].to_numpy(float)
@@ -462,13 +471,20 @@ def _single_years(categories: pd.Index) -> tuple[np.ndarray, np.ndarray, np.ndar
     return year, categories.get_level_values(1).to_numpy()[category], category
 
 
-def _rates(table: pd.DataFrame, index: pd.Index) -> tuple[pd.Index, np.ndarray, np.ndarray, np.ndarray]:
-    """The codes, age bands and sexes of a rate table, and its rates (zones or 1, 1 + bands, sexes, codes), whose first
-    band holds the ages below every band, at 0"""
+def _rates(
+    name: str, table: pd.DataFrame, index: pd.Index, age_sexes: np.ndarray
+) -> tuple[pd.Index, np.ndarray, np.ndarray, np.ndarray]:
+    """The codes, age bands and sexes (those of `age_sexes`) of a rate table, by zone or for the region, and its rates
+    (zones or 1, 1 + bands, sexes, codes), whose first band holds the ages below every band, at 0"""
     if table.index.nlevels == 2:
         table, index = pd.concat({0: table}), pd.Index([0])
+    elif len(missing := index.difference(table.index.get_level_values(0))):
+        raise ValueError(f"{name}: missing zones {', '.join(map(str, missing))}")
     bands = np.unique(table.index.get_level_values(1))
     sexes = np.unique(table.index.get_level_values(2))
+    if not np.array_equal(sexes, age_sexes):
+        codes = ", ".join(map(str, sexes))
+        raise ValueError(f"{name}: sex codes {codes}, where age_sex has {', '.join(map(str, age_sexes))}")
     full = pd.MultiIndex.from_product([index, bands, sexes])
     rates = table.reindex(full, fill_value=0).to_numpy(float).reshape(len(index), len(bands), len(sexes), -1)
     return table.columns, bands, sexes, np.pad(rates, ((0, 0), (1, 0), (0, 0), (0, 0)))

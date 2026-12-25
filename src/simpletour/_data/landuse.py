@@ -14,7 +14,8 @@ def read_table(path: Path, required: tuple[str, ...], key: str, names: dict[str,
     """Read a Parquet or CSV table, by extension, whose `required` columns are numeric and complete
 
     `key` is the entry of the settings that names the file. `names` gives the file's name of a column by simpletour's
-    name of it: such a column of the file takes simpletour's name, in place of any column of the file that has it.
+    name of it: such a column of the file takes simpletour's name, and no other is read under it, even where the file
+    lacks it.
     """
     readers = {".parquet": pd.read_parquet, ".csv": pd.read_csv}
     if path.suffix.lower() not in readers:
@@ -24,7 +25,7 @@ def read_table(path: Path, required: tuple[str, ...], key: str, names: dict[str,
     table = readers[path.suffix.lower()](path)
     names = names or {}
     renamed = {file: own for own, file in names.items() if file in table}
-    table = table.drop(columns=[own for own in renamed.values() if own in table and own not in renamed])
+    table = table.drop(columns=[own for own in names if own in table and own not in renamed])
     table = table.rename(columns=renamed)
     check_numeric(table, required, path.name, names)
     return table

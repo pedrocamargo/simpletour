@@ -134,8 +134,11 @@ def test_columns_of_other_names(tmp_path):
     assert population.home_zone.tolist() == [0, 1] and population.hh_columns.keys() == expected.hh_columns.keys()
     assert population.person_id.tolist() == expected.person_id.tolist()
     assert population.age.tolist() == expected.age.tolist()
+    # a mapped column is read under its name in the files only, never from a column of the model's name
     with pytest.raises(ValueError, match="households.parquet: missing column 'TAZ'"):
-        read(tmp_path, households.drop(columns=["TAZ", "home_zone_id"]), people, settings)
+        read(tmp_path, households.drop(columns="TAZ"), people, settings)
+    with pytest.raises(ValueError, match="persons.csv: missing column 'PERID'"):  # nor formed from PNUM
+        read(tmp_path, households, people, replace(settings, population_columns=names | {"person_id": "PERID"}))
 
 
 def test_bad_table(tmp_path):

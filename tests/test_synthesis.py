@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 from region import FILES
 
 from simpletour import read_person_types
@@ -59,6 +60,8 @@ def test_households_persons_and_rules(tmp_path):
     assert ((persons.worker > 0) == (persons.industry >= 0)).all()
     assert not persons.licence[persons.age < 16].any()
     assert persons.student[persons.age.between(5, 11)].eq(1).all()
+    assert households.cars.dtype == np.int8  # codes that fit in int8 stay int8
+    assert set(persons.columns[persons.dtypes == np.int8]) == {"sex", "worker", "student", "industry", "licence"}
 
     # each household holds the relationships of its type, the heads adults and the couples a man and a woman
     roles = pd.crosstab(persons.household_id, persons.relationship).reindex(columns=list(ROLES), fill_value=0)
@@ -92,8 +95,10 @@ def test_households_persons_and_rules(tmp_path):
 
 def test_without_relationships_or_births():
     inputs = {name: table for name, table in tables().items() if name not in ("relationship", "birth_age")}
+    inputs["industry"] = pd.Series([2, 3, 2, 1, 1], index=[11, 45, 62, 311, 722])  # codes beyond int8
     population = synthesise_population(ZONES, **inputs, female=0, seed=3)
     persons = population.persons
+    assert set(persons.industry) == {-1, 11, 45, 62, 311, 722}
 
     assert persons.groupby("household_id").age.max().ge(18).all()
     assert persons.age[persons.relationship.isin(["lone", "partner", "parent"])].ge(18).all()
@@ -105,6 +110,17 @@ def test_without_relationships_or_births():
     assert gap.between(15, 44).mean() > 0.9
     assert children.age.lt(18).mean() > 0.9
     assert "relationship" not in population.fit.index.get_level_values("table")
+
+    # the sexes of every table are those of age_sex, and a table by zone has every zone
+    with pytest.raises(ValueError, match="female: 2 is not a sex code of age_sex: 0, 1"):
+        synthesise_population(ZONES, **inputs, female=2)
+    worker = inputs["worker"].rename(index={0: 1, 1: 2}, level="sex")
+    with pytest.raises(ValueError, match="worker: sex codes 1, 2, where age_sex has 0, 1"):
+        synthesise_population(ZONES, **(inputs | {"worker": worker}))
+    with pytest.raises(ValueError, match="student: missing zones 12"):
+        synthesise_population(ZONES, **(inputs | {"student": inputs["student"].drop(12, level="zone")}))
+    with pytest.raises(ValueError, match="cars: missing zones 12"):
+        synthesise_population(ZONES, **(inputs | {"cars": inputs["cars"].drop(12)}))
 
 
 def test_keyed_draws():

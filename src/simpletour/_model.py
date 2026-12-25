@@ -416,6 +416,7 @@ class DemandModel:
                 stations.pnr_candidates, stations.knr_candidates = state["pnr_candidates"], state["knr_candidates"]
             else:
                 raise ValueError(f"{folder}: its park-and-ride and kiss-and-ride centroids are not those of this model")
+            skims.version += 1
             stations.shadow_price[known] = state["lot_price"][position[known]]
             ctx.shadow_prices = {name: state[name] for name in ("work", "school") if name in state}
 

@@ -22,12 +22,17 @@ unavailable:
 | Setter | Arrays | Units | In the example's run module, from |
 | --- | --- | --- | --- |
 | [`set_road`](`~simpletour.SkimStore.set_road`), per period | `time`, `distance`, `toll` | minutes, km, currency | assignment on the [road network](network.qmd) |
-| [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | the timetable of the project, or OMX files |
+| [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period and group | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | the timetable of the project, or OMX files |
 | [`set_active`](`~simpletour.SkimStore.set_active`), once | `walk_distance`, `bike_distance` | km | the walk and bike graphs of the project |
 
 Demand periods map to transit periods by `transit_period` of the [periods](settings.qmd#periods). Walking time is the
 sum of access, egress and transfer walking. [Intrazonal values](#intrazonal) and unavailable pairs follow [the store's
 rules](../concepts/skims-memory.qmd#the-store).
+
+Transit skims come in groups, each with skims of its own in every transit period: one group, unless the model's transit
+modes use different skims (bus and rail, say). `set_transit` takes a group's name in `group`, which a model with one
+group leaves out. `set_active` keeps the walk and bike distances between zones and, in a model with bike-and-ride, the
+bike distances from zones to stations and back.
 
 In the utilities, road skims give car time, operating cost (`distance` times `operating_cost_per_km`) and tolls of
 each leg; transit skims in-vehicle, waiting and walking time, boardings and the fare; walk and bike distances the time at
@@ -106,13 +111,14 @@ Without the run module, [`save_state`](`~simpletour.DemandModel.save_state`) wri
 [`load_state`](`~simpletour.DemandModel.load_state`) reads them back for calibration and warm starts ([saved
 state](../concepts/feedback.qmd#saved-state-and-warm-starts)).
 
-| File | float32 array, with $P$ periods, $T$ transit periods, $Z$ zones and $S$ park-and-ride and kiss-and-ride centroids |
+| File | float32 array, with $P$ periods, $T$ transit periods, $G$ transit groups, $Z$ zones and $S$ park-and-ride and kiss-and-ride centroids |
 | --- | --- |
 | `road.npy` | $(P, 3, Z, Z)$: time, distance, toll |
-| `transit.npy` | $(T, 4, Z, Z)$: ivt, wait, walk, boardings |
+| `transit.npy` | $(G \cdot T, 4, Z, Z)$: ivt, wait, walk, boardings, the transit periods of each group in turn |
 | `active.npy` | $(2, Z, Z)$: walk and bike distance |
 | `road_zs.npy`, `road_sz.npy` | from zones to lots and stations and back, as `road.npy` |
 | `transit_zs.npy`, `transit_sz.npy` | as `transit.npy` |
+| `bike_zs.npy`, `bike_sz.npy` | $(Z, S)$ and $(S, Z)$: bike distance from zones to lots and stations and back, in a model with bike-and-ride only |
 
 With `{python} periods` periods and `{python} zones` zones, the example model's road skims take
 `{python} f"{periods * 3 * zones**2 * 4 / 1e6:.1f}"` MB.

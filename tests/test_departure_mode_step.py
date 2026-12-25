@@ -6,14 +6,14 @@ import pytest
 from simpletour import _terms as terms
 from simpletour._data.containers import Tours
 from simpletour._engine import _rng
-from simpletour._steps import cars, departure_mode, destination, frequency, location, logsums
+from simpletour._steps import departure_mode, long_term, tours
 
 
 @pytest.fixture
 def model(ctx):
     """The context with the tours and destinations of the steps before this one"""
-    for step in (logsums, location, cars, frequency, destination):
-        step.run(ctx)
+    long_term.run(ctx)
+    tours.run(ctx)
     return ctx
 
 

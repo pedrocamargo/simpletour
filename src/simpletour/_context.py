@@ -36,9 +36,17 @@ class ModelContext:
     zone_fares: ZoneFares | None = None  # fares between fare zones, where the settings give them
 
     # What the steps fill; empty until then
-    # Destination logsums of the current skims, float32 (zones, purposes, logsum segments, zones): _steps.logsums
+    # Destination logsums of the current skims and lot prices for the purposes `logsum_purposes` (indices), float32
+    # (zones, purposes held, logsum segments, zones): the start of `logsum_buffer`, held by _steps.logsums.need
     logsums: np.ndarray = _empty(np.float32)
-    shopping_accessibility: np.ndarray = _empty(np.float64, (0, 5))  # (zones, logsum segments): of the logsums step
+    logsum_purposes: tuple[int, ...] = ()
+    logsum_buffer: np.ndarray = _empty(np.float32)
+    # Kept from the logsums until the tours have destinations (_steps.logsums): by usual location, "work" or "school",
+    # float32 (persons with that zone, car sufficiencies), the logsum at the zone; by the index of a purpose without a
+    # usual location, float64 (zones, logsum segments), its accessibility
+    usual_logsum: dict[str, np.ndarray] = field(default_factory=dict)
+    accessibility: dict[int, np.ndarray] = field(default_factory=dict)
+    skims_version: int = -1  # the `SkimStore.version` that the above, `od_terms` and `trips` are of; -1: none yet
     # Distance terms of the location choices, float32 (2, zones, zones), of the current skims: _steps.destination
     od_terms: np.ndarray | None = None
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
@@ -58,12 +66,6 @@ class ModelContext:
     # Carried between runs as warm starts: "work" (sectors, zones), "school" (levels, zones)
     shadow_prices: dict[str, np.ndarray] = field(default_factory=dict)
     fixed_long_term: bool = False  # steps 1 and 2 were loaded: `DemandModel.run` and calibration leave them
-
-    def location_segment(self) -> np.ndarray:
-        """Car sufficiency per household for the location choices: synthetic cars until step 2 has run or been loaded"""
-        if self.segment.size:
-            return self.segment
-        return self.population.car_sufficiency(self.population.cars_synthetic)
 
     def person_segment(self, segment: np.ndarray, persons: np.ndarray | slice = slice(None)) -> np.ndarray:
         """Logsum segment of `persons`, from the car sufficiency of every household"""

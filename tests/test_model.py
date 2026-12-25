@@ -7,7 +7,13 @@ import yaml
 from region import SyntheticSupply, set_skims
 
 from simpletour import MODES, PERSON_TYPES, DemandModel, check_model, read_person_types
-from simpletour._steps import location
+from simpletour._engine import _departure_mode
+from simpletour._steps import location, logsums
+
+
+def all_logsums(model) -> np.ndarray:
+    """The destination logsums of every purpose, (zones, purposes, logsum segments, zones)"""
+    return np.stack([model.destination_logsums(purpose) for purpose in model.settings.purposes], axis=1)
 
 
 def scenario_of(region, folder, change_centroids) -> DemandModel:
@@ -80,11 +86,11 @@ def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp
     (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
     free = DemandModel(folder / region.name)
     set_skims(free, SyntheticSupply(folder))
+    logsums_ = all_logsums(free)  # on the lot prices the runs start from
+    assert logsums_.shape[2] == 10
+    np.testing.assert_array_equal(logsums_[:, :, :5], all_logsums(demand_model))
     demand_model.run()
     free.run()
-
-    assert free.logsums.shape[2] == 10
-    np.testing.assert_array_equal(free.logsums[:, :, :5], demand_model.logsums)
     transit = [MODES.index(mode) for mode in ("walk_transit", "pnr", "knr")]
     retired = PERSON_TYPES.index("retired")
     ctx = free._context  # the retired take the logsums of the second fare
@@ -118,8 +124,46 @@ def test_one_fare_zone_is_a_base_fare(demand_model, region, tmp_path):
     set_skims(zoned, SyntheticSupply(path.parent))
     demand_model.run()
     zoned.run()
-    np.testing.assert_array_equal(zoned.logsums, demand_model.logsums)
+    np.testing.assert_array_equal(all_logsums(zoned), all_logsums(demand_model))
     pd.testing.assert_frame_equal(zoned.tours, demand_model.tours)
+
+
+def test_logsums_held_one_purpose_at_a_time(demand_model, region, tmp_path, monkeypatch):
+    folder = shutil.copytree(region.parent, tmp_path / "streamed", ignore=shutil.ignore_patterns("output"))
+    data = yaml.safe_load((folder / region.name).read_text())
+    (folder / region.name).write_text(yaml.safe_dump(data | {"logsum_memory": 0.0}, sort_keys=False))
+    streamed = DemandModel(folder / region.name)
+    set_skims(streamed, SyntheticSupply(folder))
+    zones, purposes = len(streamed.zone_ids), streamed.settings.purposes
+    assert logsums.plan(streamed._context) == [(i,) for i in range(len(purposes))]  # usual locations first
+
+    calls = []  # purposes of each kernel call
+    kernel = _departure_mode.destination_logsums
+
+    def counted(skims, coefficients, *args):
+        calls.append(len(coefficients.time_scale))
+        kernel(skims, coefficients, *args)
+
+    monkeypatch.setattr(_departure_mode, "destination_logsums", counted)
+    for _ in range(2):  # the first run of a model without cars, then a later one
+        for model in (demand_model, streamed):
+            calls.clear()
+            model.run()
+            # once per purpose, shopping twice when the purposes before it can't be held with it
+            assert calls == ([len(purposes)] if model is demand_model else [1] * (len(purposes) + 1))
+        for table in ("tours", "trips", "households", "persons"):
+            pd.testing.assert_frame_equal(getattr(streamed, table), getattr(demand_model, table))
+    demand_model.write_outputs(tmp_path / "base")
+    for model in (demand_model, streamed):  # with the long-term decisions loaded, each purpose once
+        model.load_long_term_decisions(
+            tmp_path / "base/household_choices.parquet", tmp_path / "base/person_choices.parquet"
+        )
+        calls.clear()
+        model.run()
+        assert len(calls) == (1 if model is demand_model else len(purposes))
+    pd.testing.assert_frame_equal(streamed.tours, demand_model.tours)
+    np.testing.assert_array_equal(all_logsums(streamed), all_logsums(demand_model))
+    assert streamed._context.logsum_buffer.size == zones * 5 * zones  # the memory of one purpose
 
 
 def test_bad_zone_fares(region, tmp_path):

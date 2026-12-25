@@ -151,6 +151,7 @@ which are fixed in the code.
 | `school_levels` | `student` counts them from 1, and the land use has `enrol_<level>`; in the default person types, the level named `tertiary` defines university students |
 | `person_types` | optional: the model's own [person types](#person-types) |
 | `income_bands` | optional: one or two limits of household `income`, in its unit and in increasing order. A household's income band is the number of limits that its income reaches, 0 to 2; without the key, every household is in band 0 |
+| `columns` | optional: the names in the population files of [columns](#population-columns) that the model names otherwise |
 
 #### Person types {#person-types}
 
@@ -195,6 +196,20 @@ population:
 
 Entries of the eight default types that a model doesn't have are checked and ignored, in the coefficient files and the
 fares; those of any other type are errors.
+
+#### Column names {#population-columns}
+
+`columns` maps a column of the [households](households.qmd) or [persons](persons.qmd), by the model's name, to its name
+in the files, such as those of [PopulationSim](households.qmd#populationsim). It covers the columns of those pages:
+`household_id`, `home_zone_id`, `income` and `cars`, and `person_id`, `PNUM`, `age`, `worker`, `student` and
+`industry`. One mapping serves both tables, as `household_id` is in both. The files' columns are renamed as they are
+read, so the coefficient files name them by the model's names, and a renamed column replaces a column of the file that
+has the model's name. Any other column has the name of the files, where the settings or a coefficient file name it.
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+population:
+  columns: {home_zone_id: TAZ, PNUM: per_num, age: AGEP}
+```
 
 ### `skims` {#skims}
 

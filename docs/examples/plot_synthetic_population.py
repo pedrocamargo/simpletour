@@ -29,7 +29,7 @@ from simpletour.synthesis import synthesise_population
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 inputs = create_example(temporary.name) / "demand_model" / "inputs"
 households = pd.read_parquet(inputs / "households.parquet")
-persons = pd.read_parquet(inputs / "persons.parquet").merge(households[["household_id", "home_zone"]])
+persons = pd.read_parquet(inputs / "persons.parquet").merge(households[["household_id", "home_zone_id"]])
 
 # %% [markdown]
 # ## The Census's households and families
@@ -83,9 +83,11 @@ birth_age = pd.Series([1605, 8531, 17401, 21543, 11885, 2253, 122], index=[15, 2
 # and licences by single year of age, as school levels follow age closely.
 
 # %%
-zones = pd.DataFrame({"households": households.home_zone.value_counts(), "persons": persons.home_zone.value_counts()})
+zones = pd.DataFrame(
+    {"households": households.home_zone_id.value_counts(), "persons": persons.home_zone_id.value_counts()}
+)
 size = households.household_id.map(persons.household_id.value_counts()).clip(upper=6).rename("size")
-by_size = pd.crosstab(households.home_zone, size)
+by_size = pd.crosstab(households.home_zone_id, size)
 split = types / types.sum()  # the share of each type in the households of each size
 weekly = np.array([0, 400, 800, 1250, 2000, 3000, 4000])  # lower bounds of Census weekly income bands, in AUD
 band = weekly[np.searchsorted(weekly * 52, households.income, "right") - 1] * 52
@@ -98,14 +100,14 @@ def rates(column: str, age: pd.Series) -> pd.DataFrame:
 
 tables: dict = {
     "households": pd.concat({kind: by_size * split.loc[kind] for kind in split.index}, axis=1, names=["type"]),
-    "age_sex": pd.crosstab(persons.home_zone, [(persons.age.clip(upper=85) // 5 * 5).rename("age"), persons.sex]),
+    "age_sex": pd.crosstab(persons.home_zone_id, [(persons.age.clip(upper=85) // 5 * 5).rename("age"), persons.sex]),
     "relationship": relationship,
     "birth_age": birth_age,
     "worker": rates("worker", persons.age.clip(upper=85) // 5 * 5),
     "student": rates("student", persons.age.clip(upper=85)),
     "industry": persons.industry[persons.worker > 0].value_counts().sort_index(),
-    "cars": pd.crosstab(households.home_zone, households.cars.clip(upper=3)),
-    "income": pd.crosstab(households.home_zone, band),
+    "cars": pd.crosstab(households.home_zone_id, households.cars.clip(upper=3)),
+    "income": pd.crosstab(households.home_zone_id, band),
     "person_attributes": {"licence": rates("licence", persons.age.clip(upper=85))},
 }
 tables["households"].head()
@@ -187,13 +189,15 @@ again = synthesise_population(grown, **tables, seed=1)
 def elsewhere(result) -> pd.DataFrame:
     """The persons outside the zone, with their households' attributes"""
     people = result.persons.merge(result.households, on="household_id")
-    return people[people.home_zone != zone].reset_index(drop=True)
+    return people[people.home_zone_id != zone].reset_index(drop=True)
 
 
 print(f"other zones unchanged: {elsewhere(population).equals(elsewhere(again))}")
 
 # %% [markdown]
-# `write` saves `households.parquet` and `persons.parquet`, the files that the settings' `inputs` name.
+# `write` saves `synthetic_households.parquet` and `synthetic_persons.parquet`, in the layout that PopulationSim writes
+# and ActivitySim reads, which is the model's: `household_id`, `home_zone_id`, `person_id` and `PNUM`, the person's
+# number in the household. The settings' `inputs` name the files that a model reads.
 
 # %%
 population.write(inputs)

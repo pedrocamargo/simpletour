@@ -63,7 +63,7 @@ settings](files/assignment.qmd) ask for them, the public transport of `transit.p
 
 | Function | What it does |
 | --- | --- |
-| `demand_model(project, settings_path, warm_start=None)` | runs the demand model and the assignment until they converge, writes the results and returns the [](`~simpletour.DemandModel`) |
+| `demand_model(project, settings_path, year=None, warm_start=None)` | runs the demand model and the assignment until they converge, writes the results, with `year` as the year of their records in the results database, and returns the [](`~simpletour.DemandModel`) |
 | `calibrate(project, settings_path, targets_path, output_path, max_iterations)` | calibrates on the skims of the last run, and writes the coefficients and a report |
 | `last_run(folder, settings_path)` | the model of a project or scenario folder, with the skims and shadow prices of its last run |
 | `write_periods(project, settings)` | makes the periods of the settings those of the project, which a run checks |

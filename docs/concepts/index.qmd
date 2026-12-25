@@ -185,7 +185,8 @@ Car sufficiency
 Logsum segment
 : A person's segment of the destination logsums: the car sufficiency, with two further segments without the modes of
   the kinds `car_driver` and `park_and_ride` for persons under the driving age in households with a car, [five in
-  all](destination-choice.qmd#destination-logsums) for each [fare class](../files/settings.qmd#fare-classes).
+  all](destination-choice.qmd#destination-logsums) for each [fare class](../files/settings.qmd#fare-classes) and each
+  [VoT band](../files/departure-mode.qmd#utility).
 
 Person types
 : The model's, from rules or a persons column of the [settings](../files/settings.qmd#person-types). Without them, the

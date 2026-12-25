@@ -110,8 +110,15 @@ side_by_side({p: merged(f["nesting"], p) for p in purposes()})
 With [income bands](settings.qmd#population), `cost` can be a list of one value for each band, in `all` or in a
 purpose's entry, so that the value of time depends on income, or on income and purpose. No other term varies by band. A
 model whose `cost` is the same in every band, for every purpose, has one band in the choices, whatever its
-`income_bands`. How each band's `cost` enters the choices, the trip matrices and the welfare is to be described with the
-value-of-time bands.
+`income_bands`.
+
+Otherwise the bands are value-of-time (VoT) bands. The tours of a household's persons take the `cost` of its band in
+every money term: the operating cost and tolls of the car legs, those of the drive to park-and-ride, parking, fares and
+the daily cost of the lots. The walk and bike legs, and the lots' prices, are the same in every band, as are the road
+skims. The [destination logsums](../concepts/destination-choice.qmd#destination-logsums) have the segments of every
+band, which multiplies their [memory](../concepts/skims-memory.qmd#memory), and every choice that reads them takes the
+band of the person's household. The car matrices come [by band](modes.qmd#assignment-classes), and the
+[welfare](../concepts/welfare.qmd)'s currency is over the `cost` of each person's band.
 
 ```{.yaml filename="departure_mode.yml (excerpt, format only)"}
 utility:

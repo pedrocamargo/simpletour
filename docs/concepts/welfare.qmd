@@ -56,8 +56,9 @@ mode: the surplus of a tour that both runs make [@small1981; @dejong2007]. The t
 half of it, by the rule of half [@neuburger1971; @williams1977].
 
 $W$ is converted to **minutes** of car time over the purpose's `|car_time|` in
-[departure_mode.yml](../files/departure-mode.qmd), and to **currency** over its `|cost|`. A purpose whose `cost` is 0 has
-no value in currency.
+[departure_mode.yml](../files/departure-mode.qmd), and to **currency** over its `|cost|` in the person's
+[income band](../files/departure-mode.qmd#utility), where `cost` is given by band. A purpose whose `cost` is 0, in the
+band of any of its persons, has no value in currency.
 
 The measure leaves out:
 
@@ -66,7 +67,8 @@ The measure leaves out:
 - everything but the travellers: fare and parking revenue, the operators' costs and the externalities. The
   [prices of the lots](park-and-ride.qmd#lot-capacity) of park-and-ride and bike-and-ride count as a cost of the
   traveller;
-- income effects: the value in currency assumes a constant marginal utility of money [@small1981];
+- income effects: the value in currency assumes a constant marginal utility of money within an income band
+  [@small1981];
 - every day but the simulated one.
 
 ## Outputs

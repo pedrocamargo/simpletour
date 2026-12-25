@@ -29,7 +29,9 @@ def plan(ctx: ModelContext) -> list[tuple[int, ...]]:
     long-term decisions are simulated, the accessibility purpose and the purposes without a usual location before it
     are one unit: its logsums are read before car ownership and again when its tours choose their destinations, after
     the tour frequency of those before it. Consecutive units share a group while their arrays fit `logsum_memory`; a
-    unit that doesn't fit is split, and a group holds at least one purpose.
+    unit that doesn't fit is split, and a group holds at least one purpose. A model with no cars yet reads the
+    accessibility purpose's logsums first, and those of the usual purposes then replace them unless they share a
+    group: it then comes first by itself.
     """
     settings = ctx.settings
     usual = [[i] for i, role in enumerate(settings.usual_location) if role]
@@ -49,6 +51,10 @@ def plan(ctx: ModelContext) -> list[tuple[int, ...]]:
             if len(groups[-1]) == room:  # of a unit that doesn't fit
                 groups.append([])
             groups[-1].append(purpose)
+    if access >= 0 and not ctx.fixed_long_term and not ctx.segment.size:
+        held = next(group for group in groups if access in group)
+        if not all(unit[0] in held for unit in usual):
+            groups.insert(0, [access])
     return [tuple(group) for group in groups]
 
 

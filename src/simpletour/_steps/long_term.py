@@ -9,7 +9,7 @@ from __future__ import annotations
 from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
-from simpletour._steps import cars, location, logsums
+from simpletour._steps import cars, destination, location, logsums
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -29,6 +29,8 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
     ownership, so the passes of work and of school are run apart.
     """
     ctx.fixed_long_term = False
+    with timer("logsums"):  # the distance terms of the skims, which the timings count with the logsums
+        destination.distance_terms(ctx)
 
     def locate(choose: Callable[[ModelContext, np.ndarray], None], usual: str, segment: np.ndarray) -> None:
         if usual in ctx.settings.usual_location:

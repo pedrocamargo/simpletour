@@ -72,6 +72,7 @@ class DemandModel:
             settings.transit_periods,
             settings.transit_period_of,
             settings.intrazonal_ratio,
+            bike_to_stations=terms.KINDS.index("bike_and_ride") in settings.mode_table.kind,
         )
         self._context = ModelContext(
             settings, coefficients, landuse, population, skims, stations, centroid_ids, zone_fares

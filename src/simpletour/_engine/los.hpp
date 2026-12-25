@@ -9,7 +9,7 @@ namespace simpletour {
 
 // The kinds of mode, order of simpletour._terms.KINDS. Each has its formula here; the settings choose the modes, of
 // these kinds, with their skims and nests.
-enum Kind { CAR_DRIVER, CAR_PASSENGER, TRANSIT, PARK_AND_RIDE, KISS_AND_RIDE, WALK, BIKE };
+enum Kind { CAR_DRIVER, CAR_PASSENGER, TRANSIT, PARK_AND_RIDE, KISS_AND_RIDE, WALK, BIKE, BIKE_AND_RIDE };
 constexpr int N_SEGMENTS = 3;
 constexpr int N_LOGSUM_SEGMENTS = 5;
 constexpr int HOURS = 24;
@@ -34,6 +34,8 @@ struct Skims {
     const float* road_sz;     // P, 3, S, Z
     const float* transit_zs;  // transit groups * PT, 4, Z, S
     const float* transit_sz;  // transit groups * PT, 4, S, Z
+    const float* bike_zs;     // Z, S: bike km from zones to stations; null without bike-and-ride
+    const float* bike_sz;     // S, Z
     const int32_t* transit_period;  // P
     int64_t Z, S;
     int32_t P, PT, n_transit;  // periods, transit periods and transit groups
@@ -54,7 +56,7 @@ struct TransitCoef {
 // station-access mode's leg to its station
 struct LegCoef {
     float time, km, toll;     // car legs
-    float km_active, max_km;  // walk and bike legs
+    float km_active, max_km;  // walk and bike legs, and the bike leg of bike-and-ride
 };
 
 inline TransitCoef transit_coefficients(const double* c, const double* fare) {
@@ -66,7 +68,8 @@ inline TransitCoef transit_coefficients(const double* c, const double* fare) {
 }
 
 // The coefficients of a mode's own leg, from its kind, the utility terms, the level-of-service parameters and the
-// mode's speed and range (of a walk or bike mode). A transit mode has none: its legs are those of TransitCoef.
+// mode's speed and range (of a walk or bike mode, or of the bike leg of bike-and-ride). A transit mode has none: its
+// legs are those of TransitCoef.
 inline LegCoef leg_coefficients(int kind, const double* c, const double* L, double speed_kmh, double max_km) {
     const double cost = c[COST];
     const double cost_km = cost * L[OPERATING_COST_PER_KM];
@@ -84,6 +87,7 @@ inline LegCoef leg_coefficients(int kind, const double* c, const double* L, doub
         case WALK:
             return {0.f, 0.f, 0.f, f(c[WALK_TIME] * 60.0 / speed_kmh), f(max_km)};
         case BIKE:
+        case BIKE_AND_RIDE:
             return {0.f, 0.f, 0.f, f(c[BIKE_TIME] * 60.0 / speed_kmh), f(max_km)};
         default:
             return {0.f, 0.f, 0.f, 0.f, 0.f};

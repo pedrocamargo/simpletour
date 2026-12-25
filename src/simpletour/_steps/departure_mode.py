@@ -1,4 +1,4 @@
-"""Steps 5 and 6: departure time and tour mode, with park-and-ride lots and kiss-and-ride stations."""
+"""Steps 5 and 6: departure time and tour mode, with park-and-ride and bike-and-ride lots and kiss-and-ride stations."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _PARK_AND_RIDE, _KISS_AND_RIDE = terms.KINDS.index("park_and_ride"), terms.KINDS.index("kiss_and_ride")
+_PARKED = (_PARK_AND_RIDE, terms.KINDS.index("bike_and_ride"))  # the kinds that leave a vehicle at the station
 
 
 def run(ctx: ModelContext, expected: bool = False) -> None:
@@ -29,7 +30,8 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
 
     Takes `ctx.tours` sorted by person, purpose and instance, the order in which a person's tours are scheduled, and
     drops those that have no available mode. Moves `ctx.stations.shadow_price`, from where it is, until the expected use
-    of every lot is within its capacity; the choices are those at these prices, which the next run starts from.
+    of every lot of a parked mode with a capacity is within it; the choices are those at these prices, which the next
+    run starts from.
 
     Parameters
     ----------
@@ -55,7 +57,7 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
     candidates = station_candidates(ctx.stations, settings.mode_table)
 
     def simulate(rows: np.ndarray | slice) -> dict[str, np.ndarray]:
-        choices = _departure_mode.simulate_tours(
+        return _departure_mode.simulate_tours(
             ctx.skims,
             ctx.coefficients.departure_mode,
             ctx.stations,
@@ -66,8 +68,6 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
             expected,
             ctx.zone_fares,
         )
-        choices["expected_lot_use"] = choices["expected_lot_use"].sum(axis=0)  # the park-and-ride modes share the lots
-        return choices
 
     choices = _price_lots(ctx, simulate, expected, candidates)
     ctx.expected_departure = {}
@@ -84,59 +84,70 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
 def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray | None]:
     """The candidate stations of every mode of a mode table, as the kernels take them
 
-    int32 (zones, k) for a station-access mode, those of its kind in `stations`, and None for the other modes.
+    int32 (zones, k) for a station-access mode, those of its kind in `stations`, and None for the other modes and for
+    bike-and-ride, whose candidates `stations` doesn't hold yet.
     """
     of_kind = {_PARK_AND_RIDE: stations.pnr_candidates, _KISS_AND_RIDE: stations.knr_candidates}
     return [of_kind.get(kind) for kind in table.kind.tolist()]
 
 
-# float64 [tours, modes]: the utility that the person and household columns of the coefficient file add to each mode,
-# None when it names no column
+# float64 [tours, columns of the constants]: the utility that the person and household columns of the coefficient file
+# add to each mode of the table, None when it names no column
 def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
-    population = ctx.population
-    person_columns = ctx.coefficients.departure_mode.person_columns
-    if not any(person_columns.values()):
+    population, table, coefficients = ctx.population, ctx.settings.mode_table, ctx.coefficients.departure_mode
+    if not any(coefficients.person_columns.values()):
         return None
-    utility = np.zeros((len(tours), len(terms.MODES)))
-    for mode, columns in person_columns.items():
+    utility = np.zeros((len(tours), coefficients.asc.shape[2]))
+    for mode, columns in coefficients.person_columns.items():
+        if mode not in table.names:
+            continue  # switched off
+        column = table.column[table.names.index(mode)]
         for name, coefficient in columns.items():
-            utility[:, terms.MODES.index(mode)] += coefficient * population.column(name, tours.person_index)
+            utility[:, column] += coefficient * population.column(name, tours.person_index)
     return utility
 
 
-# The choices of every tour at lot prices that bring the expected use of each lot within its capacity. A price is
-# one-sided, never above 0: it falls while the use exceeds the capacity and relaxes towards 0 while it doesn't, and the
-# tours that can park then choose again. The step is scaled by the lot scale, as the lot choice responds to
-# price / lot_scale, and is accelerated as that of the usual locations is.
+# The choices of every tour at lot prices that bring the expected use of each lot within its capacity, for each parked
+# mode with a capacity. A price is one-sided, never above 0: it falls while the use exceeds the capacity and relaxes
+# towards 0 while it doesn't, and the tours that can park then choose again. The step is scaled by the lot scale, as
+# the lot choice responds to price / lot_scale, and is accelerated as that of the usual locations is, mode by mode.
 def _price_lots(ctx: ModelContext, simulate: Callable, expected: bool, candidates: list) -> dict[str, np.ndarray]:
-    stations, coefficients = ctx.stations, ctx.coefficients.departure_mode
+    stations, coefficients, table = ctx.stations, ctx.coefficients.departure_mode, ctx.settings.mode_table
     pricing, lot_scale = coefficients.shadow_pricing, coefficients.lot_scale.min()
-    stations.shadow_price[np.isinf(stations.capacity)] = 0.0  # a lot without a limit has no price
-    lots = stations.capacity > 0  # the kernels close the others, which have no price to find
-    capacity = stations.capacity[lots]
+    # The lots by parked mode, in table order (a row by station: those of the one parked mode)
+    capacity, shadow_price = np.atleast_2d(stations.capacity), np.atleast_2d(stations.shadow_price)
+    shadow_price[np.isinf(capacity)] = 0.0  # a lot without a limit has no price
+    parked = np.flatnonzero(np.isin(table.kind, _PARKED)).tolist()
+    priced = [a for a, m in enumerate(parked) if table.capacity[m]]  # the rows of the modes with a capacity
+    lots = {a: capacity[a] > 0 for a in priced}  # the kernels close the others, which have no price to find
+    room = {a: capacity[a][lots[a]] for a in priced}
     choices = simulate(slice(None))
     use = choices.pop("expected_lot_use")
-    ratio = use[lots] / capacity
+    ratio = np.concatenate([np.empty(0), *(use[a][lots[a]] / room[a] for a in priced)])
     logger.debug(
         "lot pricing: %d of %d lots over capacity, the fullest by %.1f%%",
         np.count_nonzero(ratio > 1),
         ratio.size,
         100 * (ratio.max(initial=1.0) - 1),
     )
-    rows, history = None, []
+    rows, history = None, {a: [] for a in priced}
     for iteration in itertools.count(1):
-        price = stations.shadow_price[lots]
-        found = np.maximum(use[lots], 1e-9)
-        # A lot within capacity and without a price has nowhere to move: its own use is its target
-        target = np.where((price < 0) | (found > capacity), capacity, found)
-        error = update_shadow_prices(price[None], target[None], found[None], lot_scale, history)
+        price, error = {}, 0.0
+        for a in priced:
+            price[a] = shadow_price[a][lots[a]]
+            found = np.maximum(use[a][lots[a]], 1e-9)
+            # A lot within capacity and without a price has nowhere to move: its own use is its target
+            target = np.where((price[a] < 0) | (found > room[a]), room[a], found)
+            error = max(error, update_shadow_prices(price[a][None], target[None], found[None], lot_scale, history[a]))
         if error <= pricing["tolerance"]:
             break
-        stations.shadow_price[lots] = np.minimum(price, 0.0)
+        for a in priced:
+            shadow_price[a][lots[a]] = np.minimum(price[a], 0.0)
         if iteration >= pricing["max_iterations"]:
             break  # the choices stay those of the last pass, and the next run starts from the new prices
         if rows is None:  # every tour with `expected`, whose sums are over all of them
-            rows = slice(None) if expected else _tours_that_can_park(ctx, candidates)
+            by_mode = {parked[a]: lots[a] for a in priced}
+            rows = slice(None) if expected else _tours_that_can_park(ctx, candidates, by_mode)
         again = simulate(rows)
         use = again.pop("expected_lot_use")
         for name, values in again.items():
@@ -146,15 +157,16 @@ def _price_lots(ctx: ModelContext, simulate: Callable, expected: bool, candidate
     return choices
 
 
-# The tours that can park and ride: the lot prices move no other choices, and no other tours add to the use of the lots.
-# All the tours of a person are among them or none, as their time windows depend on one another
-def _tours_that_can_park(ctx: ModelContext, candidates: list) -> np.ndarray:
-    tours, stations = ctx.tours, ctx.stations
-    lot_open = np.append(stations.capacity > 0, False)  # candidates are padded with -1
-    near_lot = np.zeros(len(ctx.landuse.zone_ids), bool)
-    for kind, of_mode in zip(ctx.settings.mode_table.kind.tolist(), candidates, strict=True):
-        if kind == _PARK_AND_RIDE:
-            near_lot |= lot_open[of_mode].any(axis=1)
+# The tours that can park at the open lots of the priced modes (`lots`, by the mode's index in the table): the lot
+# prices move no other choices, and no other tours add to the use of these lots. Park-and-ride needs a car in the
+# household and a person of driving age, bike-and-ride neither. All the tours of a person are among them or none, as
+# their time windows depend on one another
+def _tours_that_can_park(ctx: ModelContext, candidates: list, lots: dict[int, np.ndarray]) -> np.ndarray:
+    tours, kind = ctx.tours, ctx.settings.mode_table.kind
     has_car = ctx.segment[tours.household_index] > 0
-    drives = ctx.population.age[tours.person_index] >= ctx.settings.driving_age
-    return np.flatnonzero(near_lot[tours.origin] & has_car & drives)
+    drives = has_car & (ctx.population.age[tours.person_index] >= ctx.settings.driving_age)
+    can_park = np.zeros(len(tours), bool)
+    for m, lot_open in lots.items():
+        near = np.append(lot_open, False)[candidates[m]].any(axis=1)[tours.origin]  # candidates are padded with -1
+        can_park |= near & drives if kind[m] == _PARK_AND_RIDE else near
+    return np.flatnonzero(can_park)

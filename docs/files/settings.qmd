@@ -35,7 +35,7 @@ code("settings.yml")
 | `threads` | integer | OpenMP threads; 0 is all cores. Results don't depend on it |
 | `coefficients` | path | folder of the coefficient files |
 | `day_start` | hour, 0 to 23 | first hour of the model day; hourly coefficients count from it |
-| `logsum_memory` | GiB, 0 or more; 1 if omitted | memory of the [destination logsums](../concepts/destination-choice.qmd#destination-logsums) held at once: those of as many purposes as fit are computed together, of one purpose at least ([memory](../concepts/skims-memory.qmd)). Results don't depend on it |
+| `logsum_memory` | GiB, 0 or more; 2 if omitted | memory of the [destination logsums](../concepts/destination-choice.qmd#destination-logsums) held at once: those of as many purposes as fit are computed together, of one purpose at least ([memory](../concepts/skims-memory.qmd)). Results don't depend on it |
 
 ### `inputs` {#inputs}
 

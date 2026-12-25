@@ -553,7 +553,7 @@ def load_settings(path: str | Path) -> Settings:
     seed = number(cfg["seed"], "seed", int)
     if not 0 <= seed < 2**64:
         raise ValueError(f"{file}: seed: must be from 0 to 2^64 - 1")
-    logsum_memory = number(cfg.get("logsum_memory", 1.0), "logsum_memory")
+    logsum_memory = number(cfg.get("logsum_memory", 2.0), "logsum_memory")
     if logsum_memory < 0:
         raise ValueError(f"{file}: logsum_memory: must not be negative")
     candidates = {key: number(access.get(key, 0), f"transit_access.{key}", int) for key in candidate_keys}

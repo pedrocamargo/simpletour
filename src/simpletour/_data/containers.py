@@ -83,4 +83,4 @@ class Trips(_Columns):
     mode: np.ndarray = field(metadata=_INT8)  # tour mode
     purpose: np.ndarray = field(metadata=_INT8)  # tour purpose
     dest_purpose: np.ndarray = field(metadata=_INT8)  # purpose at the trip's destination, -1 home
-    assign_class: np.ndarray = field(metadata=_INT8)  # terms.NOT_ASSIGNED, CAR_CLASS or TRANSIT_CLASS
+    assign_class: np.ndarray = field(metadata=_INT8)  # position in the mode table's classes from 1, 0 not assigned

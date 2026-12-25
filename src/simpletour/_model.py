@@ -495,7 +495,8 @@ class DemandModel:
         Each iteration makes every choice, then adjusts the coefficients of every target:
 
         - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
-        - mode constants by the nest scale times ln(target / model), less the same for the modes without a target;
+        - mode constants by the scale of the mode's nest (1 under the root) times ln(target / model), less the same for
+          the modes without a target;
         - outbound and return hour terms likewise, with the time scale in place of the nest scale;
         - car ownership constants by the same logit update, relative to no car, whose constant stays;
         - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day;

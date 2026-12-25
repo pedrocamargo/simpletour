@@ -159,7 +159,9 @@ stations, the same one both ways for a mode that parks, and their centroid ids i
 `ret_station_id`; the other tours have -1 there. The trips' `assign_class` is the number of their
 [class](#assignment-classes), 0 where they are not assigned.
 
-## Mount Isa
+## Examples
+
+### Mount Isa
 
 The example model has four modes, under the nests `car` and `active`, and no public transport:
 
@@ -197,7 +199,7 @@ person_columns:
 
 `trip_matrices` gives one matrix, `car`, of vehicle trips.
 
-## A medium city
+### A medium city
 
 A city with buses, light rail and rail, three ways to reach the rail stations, by car, dropped off and by bike, and an
 e-bike beside the bike:

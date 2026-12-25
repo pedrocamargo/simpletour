@@ -187,7 +187,7 @@ optional:
 ### Choice tree
 
 The nested logit of work tours, as [](`~simpletour.choice_tree`) draws it: each mode sits under its nest, which gives
-the nest's scale, and ends in its period pairs and hour pairs, with the time scale.
+the nest's scale, or under the root, and ends in its period pairs and hour pairs, with the time scale.
 
 ```{python}
 #| output: asis

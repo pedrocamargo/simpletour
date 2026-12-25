@@ -612,7 +612,7 @@ window.Quarto = {
 <p>One YAML file describes the structure of a demand model and names its other files; in a project it is <code>demand_model/settings.yml</code> (<a href="../setup.html">setting up a model</a>). Paths in it are relative to its folder. Every top-level key is required except <code>transit_periods</code>, <code>transit_access</code> and <code>long_term_decisions</code>, and unknown keys are errors. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> reads it. The settings of assignment and of the feedback loop are in <a href="../files/assignment.html"><code>assignment.yml</code></a>, which the run module reads.</p>
 <section id="the-examples-settings" class="level2">
 <h2 class="anchored" data-anchor-id="the-examples-settings">The example’s settings</h2>
-<div id="6d872e16" class="cell" data-execution_count="2">
+<div id="2c89d2cb" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -812,7 +812,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p><code>transit_periods</code> is an optional list of the names of the transit service periods. Without it, they are those the periods name; with it, the <code>transit_period</code> of every period must be in it. The example’s periods:</p>
-<div id="9553d07b" class="cell" data-execution_count="3">
+<div id="e44e505f" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -953,7 +953,7 @@ window.Quarto = {
 <tr class="odd">
 <td><code>fare.per_km</code></td>
 <td>currency/km</td>
-<td>added per km of road distance</td>
+<td>added per km of road distance, so nothing where there is no road path</td>
 </tr>
 <tr class="even">
 <td><code>fare.zones</code></td>
@@ -1044,7 +1044,7 @@ window.Quarto = {
 </section>
 <section id="transit-access" class="level3">
 <h3 class="anchored" data-anchor-id="transit-access"><code>transit_access</code></h3>
-<p><code>pnr_candidates</code> and <code>knr_candidates</code>: the number of lots and drop-off points that each home zone chooses from, the nearest by free-flow car time, fixed once the model has skims (<a href="../files/centroids.html">centroids</a>). Each is required where <code>modes</code> has <code>pnr</code> or <code>knr</code>. Otherwise the section may be left out.</p>
+<p><code>pnr_candidates</code> and <code>knr_candidates</code>: the number of lots and drop-off points that each home zone chooses from, the nearest by free-flow car time, fixed once the model has skims (<a href="../files/centroids.html">centroids</a>). Each is required, and at least 1, where <code>modes</code> has <code>pnr</code> or <code>knr</code>; it may be 0 for a mode that isn’t enabled. Without either mode the section may be left out.</p>
 
 
 </section>

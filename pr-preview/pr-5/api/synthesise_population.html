@@ -493,6 +493,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">SyntheticPopulation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TYPES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">ROLES</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -577,7 +589,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>zones</td>
 <td>DataFrame</td>
-<td>Indexed by zone id, with integer columns <code>households</code> and <code>persons</code>, persons at least as many as households. Zone ids go up to 922,337,202, and a zone has fewer than 10**7 persons, for the ids to fit in int64.</td>
+<td>Indexed by zone id, with integer columns <code>households</code> and <code>persons</code>, persons at least as many as households, and none without one. Zone ids go up to 922,337,202, and a zone has fewer than 10**7 persons, for the ids to fit in int64.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">

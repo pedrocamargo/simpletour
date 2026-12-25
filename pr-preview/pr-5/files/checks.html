@@ -608,7 +608,7 @@ div.csl-indent {
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>warnings <span class="op">=</span> check_model(<span class="st">"demand_model/settings.yml"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>key</code> is the key path in the file and <code>value</code> the value as a purpose applies it, so a value of <code>all</code> purposes has a row for every purpose. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> logs each warning when it loads a model, to the <code>simpletour</code> logger. <a href="../explore/index.html">Explore your model</a> runs the same checks in the browser, without the population.</p>
 <p>The example model has these. Its coefficients were estimated for Toowoomba and are not calibrated for Mount Isa, so these are values to look at first:</p>
-<div id="fa5e81e9" class="cell" data-execution_count="1">
+<div id="244fc23a" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
 
@@ -720,46 +720,51 @@ div.csl-indent {
 <td style="text-align: left;">it multiplies the odds of a mode by over 22,000, which all but forces or removes it</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;"><code>time_scale</code>, and <code>lot_scale</code> where <code>pnr</code> or <code>knr</code> is enabled</td>
+<td style="text-align: left;">below 0.1</td>
+<td style="text-align: left;">the kernels work in single precision, so alternatives more than about 87 scaled units below a mode’s best legs drop out</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;">distance terms of work, school and tour destinations</td>
 <td style="text-align: left;">utility rises with distance anywhere up to 50 km, or both are zero</td>
 <td style="text-align: left;">of two equal zones, the farther one should not be the more attractive</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>logsum</code> of work, school and tour destinations</td>
 <td style="text-align: left;">outside (0, 1]</td>
 <td style="text-align: left;">it is the scale of the choice of mode and time under the destination: at 0 their times and costs don’t matter, and outside [0, 1] the nested logit is not consistent with utility maximisation <span class="citation" data-cites="benakiva1985 train2009">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">size terms</td>
 <td style="text-align: left;">no zone can be chosen</td>
 <td style="text-align: left;">their land-use columns total 0, or the zones that have them have no jobs or enrolments</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>person_type</code> shifts of tour frequency</td>
 <td style="text-align: left;">4 or more either way</td>
 <td style="text-align: left;">it multiplies or divides the odds of a tour by 55 or more</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>tours_so_far</code></td>
 <td style="text-align: left;">positive</td>
 <td style="text-align: left;">a tour takes time from the next one</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>accessibility</code> of tour frequency</td>
 <td style="text-align: left;">negative</td>
 <td style="text-align: left;">easier travel should not mean fewer tours</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>location.impedance</code> of stops</td>
 <td style="text-align: left;">zero, for an enabled mode</td>
 <td style="text-align: left;">stops would ignore how far out of the way they are (positive values are errors)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>pnr</code> or <code>knr</code> enabled</td>
 <td style="text-align: left;">no centroid serves it</td>
 <td style="text-align: left;"><a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> won’t load the model</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>pnr_candidates</code>, <code>knr_candidates</code></td>
 <td style="text-align: left;">above the lots or stations</td>
 <td style="text-align: left;">every zone has them all, so the number limits nothing</td>

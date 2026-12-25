@@ -6,9 +6,8 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="The example model run on PopulationSim’s population and on three drawn from Census tables alone.">
 
-<title>Mount Isa – simpletour</title>
+<title>ROLES – simpletour</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -27,26 +26,7 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
-/* CSS for citations */
-div.csl-bib-body { }
-div.csl-entry {
-  clear: both;
-}
-.hanging-indent div.csl-entry {
-  margin-left:2em;
-  text-indent:-2em;
-}
-div.csl-left-margin {
-  min-width:2em;
-  float:left;
-}
-div.csl-right-inline {
-  margin-left:2em;
-  padding-left:1em;
-}
-div.csl-indent {
-  margin-left: 2em;
-}</style>
+</style>
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
@@ -55,8 +35,8 @@ div.csl-indent {
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../examples/synthetic_population.html" rel="next">
-<link href="../synthesis/generator.html" rel="prev">
+<link href="../api/create_example.html" rel="next">
+<link href="../api/TYPES.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -309,7 +289,7 @@ div.csl-indent {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link active" href="../synthesis/index.html" aria-current="page"> 
+    <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
   <li class="nav-item">
@@ -321,7 +301,7 @@ div.csl-indent {
 <span class="menu-text">Examples</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../api/index.html"> 
+    <a class="nav-link active" href="../api/index.html" aria-current="page"> 
 <span class="menu-text">API reference</span></a>
   </li>  
   <li class="nav-item">
@@ -353,7 +333,7 @@ div.csl-indent {
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
         <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-          <h1 class="quarto-secondary-nav-title">Mount Isa</h1>
+          <h1 class="quarto-secondary-nav-title"></h1>
         </a>     
     </div>
   </nav>
@@ -366,198 +346,176 @@ div.csl-indent {
     <ul class="list-unstyled mt-1">
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../synthesis/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Synthetic populations</span></a>
+  <a href="../api/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">API reference</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The demand model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../synthesis/generator.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">The generator</span></a>
+  <a href="../api/DemandModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">DemandModel</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../synthesis/mount-isa.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">Mount Isa</span></a>
+  <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">SkimStore</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/synthetic_population.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Example</span></a>
+  <a href="../api/check_model.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">check_model</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/choice_tree.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">choice_tree</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/model_diagram.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">model_diagram</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/departure_surface.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">departure_surface</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/values_of_time.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">values_of_time</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/distance_decay.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">distance_decay</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/MODES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">MODES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/PERSON_TYPES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">PERSON_TYPES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/read_person_types.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">read_person_types</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/synthesise_population.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">synthesise_population</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/SyntheticPopulation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">SyntheticPopulation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">TYPES</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">ROLES</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/create_example.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">create_example</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
-        
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#simpletour.synthesis.ROLES" id="toc-simpletour.synthesis.ROLES" class="nav-link active" data-scroll-target="#simpletour.synthesis.ROLES">ROLES</a></li>
+  </ul>
+</nav>
     </div>
 <!-- main -->
-<main class="content" id="quarto-document-content" tabindex="-1">
-
-
-<header id="title-block-header" class="quarto-title-block default">
-<div class="quarto-title">
-<h1 class="title d-none d-lg-block">Mount Isa</h1>
-</div>
-
-<div>
-  <div class="description">
-    The example model run on PopulationSim’s population and on three drawn from Census tables alone.
-  </div>
-</div>
-
-
-<div class="quarto-title-meta">
-
-    
-  
-    
-  </div>
-  
-
-
-</header>
-
-
-<p>The Mount Isa example was run on four populations, with the same model, network and settings:</p>
-<ul>
-<li><strong>PopulationSim</strong>: the example’s own population, the Toowoomba travel survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.-b</a>)</span> balanced to Census controls by SA1 <span class="citation" data-cites="abscensus2021">(<a href="#ref-abscensus2021" role="doc-biblioref">Australian Bureau of Statistics, n.d.</a>)</span>;</li>
-<li><strong>SA1 tables</strong>: <a href="../synthesis/generator.html">the generator</a>, with households and persons and every other Census table by SA1, and the licence rates by age and sex of the Toowoomba survey;</li>
-<li><strong>SA2 tables</strong>: households and persons by SA1, and every other table for the SA2 of Mount Isa: a city with zone totals and regional tables only;</li>
-<li><strong>SA2, state licences</strong>: as the last, with licence rates from Queensland’s driver licences on issue <span class="citation" data-cites="tmrlicences">(<a href="#ref-tmrlicences" role="doc-biblioref">Department of Transport and Main Roads, n.d.-a</a>)</span> in place of the survey’s, so that nothing comes from a survey.</li>
-</ul>
-<p>The three drawn populations take Queensland’s births by the mother’s age <span class="citation" data-cites="qgsofertility">(<a href="#ref-qgsofertility" role="doc-biblioref">Queensland Government Statistician’s Office, n.d.</a>)</span>. The first two populations have the same Census tables and licences from the same survey, so they differ mostly in how households are made up. Neither is the truth: PopulationSim’s household structure is Toowoomba’s, and the generator’s is the Census’s families with its own assumptions.</p>
-<table class="caption-top table">
-<colgroup>
-<col style="width: 15%">
-<col style="width: 21%">
-<col style="width: 21%">
-<col style="width: 21%">
-<col style="width: 21%">
-</colgroup>
-<thead>
-<tr class="header">
-<th></th>
-<th style="text-align: right;">PopulationSim</th>
-<th style="text-align: right;">SA1 tables</th>
-<th style="text-align: right;">SA2 tables</th>
-<th style="text-align: right;">SA2, state licences</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Persons</td>
-<td style="text-align: right;">16,488</td>
-<td style="text-align: right;">16,584</td>
-<td style="text-align: right;">16,584</td>
-<td style="text-align: right;">16,584</td>
-</tr>
-<tr class="even">
-<td>Households of two persons with a child under 18 (%)</td>
-<td style="text-align: right;">3.2</td>
-<td style="text-align: right;">14.2</td>
-<td style="text-align: right;">17.5</td>
-<td style="text-align: right;">17.5</td>
-</tr>
-<tr class="odd">
-<td>Households of four persons with a child under 18 (%)</td>
-<td style="text-align: right;">95.7</td>
-<td style="text-align: right;">87.9</td>
-<td style="text-align: right;">88.8</td>
-<td style="text-align: right;">88.8</td>
-</tr>
-<tr class="even">
-<td>Households with one adult (%)</td>
-<td style="text-align: right;">32.5</td>
-<td style="text-align: right;">35.9</td>
-<td style="text-align: right;">37.7</td>
-<td style="text-align: right;">37.7</td>
-</tr>
-<tr class="odd">
-<td>University students (% of persons)</td>
-<td style="text-align: right;">3.0</td>
-<td style="text-align: right;">1.8</td>
-<td style="text-align: right;">2.0</td>
-<td style="text-align: right;">2.0</td>
-</tr>
-<tr class="even">
-<td>Households with fewer cars than adults (%)</td>
-<td style="text-align: right;">15.1</td>
-<td style="text-align: right;">16.8</td>
-<td style="text-align: right;">17.4</td>
-<td style="text-align: right;">17.4</td>
-</tr>
-<tr class="odd">
-<td>Tours per person</td>
-<td style="text-align: right;">1.083</td>
-<td style="text-align: right;">1.074</td>
-<td style="text-align: right;">1.079</td>
-<td style="text-align: right;">1.088</td>
-</tr>
-<tr class="even">
-<td>Escort tours per person</td>
-<td style="text-align: right;">0.180</td>
-<td style="text-align: right;">0.192</td>
-<td style="text-align: right;">0.180</td>
-<td style="text-align: right;">0.182</td>
-</tr>
-<tr class="odd">
-<td>Car driver share of tours (%)</td>
-<td style="text-align: right;">57.9</td>
-<td style="text-align: right;">56.5</td>
-<td style="text-align: right;">56.3</td>
-<td style="text-align: right;">57.4</td>
-</tr>
-<tr class="even">
-<td>Car driver share of work tours (%)</td>
-<td style="text-align: right;">88.5</td>
-<td style="text-align: right;">86.4</td>
-<td style="text-align: right;">86.4</td>
-<td style="text-align: right;">87.4</td>
-</tr>
-<tr class="odd">
-<td>Mean trip length (km)</td>
-<td style="text-align: right;">2.39</td>
-<td style="text-align: right;">2.37</td>
-<td style="text-align: right;">2.40</td>
-<td style="text-align: right;">2.40</td>
-</tr>
-<tr class="even">
-<td>Car driver km a day</td>
-<td style="text-align: right;">63,544</td>
-<td style="text-align: right;">61,323</td>
-<td style="text-align: right;">62,404</td>
-<td style="text-align: right;">64,003</td>
-</tr>
-</tbody>
-</table>
-<p>Totals and distances hold. PopulationSim relaxes the persons where its controls conflict, while the generator keeps the Census’s. Tours per person stay within 1%, trip lengths within 1% and car driver kilometres within 4%.</p>
-<p>Households are made up as the Census’s families are. A one-parent family is often a parent and one child, so 14 to 18% of two-person households have a child under 18, against 3% in the survey that PopulationSim reweights; more households have a single adult. Escort tours stay within 7% of PopulationSim’s. Without the household types, relationships and births, with an adult in each household and everyone else placed at random, 44% of two-person households had a child, and escort tours fell by 14%.</p>
-<p>What the generator still loses is how work, study, licences, cars and income go together. Tertiary students who also work full time count as workers, so university students fall from 3.0% to about 2% of persons. Licences don’t follow work, so more workers go by car as passengers. More households have fewer cars than adults, 17% against 15%: the model’s cars depend on adults, workers and income, and the generator draws income regardless of the other two.</p>
-<p>Here, regional tables do about as well as tables by SA1. The state’s licence statistics give more licences than the survey’s rates, and so more car driver kilometres.</p>
+<main class="content" id="quarto-document-content" tabindex="-1"><header id="title-block-header" class="quarto-title-block"></header>
 
 
 
 
-<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
-<div id="ref-abscensus2021" class="csl-entry" role="listitem">
-Australian Bureau of Statistics. n.d. <span>“Census 2021 <span>DataPacks</span>.”</span> <a href="https://www.abs.gov.au/census/find-census-data/datapacks">https://www.abs.gov.au/census/find-census-data/datapacks</a>.
-</div>
-<div id="ref-tmrlicences" class="csl-entry" role="listitem">
-Department of Transport and Main Roads. n.d.-a. <span>“Queensland Current Driver Licences.”</span> <a href="https://www.tmr.qld.gov.au/_/media/safety/transport-and-road-statistics/licensing/current-queensland-driver-licences.pdf">https://www.tmr.qld.gov.au/_/media/safety/transport-and-road-statistics/licensing/current-queensland-driver-licences.pdf</a>.
-</div>
-<div id="ref-qhts2020" class="csl-entry" role="listitem">
-Department of Transport and Main Roads. n.d.-b. <span>“Queensland Household Travel Survey Series: Toowoomba 2019–20.”</span> <a href="https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series">https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series</a>.
-</div>
-<div id="ref-qgsofertility" class="csl-entry" role="listitem">
-Queensland Government Statistician’s Office. n.d. <span>“Age-Specific Fertility Rates and Total Fertility Rates, <span>Queensland</span>, 1947 to 2025.”</span> <a href="https://www.qgso.qld.gov.au/issues/3266/age-specific-fertility-rates-total-fertility-rates-qld-1947-2025.csv">https://www.qgso.qld.gov.au/issues/3266/age-specific-fertility-rates-total-fertility-rates-qld-1947-2025.csv</a>.
-</div>
-</div></section></div></main> <!-- /main -->
+
+<section id="simpletour.synthesis.ROLES" class="level1">
+<h1>ROLES</h1>
+<p><code>ROLES</code></p>
+<p>Relationships in the household: a person alone, a partner of a couple, a lone parent, a child (of any age) of a couple or lone parent, and any other relationship</p>
+
+
+</section>
+
+</main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right
@@ -1084,13 +1042,13 @@ Queensland Government Statistician’s Office. n.d. <span>“Age-Specific Fertil
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../synthesis/generator.html" class="pagination-link" aria-label="The generator">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">The generator</span>
+      <a href="../api/TYPES.html" class="pagination-link" aria-label="TYPES">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">TYPES</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../examples/synthetic_population.html" class="pagination-link" aria-label="Example">
-        <span class="nav-page-text">Example</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../api/create_example.html" class="pagination-link" aria-label="create_example">
+        <span class="nav-page-text">create_example</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

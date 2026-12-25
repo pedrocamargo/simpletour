@@ -645,7 +645,7 @@ window.Quarto = {
 <p>At least one of <code>external</code>, <code>commercial</code> and <code>matrices</code> is needed, with paths relative to <code>assignment.yml</code>. A class given as a number, such as <code>light: 1.0</code>, takes it as its passenger-car equivalent and the car’s toll and value of time. A class with a <code>toll_field</code> needs a value of time, its own or the road’s.</p>
 <p>Each class is a traffic class of the multi-class assignment, with the car’s mode and cost field. The link flows have <code>&lt;class&gt;_ab</code>, <code>&lt;class&gt;_ba</code> and <code>&lt;class&gt;_tot</code> beside the car’s, and <code>PCE_tot</code> totals all classes. The demand matrices of a <a href="../concepts/feedback.html#outputs">run</a> have a core of each. Skims and convergence measures leave them out.</p>
 <p>The example model has external trips only:</p>
-<div id="e496474f" class="cell" data-execution_count="2">
+<div id="0a13599a" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -663,13 +663,13 @@ window.Quarto = {
 <section id="external" class="level2">
 <h2 class="anchored" data-anchor-id="external">External trips</h2>
 <p>Vehicles that enter, leave or cross the study area at its external stations, which are <a href="../files/centroids.html">centroids</a> of the model. Their numbers are fixed, such as those of traffic counts, and the run finds their other end.</p>
-<div id="1d44a9ce" class="cell" data-execution_count="3">
+<div id="57b19a84" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>external.yml</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="external.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># External trips, which every run makes: ExternalTrips of run/vehicles.py. Written by notebooks/05_external_trips.ipynb.</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="external.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># External trips, which every run makes: ExternalTrips of run/vehicles.py.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># stations: vehicles of an average weekday of 2021 that enter and leave at each external station, by class and period</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># through: those of them that pass from a station to another, a transferred share of the counts</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># zone_size: weights of the land use in the choice of the zone of the others, which also depends on the time to it.</span></span>

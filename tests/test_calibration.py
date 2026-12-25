@@ -7,7 +7,7 @@ import pytest
 import yaml
 from region import FILES, SyntheticSupply, set_skims
 
-from simpletour import DemandModel
+from simpletour import DemandModel, _checks
 from simpletour import _terms as terms
 from simpletour._data.settings import load_coefficients
 
@@ -44,6 +44,28 @@ ZONE_ARRIVALS = {
         57: {"trips": 150, "purposes": ["shopping", "personal_business"], "mode": "car_driver", "period": "midday"},
     },
 }
+# The modes of the design's medium city on one transit group, with walk and the e-bike under the root: three transit
+# modes, the three station-access modes and nests three levels deep
+MEDIUM_CITY = yaml.safe_load("""
+modes:
+  car_driver: {kind: car_driver, nest: car, assignment: car}
+  car_passenger: {kind: car_passenger, nest: car}
+  bus: {kind: transit, code: 11, nest: transit, assignment: transit}
+  light_rail: {kind: transit, code: 12, nest: rail_based, assignment: transit}
+  rail: {kind: transit, code: 13, nest: rail_based, assignment: transit}
+  park_and_ride: {kind: park_and_ride, nest: rail_access, candidates: 3, assignment: transit, access_assignment: car}
+  kiss_and_ride: {kind: kiss_and_ride, nest: rail_access, candidates: 3, assignment: transit, access_assignment: car}
+  bike_and_ride: {kind: bike_and_ride, nest: rail_access, candidates: 3, assignment: transit, access_assignment: bike}
+  walk: {kind: walk, nest: root}
+  bike: {kind: bike, nest: active, assignment: bike}
+  ebike: {kind: bike, code: 14, nest: root, speed_kmh: 22.0, max_km: 30.0, assignment: bike}
+nests:
+  car: {}
+  transit: {}
+  rail_based: {parent: transit, code: 3}
+  rail_access: {parent: rail_based, code: 4}
+  active: {}
+""")
 
 
 @pytest.mark.parametrize(
@@ -111,6 +133,39 @@ def test_shares_are_rescaled_when_no_other_mode_is_available(demand_model, tmp_p
     path.write_text(yaml.safe_dump({"mode_shares": {"shopping": shares}}), encoding="utf-8")
     report = demand_model.calibrate(path)
     np.testing.assert_allclose(report["final"], report["target"] / 0.9, rtol=0.01)
+
+
+@pytest.mark.skip(reason="DemandModel runs a mapping of modes once task M4 is in")
+def test_mode_shares_of_any_tree(region, tmp_path, monkeypatch):
+    monkeypatch.setattr(_checks, "_constants", lambda *args: ())  # by today's modes until task M6
+    folder = shutil.copytree(region.parent, tmp_path / "tree", ignore=shutil.ignore_patterns("output"))
+    data = yaml.safe_load((folder / region.name).read_text())
+    del data["transit_access"]
+    (folder / region.name).write_text(yaml.safe_dump(data | MEDIUM_CITY, sort_keys=False))
+    file = folder / "coefficients" / "departure_mode.yml"
+    data = yaml.safe_load(file.read_text())
+    scales = {"car": 0.8, "transit": 0.8, "rail_based": 0.7, "rail_access": 0.6, "active": 0.8}
+    data["nesting"]["all"]["nest_scale"] = scales
+    del data["constants"]  # of today's modes
+    file.write_text(yaml.safe_dump(data, sort_keys=False))
+    centroids = pd.read_csv(folder / "centroids.csv").rename(columns={"pnr": "park_and_ride", "knr": "kiss_and_ride"})
+    centroids["capacity"] *= 100  # lots that don't fill, whose prices would hold park-and-ride below its target
+    centroids.assign(bike_and_ride=1).to_csv(folder / "centroids.csv", index=False)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+
+    work = {"car_driver": 0.5, "bus": 0.08, "light_rail": 0.05, "rail": 0.06, "park_and_ride": 0.04}
+    work |= {"kiss_and_ride": 0.02, "bike_and_ride": 0.01, "walk": 0.05, "bike": 0.04, "ebike": 0.03}
+    path = tmp_path / "targets.yml"
+    targets = {"work": work, "education": {"bus": 0.2, "rail": 0.1, "walk": 0.2}}
+    path.write_text(yaml.safe_dump({"mode_shares": targets}), encoding="utf-8")
+    report = model.calibrate(path)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+
+    model.write_coefficients(tmp_path / "coefficients")  # the constants by the names of the modes
+    ctx = model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    np.testing.assert_allclose(written.departure_mode.asc, ctx.coefficients.departure_mode.asc, rtol=1e-12)
 
 
 def test_tour_rates_of_the_model_s_person_types(region, tmp_path):

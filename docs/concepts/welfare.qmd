@@ -1,0 +1,169 @@
+---
+title: "Welfare and accessibility"
+description: "The consumer surplus of a scenario against its base, from the expected tours and logsums of every person."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+import logging
+import os
+
+os.environ["AEQ_SHOW_PROGRESS"] = "FALSE"  # no progress bars in the page
+logging.getLogger("simpletour").setLevel(logging.ERROR)  # nor the example model's warnings
+```
+
+A scenario changes what travellers face, and the model's choices respond. Its benefit to them is the change of their
+consumer surplus, which a logit model gives in closed form: the change of its logsums [@small1981; @dejong2007].
+simpletour computes it from the expected tours and logsums of every person, analytically, so that two runs compare
+without simulation noise. The same quantities by home zone measure accessibility.
+
+The [keyed draws](error-terms.qmd) keep a tour's choices the same in two runs unless its utilities change, but tour
+frequency responds to accessibility even where the long-term decisions are fixed, so the two runs don't make the same
+tours. A surplus summed over the simulated tours would carry the noise of the tours that only one run makes; the
+expectations below have none.
+
+## Definitions
+
+Everything is an expectation on the model's current skims, lot prices and long-term decisions, and nothing is drawn.
+For a person with home zone $o$ and [logsum segment](destination-choice.qmd#destination-logsums) $s$, and a purpose:
+
+- $L_{osd}$ is the purpose's destination logsum: the expected maximum utility of the departure times and modes of a
+  tour from $o$ to $d$, in the utility units of the [departure time and mode choice](departure-time.qmd).
+- $W$ is the utility of one tour, in the same units:
+
+  | Purpose | $W$ |
+  | --- | --- |
+  | With a usual location | $L_{osu}$, at the person's usual zone $u$ |
+  | Without, `logsum` $\theta$ above 0 in [tour_destination.yml](../files/tour-destination.qmd) | $A_{os} / \theta$: the logsum $A$ of the destination choice over its logsum coefficient |
+  | Without, `logsum: 0` | $E_{os} = \sum_d P_{osd}\, L_{osd}$: the mean destination logsum over the destination probabilities $P$ |
+
+  The third row is for purposes whose destinations don't respond to the logsum, as escort and social tours in the
+  example model: what such a tour gains is what it gains at its destinations.
+- $N$ is the expected number of tours: the chain of binary logits of [tour frequency](../files/tour-frequency.qmd),
+  evaluated exactly. The probability of a $k$-th tour is the product of the first $k$ binary logits, and the
+  distribution of the tours so far is carried from purpose to purpose in the order of the settings. A worker of a
+  [hybrid tier](../files/work-location.qmd#hybrid-tiers) makes work tours on the days with a commute, with the tier's
+  `commute_probability`, and the distribution carried on mixes those days and the others.
+
+The consumer surplus of a scenario (1) against its base (0) adds, over persons $n$ and purposes $p$,
+
+$$\Delta CS = \sum_n \sum_p \tfrac{1}{2} \left(N^0_{np} + N^1_{np}\right) \left(W^1_{np} - W^0_{np}\right)$$
+
+$W^1 - W^0$ is the exact change of the logsums of the logit steps below tour frequency, destination, departure time and
+mode: the surplus of a tour that both runs make [@small1981; @dejong2007]. The tours that frequency adds or removes get
+half of it, by the rule of half [@neuburger1971; @williams1977].
+
+$W$ is converted to **minutes** of car time over the purpose's `|car_time|` in
+[departure_mode.yml](../files/departure-mode.qmd), and to **currency** over its `|cost|`. A purpose whose `cost` is 0 has
+no value in currency.
+
+The measure leaves out:
+
+- the `person_columns` of the mode choice, which are added tour by tour and are not in the destination logsums: the
+  surplus is that of the logsums that the model's own choices respond to;
+- everything but the travellers: fare and parking revenue, the operators' costs and the externalities. The
+  [prices of the park-and-ride lots](park-and-ride.qmd) count as a cost of the traveller;
+- income effects: the value in currency assumes a constant marginal utility of money [@small1981];
+- every day but the simulated one.
+
+## Outputs
+
+```python
+model.person_logsums()  # one row per person
+model.accessibility()  # by home zone, purpose and logsum segment
+model.write_outputs(folder, suffix, logsums=True)  # also writes both tables
+simpletour.consumer_surplus(base, scenario, by=("income_band", "purpose"))
+```
+
+[`person_logsums`](`~simpletour.DemandModel.person_logsums`) needs the long-term decisions: after
+[`run`](`~simpletour.DemandModel.run`), `long_term_decisions` or `load_long_term_decisions`. It computes each purpose's
+logsums as the steps do, so it costs a pass of the logsums and the chain of tour frequency in NumPy, and nothing when it
+isn't called. A model saved with `save_state` gives it without simulating: `load_state`, `load_long_term_decisions`,
+then `person_logsums`. [`accessibility`](`~simpletour.DemandModel.accessibility`) needs only the skims.
+
+| Table | Columns |
+| --- | --- |
+| `person_logsums` (`person_logsums<suffix>.parquet`) | `person_id`, `home_zone_id`, `income_band` (0 without [`population.income_bands`](../files/settings.qmd#population)) and, per purpose, `<purpose>_tours`, the expected tours, and $W$ in `<purpose>_minutes` and `<purpose>_currency`, float32. $W$ is NaN for a person who can't make such a tour, without a usual zone or a destination within reach, who makes none. |
+| `zone_accessibility` (`zone_accessibility<suffix>.parquet`) | `zone_id`, `purpose`, `segment` and `minutes`: $W$ by home zone and logsum segment, for the purposes without a usual location |
+| [`consumer_surplus`](`~simpletour.consumer_surplus`) | One row per group of `by`, any of `income_band`, `purpose` and `home_zone_id`: `tours_base` and `tours_scenario`, the expected tours; `minutes` and `currency`, the surplus of the day, positive for a gain; and `excluded`, the persons left out because their $W$ is finite in one run only: they gain or lose all access to the purpose, which the measure can't value |
+
+Levels of $W$ mean nothing, as they hold every constant of the mode and destination choices. Only its differences
+between runs with the same coefficients do.
+
+## Results without noise
+
+1. **The same persons and long-term decisions.** The scenario loads the base's, with `load_long_term_decisions` or the
+   [`long_term_decisions`](../files/settings.qmd#long-term-decisions) of its settings. The person logsums carry a digest
+   of the long-term decisions (usual zones, tiers of work from home and cars), and `consumer_surplus` raises when the
+   persons or the digests differ.
+2. **The same coefficients,** except those that the scenario is about. This is not checked.
+3. **Nothing is drawn.** $W$ and $N$ are the same with any seed and any number of threads. What a run takes from its
+   simulation is its skims and lot prices: a comparison on given skims has no noise at all, and one with
+   [feedback](feedback.qmd) has the difference of two assignments, which the keyed draws keep to the tours whose
+   utilities changed.
+4. **Purposes with `logsum: 0`** are exact when their destination utilities are the same in both runs. The person
+   logsums carry a digest of those utilities without the logsum (sizes, distance terms and zone terms), and
+   `consumer_surplus` warns when it differs, as when a scenario changes the road distances or the land use: the surplus
+   of those purposes then includes the moves between destinations.
+
+## Example
+
+Car operating costs 20% lower in the example model of Mount Isa, on the skims and long-term decisions of its base. The
+base is a full run of its [run module](../setup.qmd), with income bands added to its settings to report by:
+
+```{python}
+#| echo: true
+import tempfile
+from pathlib import Path
+
+import pandas as pd
+import yaml
+from aequilibrae.project.project import Project
+
+from simpletour import DemandModel, consumer_surplus
+from simpletour.examples import create_example
+
+temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+folder = Path(temporary.name)
+root = create_example(folder / "mount_isa")
+settings_path = root / "demand_model" / "settings.yml"
+settings = yaml.safe_load(settings_path.read_text(encoding="utf-8"))
+settings["population"]["income_bands"] = [52_000, 104_000]
+settings_path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+
+with Project.open(root) as project:
+    base = project.run["demand_model"]()
+base.save_state(folder / "base")  # its skims and shadow prices
+base.write_outputs(folder / "base", logsums=True)  # its choices and person logsums
+```
+
+The scenario is the same model with the lower cost, given the base's skims and long-term decisions, so nothing else
+differs. Its surplus, in Australian dollars a day:
+
+```{python}
+#| echo: true
+settings["skims"]["operating_cost_per_km"] *= 0.8
+cheaper = settings_path.with_name("settings_cheaper.yml")
+cheaper.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+scenario = DemandModel(cheaper)
+scenario.load_state(folder / "base")
+scenario.load_long_term_decisions(
+    folder / "base" / "household_choices.parquet", folder / "base" / "person_choices.parquet"
+)
+surplus = consumer_surplus(folder / "base" / "person_logsums.parquet", scenario)
+surplus.pivot(index="purpose", columns="income_band", values="currency").round(1)
+```
+
+The whole day, with the expected tours of each run, and the base against itself, which gives exactly zero:
+
+```{python}
+#| echo: true
+pd.concat(
+    {
+        "cheaper car": consumer_surplus(base, scenario, by=()),
+        "the base": consumer_surplus(base, folder / "base" / "person_logsums.parquet", by=()),
+    }
+).droplevel(1).round(2)
+```

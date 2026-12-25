@@ -60,6 +60,7 @@ website:
         - concepts/destination-choice.qmd
         - concepts/departure-time.qmd
         - concepts/park-and-ride.qmd
+        - concepts/welfare.qmd
         - concepts/skims-memory.qmd
         - concepts/performance.qmd
         - concepts/parameters.qmd
@@ -173,6 +174,10 @@ quartodoc:
       contents:
         - DemandModel
         - SkimStore
+    - title: "Welfare"
+      desc: "The consumer surplus of a scenario against its base, from the expected tours and logsums of every person."
+      contents:
+        - consumer_surplus
     - title: "Inspecting a model"
       desc: "Diagrams, tables and checks of a model's parameters, read from its files without the population."
       contents:

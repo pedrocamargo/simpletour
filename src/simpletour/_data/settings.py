@@ -139,7 +139,7 @@ class Settings:
     @property
     def mode_table(self) -> ModeTable:
         """The enabled modes and their nests, as the kernels take them"""
-        return ModeTable.legacy(self.modes_enabled, self.los_params)
+        return ModeTable.legacy(self.modes_enabled, self.los_params, self.pnr_candidates, self.knr_candidates)
 
 
 @dataclass

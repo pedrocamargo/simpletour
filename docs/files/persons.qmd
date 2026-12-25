@@ -26,13 +26,17 @@ The person table, `inputs.persons` in the [settings](settings.qmd), gives the at
 | `worker` | 0 not working, 1 full time, 2 part time | [work location](work-location.qmd), person type |
 | `student` | 0 not a student, $k$ the $k$th level of `population.school_levels`, from 1 | [school location](school-location.qmd), person type |
 | `industry` | position in `population.sectors`, from 0; -1 none | the worker's size term and capacity, and working from home; every worker needs one |
+| `population.person_types.column`, where given | one of `population.person_types.names`, or its number in them from 1 | person type, in place of rules |
 | any other | number | when a coefficient file names it (`person_columns`) |
 
 ## Person types
 
-The first rule that applies. Tour frequency has terms by person type, and so can the departure time shifts. A type can
-also have its own transit [fare](settings.qmd#skims).
-[](`~simpletour.read_person_types`) gives the types of a population before there is a model.
+Tour frequency has terms by person type, and so can the departure time shifts. A type can also have its own transit
+[fare](settings.qmd#skims). [](`~simpletour.read_person_types`) gives the types of a population before there is a model.
+
+A model can name its own types, given by rules on these columns or by a column of this table
+([`population.person_types`](settings.qmd#person-types)). Without them, a person's type is the first of these rules that
+applies:
 
 | Type | Rule |
 | --- | --- |

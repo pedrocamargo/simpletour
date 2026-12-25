@@ -144,8 +144,10 @@ drawn by systematic sampling, so each comes within one of its expected value. In
 those of the open top band follow a Pareto tail fitted to the two highest bands [@parker1983].
 
 Each zone's draws are keyed by the seed, the zone and the table. The same inputs give the same population, and a change
-to one zone's households or persons leaves the other zones as they were. The result has a report of the fit to every
-table.
+to one zone's numbers of households and persons leaves the other zones as they were. A change to its rows of the
+tables may not: the fall-off of households beyond the last size and the shape of the top income band come from the
+`households` and `income` tables of all zones, and a zone with an empty row in a table takes the shares of all zones.
+The result has a report of the fit to every table.
 
 Households and persons are numbered within their zone, `household_id` and `person_id` both `zone_id * 10**7 + n` with n
 from 1, so the other zones also keep their ids, and with them their error terms in the demand model. For the model's

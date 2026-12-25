@@ -62,12 +62,6 @@ class Tours(_Columns):
     stop_ret_purpose: np.ndarray = field(metadata=_INT8)
     stop_ret_zone: np.ndarray = field(metadata=_INT32)
 
-    @classmethod
-    def from_parquet(cls, path: Path) -> Self:
-        """Read the tours written by `to_parquet`."""
-        table = pq.read_table(path)
-        return cls(**{f.name: table[f.name].to_numpy().astype(f.metadata["dtype"]) for f in fields(cls)})
-
 
 @dataclass
 class Trips(_Columns):

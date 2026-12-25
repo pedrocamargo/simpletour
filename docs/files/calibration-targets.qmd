@@ -138,5 +138,7 @@ The files with calibrated values are rewritten and lose their comments. To run w
 
 A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier
 ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride
-that needs more spaces than its lots have: the lot prices keep the lots within their capacity. How each target moves
-the coefficients is in [calibration](../concepts/parameters.qmd#calibration-targets).
+that needs more spaces than its lots have: the lot prices keep the lots within their capacity. While every open lot of
+such a mode has a price, calibration doesn't raise its constant, which would only lower the prices by as much. The
+constant stays where the lots filled, a lower bound of the one that the target needs, whatever `max_iterations`. How
+each target moves the coefficients is in [calibration](../concepts/parameters.qmd#calibration-targets).

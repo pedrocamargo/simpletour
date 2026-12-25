@@ -50,7 +50,7 @@ is 64 MB:
 | Item | Size |
 | --- | --- |
 | Skims, 58 float32 matrices | 3.7 GB |
-| Detour factor matrices, one period at a time | 0.5 GB |
+| Detour factor matrices, one period at a time: car, transit, walk and bike | 0.5 GB |
 | Zone to station and station to zone blocks (200 stations) | 0.4 GB |
 | Synthetic population (5M persons, 2M households) | 0.4 GB |
 | Tours and trips (6M tours, 15M trips) | 1.0 GB |
@@ -62,6 +62,9 @@ is 64 MB:
 | **Total** | **about 13 to 15 GB** |
 
 Each further transit group adds 32 matrices at 8 transit periods, 2.0 GB here, and its blocks to and from the stations.
+The detour factors have a row of $2 Z^2$ × 4 bytes, 0.13 GB here, for the car modes, for each transit group and for each
+range of the walk and bike modes, so a further transit group, or an e-bike with a range of its own, adds one; a model
+without transit has three.
 The bike distances of bike-and-ride, $(Z, S)$ and $(S, Z)$, take 6 MB.
 
 A purpose's destination logsums take $Z^2$ × 5 [logsum segments](destination-choice.qmd#destination-logsums) × 4 bytes

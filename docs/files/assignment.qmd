@@ -161,10 +161,10 @@ means. Passengers are not assigned then. A `service` skims one transit group: a 
 
 ### `bike_routes` {#bike-routes}
 
-A file of parameters, relative to `assignment.yml`, for `run/cycling.py`: a path-size logit of the route, after Broach,
-Dill and Gliebe (2012), on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares
-of each link's length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields `slope_2_4_ab`,
-`slope_4_6_ab` and `slope_6up_ab`, and the same with `_ba`. The [bike skims](skims.qmd) stay the shortest distances.
+A file of parameters, relative to `assignment.yml`, for `run/cycling.py`: a path-size logit of the route, after
+@broach2012, on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares of each
+link's length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields `slope_2_4_ab`, `slope_4_6_ab`
+and `slope_6up_ab`, and the same with `_ba`. The [bike skims](skims.qmd) stay the shortest distances.
 
 ### `feedback` {#feedback}
 

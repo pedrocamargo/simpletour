@@ -16,6 +16,7 @@ import matplotlib.pyplot as plt
 import pandas.compat
 import yaml
 
+from simpletour import _terms as terms
 from simpletour._checks import check_model
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse, read_table
@@ -68,10 +69,14 @@ def model_files(settings_path: str) -> str:
 
 
 def fare_tables(settings_path: str) -> str:
-    """The tables of fares between fare zones, which the settings can't load without, as JSON"""
+    """The tables of fares between fare zones, which the settings can't load without, as JSON: of `skims.fare` and of
+    the fare of each transit group, and of their person types"""
     try:
-        fare = yaml.safe_load(Path(settings_path).read_text(encoding="utf-8"))["skims"]["fare"]
-        names = [entry.get("zones") for entry in (fare, *(fare.get("person_type") or {}).values())]
+        skims = yaml.safe_load(Path(settings_path).read_text(encoding="utf-8"))["skims"]
+        groups = (skims.get("transit") or {}).values()
+        fares = [skims.get("fare") or {}, *((group or {}).get("fare") or {} for group in groups)]
+        entries = [entry for fare in fares for entry in (fare, *(fare.get("person_type") or {}).values())]
+        names = [(entry or {}).get("zones") for entry in entries]
     except Exception:  # open_model reports it
         names = []
     folder = Path(settings_path).parent
@@ -214,8 +219,10 @@ def _coefficients(node: str) -> str:
     if node == "work_location":
         commute = dict(f["commute"])
         sizes = commute.pop("sector_size")
+        home = dict(f.get("work_from_home") or {})
+        hybrid = home.pop("hybrid", None) or {}
         tables = [
-            ("Work from home", _parameters({"value": f.get("work_from_home") or {}}, missing=None)),
+            ("Work from home: full time, and each hybrid tier", _parameters({"home": home, **hybrid}, "term")),
             ("Commute", _parameters({"value": commute}, missing=None)),
             ("Size terms by sector", _parameters(sizes, "column")),
             ("Shadow pricing", _parameters({"value": f["shadow_pricing"]}, missing=None)),
@@ -236,7 +243,7 @@ def _coefficients(node: str) -> str:
         values = charts.time_values(model["path"])
         rows = [(term, *row) for term, row in zip(values.index, values.to_numpy().tolist(), strict=True)]
         tables = [
-            ("Values of time", _table(["term", *purposes], rows, code=True)),
+            ("Values of time", _table(["term", *values.columns], rows, code=True)),
             ("Nesting", _parameters(merged(f.get("nesting")))),
             ("Utility", _parameters(merged(f.get("utility")), "term")),
             (
@@ -260,10 +267,8 @@ def _settings() -> str:
     periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, s.transit_periods[p.transit_period]) for p in s.periods]
     purposes = list(zip(s.purposes, s.usual_location, s.purpose_codes.tolist(), s.max_tours.tolist(), strict=True))
     lines = [
-        f"<p><strong>Modes:</strong> {', '.join(s.modes).replace('_', ' ')}</p>",
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",
-        f"<p><strong>Candidates:</strong> {s.pnr_candidates} park and ride lots, "
-        f"{s.knr_candidates} kiss and ride points a leg</p>",
+        _modes(s.mode_table),
         "<h3>Purposes</h3>",
         _table(["purpose", "usual_location", "code", "max_tours"], purposes, labels=2),
         "<h3>Person types</h3>",
@@ -272,6 +277,38 @@ def _settings() -> str:
         _table(["period", "starts at", "capacity_factor", "transit_period"], periods, labels=2),
     ]
     return "".join(lines)
+
+
+def _modes(table) -> str:
+    """The modes and the nests, as the settings declare them"""
+
+    def named(names: tuple[str, ...], i: int, none: str | None = None) -> str | None:
+        return names[i] if i >= 0 else none
+
+    modes = [
+        (
+            mode,
+            terms.KINDS[table.kind[m]],
+            named(table.nests, table.nest[m], "root"),
+            named(table.transit_groups, table.transit[m]),
+            named(table.classes, table.assignment[m] - 1),
+            named(table.classes, table.access_assignment[m] - 1),
+            int(table.code[m]),
+            int(table.candidates[m]) or None,
+            float(table.speed_kmh[m]),
+            float(table.max_km[m]),
+        )
+        for m, mode in enumerate(table.names)
+    ]
+    nests = [
+        (nest, named(table.nests, table.nest_parent[n], "root"), int(table.nest_code[n]))
+        for n, nest in enumerate(table.nests)
+    ]
+    header = ["mode", "kind", "nest", "skims", "assignment", "access_assignment", "code", "candidates", "speed_kmh"]
+    return (
+        f"<h3>Modes</h3>{_table([*header, 'max_km'], modes, labels=6, code=True)}"
+        f"<h3>Nests</h3>{_table(['nest', 'parent', 'code'], nests, labels=2, code=True)}"
+    )
 
 
 def _person_types(settings) -> str:
@@ -302,6 +339,6 @@ def _centroids() -> str:
     if len(table) <= 20:
         return _table(list(table.columns), list(table.itertuples(index=False, name=None)))
     zones = LandUse.read(settings.landuse_path).zone_ids
-    stations = read_centroids(settings.centroids_path, zones)[1]
-    counts = f"{stations.pnr.sum()} park and ride, {stations.knr.sum()} kiss and ride"
-    return f"<p>{len(table)} centroids besides the zones: {counts}.</p>"
+    stations = read_centroids(settings.centroids_path, zones, settings.mode_table)[1]
+    counts = ", ".join(f"{serves.sum()} {mode.replace('_', ' ')}" for mode, serves in stations.serves.items())
+    return f"<p>{len(table)} centroids besides the zones{f': {counts}' if counts else ''}.</p>"

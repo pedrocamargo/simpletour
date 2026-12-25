@@ -9,6 +9,7 @@ import math
 from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from simpletour import _terms as terms
@@ -26,23 +27,31 @@ MAX_DISTANCE_KM = 50.0  # beyond nearly all tours of a small or medium city
 MAX_LOGSUM = 1.0  # above it, a destination choice is not consistent with utility maximisation
 MIN_SCALE = 0.1  # below it, the single precision of the destination logsums loses accuracy
 
-# The modes that each time term of `utility` enters
-TIME_TERM_MODES = {
+TRANSIT_KINDS = ("transit", "park_and_ride", "kiss_and_ride", "bike_and_ride")  # with transit legs
+DRIVER_KINDS = ("car_driver", "park_and_ride")  # need a car and a driver
+# The kinds of mode that each time term of `utility` enters
+TIME_TERM_KINDS = {
     "car_time": ("car_driver",),
     "car_passenger_time": ("car_passenger",),
-    "transit_ivt": terms.TRANSIT_MODES,
-    "transit_wait": terms.TRANSIT_MODES,
-    "transit_walk": terms.TRANSIT_MODES,
-    "access_car_time": ("pnr", "knr"),
+    "transit_ivt": TRANSIT_KINDS,
+    "transit_wait": TRANSIT_KINDS,
+    "transit_walk": TRANSIT_KINDS,
+    "access_car_time": ("park_and_ride", "kiss_and_ride"),
     "walk_time": ("walk",),
-    "bike_time": ("bike",),
+    "bike_time": ("bike", "bike_and_ride"),
 }
-# The modes of the stops that each impedance coefficient of `detours.yml` places
-STOP_MODES = {
+# The kinds of mode of the stops that each impedance coefficient of `detours.yml` places; station access makes none
+STOP_KINDS = {
     "car": ("car_driver", "car_passenger"),
-    "transit": ("walk_transit",),
+    "transit": ("transit",),
     "walk": ("walk",),
     "bike": ("bike",),
+}
+# What the stations of each kind of station access are called
+STATIONS = {
+    "park_and_ride": "park-and-ride lot",
+    "kiss_and_ride": "kiss-and-ride station",
+    "bike_and_ride": "bike-and-ride lot",
 }
 SEGMENTS = ("without a car", "with fewer cars than adults", "with a car per adult")
 
@@ -53,7 +62,8 @@ def check_model(settings_path: str | Path, population: bool = True) -> pd.DataFr
     """Warnings on parameters of a model that load but are implausible
 
     Reads the settings file, its land use, centroids and coefficient files. A wrongly specified file raises a ValueError
-    that names the file and the key. The Checking a model page of the documentation lists what is warned of.
+    that names the file and the key, as does a station-access mode without stations. The Checking a model page of the
+    documentation lists what is warned of.
 
     Parameters
     ----------
@@ -71,7 +81,7 @@ def check_model(settings_path: str | Path, population: bool = True) -> pd.DataFr
         them, so one set for `all` purposes gives a row for every purpose.
     """
     settings, landuse, coefficients = _read(settings_path, population)
-    _, stations = read_centroids(settings.centroids_path, landuse.zone_ids)
+    _, stations = read_centroids(settings.centroids_path, landuse.zone_ids, settings.mode_table)
     load_zone_fares(settings, landuse, stations)  # for its errors
     return _warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
 
@@ -79,7 +89,7 @@ def check_model(settings_path: str | Path, population: bool = True) -> pd.DataFr
 def _warnings(
     settings_file: str, settings: Settings, landuse: LandUse, stations: Stations, coefficients: Coefficients
 ) -> pd.DataFrame:
-    """`check_model` of a loaded model"""
+    """`check_model` of a loaded model, whose `stations` serve each station-access mode of its mode table"""
     rows = [
         *_scales(settings, coefficients),
         *_utility(settings, coefficients),
@@ -89,15 +99,22 @@ def _warnings(
         *_frequency(coefficients),
         *_stops(settings, coefficients),
         *_stations(settings_file, settings, stations),
+        *_transit_groups(settings_file, settings),
     ]
     # object: `value` stays as the file gives it, an integer as an integer
     return pd.DataFrame(rows, columns=["file", "key", "value", "message"], dtype=object)
 
 
-# The scales of the period pairs and, with park-and-ride or kiss-and-ride, of the choice of lot or station
+def _modes(settings: Settings) -> dict[str, str]:
+    """The kind of each mode of the model, by name in table order"""
+    table = settings.mode_table
+    return {name: terms.KINDS[kind] for name, kind in zip(table.names, table.kind, strict=True)}
+
+
+# The scales of the period pairs and, with station access, of the choice of lot or station
 def _scales(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     scales = {"time_scale": coefficients.departure_mode.time_scale}
-    if {"pnr", "knr"}.intersection(settings.modes):
+    if any(settings.mode_table.stations):
         scales["lot_scale"] = coefficients.departure_mode.lot_scale
     for name, values in scales.items():
         for purpose, value in zip(settings.purposes, values.tolist(), strict=True):
@@ -108,30 +125,32 @@ def _scales(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
 
 # The level of service coefficients of departure time and mode, and the values of time that they imply
 def _utility(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
+    modes = _modes(settings)
     values = coefficients.departure_mode.mode_terms.tolist()
     for purpose, row in zip(settings.purposes, values, strict=True):
         utility = dict(zip(terms.MODE_TERMS, row, strict=True))
-        for term, message in _terms_of_utility(set(settings.modes), utility):
+        for term, message in _terms_of_utility(modes, utility):
             yield "departure_mode.yml", f"utility.{purpose}.{term}", utility[term], message
 
 
-# The implausible terms of one purpose, with what each implies
-def _terms_of_utility(enabled: set[str], utility: dict[str, float]) -> Iterator[tuple[str, str]]:
-    transit = enabled.intersection(terms.TRANSIT_MODES)
-    for term, modes in TIME_TERM_MODES.items():
-        used = ", ".join(mode for mode in modes if mode in enabled)
+# The implausible terms of one purpose, with what each implies, for the kinds of the modes by name
+def _terms_of_utility(modes: dict[str, str], utility: dict[str, float]) -> Iterator[tuple[str, str]]:
+    kinds = set(modes.values())
+    transit = kinds.intersection(TRANSIT_KINDS)
+    for term, of_term in TIME_TERM_KINDS.items():
+        used = ", ".join(mode for mode, kind in modes.items() if kind in of_term)
         if used and utility[term] > 0:
             yield term, f"more time makes the mode more attractive: {used}"
         elif used and utility[term] == 0:
             yield term, f"time doesn't affect the choice of {used}"
-    if enabled - {"walk", "bike"} and utility["cost"] >= 0:
+    if kinds - {"walk", "bike"} and utility["cost"] >= 0:
         yield "cost", "a higher cost makes a mode more attractive" if utility["cost"] else "cost doesn't affect choices"
     if transit and utility["transit_boarding"] > 0:
         yield "transit_boarding", "more boardings make transit more attractive"
     low, high = SHARES
-    if "car_driver" in enabled and not low <= utility["parking_share"] <= high:
+    if "car_driver" in kinds and not low <= utility["parking_share"] <= high:
         yield "parking_share", f"a car driver pays {utility['parking_share']:g} times the parking cost"
-    if "car_passenger" in enabled and not low <= utility["passenger_cost_share"] <= high:
+    if "car_passenger" in kinds and not low <= utility["passenger_cost_share"] <= high:
         share = utility["passenger_cost_share"]
         yield "passenger_cost_share", f"a car passenger pays {share:g} times the operating cost and tolls"
 
@@ -149,11 +168,12 @@ def _terms_of_utility(enabled: set[str], utility: dict[str, float]) -> Iterator[
 
 
 def _constants(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
-    for purpose, by_segment in zip(settings.purposes, coefficients.departure_mode.asc.tolist(), strict=True):
+    modes = _modes(settings)
+    asc = coefficients.departure_mode.asc[..., settings.mode_table.column]  # purpose, segment, mode in table order
+    for purpose, by_segment in zip(settings.purposes, asc.tolist(), strict=True):
         for segment, (households, constants) in enumerate(zip(SEGMENTS, by_segment, strict=True)):
-            for mode in settings.modes:
-                value = constants[terms.MODES.index(mode)]
-                if segment == 0 and mode in ("car_driver", "pnr"):  # not available without a car
+            for (mode, kind), value in zip(modes.items(), constants, strict=True):
+                if segment == 0 and kind in DRIVER_KINDS:  # not available without a car
                     continue
                 if abs(value) > MAX_CONSTANT:
                     effect = "forces" if value > 0 else "removes"
@@ -234,21 +254,27 @@ def _frequency(coefficients: Coefficients) -> Iterator[Row]:
 
 
 def _stops(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
+    kinds = set(_modes(settings).values())
     for group, value in coefficients.detours["location"]["impedance"].items():
-        if value == 0 and set(STOP_MODES[group]).intersection(settings.modes):  # positive ones don't load
+        if value == 0 and kinds.intersection(STOP_KINDS[group]):  # positive ones don't load
             message = f"the length of the detour doesn't affect where {group} tours stop"
             yield "detours.yml", f"location.impedance.{group}", value, message
 
 
 def _stations(settings_file: str, settings: Settings, stations: Stations) -> Iterator[Row]:
-    for mode, serves, candidates, station in (
-        ("pnr", stations.pnr, settings.pnr_candidates, "park-and-ride lot"),
-        ("knr", stations.knr, settings.knr_candidates, "kiss-and-ride station"),
-    ):
-        count = int(serves.sum())
-        if mode in settings.modes and not count:
-            message = f"no {station} (a centroid with {mode} = 1), so DemandModel won't load the model"
-            yield settings_file, "modes", mode, message
-        elif mode in settings.modes and candidates > count:
-            message = f"more than the {count} {station}s, so every zone has them all as candidates"
-            yield settings_file, f"transit_access.{mode}_candidates", candidates, message
+    table = settings.mode_table
+    for m in np.flatnonzero(table.candidates):  # the station-access modes
+        mode, kind, candidates = table.names[m], terms.KINDS[table.kind[m]], int(table.candidates[m])
+        count = int(stations.serves[mode].sum())
+        if candidates > count:  # the list of names (until M9) gives them in transit_access
+            key = f"transit_access.{mode}_candidates" if settings.declared_modes is None else f"modes.{mode}.candidates"
+            message = f"more than the {count} {STATIONS[kind]}s, so every zone has them all as candidates"
+            yield settings_file, key, candidates, message
+
+
+# The transit groups of `skims.transit` whose skims no mode takes; one group may be that of a model without transit
+def _transit_groups(settings_file: str, settings: Settings) -> Iterator[Row]:
+    table = settings.mode_table
+    for g, group in enumerate(table.transit_groups):
+        if len(table.transit_groups) > 1 and g not in table.transit:
+            yield settings_file, "skims.transit", group, "no mode takes its skims, which the model holds all the same"

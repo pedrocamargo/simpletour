@@ -1,10 +1,38 @@
+import re
 import shutil
+from itertools import pairwise
 
 import numpy as np
 import pytest
+from test_checks import city
 from test_settings import TWO_TYPES, edit
 
 from simpletour import MODES, choice_tree, departure_surface, distance_decay, model_diagram, values_of_time
+
+
+@pytest.fixture
+def city_settings(region, tmp_path):
+    """The settings file of the medium city"""
+    return city(shutil.copytree(region.parent, tmp_path / "region"))
+
+
+def tree_of(chart):
+    """The labels of the children of each node of a Mermaid flowchart, by the node's label, in the order of the edges"""
+    labels, edges = {}, []
+    for line in chart.splitlines()[1:]:
+        ids = []
+        for node in line.split(" --> "):
+            found = re.fullmatch(r'\s*(\w+)(?:\(\("(.*)"\)\)|\["(.*)"\]|\{\{"(.*)"\}\})?', node)
+            assert found, node
+            name, *label = filter(None, found.groups())  # the id, and the label where the node has one
+            ids.append(name)
+            if label:
+                labels[name] = label[0]
+        edges += pairwise(ids)
+    children = {}
+    for parent, child in edges:
+        children.setdefault(labels[parent], []).append(labels[child])
+    return children
 
 
 def test_choice_tree_draws_the_nests_modes_and_scales(region):
@@ -16,15 +44,41 @@ def test_choice_tree_draws_the_nests_modes_and_scales(region):
     assert "candidate lots<br/>lot scale 0.4" in tree and "drop-off points a leg<br/>lot scale 0.4" in tree
 
 
+def test_choice_tree_is_the_declared_tree(city_settings):
+    tree = tree_of(choice_tree(city_settings, "work"))
+    car, transit, active = "car nest<br/>scale 0.6", "transit nest<br/>scale 0.8", "active nest<br/>scale 0.9"
+    rail_based, rail_access = "rail_based nest<br/>scale 0.7", "rail_access nest<br/>scale 0.6"
+    assert tree["work tours"] == [car, transit, active]
+    assert tree[car] == ["car_driver", "car_passenger"]
+    assert tree[transit] == ["bus", rail_based]  # the modes of a nest, then its nests
+    assert tree[rail_based] == ["light_rail", "rail", rail_access]
+    assert tree[rail_access] == ["park_and_ride", "kiss_and_ride", "bike_and_ride"]
+    assert tree[active] == ["walk", "bike", "ebike"]
+    time = "36 period pairs, 300 hour pairs<br/>time scale 0.4"
+    assert all(tree[mode] == [time] for mode in ("car_driver", "bus", "park_and_ride", "ebike"))
+    lots = ["5 candidate lots", "3 drop-off points a leg", "3 candidate lots"]  # of the three station-access modes
+    assert tree[time] == [f"{lot}<br/>lot scale 0.3" for lot in lots]
+
+    edit(city_settings, ["modes", "walk", "nest"], "root")
+    assert tree_of(choice_tree(city_settings, "work"))["work tours"] == ["walk", car, transit, active]
+
+
 def test_model_diagram_names_every_step_and_links_nodes(region):
     diagram = model_diagram(region, {"car_ownership": "car-ownership.html", "skims": "../skims.html"})
     files = ("work_location", "school_location", "car_ownership", "tour_frequency", "tour_destination", "detours")
     assert all(f"{name}.yml" in diagram for name in (*files, "departure_mode"))
-    assert "4 besides the zones<br/>3 park and ride, 4 kiss and ride" in diagram
-    assert "transit, walk and bike" in diagram
+    assert "4 besides the zones<br/>3 pnr, 4 knr" in diagram  # the stations of each station-access mode
+    assert "road, transit, walk and bike" in diagram
     assert 'click car_ownership href "car-ownership.html"' in diagram and 'click skims href "../skims.html"' in diagram
     with pytest.raises(ValueError, match="no nodes named stations"):
         model_diagram(region, {"stations": "x.html"})
+
+
+def test_model_diagram_of_the_medium_city(city_settings):
+    diagram = model_diagram(city_settings)
+    assert "6 purposes, 11 modes, 8 periods" in diagram
+    assert "4 besides the zones<br/>3 park and ride, 4 kiss and ride, 4 bike and ride" in diagram
+    assert "road, transit (bus, light rail, rail), walk and bike" in diagram
 
 
 def test_departure_surface_combines_the_hourly_terms(region):
@@ -53,6 +107,20 @@ def test_values_of_time_divide_each_time_term_by_cost(region):
     assert values.loc["work", "car_time"] == pytest.approx(60 * 0.030 / 0.18)
     assert values.loc["shopping", "car_time"] == pytest.approx(60 * 0.030 / 0.25)
     assert values.loc["work", "transit_boarding_minutes"] == pytest.approx(0.30 / 0.025)
+
+
+def test_values_of_time_by_income_band(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    edit(folder / "settings.yml", ["population", "income_bands"], [52_000, 104_000])
+    path = folder / "coefficients" / "departure_mode.yml"
+    edit(path, ["utility", "all", "cost"], [-0.3, -0.2, -0.1])
+    values = values_of_time(folder / "settings.yml")
+    assert values.index.names == ["purpose", "income_band"]
+    assert values.loc["shopping", "car_time"].tolist() == pytest.approx([60 * 0.030 / c for c in (0.3, 0.2, 0.1)])
+    assert values.loc["work", "car_time"].tolist() == pytest.approx([60 * 0.030 / 0.18] * 3)  # work's one cost
+    assert values.loc["shopping", "transit_boarding_minutes"].tolist() == pytest.approx([0.30 / 0.025] * 3)
+    edit(path, ["utility", "all", "cost"], [-0.25] * 3)  # the same in every band: one band
+    assert values_of_time(folder / "settings.yml").index.names == ["purpose"]
 
 
 def test_distance_decay_of_each_destination_choice(region):

@@ -16,9 +16,10 @@ on:
 permissions:
   contents: read
 
-# Only superseded pull request builds are cancelled, so that a deployment always finishes
+# Only superseded pull request builds are cancelled, so that a deployment always finishes. Pull requests go by number
+# because the ref is main when a merged one closes, which would cancel the deployment of that merge.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

@@ -21,6 +21,7 @@ from simpletour._context import ModelContext
 from simpletour._data.settings import (
     USUAL_LOCATION,
     Coefficients,
+    _read_yaml,
     check_mapping,
     check_number,
     load_coefficients,
@@ -65,7 +66,8 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
     history = []  # model values with the coefficients of each iteration
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
     while True:
-        for step in (logsums, *long_term, frequency, destination, departure_mode, detours):
+        passes = 1 if ctx.segment.size else 2  # a model with no cars yet: as DemandModel.long_term_decisions
+        for step in (logsums, *long_term * passes, frequency, destination, departure_mode, detours):
             if step is departure_mode:
                 departure_mode.run(ctx, expected=True)
             else:
@@ -162,7 +164,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
 # The targets, and by zone id the purposes, mode index and period index (None: any) that each zone target counts
 def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple]]:
     settings, file = ctx.settings, path.name
-    raw = check_mapping(yaml.safe_load(path.read_text(encoding="utf-8")), file, MEASURES, what="section")
+    raw = check_mapping(_read_yaml(path), file, MEASURES, what="section")
     rows, zones = [], {}
     for measure, section in raw.items():
         if measure == "zone_arrivals":

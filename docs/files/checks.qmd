@@ -67,6 +67,7 @@ check_model(settings_file())
 | transit wait and walk time over in-vehicle time | outside 1 to 4 | waiting and walking are commonly valued at twice the time in vehicle, and a meta-analysis of British studies finds substantially less than that [@abrantes2011]; far outside the range, a coefficient is likely wrong |
 | a boarding beyond the first | above 30 minutes in vehicle | it would all but rule out transfers |
 | mode `constants` | beyond ±10 | it multiplies the odds of a mode by over 22,000, which all but forces or removes it |
+| `time_scale`, and `lot_scale` where `pnr` or `knr` is enabled | below 0.1 | the kernels work in single precision, so alternatives more than about 87 scaled units below a mode's best legs drop out |
 | distance terms of work, school and tour destinations | utility rises with distance anywhere up to 50 km, or both are zero | of two equal zones, the farther one should not be the more attractive |
 | `logsum` of work, school and tour destinations | outside (0, 1] | it is the scale of the choice of mode and time under the destination: at 0 their times and costs don't matter, and outside [0, 1] the nested logit is not consistent with utility maximisation [@benakiva1985; @train2009] |
 | size terms | no zone can be chosen | their land-use columns total 0, or the zones that have them have no jobs or enrolments |

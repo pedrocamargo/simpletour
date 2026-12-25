@@ -106,7 +106,6 @@ website:
       contents:
         - synthesis/index.qmd
         - synthesis/generator.qmd
-        - synthesis/mount-isa.qmd
         - text: "Example"
           href: examples/synthetic_population.ipynb
     - id: examples
@@ -195,6 +194,8 @@ quartodoc:
       contents:
         - synthesise_population
         - SyntheticPopulation
+        - TYPES
+        - ROLES
     - title: "Example model"
       desc: "The small model of Mount Isa that ships with the package."
       package: simpletour.examples

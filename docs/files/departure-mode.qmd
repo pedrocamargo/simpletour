@@ -58,7 +58,11 @@ With the coefficients of `utility` and the constants of the settings' [`skims`](
 | `car_passenger` | `car_passenger_time` × time + `cost` × `passenger_cost_share` × (operating cost per km × distance + toll) | no road path |
 | `walk_transit` | `transit_ivt` × ivt + `transit_wait` × wait + `transit_walk` × walk + `transit_boarding` × (boardings − 1) + `cost` × fare | no boardings |
 | `walk`, `bike` | `walk_time` or `bike_time` × 60 × distance / speed | distance over `max_walk_km` or `max_bike_km` |
-| `pnr`, `knr` | car leg with `access_car_time` to or from a station, and the transit leg beyond it ([park-and-ride](../concepts/park-and-ride.qmd)) | no candidate station |
+| `pnr` | `access_car_time` × time + `cost` × (operating cost per km × distance + toll) to or from a lot, and the transit leg beyond it; once a tour, `cost` × the lot's daily cost, and the lot's [price](../concepts/park-and-ride.qmd#lot-capacity) | no candidate lot that has capacity above 0, road paths and boardings |
+| `knr` | `access_car_time` × time to or from a station, with no operating cost or toll, and the transit leg beyond it | no candidate station with road paths and boardings |
+
+`pnr` combines its candidate lots, and `knr` the candidate stations of each leg, by a logsum of scale `lot_scale`
+([park-and-ride and kiss-and-ride](../concepts/park-and-ride.qmd)).
 
 The fare of a leg is `base` + `zones`[from, to] + `per_extra_boarding` × (boardings − 1) + `per_km` × road distance,
 with the [`fare`](settings.qmd#skims) of the person's type. `zones`[from, to] is the fare between the
@@ -76,7 +80,10 @@ driving age. Modes left out of the settings' `modes` are never available.
 | `time_scale` | $\tau$, scale of the period pairs within a mode, and of their hour pairs |
 | `lot_scale` | scale of the lot or station choice of park-and-ride and kiss-and-ride |
 
-All scales are needed, with $0 <$ `lot_scale` $\le$ `time_scale` $\le$ every `nest_scale` $\le 1$.
+All scales are needed, with $0 <$ `lot_scale` $\le$ `time_scale` $\le$ every `nest_scale` $\le 1$. The kernels work in
+single precision, so alternatives more than about 87 scaled units below the best legs of their mode drop out. A smaller
+scale makes the scaled differences larger: below about 0.1, typical utilities start to lose accuracy, and
+[`check_model`](checks.qmd) warns.
 
 ```{python}
 side_by_side({p: merged(f["nesting"], p) for p in purposes()})

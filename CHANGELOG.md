@@ -37,34 +37,37 @@ park-and-ride and kiss-and-ride tours change.
 
 Results depend much less on how often a model has run on the same skims. Departure time and mode now prices full
 park-and-ride lots within its step, until their expected use is within capacity, where it moved the prices once a run;
-the optional `shadow_pricing` in `departure_mode.yml` has `max_iterations` and `tolerance`. A model without cars yet
-chooses the usual locations and cars twice in its first run, the second time with its own cars instead of the synthetic
-ones.
+the optional `shadow_pricing` in `departure_mode.yml` has `max_iterations` and `tolerance`. A lot of unlimited capacity
+that starts from a negative price no longer fails. A model without cars yet chooses the usual locations and cars twice
+in its first run, the second time with its own cars instead of the synthetic ones, and so does the first iteration of
+`calibrate`, which now matches `run`.
 
 Person types can pay their own transit fare, such as a concession or a free ride: `fare.person_type` in the `skims`
 section of the settings. It enters the mode choice of their tours and the logsums behind their usual locations, the
 commute term of car ownership, tour frequency and destinations. Without it nothing changes. With it and a transit mode,
 `DemandModel.logsums` repeats its five segments for every distinct fare, the general one first.
 
-Transit fares can depend on fare zones: `fare.zones`, a mapping or a CSV table of fares from one fare zone to another,
-is added to the fare of each leg, by the `fare_zone` column of the land use and of the park-and-ride and kiss-and-ride
-centroids, and person types can have tables of their own. Without it nothing changes.
+Transit fares can depend on fare zones: `fare.zones`, a mapping or a CSV or Parquet table of fares from one fare zone
+to another, is added to the fare of each leg, by the `fare_zone` column of the land use and of the park-and-ride and
+kiss-and-ride centroids, and person types can have tables of their own. Without it nothing changes.
 
 `simpletour.model_diagram`, `departure_surface`, `values_of_time` and `distance_decay`, like `choice_tree`, read a
 model's files without its population: they give its chain of steps as a Mermaid diagram, and its departure terms,
 values of time and distance decay as DataFrames.
 
-`simpletour.check_model` warns of parameters that load but are implausible, such as a positive time coefficient or
-farther destinations that are more attractive, and `DemandModel` logs the warnings when it loads a model.
+`simpletour.check_model` warns of parameters that load but are implausible, such as a positive time coefficient,
+farther destinations that are more attractive, or a `time_scale` or `lot_scale` below 0.1, where single precision loses
+accuracy, and `DemandModel` logs the warnings when it loads a model.
 
 The new module `simpletour.synthesis` draws a synthetic population without a sample, for regions with only zone totals
 and regional tables. `synthesise_population` matches each zone's households and persons exactly and, as the sample-free
 methods of Gargiulo et al. (2010) and Barthelemy and Toint (2013) do, forms households from tables of household type and
 size, relationship in the household by age and sex, and births by the mother's age, the last two optional: couples and
 lone parents are adults, and children live with parents of a likely age. Work, study, industry, cars and income come
-from their own tables, each per zone or for the whole region, with keyed draws and a fit report. A new docs section,
-Synthetic populations, says what to use with what data, describes the generator and compares it with PopulationSim on
-the Mount Isa example; a new example shows it.
+from their own tables, each per zone or for the whole region, with keyed draws and a fit report. It raises a
+`ValueError` on persons in zones without households, unknown household types and rate rows that add up to more than 1.
+A new docs section, Synthetic populations, says what to use with what data, describes the generator and compares it with
+PopulationSim on the Mount Isa example; a new example shows it.
 
 `synthesise_population` numbers households and persons within their zone, as `zone_id * 10**7 + n`, so a change to one
 zone leaves the ids of the others, and with them their error terms, as they were.
@@ -77,9 +80,13 @@ person choices, so that `load_state` and `load_long_term_decisions` refuse those
 without a seed, such as those of earlier versions, load as before.
 
 A wrongly specified file now raises a `ValueError` that names the file and the key where it raised other errors or
-loaded silently: missing files, broken YAML, values of the wrong type, a negative candidate count, a key given twice,
-and a purpose without values in a section that has no `all` (mode constants aside). Paths in `settings.yml` written
-with backslashes, as on Windows, now read on every platform.
+loaded silently: missing files, broken YAML, values of the wrong type, a candidate count that is negative, or 0 for an
+enabled park-and-ride or kiss-and-ride, a key given twice, in calibration targets too, and a purpose without values in a
+section that has no `all` (mode constants aside). Paths in `settings.yml` written with backslashes, as on Windows, now
+read on every platform.
+
+Two numerical errors are fixed: the single-precision logarithm in the destination logsums was wrong for very small
+values, and destination choice with a negative `logsum` coefficient could choose an unreachable zone.
 
 The `periods` table of the Mount Isa example's AequilibraE project has the eight periods of its settings, in seconds from
 midnight, after the whole day.

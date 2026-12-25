@@ -428,6 +428,8 @@ def load_settings(path: str | Path) -> Settings:
     for key, count in candidates.items():
         if count < 0:
             raise ValueError(f"{file}: transit_access.{key}: must not be negative")
+        if count == 0 and key in needed:
+            raise ValueError(f"{file}: transit_access.{key}: must be at least 1 when its mode is enabled")
     return Settings(
         folder=folder,
         seed=seed,

@@ -38,7 +38,9 @@ def test_implausible_values_are_warned_of(folder):
     }
     for (file, key), value in changes.items():
         edit(folder / "coefficients" / file, key.split("."), value)
-    assert warned(folder / "settings.yml") == REGION | set(changes)
+    edit(folder / "coefficients" / "departure_mode.yml", ["nesting", "work"], {"lot_scale": 0.05})
+    small_scale = {("departure_mode.yml", "nesting.work.lot_scale")}
+    assert warned(folder / "settings.yml") == REGION | set(changes) | small_scale
 
 
 def test_a_misspelt_key_is_an_error(folder):

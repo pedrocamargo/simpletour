@@ -1,45 +1,15 @@
 ---
 title: "Synthetic populations"
-description: "Start at the top. Stop at the first yes."
+description: "The base for the model"
 ---
 
-The model simulates every person in a [households](../files/households.qmd) and a [persons](../files/persons.qmd)
-table. Here is how to build them.
+The SimpleTour framework simulates travel for every person in a modelling region, so it requires the population to be enumerated.
 
-::: {.decision}
+As it is not possible to obtain a true enumerated population, transportation models have long relied on synthetic populations, which
+consist basically of a list of [households](../files/households.qmd) (and [persons](../files/persons.qmd)) distributed across the region of interest.
 
-::: {.step}
-[1]{.step-number}
+To generate your synthetic population, we recommend the tried-and-tested [@populationsim], the de facto industry standard as of January/2027.
 
-[Got a travel survey or census microdata?]{.question}
+To use PopulationSim, however, you will need both control totals from the census and a micro-sample of households.
 
-[PopulationSim]{.answer} [@populationsim]. Reweight your sample to each zone's controls. Controls only for larger
-areas work too [@paul2018].
-:::
-
-[No]{.step-no}
-
-::: {.step}
-[2]{.step-number}
-
-[Can you borrow a sample from a similar place?]{.question}
-
-[PopulationSim]{.answer}, on the borrowed sample: another city's survey,
-[IPUMS International](https://international.ipums.org), [US PUMS](https://www.census.gov/programs-surveys/acs/microdata.html)
-or [DHS](https://dhsprogram.com). Mount Isa runs on Toowoomba's.
-:::
-
-[No]{.step-no}
-
-::: {.step .step-last}
-[3]{.step-number}
-
-[Nothing but zone totals and census tables?]{.question}
-
-[simpletour's generator]{.answer}. Households and persons from census tables alone, no sample needed.
-
-[Use the generator →](generator.qmd){.btn .btn-primary .btn-lg} [How it compares](mount-isa.qmd){.btn
-.btn-outline-primary .btn-lg}
-:::
-
-:::
+If you don't have a suitable microsample (for your own region or a similar one), you can use our [simplified population synthesiser](generator.qmd)

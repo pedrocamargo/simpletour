@@ -11,7 +11,7 @@ NESTS = ("car", "transit", "active")
 MODE_NEST = (0, 0, 1, 1, 1, 2, 2)
 TRANSIT_MODES = ("walk_transit", "pnr", "knr")
 # The kinds of mode, each with its utility formula in the kernels: every mode is an instance of one
-KINDS = ("car_driver", "car_passenger", "transit", "park_and_ride", "kiss_and_ride", "walk", "bike")
+KINDS = ("car_driver", "car_passenger", "transit", "park_and_ride", "kiss_and_ride", "walk", "bike", "bike_and_ride")
 
 # Car sufficiency: 0 no car, 1 fewer cars than adults, 2 at least one car per adult
 CAR_SUFFICIENCY = ("no_car", "insufficient", "sufficient")

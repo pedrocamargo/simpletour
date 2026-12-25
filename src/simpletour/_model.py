@@ -149,7 +149,8 @@ class DemandModel:
         float32 (origin zone, logsum segment, destination zone), a read-only copy, with the zones in `zone_ids` order.
         The logsum segments: 0 no car, 1 fewer cars than adults, 2 at least one car per adult, then 3 and 4 as 1 and 2
         for persons under the driving age. Where person types have fares of their own, these five are repeated for each
-        distinct fare, the general one first.
+        distinct fare, the general one first; where `cost` in departure_mode.yml differs between income bands, those of
+        the fares are repeated for each band: segment (band * fares + fare) * 5 + the segment of the car sufficiency.
 
         The steps compute the logsums as they reach them, for as many purposes at a time as fit in the settings'
         `logsum_memory`. This computes those of the purpose's group, unless they are held. After a run, the lot prices
@@ -285,12 +286,18 @@ class DemandModel:
 
     @property
     def tours(self) -> pd.DataFrame:
-        """The tours, with the columns of tours.parquet: the model's indices and mode codes, then ids and clock hours"""
+        """The tours, with the columns of tours.parquet: the model's indices and mode codes, then ids and clock hours
+
+        In a model with VoT bands, also `vot_band`, the traveller's band from 1, as in the names of `trip_matrices`.
+        """
         return pd.DataFrame(vars(self._context.tours) | self._tour_columns())
 
     @property
     def trips(self) -> pd.DataFrame:
-        """The trips, with the columns of trips.parquet: the model's indices and mode codes, then ids and clock hours"""
+        """The trips, with the columns of trips.parquet: the model's indices and mode codes, then ids and clock hours
+
+        In a model with VoT bands, also `vot_band`, the traveller's band from 1, as in the names of `trip_matrices`.
+        """
         return pd.DataFrame(vars(self._context.trips) | self._trip_columns())
 
     @property
@@ -327,6 +334,11 @@ class DemandModel:
         of a `kiss_and_ride` mode holds the two trips, from home to the station and back, of the unsimulated driver of
         each leg.
 
+        In a model with VoT bands, where `cost` in departure_mode.yml differs between the income bands, a class that
+        `car_driver` feeds comes once per band, as `<class>_vot1`, `<class>_vot2` and, with three bands,
+        `<class>_vot3`: the trips of the travellers of each band, their trips to park-and-ride and those of their
+        kiss-and-ride drivers included. The other classes come whole.
+
         Parameters
         ----------
         period : str
@@ -338,7 +350,7 @@ class DemandModel:
         -------
         dict of str to np.ndarray
             The matrix of each class, by name, in the order of `classes`, or by default in the order in which the modes
-            of the settings first name them.
+            of the settings first name them; the matrices of a class by band in the order of the bands.
         """
         return trips.demand(self._context, _index(self.skims.periods, period, "period"), classes)
 
@@ -358,8 +370,9 @@ class DemandModel:
         pandas.DataFrame
             One row per person: `person_id`, `home_zone_id`, `income_band` (0 without `population.income_bands`) and,
             per purpose, `<purpose>_tours`, the expected tours, and the utility of a tour in `<purpose>_minutes` and
-            `<purpose>_currency`, float32: over the purpose's `|car_time|` and `|cost|` in departure_mode.yml. The
-            utility is NaN for a person who can't make such a tour, without a usual zone or a destination within reach.
+            `<purpose>_currency`, float32: over the purpose's `|car_time|`, and over its `|cost|` in the person's income
+            band, in departure_mode.yml. The utility is NaN for a person who can't make such a tour, without a usual
+            zone or a destination within reach.
         """
         self._ready()
         return _welfare.tables(self._context)[0]
@@ -602,7 +615,7 @@ class DemandModel:
     def _tour_columns(self) -> dict[str, np.ndarray]:
         ctx, tours = self._context, self._context.tours
         population, zone_ids, station_ids = ctx.population, self.zone_ids, ctx.stations.centroid_id
-        return {
+        columns = {
             "mode": _codes(self.settings.mode_table, tours.mode),
             "person_id": population.person_id[tours.person_index],
             "household_id": population.household_id[tours.household_index],
@@ -615,10 +628,13 @@ class DemandModel:
             "out_clock_hour": _clock_hours(self.settings, tours.out_hour),
             "ret_clock_hour": _clock_hours(self.settings, tours.ret_hour),
         }
+        if ctx.bands > 1:  # the VoT band of each tour's traveller, from 1
+            columns["vot_band"] = population.income_band[tours.household_index] + 1
+        return columns
 
     def _trip_columns(self) -> dict[str, np.ndarray]:
         ctx, tours, trip = self._context, self._context.tours, self._context.trips
-        return {
+        columns = {
             "mode": _codes(self.settings.mode_table, trip.mode),
             "person_id": ctx.population.person_id[tours.person_index[trip.tour_index]],
             "household_id": ctx.population.household_id[tours.household_index[trip.tour_index]],
@@ -626,6 +642,9 @@ class DemandModel:
             "destination_id": self.centroid_ids[trip.destination],
             "clock_hour": _clock_hours(self.settings, trip.hour),
         }
+        if ctx.bands > 1:  # the VoT band of each trip's traveller, from 1
+            columns["vot_band"] = ctx.population.income_band[tours.household_index[trip.tour_index]] + 1
+        return columns
 
 
 def read_person_types(

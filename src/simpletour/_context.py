@@ -47,7 +47,7 @@ class ModelContext:
     # its accessibility
     usual_logsum: dict[str, np.ndarray | None] = field(default_factory=dict)
     accessibility: dict[int, np.ndarray] = field(default_factory=dict)
-    skims_version: int = -1  # the `SkimStore.version` that the above, `od_terms` and `trips` are of; -1: none yet
+    skims_version: int = -1  # the `SkimStore.version` that the above and `od_terms` are of; -1: none yet
     # Distance terms of the location choices, float32 (2, zones, zones), of the current skims: _steps.destination
     od_terms: np.ndarray | None = None
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
@@ -85,7 +85,7 @@ class ModelContext:
         household = self.population.household_index[persons]
         by_person = segment[household]
         under_age = self.population.age[persons] < self.settings.driving_age
-        fare_class = self.settings.fare_class[self.population.person_type[persons]]
+        fare_class = self.settings.fare_class[self.population.person_type[persons]].astype(np.int32)  # wider than int8
         own = fare_class * N_LOGSUM_SEGMENTS + by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))
         if (band := self.band(household)) is None:
             return own

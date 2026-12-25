@@ -96,7 +96,7 @@ def test_currency_is_over_the_cost_of_the_persons_income_band(region, tmp_path):
     assert cost.shape == (len(base.settings.purposes), 3)
 
     logsums = scenario.person_logsums()
-    band = logsums.income_band.to_numpy()
+    band = logsums.income_band.to_numpy() - 1  # from 1
     assert (np.bincount(band, minlength=3) > 100).all()
     for purpose, name in enumerate(base.settings.purposes):  # one utility in either unit
         currency, minutes = logsums[f"{name}_currency"], logsums[f"{name}_minutes"]
@@ -105,7 +105,7 @@ def test_currency_is_over_the_cost_of_the_persons_income_band(region, tmp_path):
     surplus = consumer_surplus(base, scenario)
     assert (surplus[["minutes", "currency"]] > 0).all().all()
     purpose = [base.settings.purposes.index(name) for name in surplus.purpose]
-    ratio = car_time[purpose] / cost[purpose, surplus.income_band]
+    ratio = car_time[purpose] / cost[purpose, surplus.income_band - 1]
     np.testing.assert_allclose(surplus.currency / surplus.minutes, ratio, rtol=1e-3)
 
 

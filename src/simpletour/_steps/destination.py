@@ -167,6 +167,8 @@ def run(ctx: ModelContext, person: np.ndarray, purpose: np.ndarray, instance: np
     np.ndarray
         int32 [n]: the zone index, with keyed errors; -1 where no zone is available.
     """
+    if not person.size:  # the purposes waiting for destinations made no tours
+        return np.empty(0, np.int32)
     population, settings = ctx.population, ctx.settings
     kinds = np.unique(purpose)
     coefficients = [ctx.coefficients.tour_destination[settings.purposes[i]] for i in kinds]

@@ -108,8 +108,8 @@ model.load_long_term_decisions("base/household_choices.parquet", "base/person_ch
 Or name them in the scenario's settings file, with the [`long_term_decisions`](../files/settings.qmd#long-term-decisions)
 key, and the model loads them itself. The files must hold the model's households and persons, and no zone it doesn't
 have, and Parquet files must be of a run with the same seed. From then on `run` keeps them, in every feedback iteration,
-and [calibration](parameters.qmd#calibration-targets) takes no target of car ownership or of the distance to work or
-school.
+and [calibration](parameters.qmd#calibration-targets) takes no target of car ownership, of work from home or of the
+distance to work or school.
 
 ### The same draws
 

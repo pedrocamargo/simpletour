@@ -67,9 +67,10 @@ def consumer_surplus(
     surplus has no simulation noise. The two runs must have the same persons and long-term decisions, as when the
     scenario loads the base's, and the same coefficients but for those that the scenario is about. A person whose
     utility of a tour of a purpose is finite in one run only, who gains or loses all access to it, is left out of that
-    purpose's surplus and counted in `excluded`. Where the destination utilities of a purpose with `logsum: 0` differ
-    between the runs, as when a scenario changes the road distances or the land use, a warning says that its surplus
-    includes the moves between destinations.
+    purpose's surplus and counted in `excluded`. The surplus of a purpose with `logsum: 0` is exact where its
+    destination utilities and the zones within reach are the same in both runs; where the utilities differ, as when a
+    scenario changes the road distances or the land use, a warning says that its surplus includes the moves between
+    destinations.
 
     Parameters
     ----------
@@ -178,7 +179,7 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
     columns = {
         "person_id": population.person_id,
         "home_zone_id": ctx.landuse.zone_ids[home],
-        "income_band": population.income_band[household],
+        "income_band": population.income_band[household] + 1,  # from 1, as `vot_band`
     }
     for purpose, name in enumerate(ctx.settings.purposes):
         utility = at_zone[purpose] if purpose in at_zone else by_zone[purpose][1][home, segment]
@@ -285,4 +286,5 @@ def _person_logsums(side: DemandModel | str | Path) -> pd.DataFrame:
 
 def _sum(frame: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     """The sums of the columns by `keys`, or one row of sums without; NaN only where every value is"""
-    return frame.groupby(keys or (lambda _: 0), observed=True).sum(min_count=1).reset_index(drop=not keys)
+    by = keys or np.zeros(len(frame), np.int8)  # one group: an array, as pandas calls a function once per row
+    return frame.groupby(by, observed=True).sum(min_count=1).reset_index(drop=not keys)

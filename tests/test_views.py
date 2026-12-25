@@ -115,7 +115,7 @@ def test_values_of_time_by_income_band(region, tmp_path):
     path = folder / "coefficients" / "departure_mode.yml"
     edit(path, ["utility", "all", "cost"], [-0.3, -0.2, -0.1])
     values = values_of_time(folder / "settings.yml")
-    assert values.index.names == ["purpose", "income_band"]
+    assert values.index.names == ["purpose", "income_band"] and values.loc["shopping"].index.tolist() == [1, 2, 3]
     assert values.loc["shopping", "car_time"].tolist() == pytest.approx([60 * 0.030 / c for c in (0.3, 0.2, 0.1)])
     assert values.loc["work", "car_time"].tolist() == pytest.approx([60 * 0.030 / 0.18] * 3)  # work's one cost
     assert values.loc["shopping", "transit_boarding_minutes"].tolist() == pytest.approx([0.30 / 0.025] * 3)

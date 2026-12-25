@@ -26,19 +26,21 @@ if TYPE_CHECKING:
 def plan(ctx: ModelContext) -> list[tuple[int, ...]]:
     """The groups of purposes whose logsums are computed together, in the order that the steps need them
 
-    The purposes with a usual location come first, then the others, each in the order of the settings. Where the
-    long-term decisions are simulated, the accessibility purpose and the purposes without a usual location before it
-    are one unit: its logsums are read before car ownership and again when its tours choose their destinations, after
-    the tour frequency of those before it. Consecutive units share a group while their arrays fit `logsum_memory`; a
-    unit that doesn't fit is split, and a group holds at least one purpose. A model with no cars yet reads the
-    accessibility purpose's logsums first, and those of the usual purposes then replace them unless they share a
-    group: it then comes first by itself.
+    Where the long-term decisions are loaded, the purposes come in the order of the settings, that of the tours.
+    Otherwise the purposes with a usual location come first, then the others, each in the order of the settings, and
+    the accessibility purpose and the purposes without a usual location before it are one unit: its logsums are read
+    before car ownership and again when its tours choose their destinations, after the tour frequency of those before
+    it. Consecutive units share a group while their arrays fit `logsum_memory`; a unit that doesn't fit is split, and a
+    group holds at least one purpose. A model with no cars yet reads the accessibility purpose's logsums first, and
+    those of the usual purposes then replace them unless they share a group: it then comes first by itself.
     """
     settings = ctx.settings
     usual = [[i] for i, role in enumerate(settings.usual_location) if role]
     others = [i for i, role in enumerate(settings.usual_location) if not role]
     access = settings.accessibility_purpose
-    if access < 0 or ctx.fixed_long_term:
+    if ctx.fixed_long_term:
+        units = [[i] for i in range(len(settings.usual_location))]
+    elif access < 0:
         units = usual + [[i] for i in others]
     else:
         units = usual + [[i for i in others if i <= access]] + [[i] for i in others if i > access]

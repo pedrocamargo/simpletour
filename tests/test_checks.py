@@ -34,6 +34,7 @@ def test_implausible_values_are_warned_of(folder):
         ("school_location.yml", "levels.primary.logsum"): 1.2,
         ("tour_destination.yml", "shopping.distance"): {"linear": 0.05, "log": -0.35},
         ("tour_frequency.yml", "social.tours_so_far"): 0.2,
+        ("work_location.yml", "work_from_home.commute_logsum"): 0.1,
         ("detours.yml", "location.impedance.walk"): 0.0,
     }
     for (file, key), value in changes.items():

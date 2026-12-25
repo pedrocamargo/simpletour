@@ -1,6 +1,14 @@
-import numpy as np
-import pytest
+import shutil
+from dataclasses import replace
 
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+from region import SyntheticSupply, assert_shares, set_skims
+
+from simpletour import DemandModel
+from simpletour._data.settings import load_coefficients
 from simpletour._steps import location
 from simpletour._steps.common import update_shadow_prices
 from simpletour._terms import ROAD_FIELDS
@@ -130,6 +138,67 @@ def test_work_from_home_responds_to_its_constant(model):
     assert 0 < home[1].sum() < home[2].sum()
     assert (home[1] <= home[2]).all()  # the same errors: a higher constant only sends more workers home
     np.testing.assert_array_equal(home[3], model.population.worker > 0)
+
+
+def test_hybrid_tiers(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    path = folder / "coefficients" / "work_location.yml"
+    data = yaml.safe_load(path.read_text())
+    data["work_from_home"] = {  # the terms not given are 0
+        "constant": -2.0,
+        "hybrid": {
+            "days_1_2": {"commute_probability": 0.7, "constant": -1.0, "sector": {"office": 30.0}},
+            "days_3_4": {"commute_probability": 0.3, "constant": -1.5},
+        },
+    }
+    path.write_text(yaml.safe_dump(data))
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    model.run()
+    ctx, population = model._context, model._context.population
+    tier, workers = ctx.wfh_tier, population.worker > 0
+    office = workers & (population.industry == ctx.settings.sectors.index("office"))
+
+    # The shares of the tiers follow from their constants, and every office worker takes the first hybrid tier
+    share = np.exp([0.0, -2.0, -1.0, -1.5])
+    assert_shares(np.bincount(tier[workers & ~office], minlength=4), share / share.sum())
+    assert (tier[office] == 2).all() and (tier[~workers] == 0).all()
+
+    # On the simulated day a hybrid worker commutes with the tier's probability, and makes work tours only then
+    commutes = location.commutes_today(ctx)
+    for code, probability in ((2, 0.7), (3, 0.3)):
+        assert_shares(np.bincount(commutes[tier == code], minlength=2), np.array([1 - probability, probability]))
+    np.testing.assert_array_equal(commutes[tier < 2], ctx.work_zone[tier < 2] >= 0)
+    work = ctx.tours.person_index[ctx.tours.purpose == ctx.settings.purposes.index("work")]
+    assert commutes[work].all() and (tier[work] > location.FULL_TIME).any()
+
+    # The tiers are written and loaded back
+    model.write_outputs(tmp_path / "base")
+    loaded = DemandModel(folder / region.name)
+    loaded.load_long_term_decisions(
+        tmp_path / "base/household_choices.parquet", tmp_path / "base/person_choices.parquet"
+    )
+    pd.testing.assert_frame_equal(loaded.persons, model.persons)
+
+    # Hybrid workers count against employment: the office jobs, which only they take, are shadow priced to it
+    location.run(ctx)  # again, on the car sufficiency the run chose, which expected_choosers uses
+    commuters = np.flatnonzero(ctx.work_zone >= 0)
+    employment = np.stack([ctx.landuse.column(f"emp_{sector}") for sector in ctx.settings.sectors])
+    with np.errstate(divide="ignore"):
+        base = np.log(employment) + ctx.shadow_prices["work"]
+    work_location = ctx.coefficients.work_location
+    by_sector = [work_location["commute"]] * len(employment)
+    expected = expected_choosers(ctx, commuters, population.industry[commuters], base, by_sector, "work")
+    assert_balanced(expected, employment, work_location["shadow_pricing"]["tolerance"])
+
+    # Their shares are calibrated, and the constants written
+    targets = tmp_path / "targets.yml"
+    targets.write_text(yaml.safe_dump({"work_from_home": {"home": 0.1, "days_3_4": 0.15}}))
+    report = model.calibrate(targets, tolerance=0.02)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.02, report
+    model.write_coefficients(tmp_path / "calibrated")
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "calibrated"), ctx.landuse)
+    assert written.work_location == work_location
 
 
 def test_shadow_prices_of_competing_zones_are_accelerated():

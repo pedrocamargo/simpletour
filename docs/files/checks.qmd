@@ -70,6 +70,7 @@ check_model(settings_file())
 | `time_scale`, and `lot_scale` where `pnr` or `knr` is enabled | below 0.1 | the kernels work in single precision, so alternatives more than about 87 scaled units below a mode's best legs drop out |
 | distance terms of work, school and tour destinations | utility rises with distance anywhere up to 50 km, or both are zero | of two equal zones, the farther one should not be the more attractive |
 | `logsum` of work, school and tour destinations | outside (0, 1] | it is the scale of the choice of mode and time under the destination: at 0 their times and costs don't matter, and outside [0, 1] the nested logit is not consistent with utility maximisation [@benakiva1985; @train2009] |
+| `commute_logsum` of work from home and its hybrid tiers, where work is a purpose | positive | the easier the commute, the more workers would work from home |
 | size terms | no zone can be chosen | their land-use columns total 0, or the zones that have them have no jobs or enrolments |
 | `person_type` shifts of tour frequency | 4 or more either way | it multiplies or divides the odds of a tour by 55 or more |
 | `tours_so_far` | positive | a tour takes time from the next one |

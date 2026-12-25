@@ -31,6 +31,7 @@ MODES_AND_HOURS = {
 }
 CARS_COMMUTES_RETURNS_STOPS = {
     "car_ownership": {0: 0.05, 1: 0.25, 2: 0.45, 3: 0.25},
+    "work_from_home": {"home": 0.12},
     "tour_distances": {"work": 3.0, "education": 2.7},
     "return_hours": {"work": {16: 0.25, 17: 0.5}},
     "stop_rates": {"work": {"outbound": 0.22, "return": 0.35}, "shopping": {"outbound": 0.18}},
@@ -119,8 +120,9 @@ def test_calibration_with_fixed_long_term_decisions(demand_model, tmp_path):
 
     path = tmp_path / "targets.yml"
     targets = {"car_ownership": {0: 0.05}, "tour_distances": {"work": 3.0, "education": 2.7, "shopping": 3.0}}
-    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
-    with pytest.raises(ValueError, match="car_ownership, tour_distances.education, tour_distances.work:"):
+    path.write_text(yaml.safe_dump(targets | {"work_from_home": {"home": 0.1}}), encoding="utf-8")
+    long_term = "car_ownership, tour_distances.education, tour_distances.work, work_from_home:"
+    with pytest.raises(ValueError, match=long_term):
         demand_model.calibrate(path)
 
     path.write_text(yaml.safe_dump({"mode_shares": {"work": {"walk": 0.2}}}), encoding="utf-8")

@@ -56,12 +56,13 @@ choices only. Both keys are required, each the path of a Parquet or CSV file as
 | Key | File | Columns read |
 | --- | --- | --- |
 | `households` | `household_choices` | `household_id`, `cars` |
-| `persons` | `person_choices` | `person_id`, `work_zone_id` and `school_zone_id` (-1 none), `works_from_home` |
+| `persons` | `person_choices` | `person_id`, `work_zone_id` and `school_zone_id` (-1 none), `works_from_home`; `wfh_tier` with [hybrid tiers](work-location.qmd#hybrid-tiers) |
 
 The files must hold the households and persons of the model, each once, with cars from 0 to 3 and only zones it has.
 Only workers may have a work zone or work from home, and where work is a purpose every worker must; only students may
-have a school zone. Car sufficiency follows from the cars. The Parquet files carry the seed of their run, which must be
-that of these settings; files without one, such as CSV files, load as they are.
+have a school zone. `wfh_tier`, where read, is 1 where `works_from_home`, a hybrid tier only with a work zone, and 0
+otherwise. Car sufficiency follows from the cars. The Parquet files carry the seed of their run, which must be that of
+these settings; files without one, such as CSV files, load as they are.
 
 Take them from another scenario's results: the run module clears the `_iter_` files of a run's own `demand_results` when
 the run starts. A scenario of the AequilibraE project keeps its own `demand_model/` and `demand_results/` in

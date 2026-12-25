@@ -161,7 +161,7 @@ class DemandModel:
         self._step("logsums", logsums.run)
 
     def long_term_decisions(self) -> None:
-        """Who works from home, the usual work and school zones, and the cars of every household
+        """Who works from home and on how many days, the usual work and school zones, and the cars of every household
 
         The zones are shadow priced to employment and enrolment. Simulating them undoes `load_long_term_decisions`, so
         `run` simulates them again. `compute_logsums` must run first on the current skims, or call `run()`.
@@ -201,14 +201,16 @@ class DemandModel:
             no other, with cars from 0 to 3. Car sufficiency follows from the cars; `segment` is not read.
         persons : str or Path
             A person_choices file: the `person_id`, `work_zone_id` and `school_zone_id` (-1: none) and `works_from_home`
-            of every person of this model and no other. Only workers have a work zone or work from home, and where work
-            is a purpose every worker does; only students have a school zone.
+            of every person of this model and no other, and its `wfh_tier` where the model has hybrid tiers of work from
+            home. Only workers have a work zone or work from home, and where work is a purpose every worker does; only
+            students have a school zone; a worker of a hybrid tier has a work zone.
         """
         ctx, population = self._context, self._context.population
         households, persons = Path(households), Path(persons)
         seed = ctx.settings.seed
         household = _choices(households, "household_id", ("cars",), population.household_id, seed)
-        columns = ("work_zone_id", "school_zone_id", "works_from_home")
+        hybrid = ctx.coefficients.work_location["work_from_home"]["hybrid"]
+        columns = ("work_zone_id", "school_zone_id", "works_from_home", *(["wfh_tier"] if hybrid else []))
         person = _choices(persons, "person_id", columns, population.person_id, seed)
         zones = {}
         for column in ("work_zone_id", "school_zone_id"):
@@ -222,9 +224,14 @@ class DemandModel:
             raise ValueError(f"{households.name}: cars must be 0 to {cars.N_CARS - 1}, got {cars_[bad][0]}")
         worker = population.worker > 0
         works = (zones["work_zone_id"] >= 0) | person["works_from_home"].to_numpy(bool)
+        work_zone = np.where(person["works_from_home"], location.HOME, zones["work_zone_id"]).astype(np.int32)
+        binary = np.where(work_zone == location.HOME, location.FULL_TIME, location.COMMUTE)  # the tier without hybrid
+        tier = person["wfh_tier"].to_numpy() if hybrid else binary
+        in_hybrid = (work_zone >= 0) & (tier > location.FULL_TIME) & (tier <= location.FULL_TIME + len(hybrid))
         wrong = {
             "has a work zone or works from home but isn't a worker": works & ~worker,
             "has a school zone but isn't a student": (zones["school_zone_id"] >= 0) & (population.student == 0),
+            "has a wfh_tier that its work zone and works_from_home rule out": (tier != binary) & ~in_hybrid,
         }
         if "work" in ctx.settings.purposes:
             wrong["is a worker without a work zone who doesn't work from home"] = worker & ~works
@@ -233,7 +240,7 @@ class DemandModel:
                 raise ValueError(f"{persons.name}: person {population.person_id[persons_][0]} {problem}")
         ctx.cars = cars_.astype(np.int8)
         ctx.segment = population.car_sufficiency(ctx.cars)
-        ctx.work_zone = np.where(person["works_from_home"], location.HOME, zones["work_zone_id"]).astype(np.int32)
+        ctx.work_zone, ctx.wfh_tier = work_zone, tier.astype(np.int8)
         ctx.school_zone = zones["school_zone_id"]
         ctx.fixed_long_term = True
 
@@ -288,19 +295,22 @@ class DemandModel:
 
     @property
     def persons(self) -> pd.DataFrame:
-        """The usual work and school zone ids of every person (-1: none), and who works from home
+        """The usual work and school zone ids of every person (-1: none), and who works from home full time
 
-        Filled by `run()` or `load_long_term_decisions`.
+        Where the model has hybrid tiers of work from home, also `wfh_tier`, 1 for full time, 2 onwards the hybrid tiers
+        in the order of `work_location.yml` and 0 for everyone else, and `commutes_today`, who goes to their work zone
+        on the simulated day. Filled by `run()` or `load_long_term_decisions`.
         """
         ctx, zone_ids = self._context, self.zone_ids
-        return pd.DataFrame(
-            {
-                "person_id": ctx.population.person_id,
-                "work_zone_id": _ids(zone_ids, ctx.work_zone),
-                "school_zone_id": _ids(zone_ids, ctx.school_zone),
-                "works_from_home": ctx.work_zone == location.HOME,
-            }
-        )
+        columns = {
+            "person_id": ctx.population.person_id,
+            "work_zone_id": _ids(zone_ids, ctx.work_zone),
+            "school_zone_id": _ids(zone_ids, ctx.school_zone),
+            "works_from_home": ctx.work_zone == location.HOME,
+        }
+        if ctx.coefficients.work_location["work_from_home"]["hybrid"]:
+            columns |= {"wfh_tier": ctx.wfh_tier, "commutes_today": location.commutes_today(ctx)}
+        return pd.DataFrame(columns)
 
     def trip_matrices(self, period: str, transit: bool = True) -> dict[str, np.ndarray]:
         """Trip matrices of one period, float64 (N, N) over `centroid_ids`
@@ -418,6 +428,7 @@ class DemandModel:
         - mode constants by the nest scale times ln(target / model), less the same for the modes without a target;
         - outbound and return hour terms likewise, with the time scale in place of the nest scale;
         - car ownership constants by the same logit update, relative to no car, whose constant stays;
+        - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day;
         - stop frequency constants of a leg by the change of the log-odds of a stop on it;
         - the zone constants of a zone target's purposes, in the tour destination and stop location choices, by
           ln(target / model);
@@ -433,7 +444,7 @@ class DemandModel:
         that are not available, the targets of the others are rescaled to add up to 1.
 
         Long-term decisions that were loaded stay as they are, and each iteration makes the short-term choices only.
-        Targets of car ownership and of the distances to work and school raise a ValueError then.
+        Targets of car ownership, of work from home and of the distances to work and school raise a ValueError then.
 
         The model keeps the calibrated coefficients, which `write_coefficients` writes, and the choices of the last
         iteration; `run` it again for their trips.
@@ -451,9 +462,9 @@ class DemandModel:
         Returns
         -------
         pandas.DataFrame
-            One row per target: measure, purpose ("all" for car ownership, and for a zone target that names none),
-            category (person type or "all", mode, clock hour, leg, number of cars or zone id), target, and the initial
-            and final model values.
+            One row per target: measure, purpose ("all" for car ownership and work from home, and for a zone target
+            that names none), category (person type or "all", mode, clock hour, leg, number of cars, tier or zone id),
+            target, and the initial and final model values.
         """
         self._prepare()
         return _calibration.calibrate(self._context, targets_path, max_iterations, tolerance)

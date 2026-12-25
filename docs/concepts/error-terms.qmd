@@ -59,7 +59,8 @@ alternative keys are zone and centroid ids (not indices) or fixed codes.
 
 | Step | Chooser | Alternatives |
 | --- | --- | --- |
-| Work from home, work location, school location | person | 0/1; zone id |
+| Work from home, work location, school location | person | the code of commuting, home or a [hybrid tier](../files/work-location.qmd#hybrid-tiers); zone id |
+| Commuting on the day, for a hybrid tier | person | 0 |
 | Car ownership | household | 0 to 3 cars |
 | Tour frequency | person, purpose, instance | 0/1 |
 | Tour destination | person, purpose, instance | zone id |

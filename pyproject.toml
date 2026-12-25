@@ -94,10 +94,16 @@ archs = ["auto64"]
 test-extras = ["test"]
 test-command = "pytest {project}/tests"
 
+[tool.cibuildwheel.windows]
+# The kernels need the C++ and OpenMP runtimes of Visual C++, msvcp140.dll and vcomp140.dll, which CPython doesn't ship:
+# the wheel carries them, renamed so that they don't clash with other packages' copies
+before-build = "pip install delvewheel"
+repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel}"
+
 [tool.cibuildwheel.macos]
 # libomp is not vendored. Users run simpletour and AequilibraE in one process; AequilibraE has no macOS wheels, so it
 # is compiled on their machine against Homebrew's libomp, and a second copy of that runtime aborts the process
 # (OMP: Error #15). The wheel loads Homebrew's copy too, so libomp's own minimum macOS version doesn't limit the
 # wheel's; the linker's warning about it is expected.
-environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }  # arm64 and x86_64
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }  # the first for arm64, the only macOS wheels built
 repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} -e libomp -w {dest_dir} -v {wheel}"

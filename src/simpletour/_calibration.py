@@ -120,6 +120,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     """The coefficient files by name as YAML data with the current values, and the names of the changed ones"""
     settings, new = ctx.settings, ctx.coefficients
     old = load_coefficients(settings, ctx.landuse, population=False)  # checked when the model loaded
+    table = settings.mode_table
     changes = []  # (file, keys down to the value, value)
 
     def compare(file: str, keys: tuple, value: object, before: object) -> None:
@@ -137,7 +138,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
                 compare("tour_destination.yml", (purpose, key), values, before)
         stops, before = new.detours["frequency"][purpose], old.detours["frequency"][purpose]
         compare("detours.yml", ("frequency", purpose, "constant"), stops["constant"], before["constant"])
-        for m, mode in enumerate(terms.MODES):
+        for mode, m in zip(table.names, table.column.tolist(), strict=True):
             asc, before = new.departure_mode.asc[r, :, m], old.departure_mode.asc[r, :, m]
             compare("departure_mode.yml", ("constants", purpose, mode), asc.tolist(), before.tolist())
         for term in ("out_hour", "ret_hour"):
@@ -169,7 +170,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     return files, {file.removesuffix(".yml") for file, _, _ in changes}
 
 
-# The targets, and by zone id the purposes, mode index and period index (None: any) that each zone target counts
+# The targets, and by zone id the purposes, mode column and period index (None: any) that each zone target counts
 def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple]]:
     settings, file = ctx.settings, path.name
     raw = check_mapping(_read_yaml(path), file, MEASURES, what="section")
@@ -243,9 +244,10 @@ def _read_zone(zone: object, value: object, where: str, ctx: ModelContext) -> tu
     index = landuse.index(np.array([zone]))[0]
     if not any(landuse.size(ctx.coefficients.tour_destination[name]["size"])[index] for name in purposes):
         raise ValueError(f"{where}: the zone's size is 0 for {', '.join(purposes)}, so no constant brings tours there")
+    table = settings.mode_table
     counted = (
         purposes,
-        None if mode is None else terms.MODES.index(mode),
+        None if mode is None else int(table.column[table.names.index(mode)]),
         None if period is None else periods.index(period),
     )
     return "+".join(purposes) if "purposes" in value else "all", target, counted
@@ -266,6 +268,7 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
     if zones:
         trips.build(ctx)
     settings, population, tours, cars = ctx.settings, ctx.population, ctx.tours, ctx.cars
+    table = settings.mode_table
     person_type = population.person_type[tours.person_index]
     road_km = ctx.skims.road[settings.reference_period, terms.ROAD_FIELDS.index("distance")]
     distance = road_km[tours.origin, tours.destination]
@@ -285,8 +288,10 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
         r = settings.purposes.index(purpose)
         if measure in EXPECTED:
             sums = ctx.expected_departure[EXPECTED[measure]][r]
-            hour = measure != "mode_shares"  # a clock hour, counted from day_start in the table
-            column = (category - settings.day_start) % terms.HOURS if hour else terms.MODES.index(category)
+            if measure == "mode_shares":
+                column = table.column[table.names.index(category)]
+            else:  # a clock hour, counted from day_start in the table
+                column = (category - settings.day_start) % terms.HOURS
             values.append(sums[column] / sums.sum() if sums.any() else 0.0)
             continue
         of_purpose = tours.purpose == r
@@ -327,7 +332,7 @@ def _adjust(
     exponent: np.ndarray,
 ) -> None:
     settings, coefficients = ctx.settings, ctx.coefficients
-    departure = coefficients.departure_mode
+    departure, table = coefficients.departure_mode, settings.mode_table
     # Share of each group's tours or households in the alternatives without a target
     groups = [targets["measure"], targets["purpose"]]
     rest_goal = 1 - pd.Series(goal).groupby(groups).transform("sum").to_numpy()
@@ -378,9 +383,11 @@ def _adjust(
             for alternative in STOP_ALTERNATIVES[category]:
                 constant[alternative] += shift
         elif measure == "mode_shares":
-            # A mode constant enters the choice as asc / nest scale
-            m = terms.MODES.index(category)
-            departure.asc[r, :, m] += shift * departure.nest_scale[r, terms.MODE_NEST[m]]
+            # A mode constant enters the choice as asc / the scale of the mode's nest, which is 1 under the root
+            m = table.names.index(category)
+            nest = table.nest[m]
+            scale = departure.nest_scale[r, table.nest_column[nest]] if nest >= 0 else 1.0
+            departure.asc[r, :, table.column[m]] += shift * scale
         else:
             # Hour terms enter as term / time_scale, so time_scale * ln(target / model) is the Newton step
             shift *= departure.time_scale[r]

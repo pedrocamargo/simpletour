@@ -22,7 +22,7 @@ section, purpose, mode, person type, zone or period is an error.
 | Section | By purpose | Entries | Value |
 | --- | --- | --- | --- |
 | `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day |
-| `mode_shares` | yes | enabled modes | share of the purpose's tours |
+| `mode_shares` | yes | the model's [modes](settings.qmd#purposes), by name | share of the purpose's tours |
 | `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour |
@@ -32,8 +32,8 @@ section, purpose, mode, person type, zone or period is an error.
 | `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone |
 
 Shares of mode, hour, car ownership and work from home targets add up to at most 1. The modes, hours, numbers of cars or
-ways of working not listed share what the listed ones leave. Where none of those is available, such as modes of a model
-without transit, the listed shares are rescaled to add up to 1.
+ways of working not listed share what the listed ones leave. Where none of those is available, as when the targets name
+every mode of the model, the listed shares are rescaled to add up to 1.
 
 With [fixed long-term decisions](settings.qmd#long-term-decisions), calibration makes the short-term choices only, and
 targets of `car_ownership` and `work_from_home`, and of `tour_distances` for work and education, are errors.
@@ -42,6 +42,8 @@ targets of `car_ownership` and `work_from_home`, and of `tour_distances` for wor
 tour_rates:
   work: 0.42
   shopping: {all: 0.27, retired: 0.4}
+mode_shares:
+  work: {car_driver: 0.7, bus: 0.04, rail: 0.05}
 stop_rates:
   work: {outbound: 0.15, return: 0.3}
 car_ownership: {0: 0.06, 1: 0.37, 2: 0.38, 3: 0.19}
@@ -135,5 +137,6 @@ The files with calibrated values are rewritten and lose their comments. To run w
 [settings file](settings.qmd) at this folder.
 
 A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier
-ones, so not every departure-hour profile of theirs can be reached. How each target moves the coefficients is in
-[calibration](../concepts/parameters.qmd#calibration-targets).
+ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride
+that needs more spaces than its lots have: the lot prices keep the lots within their capacity. How each target moves
+the coefficients is in [calibration](../concepts/parameters.qmd#calibration-targets).

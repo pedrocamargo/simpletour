@@ -45,6 +45,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const double* max_km
         const int64_t* at
         const int32_t* k
+        const uint8_t* priced
         const int32_t* nest_parent
         const int64_t* nest_code
 
@@ -153,6 +154,8 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.modes.code = <const int64_t*>_data(keep, table.code, np.int64)
     m.modes.speed_kmh = <const double*>_data(keep, table.speed_kmh, np.float64)
     m.modes.max_km = <const double*>_data(keep, table.max_km, np.float64)
+    # the parked modes with a capacity, whose lots are priced (_steps.departure_mode._price_lots)
+    m.modes.priced = <const uint8_t*>_data(keep, [bool(column) for column in table.capacity], np.uint8)
     m.modes.nest_parent = <const int32_t*>_data(keep, table.nest_parent, np.int32)
     m.modes.nest_code = <const int64_t*>_data(keep, table.nest_code, np.int64)
     # the candidates of each station-access mode, one table after the other
@@ -222,8 +225,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
         its `cost_by_band`.
     stations : Stations
         Stations; `Stations.empty` for a region without them. Its `daily_cost`, `capacity` and `shadow_price` have one
-        row per parked mode, park-and-ride or bike-and-ride, in table order, or one by station for the same lots in
-        every parked mode. A lot with capacity 0 is closed.
+        row per parked mode, park-and-ride or bike-and-ride, in table order, or are by station where there is one
+        parked mode or none. A lot with capacity 0 is closed.
     candidates : list
         One entry per mode of the table: int32 (Z, k), the candidate stations of a station-access mode from each zone,
         padded with -1; None for the other modes.
@@ -315,7 +318,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
           station where its traveller is dropped.
         - `ret_station`: int32[n], that of the return leg: the same lot, or the station where its traveller is met.
         - `expected_lot_use`: float64 (parked modes, S), the sum over tours of the probability of parking at each
-          station by each park-and-ride and bike-and-ride mode, in table order.
+          station by each park-and-ride and bike-and-ride mode, in table order: complete for the modes with a
+          capacity, whose lots are priced, and for the others only with `expected`.
         - `expected_mode`: float64 (NP, modes of the table), with `expected`: the sum of probabilities by purpose and
           mode.
         - `expected_pair`: float64[NP, n_pairs], with `expected`: by purpose and period pair, as `Settings.pairs`.

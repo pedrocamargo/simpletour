@@ -15,7 +15,7 @@ from simpletour._data.modes import ModeTable
 from simpletour._data.skims import _index
 from simpletour._engine import _rng
 
-_KISS_AND_RIDE = terms.KINDS.index("kiss_and_ride")
+_CAR_DRIVER, _KISS_AND_RIDE = terms.KINDS.index("car_driver"), terms.KINDS.index("kiss_and_ride")
 
 
 def _mode_classes(table: ModeTable) -> np.ndarray:
@@ -101,7 +101,8 @@ def demand(ctx: ModelContext, period: int, classes: Sequence[str] | None = None)
     """float64 (N, N) trips of a period index over the centroids, by assignment class: those of `classes`, or all
 
     A class counts its trips and, for each kiss-and-ride mode whose access class it is, the two trips of the driver of
-    each leg: the passenger's trip between home and the station, and its reverse.
+    each leg: the passenger's trip between home and the station, and its reverse. In a model with VoT bands, a class
+    that car_driver feeds comes once per band, `<class>_vot1` onwards, with the trips of the travellers of each band.
     """
     table, trips = ctx.settings.mode_table, ctx.trips
     names = table.classes if classes is None else tuple(classes)
@@ -119,16 +120,25 @@ def demand(ctx: ModelContext, period: int, classes: Sequence[str] | None = None)
     # from it on the way back
     driven = driven[(trips.leg[now[driven]] == 0) == (destination[driven] >= len(ctx.landuse.zone_ids))]
     driver_class = driver_class[driven]
+    # With VoT bands, the classes that car_driver feeds by the band of each trip's traveller
+    by_band, band = set(), np.empty(0, np.int8)
+    if ctx.bands > 1:
+        by_band = set(table.assignment[table.kind == _CAR_DRIVER].tolist())
+        band = ctx.population.income_band[ctx.tours.household_index[trips.tour_index[now]]]
 
     def add(matrix: np.ndarray, rows: np.ndarray, columns: np.ndarray) -> None:
         np.add.at(matrix.reshape(-1), rows.astype(np.intp) * n + columns, 1.0)
 
     matrices = {}
     for name, class_id in zip(names, ids, strict=True):
-        matrix = matrices[name] = np.zeros((n, n))
         own = assign_class == class_id
-        add(matrix, origin[own], destination[own])
         drives = driven[driver_class == class_id]  # there and back
-        add(matrix, origin[drives], destination[drives])
-        add(matrix, destination[drives], origin[drives])
+        parts = {name: (own, drives)}
+        if class_id in by_band:
+            parts = {f"{name}_vot{b + 1}": (own & (band == b), drives[band[drives] == b]) for b in range(ctx.bands)}
+        for key, (rows, driver_rows) in parts.items():
+            matrix = matrices[key] = np.zeros((n, n))
+            add(matrix, origin[rows], destination[rows])
+            add(matrix, origin[driver_rows], destination[driver_rows])
+            add(matrix, destination[driver_rows], origin[driver_rows])
     return matrices

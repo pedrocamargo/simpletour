@@ -115,13 +115,11 @@ def test_demand_counts_trips_and_kiss_and_ride_drivers(ctx):
             np.testing.assert_array_equal(matrix, expected[name])
 
 
-def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
-    cfg = yaml.safe_load(MEDIUM_CITY)
-    del cfg["modes"]["kiss_and_ride"]["assignment"]  # its transit trips aren't assigned, its drivers are
+def medium_city_tours(ctx, cfg) -> Tours:
+    """A tour of each mode of the medium city from zone 0 to zone 1, out in period 2 and back in period 5: one that
+    parks through station 1 both ways, and kiss-and-ride through station 1 out and station 2 back"""
     table = table_of(cfg)
     ctx.settings = dataclasses.replace(ctx.settings, declared_modes=table)
-    # A tour of each mode of the medium city from zone 0 to zone 1, out in period 2 and back in period 5: one that parks
-    # through station 1 both ways, and kiss-and-ride through station 1 out and station 2 back
     n = len(table.names)
     tours = Tours.empty(n)
     tours.mode[:] = table.column
@@ -133,6 +131,14 @@ def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
     tours.ret_station[table.parked] = 1
     tours.ret_station[table.kind == terms.KINDS.index("kiss_and_ride")] = 2
     ctx.tours = tours
+    return tours
+
+
+def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
+    cfg = yaml.safe_load(MEDIUM_CITY)
+    del cfg["modes"]["kiss_and_ride"]["assignment"]  # its transit trips aren't assigned, its drivers are
+    medium_city_tours(ctx, cfg)
+    table = ctx.settings.mode_table
     got = trips.build(ctx)
 
     car, transit, bike = 1, 2, 3
@@ -169,3 +175,30 @@ def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
     assert list(trips.demand(ctx, 2, classes=["bike", "car"])) == ["bike", "car"]
     with pytest.raises(ValueError, match="unknown assignment class 'walk'; expected one of car, transit, bike"):
         trips.demand(ctx, 2, classes=["walk"])
+
+
+# With VoT bands, the class that car_driver feeds comes by band, each with the trips of its travellers, park-and-ride's
+# access trips and kiss-and-ride's drivers included; the transit and bike classes come whole
+def test_car_matrices_by_vot_band(demand_model, ctx):
+    tours = medium_city_tours(ctx, yaml.safe_load(MEDIUM_CITY))
+    n = len(tours)
+    trips.build(ctx)
+    one = [trips.demand(ctx, period) for period in (2, 5)]  # of one band
+    assert "vot_band" not in demand_model.trips
+
+    ctx.population.income_band[:3] = 0, 1, 2
+    coefficients = ctx.coefficients.departure_mode
+    coefficients.cost_by_band = coefficients.cost_by_band * [1.5, 1.0, 0.5]
+    ctx.tours = tours.take(np.tile(np.arange(n), 3))
+    ctx.tours.household_index[:] = np.repeat(np.arange(3), n)  # the same tours by a household of each band
+    got = trips.build(ctx)
+    for period, single in zip((2, 5), one, strict=True):
+        matrices = trips.demand(ctx, period)
+        assert list(matrices) == ["car_vot1", "car_vot2", "car_vot3", "transit", "bike"]
+        for band in range(3):
+            np.testing.assert_array_equal(matrices[f"car_vot{band + 1}"], single["car"])
+        for name in ("transit", "bike"):
+            np.testing.assert_array_equal(matrices[name], 3 * single[name])
+    assert list(trips.demand(ctx, 2, classes=["bike", "car"])) == ["bike", "car_vot1", "car_vot2", "car_vot3"]
+    np.testing.assert_array_equal(demand_model.tours.vot_band, np.repeat([1, 2, 3], n))
+    np.testing.assert_array_equal(demand_model.trips.vot_band, got.tour_index // n + 1)

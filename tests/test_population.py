@@ -7,7 +7,7 @@ from region import FILES
 
 from simpletour import _terms as terms
 from simpletour._data.landuse import LandUse
-from simpletour._data.population import Population
+from simpletour._data.population import MAX_HOUSEHOLD_ID, Population
 from simpletour._data.settings import PersonTypeRule, load_settings
 
 SETTINGS = load_settings(FILES / "settings.yml")
@@ -16,7 +16,7 @@ LANDUSE = LandUse(np.array([100, 200]), {})
 HOUSEHOLDS = pd.DataFrame(
     {
         "household_id": [20, 10],
-        "home_zone": [200, 100],
+        "home_zone_id": [200, 100],
         "income": [50_000.0, 90_000.0],
         "cars": [5, 1],
         "tenure": [1, 2],
@@ -37,7 +37,13 @@ PERSONS = [
 
 def persons():
     columns = ["person_id", "household_id", "age", "worker", "student", "industry", "expected"]
-    return pd.DataFrame(PERSONS, columns=columns).drop(columns="expected").assign(sex=1)
+    return pd.DataFrame(PERSONS, columns=columns).drop(columns="expected")
+
+
+def numbered():
+    """The persons without person_id, with their number in the household, PNUM, in the order of the rows"""
+    people = persons()
+    return people.assign(PNUM=people.groupby("household_id").cumcount() + 1).drop(columns="person_id")
 
 
 def read(tmp_path, households, people, settings=SETTINGS):
@@ -100,6 +106,38 @@ def test_income_bands(tmp_path):
     assert read(tmp_path, HOUSEHOLDS, persons(), settings).income_band.tolist() == [2, 0]  # 90,000 reaches the second
 
 
+def test_person_ids_from_the_number_in_the_household(tmp_path):
+    # household_id * 100 + PNUM, whatever the order of the rows
+    population = read(tmp_path, HOUSEHOLDS, numbered().sample(frac=1, random_state=1))
+    assert population.person_id.tolist() == [1001, 1002, 1003, 1004, 2001, 2002, 2003, 2004]
+    assert population.age.tolist() == [5, 6, 16, 40, 40, 18, 30, 65]
+    assert "PNUM" not in population.person_columns
+
+    with pytest.raises(ValueError, match="persons.csv: PNUM must be from 1 to 99, got: 100"):
+        read(tmp_path, HOUSEHOLDS, numbered().replace({"PNUM": {4: 100}}))
+    with pytest.raises(ValueError, match="persons.csv: duplicated person_id: 1001"):
+        read(tmp_path, HOUSEHOLDS, numbered().assign(PNUM=1))
+    huge = {"household_id": {10: MAX_HOUSEHOLD_ID + 1}}
+    with pytest.raises(ValueError, match="persons.csv: household_id too large to form person_id"):
+        read(tmp_path, HOUSEHOLDS.replace(huge), numbered().replace(huge))
+    message = "missing column 'person_id', or 'PNUM', the person's number in the household, to form it: PopulationSim"
+    with pytest.raises(ValueError, match=message):
+        read(tmp_path, HOUSEHOLDS, numbered().drop(columns="PNUM"))
+
+
+def test_columns_of_other_names(tmp_path):
+    # PopulationSim's: household_id names a column of both tables, and TAZ replaces the file's own home_zone_id
+    names = {"household_id": "HH_ID", "home_zone_id": "TAZ", "PNUM": "per_num", "age": "AGEP"}
+    settings = replace(SETTINGS, population_columns=names)
+    households, people = HOUSEHOLDS.rename(columns=names).assign(home_zone_id=0), numbered().rename(columns=names)
+    population, expected = read(tmp_path, households, people, settings), read(tmp_path, HOUSEHOLDS, numbered())
+    assert population.home_zone.tolist() == [0, 1] and population.hh_columns.keys() == expected.hh_columns.keys()
+    assert population.person_id.tolist() == expected.person_id.tolist()
+    assert population.age.tolist() == expected.age.tolist()
+    with pytest.raises(ValueError, match="households.parquet: missing column 'TAZ'"):
+        read(tmp_path, households.drop(columns=["TAZ", "home_zone_id"]), people, settings)
+
+
 def test_bad_table(tmp_path):
-    with pytest.raises(ValueError, match="unknown home_zone: 300"):
-        read(tmp_path, HOUSEHOLDS.assign(home_zone=[200, 300]), persons())
+    with pytest.raises(ValueError, match="unknown home_zone_id: 300"):
+        read(tmp_path, HOUSEHOLDS.assign(home_zone_id=[200, 300]), persons())

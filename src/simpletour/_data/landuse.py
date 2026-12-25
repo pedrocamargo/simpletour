@@ -10,10 +10,11 @@ import pandas as pd
 from pandas.api.types import is_numeric_dtype
 
 
-def read_table(path: Path, required: tuple[str, ...], key: str) -> pd.DataFrame:
+def read_table(path: Path, required: tuple[str, ...], key: str, names: dict[str, str] | None = None) -> pd.DataFrame:
     """Read a Parquet or CSV table, by extension, whose `required` columns are numeric and complete
 
-    `key` is the entry of the settings that names the file.
+    `key` is the entry of the settings that names the file. `names` gives the file's name of a column by simpletour's
+    name of it: such a column of the file takes simpletour's name, in place of any column of the file that has it.
     """
     readers = {".parquet": pd.read_parquet, ".csv": pd.read_csv}
     if path.suffix.lower() not in readers:
@@ -21,12 +22,21 @@ def read_table(path: Path, required: tuple[str, ...], key: str) -> pd.DataFrame:
     if not path.is_file():
         raise ValueError(f"{path.name}: no file {path} ({key})")
     table = readers[path.suffix.lower()](path)
-    for column in required:
-        if column not in table:
-            raise ValueError(f"{path.name}: missing column {column!r}")
-        if not is_numeric_dtype(table[column]) or table[column].isna().any():
-            raise ValueError(f"{path.name}: column {column!r} must be numeric, without missing values")
+    names = names or {}
+    renamed = {file: own for own, file in names.items() if file in table}
+    table = table.drop(columns=[own for own in renamed.values() if own in table and own not in renamed])
+    table = table.rename(columns=renamed)
+    check_numeric(table, required, path.name, names)
     return table
+
+
+def check_numeric(table: pd.DataFrame, columns: tuple[str, ...], where: str, names: dict[str, str]) -> None:
+    """Check that the `columns` of a table are numeric and complete; errors give a column the file's name, `names`"""
+    for column in columns:
+        if column not in table:
+            raise ValueError(f"{where}: missing column {names.get(column, column)!r}")
+        if not is_numeric_dtype(table[column]) or table[column].isna().any():
+            raise ValueError(f"{where}: column {names.get(column, column)!r} must be numeric, without missing values")
 
 
 @dataclass

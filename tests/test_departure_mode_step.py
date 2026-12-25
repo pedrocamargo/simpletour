@@ -151,7 +151,7 @@ def test_person_and_household_columns(model):
     coefficients = model.coefficients.departure_mode
     coefficients.person_columns = {"car_passenger": {"sex": 100.0}}
     departure_mode.run(model)
-    boosted = model.population.sex[model.tours.person_index] == 1
+    boosted = model.population.person_columns["sex"][model.tours.person_index] == 1
     passenger = model.tours.mode == terms.CAR_PASSENGER
     assert passenger[boosted].all() and not passenger[~boosted].all()
 

@@ -99,7 +99,7 @@ def _population(n_persons: int, home_share: np.ndarray, rng: np.random.Generator
     households = pd.DataFrame(
         {
             "household_id": np.arange(1, n_households + 1),
-            "home_zone": rng.choice(len(home_share), n_households, p=home_share) + 1,
+            "home_zone_id": rng.choice(len(home_share), n_households, p=home_share) + 1,
             "income": income,
             "cars": np.minimum(rng.binomial(n_adults, car_per_adult), 3).astype(np.int8),
         }
@@ -148,7 +148,7 @@ def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: in
     home = attraction(0.7)
     households, persons = _population(n_persons, home / home.sum(), rng)
 
-    n_households = np.bincount(households.home_zone - 1, minlength=n_zones).astype(float)
+    n_households = np.bincount(households.home_zone_id - 1, minlength=n_zones).astype(float)
     land = {"zone_id": cell + 1, "x": xy[:, 0], "y": xy[:, 1], "households": n_households}
     for i, (sector, (_, decay)) in enumerate(SECTORS.items()):
         weight = attraction(decay)

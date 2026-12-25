@@ -21,7 +21,7 @@ from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.modes import ModeTable
-from simpletour._data.population import check_columns
+from simpletour._data.population import LAYOUT_COLUMNS, check_columns
 
 # The usual location of the tours of a known purpose: the zone that work or school location chooses
 USUAL_LOCATIONS = {"work": "work", "education": "school"}
@@ -118,6 +118,7 @@ class Settings:
     person_type_rules: tuple[PersonTypeRule, ...]  # the first that applies; none with a column
     person_type_column: str | None  # the persons column of the types (names, or numbers from 1), in place of rules
     income_bands: tuple[float, ...]  # the upper limits of household income of the first bands; none: one band
+    population_columns: dict[str, str]  # the population files' name of a column of the layout, where it isn't its own
     reference_period: int
     intrazonal_ratio: float
     los_params: np.ndarray
@@ -448,7 +449,7 @@ def load_settings(path: str | Path) -> Settings:
 
     inputs = section(cfg["inputs"], "inputs", ("landuse", "households", "persons"), ("centroids",))
     required = ("driving_age", "sectors", "school_levels")
-    population = section(cfg["population"], "population", required, ("person_types", "income_bands"))
+    population = section(cfg["population"], "population", required, ("person_types", "income_bands", "columns"))
     school_levels = tuple(names(population["school_levels"], "population.school_levels"))
     person_types, type_rules, type_column = _person_types(
         population.get("person_types"), f"{file}: population.person_types", school_levels
@@ -457,6 +458,11 @@ def load_settings(path: str | Path) -> Settings:
     income_bands = tuple(number(limit, "population.income_bands") for limit in bands)
     if len(income_bands) > 2 or list(income_bands) != sorted(set(income_bands)):
         raise ValueError(f"{file}: population.income_bands: expected at most two limits, in increasing order")
+    where = f"{file}: population.columns"
+    population_columns = check_mapping(population.get("columns"), where, LAYOUT_COLUMNS, what="column")
+    found = list(population_columns.values())
+    if not all(isinstance(name, str) for name in found) or len(set(found)) < len(found):
+        raise ValueError(f"{where}: expected the files' name of each column, no name given twice")
     skim_keys = (*terms.LOS_PARAMS, "reference_period", "parking_cost_column")
     skims = section(cfg["skims"], "skims", skim_keys, ("fare", "intrazonal_ratio"))
 
@@ -584,6 +590,7 @@ def load_settings(path: str | Path) -> Settings:
         person_type_rules=type_rules,
         person_type_column=type_column,
         income_bands=income_bands,
+        population_columns=population_columns,
         reference_period=period_names.index(skims["reference_period"]),
         intrazonal_ratio=intrazonal_ratio,
         los_params=los_params,
@@ -743,7 +750,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for columns_of_mode in departure.person_columns.values():
         named += [("departure_mode.yml", either, name) for name in columns_of_mode]
     if population:
-        check_columns(settings.households_path, settings.persons_path, named)
+        check_columns(settings.households_path, settings.persons_path, named, settings.population_columns)
 
     return Coefficients(
         departure_mode=departure,

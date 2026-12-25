@@ -215,19 +215,23 @@ def test_hybrid_tiers(region, tmp_path):
     assert written.work_location == work_location
 
 
-def test_logsums_at_the_usual_zones_are_kept(model):
+def test_logsums_at_the_usual_zones_are_kept_before_they_go(model):
     model.settings = replace(model.settings, driving_age=18)  # so that some workers can't drive
     locate(model)
+    held = model.logsums.copy()
+    assert model.usual_logsum == {"work": None, "school": None}
+    logsums.need(model, model.settings.purposes.index("shopping"))  # computes the group of shopping in their place
     population = model.population
-    for usual, zone, held in (("work", model.work_zone, 0), ("school", model.school_zone, 1)):
+    for usual, zone, position in (("work", model.work_zone, 0), ("school", model.school_zone, 1)):
         persons = np.flatnonzero(zone >= 0)
         home = population.home_zone[population.household_index[persons]]
         under_age = population.age[persons] < model.settings.driving_age
         assert under_age.any() and not under_age.all()
         for sufficiency in range(N_SEGMENTS):
             segment = sufficiency + 2 * (under_age & (sufficiency > 0))  # one fare class
-            want = model.logsums[home, held, segment, zone[persons]]
-            np.testing.assert_array_equal(model.usual_logsum[usual][:, sufficiency], want)
+            np.testing.assert_array_equal(
+                model.usual_logsum[usual][:, sufficiency], held[home, position, segment, zone[persons]]
+            )
 
 
 def test_shadow_prices_of_competing_zones_are_accelerated():

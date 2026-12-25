@@ -64,12 +64,11 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
         if usual:
             zone = frequency.usual_zone(ctx, usual)
             persons = np.flatnonzero(zone >= 0)
-            if usual not in ctx.usual_logsum:  # long-term decisions that were loaded
+            if ctx.usual_logsum.get(usual) is None:  # read where they are held
                 hold(index)
-                with timer("frequency"):
-                    logsums.keep_usual(ctx, usual)
             with timer("frequency"):
-                access = logsums.at_usual_zone(ctx, usual, ctx.segment[household[persons]], persons)
+                access = logsums.at_usual_zone(ctx, usual, ctx.segment, persons)
+            ctx.usual_logsum.pop(usual, None)  # nothing reads them later
         else:
             zone = None
             persons = np.arange(len(population.person_id))

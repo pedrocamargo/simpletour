@@ -20,7 +20,7 @@ def log_income(income: np.ndarray) -> np.ndarray:
 def run(ctx: ModelContext) -> None:
     """Choose the cars of every household; sets `ctx.cars` and `ctx.segment`
 
-    Reads the kept logsums at the work zones (`logsums.keep_usual`) and the kept accessibility of the accessibility
+    Reads the logsums at the work zones (`logsums.at_usual_zone`) and the kept accessibility of the accessibility
     purpose (`logsums.accessibility`).
     """
     population, settings = ctx.population, ctx.settings
@@ -45,13 +45,14 @@ def run(ctx: ModelContext) -> None:
 
     # The accessibility terms depend on the car sufficiency that each alternative gives the household
     work = "work" in settings.usual_location
-    household = population.household_index[ctx.work_zone >= 0]  # of each commuter
+    commuter = np.flatnonzero(ctx.work_zone >= 0)
+    household = population.household_index[commuter]
     shopping = ctx.accessibility[settings.accessibility_purpose] if settings.accessibility_purpose >= 0 else None
     for cars in range(N_CARS):
         segment = population.car_sufficiency(np.full(n, cars, np.int8))
         access = []
         if work:
-            logsum = logsums.at_usual_zone(ctx, "work", segment[household])
+            logsum = logsums.at_usual_zone(ctx, "work", segment, commuter)
             access.append((term["work_accessibility"][cars], np.bincount(household, logsum, minlength=n)))
         if shopping is not None:
             access.append((term["shopping_accessibility"][cars], shopping[home, segment]))  # with the general fare

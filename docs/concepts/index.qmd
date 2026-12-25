@@ -36,22 +36,40 @@ links |= {
 print(f"```{{mermaid}}\n{model_diagram(settings_file(), links)}\n```")
 ```
 
-[`run`](`~simpletour.DemandModel.run`) of [](`~simpletour.DemandModel`) computes the destination logsums, makes the
-[long-term decisions](#long-and-short-term), unless they are fixed, and then the short-term ones. It runs in every
-[feedback iteration](feedback.qmd), on the skims of the assignment, averaged with those of the iterations before. The
-[error terms](error-terms.qmd) are fixed, so a choice only moves when its utilities move. The [Model
-files](../files/index.qmd) section documents each input.
+[`run`](`~simpletour.DemandModel.run`) of [](`~simpletour.DemandModel`) makes the [long-term
+decisions](#long-and-short-term), unless they are fixed, and then the short-term ones. It runs in every [feedback
+iteration](feedback.qmd), on the skims of the assignment, averaged with those of the iterations before. The [error
+terms](error-terms.qmd) are fixed, so a choice only moves when its utilities move. The [Model files](../files/index.qmd)
+section documents each input.
 
 | Step | Choice model | Coefficient file | Method | Gives |
 | --- | --- | --- | --- | --- |
-| Destination logsums | Root logsum of departure time and mode; the shopping accessibility | [`departure_mode`](../files/departure-mode.qmd) | `compute_logsums` | choice-specific logsums |
 | 1 Usual location | Work from home: binary logit, or MNL with hybrid tiers. Work and school zone: MNL over all zones | [`work_location`](../files/work-location.qmd), [`school_location`](../files/school-location.qmd) | `long_term_decisions` | `persons` |
 | 2 Car ownership | MNL over 0, 1, 2 and 3+ cars | [`car_ownership`](../files/car-ownership.qmd) | `long_term_decisions` | `households` |
-| 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `choose_tour_frequency` | `tours` |
-| 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `choose_tour_destinations` | destinations of `tours` |
+| 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `choose_tours` | `tours` |
+| 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `choose_tours` | destinations of `tours` |
 | 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `choose_departure_and_mode` | mode, periods, hours, lots and stations of `tours` |
 | 7 Detours | MNL: number of stops, their purpose and zone | [`detours`](../files/detours.qmd) | `choose_stops` | stops of `tours` |
 | Trips | None: trips follow from the tours | none | `build_trips` | `trips` |
+
+The [destination logsums](destination-choice.qmd#destination-logsums), the root logsums of departure time and mode
+([`departure_mode`](../files/departure-mode.qmd)), carry congestion, tolls and transit service into steps 1 to 4. A step
+asks for a purpose's logsums when it reaches them, and the model holds those of as many purposes at a time as fit in
+[`logsum_memory`](../files/settings.qmd#top-level), in the order that the steps need them:
+
+| Logsums | Read by |
+| --- | --- |
+| first, of the purposes with a usual location: `work`, then `education` | work and school location; kept at each worker's and student's zone for car ownership and tour frequency |
+| then of `shopping` | its accessibility, kept for car ownership |
+| last, of the purposes without a usual location, in the order of the settings | their accessibility, for tour frequency, and their tours' destinations, chosen before the next purposes' logsums replace theirs |
+
+The results don't depend on how many are held, and each purpose's logsums are computed once in a run, but for two
+cases that cost time only. Where the long-term decisions are simulated, `shopping` and the purposes without a usual
+location before it are held together; when they don't fit, those of `shopping` are computed again for its tours. And
+the first run of a model with no cars yet starts with `shopping`, whose logsums are computed again for its tours unless
+every purpose fits. [Memory](skims-memory.qmd#memory) has the sizes.
+[`destination_logsums`](`~simpletour.DemandModel.destination_logsums`) gives a purpose's logsums on the current skims
+and lot prices.
 
 ## Long-term and short-term decisions {#long-and-short-term}
 
@@ -63,7 +81,7 @@ taken from another run and kept fixed.
 
 ```{mermaid}
 flowchart TD
-  logsums["Destination logsums and<br/>shopping accessibility"] --> fixed{"Long-term decisions<br/>fixed?"}
+  fixed{"Long-term decisions<br/>fixed?"}
   fixed -- "no" --> simulate["Long term: work from home,<br/>work and school zones,<br/>car ownership"]
   fixed -- "yes" --> loaded[("Long term: household and<br/>person choices<br/>of another run")]
   simulate --> daily["Short term: tour frequency and destinations,<br/>departure time and mode, stops, trips"]
@@ -117,8 +135,10 @@ the purpose's maximum. Tours already chosen enter later models, and so does the 
 tour-making responds to congestion. Only commuters make work tours, workers of a hybrid tier only on the days they
 commute, and only students with a school zone make education tours.
 
-**Tour destination.** Work and education tours go to the usual location. Other purposes choose among all zones. Tours
-that find no available zone are dropped.
+**Tour destination.** Tours of a purpose with a usual location, as work and education have, go to it. The other
+purposes choose among all zones, as tour frequency reaches them, while their destination logsums are held.
+[`choose_tours`](`~simpletour.DemandModel.choose_tours`) makes both steps. Tours that find no available zone are
+dropped.
 
 **Departure time and mode.** A pair of outbound and return periods and one of seven modes, as
 [one nested logit](departure-time.qmd). The tours of a person don't overlap in hours. Tours with no available mode are
@@ -149,8 +169,10 @@ Centroids
   [centroids table](../files/centroids.qmd). Skims and trip matrices are over them.
 
 Purposes
-: Any of `work`, `education`, `escort`, `shopping`, `personal_business` and `social`, in the order the settings list
-  them, which is the order of tour frequency and of scheduling.
+: Those of the [settings](../files/settings.qmd#purposes), in their order, which is the order of tour frequency and of
+  scheduling: `work`, `education`, `escort`, `shopping`, `personal_business` and `social`, or others with a code of
+  their own, nine at most. A purpose with a usual location sends its tours to the zone of work or school location, as
+  `work` and `education` do, and the accessibility of `shopping` enters car ownership.
 
 Modes and nests
 : Fixed: car (`car_driver`, `car_passenger`), transit (`walk_transit`, `pnr`, `knr`) and active (`walk`, `bike`).
@@ -165,7 +187,8 @@ Logsum segment
   all](destination-choice.qmd#destination-logsums) for each distinct transit fare.
 
 Person types
-: The first rule that applies: preschool (under 6), school child (under 16), driving age student (under 18), full time
+: The model's, from rules or a persons column of the [settings](../files/settings.qmd#person-types). Without them, the
+  first rule that applies: preschool (under 6), school child (under 16), driving age student (under 18), full time
   worker, university student, part time worker, retired (65 or over), non worker.
 
 Periods

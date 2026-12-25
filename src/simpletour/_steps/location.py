@@ -12,7 +12,6 @@ import numpy as np
 from simpletour import _keys as keys
 from simpletour._data.settings import wfh_tiers
 from simpletour._engine import _choice, _rng
-from simpletour._steps import logsums
 from simpletour._steps.common import ln_size, update_shadow_prices
 from simpletour._steps.destination import GroupedChoice, distance_terms
 
@@ -28,10 +27,11 @@ logger = logging.getLogger(__name__)
 
 
 def work(ctx: ModelContext, segment: np.ndarray) -> None:
-    """Set the tiers of work from home and the usual work zones, shadow priced to employment, and keep their logsums
+    """Set the tiers of work from home and the usual work zones, shadow priced to employment
 
     The choices read the car sufficiency `segment` of every household, and the logsums of the purpose whose tours go
-    to the work zone, which must be held (`logsums.need`); `logsums.keep_usual` then keeps those at the zones.
+    to the work zone, which must be held (`logsums.need`). Those at the zones are kept, for car ownership and tour
+    frequency, if they would go before these read them.
     """
     population, sectors = ctx.population, ctx.settings.sectors
     ctx.work_zone = np.full(len(population.person_id), -1, np.int32)
@@ -56,11 +56,11 @@ def work(ctx: ModelContext, segment: np.ndarray) -> None:
         stranded="workers have no reachable job in their sector and work from home full time",
         tier=_work_from_home(ctx, workers, coefficients["work_from_home"]),
     )
-    logsums.keep_usual(ctx, "work")
+    ctx.usual_logsum["work"] = None  # to keep before the logsums go (logsums.need)
 
 
 def school(ctx: ModelContext, segment: np.ndarray) -> None:
-    """Set the usual school zones, shadow priced to enrolment, and keep their logsums, as `work` does"""
+    """Set the usual school zones, shadow priced to enrolment, as `work` does"""
     population, levels = ctx.population, ctx.settings.school_levels
     ctx.school_zone = np.full(len(population.person_id), -1, np.int32)
     if "school" not in ctx.settings.usual_location:
@@ -81,7 +81,7 @@ def school(ctx: ModelContext, segment: np.ndarray) -> None:
         pricing=coefficients["shadow_pricing"],
         stranded="students have no reachable school of their level and make no education tours",
     )
-    logsums.keep_usual(ctx, "school")
+    ctx.usual_logsum["school"] = None
 
 
 def commutes_today(ctx: ModelContext) -> np.ndarray:

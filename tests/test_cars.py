@@ -19,7 +19,6 @@ def model(ctx):
     ctx.settings = dataclasses.replace(ctx.settings, driving_age=18)  # so that some workers can't drive
     work_zone = np.where(ctx.population.worker > 0, rng.integers(0, n_zones, n_persons), -1)
     ctx.work_zone = np.where((work_zone >= 0) & (rng.random(n_persons) < 0.1), -2, work_zone).astype(np.int32)
-    logsums.keep_usual(ctx, "work")
     accessibility = rng.uniform(-2, 2, (n_zones, 5))
     ctx.accessibility[ctx.settings.accessibility_purpose] = accessibility
     # Large accessibility effects, so that a wrong zone or segment changes choices
@@ -63,7 +62,12 @@ def utilities(ctx, accessibility):
 
 def test_choices_follow_the_logit(model):
     ctx, accessibility = model
-    cars.run(ctx)
+    logsums.keep_usual(ctx, "work")
+    cars.run(ctx)  # with the logsums at the work zones that were kept
+    kept = ctx.cars
+    del ctx.usual_logsum["work"]
+    cars.run(ctx)  # and with those where they are held
+    np.testing.assert_array_equal(ctx.cars, kept)
     utility = utilities(ctx, accessibility)
     probability = np.exp(utility) / np.exp(utility).sum(axis=1, keepdims=True)
     tolerance = 4 * np.sqrt((probability * (1 - probability)).sum(axis=0))
@@ -78,7 +82,6 @@ def test_choices_follow_the_logit(model):
 def test_commute_out_of_reach_without_a_car(model):
     ctx, _ = model
     ctx.logsums[:, 0, 0, :] = -np.inf
-    logsums.keep_usual(ctx, "work")
     cars.run(ctx)
     assert (ctx.cars >= 0).all()
     assert (ctx.cars == 0).any()

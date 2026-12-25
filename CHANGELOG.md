@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+Work from home can have hybrid tiers, of some days a week at home, between commuting on every working day and working
+from home full time. They are optional, named under `hybrid` in the `work_from_home` section of `work_location.yml`,
+each with the terms of working from home full time and a `commute_probability`. Without them the model and its results
+are as before. With them the choice is a multinomial logit, keyed so that a tier added at the end moves only the workers
+who take it. A worker of a hybrid tier chooses a work zone, which counts against employment in shadow pricing and enters
+car ownership as a commuter's does, and commutes on the simulated day with the tier's probability, by a keyed draw that
+the feedback iterations and the scenarios of the same seed repeat: on a day at home they make no work tour. The person
+choices of a model with tiers add `wfh_tier` and `commutes_today`, `load_long_term_decisions` reads `wfh_tier` back,
+and calibration targets the shares of workers by tier in a new `work_from_home` section. `check_model` warns of a
+positive `commute_logsum` of working from home.
+
 ## 0.3.0
 
 Long-term and short-term decisions are separate, so that a scenario can keep the long-term ones of its base.

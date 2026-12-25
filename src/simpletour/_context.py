@@ -44,6 +44,8 @@ class ModelContext:
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
     work_zone: np.ndarray = _empty()
     school_zone: np.ndarray = _empty()
+    # and the tier of work from home: 1 full time, 2 onwards the hybrid tiers, 0 for everyone else (_steps.location)
+    wfh_tier: np.ndarray = _empty(np.int8)
     # Step 2, per household: cars 0..3 (3 = 3 or more) and their car sufficiency
     cars: np.ndarray = _empty(np.int8)
     segment: np.ndarray = _empty(np.int8)

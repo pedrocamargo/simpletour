@@ -10,6 +10,12 @@ from simpletour._context import ModelContext
 from simpletour._data.containers import Tours
 from simpletour._engine import _choice, _rng
 from simpletour._steps.cars import log_income
+from simpletour._steps.location import commutes_today
+
+
+def usual_zones(ctx: ModelContext) -> dict[str, np.ndarray]:
+    """The zone of the work and of the education tours of every person, -1 for none: none for a hybrid worker at home"""
+    return {"work": np.where(commutes_today(ctx), ctx.work_zone, -1), "education": ctx.school_zone}
 
 
 def run(ctx: ModelContext) -> None:
@@ -22,7 +28,7 @@ def run(ctx: ModelContext) -> None:
     home = population.home_zone[household]
     segment = ctx.person_segment(ctx.segment)
     income = log_income(population.income)[household]
-    usual_zone = {"work": ctx.work_zone, "education": ctx.school_zone}
+    usual_zone = usual_zones(ctx)
     binary = _rng.alt_keys(np.arange(2))
 
     tours_so_far = np.zeros(n, np.int8)

@@ -14,7 +14,7 @@ import pandas as pd
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations, read_centroids
 from simpletour._data.landuse import LandUse
-from simpletour._data.settings import Coefficients, Settings, load_zone_fares
+from simpletour._data.settings import Coefficients, Settings, load_zone_fares, wfh_tiers
 from simpletour._views import _read
 
 WAIT_WALK_RATIOS = (1.0, 4.0)  # a minute waiting or walking is valued above a minute riding, but not many times over
@@ -85,6 +85,7 @@ def _warnings(
         *_utility(settings, coefficients),
         *_constants(settings, coefficients),
         *_destinations(settings, landuse, coefficients),
+        *_work_from_home(settings, coefficients),
         *_frequency(coefficients),
         *_stops(settings, coefficients),
         *_stations(settings_file, settings, stations),
@@ -208,6 +209,14 @@ def _distance_effect(linear: float, log: float) -> str | None:
         side = "up to" if near else "beyond"
         return f"farther zones are more attractive {side} {-log / linear - 1:.2g} km"
     return None
+
+
+def _work_from_home(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
+    for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
+        key = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
+        if "work" in settings.purposes and tier["commute_logsum"] > 0:
+            message = "the easier the commute, the more workers work from home"
+            yield "work_location.yml", f"{key}.commute_logsum", tier["commute_logsum"], message
 
 
 def _frequency(coefficients: Coefficients) -> Iterator[Row]:

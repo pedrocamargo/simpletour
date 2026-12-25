@@ -1,4 +1,4 @@
-"""Step 1: usual work and school locations, shadow priced to zonal employment and enrolment."""
+"""Step 1: work from home, and the usual work and school locations, shadow priced to employment and enrolment."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from simpletour import _keys as keys
+from simpletour._data.settings import wfh_tiers
 from simpletour._engine import _choice, _rng
 from simpletour._steps.common import ln_size, update_shadow_prices
 from simpletour._steps.destination import GroupedChoice, distance_terms
@@ -19,27 +20,45 @@ if TYPE_CHECKING:
 
 # `work_zone` of a worker who works from home full time
 HOME = -2
+# Codes of the tiers of work from home: commuting on every working day, and full time; the hybrid tiers follow
+COMMUTE, FULL_TIME = 0, 1
 
 logger = logging.getLogger(__name__)
 
 
 def run(ctx: ModelContext) -> None:
-    """Set the usual work and school zones, and the shadow prices that balance them."""
+    """Set the tiers of work from home, the usual work and school zones, and the shadow prices that balance them."""
     od = distance_terms(ctx)
-    ctx.work_zone = _work(ctx, od)
+    ctx.work_zone, ctx.wfh_tier = _work(ctx, od)
     ctx.school_zone = _school(ctx, od)
 
 
-def _work(ctx: ModelContext, od: np.ndarray) -> np.ndarray:
+def commutes_today(ctx: ModelContext) -> np.ndarray:
+    """Who goes to their work zone on the simulated day, bool per person
+
+    Every worker with a work zone, but one of a hybrid tier only with the tier's `commute_probability`, by a keyed draw.
+    """
+    commutes = ctx.work_zone >= 0
+    hybrid = np.flatnonzero(ctx.wfh_tier > FULL_TIME)
+    if hybrid.size:
+        tiers = ctx.coefficients.work_location["work_from_home"]["hybrid"].values()
+        probability = np.array([1.0, 0.0, *(tier["commute_probability"] for tier in tiers)])  # by code
+        chooser = _rng.chooser_keys(ctx.settings.seed, keys.COMMUTES_TODAY, ctx.population.person_id[hybrid])
+        commutes[hybrid] = _rng.uniforms(chooser, _rng.alt_keys(np.zeros(1)))[:, 0] < probability[ctx.wfh_tier[hybrid]]
+    return commutes
+
+
+def _work(ctx: ModelContext, od: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     population, sectors = ctx.population, ctx.settings.sectors
     zone = np.full(len(population.person_id), -1, np.int32)
+    tier = np.full(len(population.person_id), COMMUTE, np.int8)
     if "work" not in ctx.settings.purposes:
-        return zone
+        return zone, tier
     workers = np.flatnonzero(population.worker)
     coefficients = ctx.coefficients.work_location
     commute = coefficients["commute"]
     sizes = np.stack([ln_size(ctx.landuse, commute["sector_size"][sector]) for sector in sectors])
-    zone[workers] = _shadow_priced(
+    zone[workers], tier[workers] = _shadow_priced(
         ctx,
         od,
         name="work",
@@ -52,9 +71,9 @@ def _work(ctx: ModelContext, od: np.ndarray) -> np.ndarray:
         coefficients=[commute] * len(sectors),
         pricing=coefficients["shadow_pricing"],
         stranded="workers have no reachable job in their sector and work from home full time",
-        stays_home=_work_from_home(ctx, workers, coefficients["work_from_home"]),
+        tier=_work_from_home(ctx, workers, coefficients["work_from_home"]),
     )
-    return zone
+    return zone, tier
 
 
 def _school(ctx: ModelContext, od: np.ndarray) -> np.ndarray:
@@ -65,7 +84,7 @@ def _school(ctx: ModelContext, od: np.ndarray) -> np.ndarray:
     students = np.flatnonzero(population.student)
     coefficients = ctx.coefficients.school_location
     by_level = [coefficients["levels"][level] for level in levels]
-    zone[students] = _shadow_priced(
+    zone[students], _ = _shadow_priced(
         ctx,
         od,
         name="school",
@@ -82,29 +101,35 @@ def _school(ctx: ModelContext, od: np.ndarray) -> np.ndarray:
     return zone
 
 
-def _work_from_home(ctx: ModelContext, workers: np.ndarray, coefficients: dict) -> Callable[[np.ndarray], np.ndarray]:
-    """Who of `workers` works from home full time, as a function of their commute destination logsums."""
+def _work_from_home(ctx: ModelContext, workers: np.ndarray, section: dict) -> Callable[[np.ndarray], np.ndarray]:
+    """The tier of work from home of each of `workers`, as a function of their commute destination logsums."""
     population = ctx.population
     household = population.household_index[workers]
-    by_sector = np.array([coefficients["sector"][sector] for sector in ctx.settings.sectors])
-    utility = (
-        coefficients["constant"]
-        + coefficients["part_time"] * (population.worker[workers] == 2)
-        + coefficients["income_100k"] * population.income[household] / 100_000
-        + by_sector[population.industry[workers]]
-    )
-    for name, coefficient in coefficients["person_columns"].items():
-        utility += coefficient * population.column(name, workers)
+    tiers = list(wfh_tiers(section).values())  # codes 1 onwards; commuting, code 0, has utility 0
+    utility = []  # of each tier, without its commute logsum term
+    for coefficients in tiers:
+        by_sector = np.array([coefficients["sector"][sector] for sector in ctx.settings.sectors])
+        value = (
+            coefficients["constant"]
+            + coefficients["part_time"] * (population.worker[workers] == 2)
+            + coefficients["income_100k"] * population.income[household] / 100_000
+            + by_sector[population.industry[workers]]
+        )
+        for column, coefficient in coefficients["person_columns"].items():
+            value += coefficient * population.column(column, workers)
+        utility.append(value)
     chooser_keys = _rng.chooser_keys(ctx.settings.seed, keys.WORK_FROM_HOME, population.person_id[workers])
-    alt_keys = _rng.alt_keys(np.arange(2))  # 0 commute, 1 home
+    alt_keys = _rng.alt_keys(np.arange(1 + len(tiers)))  # the codes
 
-    def stays_home(logsum: np.ndarray) -> np.ndarray:
-        reachable = np.isfinite(logsum)  # a worker with no zone to commute to stays home
-        home = utility + coefficients["commute_logsum"] * np.where(reachable, logsum, 0.0)
-        choice = _choice.mnl_choose(np.column_stack([np.zeros_like(home), home]), chooser_keys, alt_keys)
-        return (choice == 1) | ~reachable
+    def tier(logsum: np.ndarray) -> np.ndarray:
+        reachable = np.isfinite(logsum)  # a worker with no zone to commute to works from home full time
+        commute = np.where(reachable, logsum, 0.0)
+        v = np.zeros((workers.size, 1 + len(tiers)))
+        for code, (value, coefficients) in enumerate(zip(utility, tiers, strict=True), 1):
+            v[:, code] = value + coefficients["commute_logsum"] * commute
+        return np.where(reachable, _choice.mnl_choose(v, chooser_keys, alt_keys), FULL_TIME).astype(np.int8)
 
-    return stays_home
+    return tier
 
 
 def _shadow_priced(
@@ -120,11 +145,12 @@ def _shadow_priced(
     coefficients: list[dict],
     pricing: dict,
     stranded: str,
-    stays_home: Callable[[np.ndarray], np.ndarray] | None = None,
-) -> np.ndarray:
-    """Usual zone of each of `persons`, HOME for those who stay home.
+    tier: Callable[[np.ndarray], np.ndarray] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Usual zone of each of `persons`, HOME for those who work from home full time, and their tier of work from home.
 
-    Shadow prices are added to `base` [K, Z] until the expected choosers of each kind are distributed like its
+    `tier` gives the tiers from the persons' destination logsums; without it, every person travels (COMMUTE). Shadow
+    prices are added to `base` [K, Z] until the expected choosers of each kind who travel are distributed like its
     `capacity` [K, Z]; zones without capacity are unavailable. The prices start from `ctx.shadow_prices[name]` and
     stay there. Persons who reach no zone are counted in a warning that ends with `stranded`.
     """
@@ -142,16 +168,16 @@ def _shadow_priced(
     )
     shadow = ctx.shadow_prices.setdefault(name, np.zeros(base.shape))
 
-    def travellers() -> np.ndarray:
-        if stays_home is None:
-            return np.ones(persons.size, bool)
-        return ~stays_home(choice.logsums(base + shadow))
+    def tiers() -> np.ndarray:
+        if tier is None:
+            return np.full(persons.size, COMMUTE, np.int8)
+        return tier(choice.logsums(base + shadow))
 
     iteration, error, history = 0, np.inf, []
     while error > pricing["tolerance"] and iteration < pricing["max_iterations"]:
         iteration += 1
         start = time.perf_counter()
-        expected = choice.expected(base + shadow, travellers())
+        expected = choice.expected(base + shadow, tiers() != FULL_TIME)
         # Capacity that nobody can reach takes no choosers, so targets and expected values have the same totals
         reached = np.where(expected > 0, capacity, 0.0)
         total = reached.sum(axis=1)
@@ -161,9 +187,9 @@ def _shadow_priced(
         logger.debug("%s location: shadow pricing iteration %d, error %.3g, %.3f s", name, iteration, error, seconds)
     logger.info("%s location: %d shadow pricing iterations, last error %.2g", name, iteration, error)
 
-    travels = travellers()
+    chosen = tiers()
     zone = choice.choose(base + shadow, _rng.chooser_keys(ctx.settings.seed, step, population.person_id[persons]))
     if unplaced := np.count_nonzero(zone < 0):
         logger.warning("%s location: %d of %d %s", name, unplaced, persons.size, stranded)
-    zone[~travels] = HOME
-    return zone
+    zone[chosen == FULL_TIME] = HOME
+    return zone, chosen

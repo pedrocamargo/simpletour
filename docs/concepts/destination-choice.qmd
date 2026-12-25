@@ -85,8 +85,9 @@ passes, and each chooser's choice needs only the [bound test](error-terms.qmd#bo
 ## Usual locations
 
 Workers choose first whether to work from home full time, a binary logit against commuting with the logsum of their
-commute destination choice as one of its terms. Commuters then choose a zone with size terms by their employment sector;
-students with size terms by their school level.
+commute destination choice as one of its terms. A model can add [hybrid tiers](../files/work-location.qmd#hybrid-tiers),
+of some days a week at home, which make the choice a multinomial logit. Commuters, and the workers of hybrid tiers, then
+choose a zone with size terms by their employment sector; students with size terms by their school level.
 
 ### Shadow pricing
 
@@ -108,10 +109,10 @@ flowchart TD
   D -- "yes" --> F["Simulate each choice once"]
 ```
 
-For work, the targets are the employment of each sector scaled to the workers who don't work from home, so shadow prices
-and telework are solved together. The prices are kept between feedback iterations. Persons who reach no open zone are
-logged in a warning: workers then make no work tours, as if they worked from home full time, and students make no
-education tours.
+For work, the targets are the employment of each sector scaled to the workers who don't work from home full time, those
+of the hybrid tiers included, so shadow prices and telework are solved together. The prices are kept between feedback
+iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked
+from home full time, and students make no education tours.
 
 ## Tour destinations
 

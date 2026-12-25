@@ -251,6 +251,12 @@ def _by_purpose(
     return {purpose: _fill(_merge_purpose(section, purpose), spec, _sub(where, purpose)) for purpose in purposes}
 
 
+def wfh_tiers(work_from_home: dict) -> dict[str, dict]:
+    """The alternatives of work from home with terms, by name, in the order of their codes from 1: `home`, full time,
+    with the terms of `work_from_home`, then its `hybrid` tiers"""
+    return {"home": work_from_home, **work_from_home["hybrid"]}
+
+
 def _check_size(size: dict[str, float] | None, where: str) -> None:
     if not size or min(size.values()) < 0 or max(size.values()) == 0:
         raise ValueError(f"{where}: a size term needs non-negative coefficients, at least one of them positive")
@@ -541,8 +547,15 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         "sector": dict.fromkeys(settings.sectors, float),
         "person_columns": named,
     }
+    wfh["hybrid"] = (None, wfh | {"commute_probability": float}, "tier")
     commute = location | {"sector_size": (settings.sectors, columns, "sector"), "zone_columns": columns}
     work = location_file("work_location.yml", {"work_from_home": wfh, "commute": commute})
+    for name, tier in work["work_from_home"]["hybrid"].items():
+        where = f"work_location.yml: work_from_home.hybrid.{name}"
+        if name == "home":
+            raise ValueError(f"{where}: the name home is taken by working from home full time")
+        if not 0 < tier["commute_probability"] < 1:
+            raise ValueError(f"{where}.commute_probability: must be between 0 and 1")
     for sector in settings.sectors:
         _check_size(work["commute"]["sector_size"].get(sector), f"work_location.yml: commute.sector_size.{sector}")
 
@@ -589,7 +602,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     departure = _load_departure_mode(settings)
     person, household, either = ("person",), ("household",), ("person", "household")
     named: list[tuple[str, tuple[str, ...], str]] = []  # population columns: file, tables, name
-    named += [("work_location.yml", either, name) for name in work["work_from_home"]["person_columns"]]
+    for tier in wfh_tiers(work["work_from_home"]).values():
+        named += [("work_location.yml", either, name) for name in tier["person_columns"]]
     named += [("car_ownership.yml", household, name) for name in car["household_columns"]]
     for entry in frequency.values():
         named += [("tour_frequency.yml", person, name) for name in entry["person_columns"]]

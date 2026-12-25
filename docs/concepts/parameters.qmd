@@ -74,7 +74,8 @@ skims, without changing them and without assignment, and adjusts coefficient val
 [targets](../files/calibration-targets.qmd). It leaves the road supply alone: adjust that by hand, against counts and
 travel times, with the [settings by link type](../files/assignment.qmd#link-types) and the [intrazonal
 ratio](../files/skims.qmd#intrazonal). With [fixed long-term decisions](index.qmd#long-and-short-term) it runs the
-short-term steps only, and targets of `car_ownership`, and of `tour_distances` for work and education, are errors.
+short-term steps only, and targets of `car_ownership` and `work_from_home`, and of `tour_distances` for work and
+education, are errors.
 
 | Target | Meaning | Adjusts |
 | --- | --- | --- |
@@ -84,11 +85,12 @@ short-term steps only, and targets of `car_ownership`, and of `tour_distances` f
 | `departure_hours`, `return_hours` | share of a purpose's outbound departures and returns by clock hour | outbound and return hour terms |
 | `stop_rates` | stops per tour on the way out (`outbound`) and back (`return`), below 1 | stop frequency constants |
 | `car_ownership` | share of households with 0, 1, 2 and 3 or more cars; not by purpose | car ownership constants, relative to no car |
+| `work_from_home` | share of workers who work from home full time (`home`) and in each [hybrid tier](../files/work-location.qmd#hybrid-tiers); not by purpose | their constants, relative to commuting on every working day |
 | `zone_arrivals` | trips per day arriving at a zone ([special generators](../files/calibration-targets.qmd#special-generators)) | zone constants of tour destination and stop location |
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive, and shares add
-up to at most 1. The modes, hours or numbers of cars not listed share what the listed ones leave; where none of them is
-available, for example without transit and stations, the listed shares are rescaled to add up to 1.
+up to at most 1. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave; where
+none of them is available, for example without transit and stations, the listed shares are rescaled to add up to 1.
 
 The skims are those of a run's [saved state](feedback.qmd#saved-state-and-warm-starts), or any set on the model:
 

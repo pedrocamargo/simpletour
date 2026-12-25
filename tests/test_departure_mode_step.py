@@ -2,6 +2,8 @@ import dataclasses
 
 import numpy as np
 import pytest
+from region import SyntheticSupply
+from test_model import bike_and_ride_model
 
 from simpletour import _terms as terms
 from simpletour._data.containers import Tours
@@ -165,3 +167,67 @@ def test_tours_without_a_mode_are_dropped(model):
     n = len(model.tours)
     departure_mode.run(model)
     assert 0 < len(model.tours) < n and (model.tours.mode == terms.CAR_DRIVER).all()
+
+
+def bike_and_ride_tours(model):
+    """The context of a model with its candidates, and the tours and destinations of the steps before this one"""
+    model._prepare()
+    long_term.run(model._context)
+    tours.run(model._context)
+    return model._context
+
+
+# Anyone may ride to a station and park the bike there, with or without a car; the bike parks over capacity get a
+# price, which brings their expected use to their capacity, and those within it don't
+def test_bike_and_ride(region, tmp_path, monkeypatch):
+    ctx = bike_and_ride_tours(bike_and_ride_model(region, tmp_path / "bike"))
+    table, stations = ctx.settings.mode_table, ctx.stations
+    bike = table.column[table.names.index("bike_and_ride")]
+    runs, simulate = [], departure_mode._departure_mode.simulate_tours
+
+    def record(*args):
+        result = simulate(*args)
+        runs.append(result["expected_lot_use"][1])  # of bike-and-ride, the second parked mode
+        return result
+
+    monkeypatch.setattr(departure_mode._departure_mode, "simulate_tours", record)
+    stations.capacity[1] = np.inf  # no limit
+    chosen = ctx.tours.take(slice(None))
+    departure_mode.run(ctx)
+    ridden = ctx.tours.mode == bike
+    assert ridden.sum() > 50 and not stations.shadow_price[1].any()
+    np.testing.assert_array_equal(ctx.tours.ret_station[ridden], ctx.tours.out_station[ridden])
+    candidates = stations.candidates["bike_and_ride"][ctx.tours.origin[ridden]]
+    assert (ctx.tours.out_station[ridden, None] == candidates).any(axis=1).all()
+    no_car = ctx.segment[ctx.tours.household_index] == 0
+    too_young = ctx.population.age[ctx.tours.person_index] < ctx.settings.driving_age
+    assert (ridden & no_car).any() and (ridden & too_young).any()
+
+    use = runs[-1]
+    full = use > 0.2 * use.max()
+    stations.capacity[1] = np.where(full, np.ceil(use / 2), np.inf)
+    ctx.tours = chosen
+    departure_mode.run(ctx)
+    np.testing.assert_allclose(runs[-1][full] / stations.capacity[1][full], 1, atol=0.01)
+    assert (stations.shadow_price[1][full] < 0).all() and not stations.shadow_price[1][~full].any()
+
+
+# The bike leg reads the bike skims alone: a station that they don't reach, or beyond the range, is never a candidate
+# of bike-and-ride, though the car reaches it
+def test_a_station_the_bike_skims_do_not_reach_is_never_a_candidate(region, tmp_path):
+    model = bike_and_ride_model(region, tmp_path / "bike")
+    table = model.settings.mode_table
+    bike_and_ride = table.names.index("bike_and_ride")
+    walk, bike = SyntheticSupply(tmp_path / "bike").active_distances()
+    zones = len(model.zone_ids)
+    unreachable, too_far = model._context.stations.index[:2]  # stations 0 and 1
+    bike[:zones, unreachable] = np.inf
+    bike[:zones, too_far] = table.max_km[bike_and_ride] + 0.5
+    model.skims.set_active(walk_distance=walk, bike_distance=bike)
+    ctx = bike_and_ride_tours(model)
+    candidates = ctx.stations.candidates
+    assert not np.isin(candidates["bike_and_ride"], [0, 1]).any() and (candidates["bike_and_ride"] >= 0).any()
+    assert np.isin(candidates["pnr"], [0, 1]).any()
+    departure_mode.run(ctx)
+    ridden = ctx.tours.mode == table.column[bike_and_ride]
+    assert ridden.any() and not np.isin(ctx.tours.out_station[ridden], [0, 1]).any()

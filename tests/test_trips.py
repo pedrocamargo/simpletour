@@ -1,4 +1,9 @@
+import dataclasses
+
 import numpy as np
+import pytest
+import yaml
+from test_modes import MEDIUM_CITY, table_of
 
 from simpletour import _terms as terms
 from simpletour import _trips as trips
@@ -108,3 +113,59 @@ def test_demand_counts_trips_and_kiss_and_ride_drivers(ctx):
         for name, matrix in demand.items():
             assert matrix.dtype == np.float64
             np.testing.assert_array_equal(matrix, expected[name])
+
+
+def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
+    cfg = yaml.safe_load(MEDIUM_CITY)
+    del cfg["modes"]["kiss_and_ride"]["assignment"]  # its transit trips aren't assigned, its drivers are
+    table = table_of(cfg)
+    ctx.settings = dataclasses.replace(ctx.settings, declared_modes=table)
+    # A tour of each mode of the medium city from zone 0 to zone 1, out in period 2 and back in period 5: one that parks
+    # through station 1 both ways, and kiss-and-ride through station 1 out and station 2 back
+    n = len(table.names)
+    tours = Tours.empty(n)
+    tours.mode[:] = table.column
+    tours.origin[:], tours.destination[:], tours.purpose[:] = 0, 1, 0
+    tours.tour_id[:] = 100_000 + 11 * np.arange(n)
+    tours.out_period[:], tours.ret_period[:] = 2, 5
+    tours.out_hour[:], tours.ret_hour[:] = 4, 12
+    tours.out_station[table.parked | (table.kind == terms.KINDS.index("kiss_and_ride"))] = 1
+    tours.ret_station[table.parked] = 1
+    tours.ret_station[table.kind == terms.KINDS.index("kiss_and_ride")] = 2
+    ctx.tours = tours
+    got = trips.build(ctx)
+
+    car, transit, bike = 1, 2, 3
+    assert table.classes == ("car", "transit", "bike")
+    expected = {
+        "car_driver": [car, car],
+        "car_passenger": [0, 0],
+        "bus": [transit, transit],
+        "light_rail": [transit, transit],
+        "rail": [transit, transit],
+        "park_and_ride": [car, transit, transit, car],
+        "kiss_and_ride": [0, 0, 0, 0],
+        "bike_and_ride": [bike, transit, transit, bike],
+        "walk": [0, 0],
+        "bike": [bike, bike],
+        "ebike": [bike, bike],
+    }
+    for m, name in enumerate(table.names):
+        np.testing.assert_array_equal(got.assign_class[got.tour_index == m], expected[name], name)
+
+    z = len(ctx.landuse.zone_ids)
+    for period, station in ((2, z + 1), (5, z + 2)):
+        matrices = trips.demand(ctx, period)
+        assert list(matrices) == ["car", "transit", "bike"]
+        now = got.period == period
+        for name, class_id in zip(table.classes, (car, transit, bike), strict=True):
+            rows = now & (got.assign_class == class_id)
+            counted = np.zeros_like(matrices[name])
+            np.add.at(counted, (got.origin[rows], got.destination[rows]), 1)
+            if name == "car":  # the driver of kiss-and-ride, from home to its station on the leg and back
+                counted[0, station] += 1
+                counted[station, 0] += 1
+            np.testing.assert_array_equal(matrices[name], counted, name)
+    assert list(trips.demand(ctx, 2, classes=["bike", "car"])) == ["bike", "car"]
+    with pytest.raises(ValueError, match="unknown assignment class 'walk'; expected one of car, transit, bike"):
+        trips.demand(ctx, 2, classes=["walk"])

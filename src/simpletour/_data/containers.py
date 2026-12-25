@@ -30,9 +30,11 @@ class _Columns:
         """The rows selected by integer indices or a boolean mask, in that order; views for a slice."""
         return type(self)(**{f.name: getattr(self, f.name)[index] for f in fields(self)})
 
-    def to_parquet(self, path: Path, **columns: np.ndarray) -> None:
-        """Write the fields, then any further `columns`, as the columns of a Parquet file."""
-        pq.write_table(pa.table({f.name: getattr(self, f.name) for f in fields(self)} | columns), path)
+    def to_parquet(self, path: Path, metadata: dict[bytes, bytes] | None = None, **columns: np.ndarray) -> None:
+        """Write the fields, then any further `columns`, as the columns of a Parquet file, with the schema `metadata`.
+        A field of `columns` replaces its values."""
+        table = pa.table({f.name: getattr(self, f.name) for f in fields(self)} | columns, metadata=metadata)
+        pq.write_table(table, path)
 
 
 @dataclass

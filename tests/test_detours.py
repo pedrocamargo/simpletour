@@ -1,14 +1,28 @@
 from dataclasses import replace
 
 import numpy as np
+import pytest
+import yaml
 
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._data.containers import Tours
+from simpletour._data.modes import load_modes
+from simpletour._data.skims import SkimStore
 from simpletour._steps import detours
 
 STOP_FIELDS = ("stop_out_purpose", "stop_out_zone", "stop_ret_purpose", "stop_ret_zone")
 ALL_MODES = tuple(range(len(terms.MODES)))
+# Two transit groups, bike-and-ride, and two bike modes with ranges of their own
+GROUPS = """
+car_driver: {kind: car_driver, nest: root}
+bus: {kind: transit, code: 11, skims: bus, nest: root}
+rail: {kind: transit, code: 13, skims: rail, nest: root}
+bike_and_ride: {kind: bike_and_ride, skims: rail, nest: root, candidates: 2}
+bike: {kind: bike, nest: root, max_km: 2.0}
+ebike: {kind: bike, code: 14, nest: root, max_km: 4.0}
+"""
+BUS, RAIL, BIKE_AND_RIDE, BIKE, EBIKE = range(1, 6)  # the modes' columns
 
 
 def random_tours(ctx: ModelContext, n: int, modes: tuple[int, ...] = ALL_MODES) -> Tours:
@@ -173,3 +187,56 @@ def test_stops_depend_only_on_the_seed_and_the_tour(ctx):
     ctx.settings = replace(ctx.settings, seed=ctx.settings.seed + 1)
     detours.run(ctx)
     assert (ctx.tours.stop_out_zone != tours.stop_out_zone[subset]).any()
+
+
+@pytest.fixture
+def groups(ctx) -> ModelContext:
+    """The context with the modes of GROUPS, and the region's transit skims in each of their two groups"""
+    table = load_modes(yaml.safe_load(GROUPS), None, "settings.yml", ("bus", "rail"), ctx.settings.los_params)
+    ctx.settings = replace(ctx.settings, declared_modes=table)
+    one = ctx.skims
+    ctx.skims = SkimStore(
+        len(ctx.landuse.zone_ids),
+        len(ctx.centroid_ids),
+        ctx.stations.index,
+        one.periods,
+        one.transit_periods,
+        one.transit_period_of,
+        transit_groups=("bus", "rail"),
+    )
+    ctx.skims.road[:], ctx.skims.active[:] = one.road, one.active
+    ctx.skims.transit[:] = np.tile(one.transit, (2, 1, 1, 1))
+    return ctx
+
+
+def test_transit_stops_follow_the_skims_of_their_group(groups):
+    for entry in groups.coefficients.detours["frequency"].values():
+        entry.update(constant=[0, 0, 0, 100], duration=[0] * 4, transit=[0] * 4, active=[0] * 4)
+    tours = random_tours(groups, 900, modes=(BUS, RAIL, BIKE_AND_RIDE))
+    home, work = 0, 1
+    tours.origin[:], tours.destination[:] = home, work
+    skims = groups.skims
+    transit = skims.transit.reshape(2, len(skims.transit_periods), *skims.transit.shape[1:])  # by group
+    transit[:] = 0
+    for group, own in enumerate((2, 3)):  # each group runs between home, work and a zone of its own
+        for a, b in ((home, work), (home, own), (own, work)):
+            transit[group, :, :, a, b] = transit[group, :, :, b, a] = 1.0
+    detours.run(groups)
+    for mode, own in ((BUS, 2), (RAIL, 3)):
+        for zone in (tours.stop_out_zone, tours.stop_ret_zone):
+            zones = set(zone[tours.mode == mode].tolist())
+            assert own in zones and zones <= {home, work, own}
+    parked = tours.mode == BIKE_AND_RIDE
+    assert parked.any() and (tours.stop_out_zone[parked] == -1).all() and (tours.stop_ret_zone[parked] == -1).all()
+
+
+def test_bike_stops_stay_within_the_range_of_their_mode(groups):
+    tours = random_tours(groups, 20_000, modes=(BIKE, EBIKE))
+    detours.run(groups)
+    distance = groups.skims.active[1]
+    for rows, start, stop, end, _ in stops(tours):
+        longer = np.maximum(distance[start, stop], distance[stop, end])
+        for mode, limit in ((BIKE, 2.0), (EBIKE, 4.0)):
+            used = tours.mode[rows] == mode
+            assert used.any() and (longer[used] <= limit).all()
+        assert (longer[tours.mode[rows] == EBIKE] > 2.0).any()  # beyond the range of the bike

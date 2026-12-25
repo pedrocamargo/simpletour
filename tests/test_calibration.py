@@ -1,3 +1,4 @@
+import shutil
 from dataclasses import replace
 
 import numpy as np
@@ -110,6 +111,23 @@ def test_shares_are_rescaled_when_no_other_mode_is_available(demand_model, tmp_p
     path.write_text(yaml.safe_dump({"mode_shares": {"shopping": shares}}), encoding="utf-8")
     report = demand_model.calibrate(path)
     np.testing.assert_allclose(report["final"], report["target"] / 0.9, rtol=0.01)
+
+
+def test_tour_rates_of_the_model_s_person_types(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "types", ignore=shutil.ignore_patterns("output"))
+    data = yaml.safe_load((folder / region.name).read_text())
+    rules = [{"type": "child", "max_age": 17}, {"type": "adult"}]
+    data["population"]["person_types"] = {"names": ["adult", "child"], "rules": rules}
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"tour_rates": {"shopping": {"child": 0.1, "adult": 0.4}}}), encoding="utf-8")
+    report = model.calibrate(path, tolerance=0.02)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.02, report
+    terms_ = model._context.coefficients.tour_frequency["shopping"]["person_type"]  # of the model's types
+    written = model.coefficients["tour_frequency"]["shopping"]["person_type"]
+    assert {name: written[name] for name in ("adult", "child")} == terms_
 
 
 def test_calibration_with_fixed_long_term_decisions(demand_model, tmp_path):

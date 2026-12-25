@@ -2,8 +2,9 @@
 
 The steps ask for a purpose's logsums when they reach it (`need`), which holds those of a group of purposes at a time:
 as many as fit in the settings' `logsum_memory`, in the order that the steps need them, so that each purpose is computed
-once per run. What later steps read is kept until the tours have their destinations: the logsums at the usual work and
-school zones, and the accessibility of each purpose without a usual location.
+once per run. What later steps read is kept until the tours have their destinations: the accessibility of each purpose
+without a usual location, and the logsums at the usual work and school zones when their purpose's logsums go before
+car ownership and tour frequency have read them.
 """
 
 from __future__ import annotations
@@ -54,9 +55,13 @@ def plan(ctx: ModelContext) -> list[tuple[int, ...]]:
 def need(ctx: ModelContext, purpose: int) -> int:
     """The position of a purpose in `ctx.logsums`, computing the logsums of its group of the `plan` unless they are held
 
-    The groups share one buffer, of the size of the largest, which later groups and runs reuse.
+    The groups share one buffer, of the size of the largest, which later groups and runs reuse. The logsums at the usual
+    zones that later steps read (`ctx.usual_logsum` None) are kept before the group that holds them goes.
     """
     if purpose not in ctx.logsum_purposes:
+        for usual, kept in list(ctx.usual_logsum.items()):
+            if kept is None and ctx.settings.usual_location.index(usual) in ctx.logsum_purposes:
+                keep_usual(ctx, usual)
         groups = plan(ctx)
         group = next(group for group in groups if purpose in group)
         zones, segments = len(ctx.landuse.zone_ids), _segments(ctx)
@@ -101,33 +106,36 @@ def accessibility(ctx: ModelContext, purpose: int) -> np.ndarray:
 
 
 def keep_usual(ctx: ModelContext, usual: str) -> None:
-    """Keep the logsums at the usual zones of `usual`, "work" or "school", for car ownership and tour frequency
+    """Keep the logsums at the usual zones of `usual`, "work" or "school", of the purpose whose tours go there
 
-    `ctx.usual_logsum[usual]`, float32 (persons with such a zone, car sufficiencies): the logsum of the purpose whose
-    tours go there, with the person's fare class and age, for each car sufficiency that the household may have.
+    `ctx.usual_logsum[usual]`, float32 (persons with such a zone, car sufficiencies): with the person's fare class and
+    age, for each car sufficiency that the household may have.
     """
     position = need(ctx, ctx.settings.usual_location.index(usual))
     zone = _zones(ctx, usual)
     persons = np.flatnonzero(zone >= 0)
     population = ctx.population
-    home = population.home_zone[population.household_index[persons]]
+    home, destination = population.home_zone[population.household_index[persons]], zone[persons]
     table = np.empty((persons.size, terms.N_SEGMENTS), np.float32)
     for sufficiency in range(terms.N_SEGMENTS):
         segment = ctx.person_segment(np.full(len(population.household_id), sufficiency, np.int8), persons)
-        table[:, sufficiency] = ctx.logsums[home, position, segment, zone[persons]]
+        table[:, sufficiency] = ctx.logsums[home, position, segment, destination]
     ctx.usual_logsum[usual] = table
 
 
-def at_usual_zone(
-    ctx: ModelContext, usual: str, sufficiency: np.ndarray, persons: np.ndarray | None = None
-) -> np.ndarray:
-    """The kept logsum at the usual zone of `usual` of each of `persons` (all who have one by default), float32
+def at_usual_zone(ctx: ModelContext, usual: str, segment: np.ndarray, persons: np.ndarray) -> np.ndarray:
+    """The logsum at the usual zone of `usual` of each of `persons`, who have one, float32
 
-    `sufficiency` is the car sufficiency of each.
+    With the car sufficiency `segment` of every household; from the kept logsums (`keep_usual`), or else from those of
+    the purpose, which must be held.
     """
-    table = ctx.usual_logsum[usual]
-    rows = np.arange(len(table)) if persons is None else (np.cumsum(_zones(ctx, usual) >= 0) - 1)[persons]
-    return table[rows, sufficiency]
+    zone, kept = _zones(ctx, usual), ctx.usual_logsum.get(usual)
+    household = ctx.population.household_index[persons]
+    if kept is not None:
+        return kept[(np.cumsum(zone >= 0) - 1)[persons], segment[household]]
+    position = ctx.logsum_purposes.index(ctx.settings.usual_location.index(usual))
+    home = ctx.population.home_zone[household]
+    return ctx.logsums[home, position, ctx.person_segment(segment, persons), zone[persons]]
 
 
 def _zones(ctx: ModelContext, usual: str) -> np.ndarray:

@@ -42,9 +42,10 @@ class ModelContext:
     logsum_purposes: tuple[int, ...] = ()
     logsum_buffer: np.ndarray = _empty(np.float32)
     # Kept from the logsums until the tours have destinations (_steps.logsums): by usual location, "work" or "school",
-    # float32 (persons with that zone, car sufficiencies), the logsum at the zone; by the index of a purpose without a
-    # usual location, float64 (zones, logsum segments), its accessibility
-    usual_logsum: dict[str, np.ndarray] = field(default_factory=dict)
+    # the logsums at the zones that later steps read, float32 (persons with that zone, car sufficiencies), or None until
+    # their purpose's logsums go; by the index of a purpose without a usual location, float64 (zones, logsum segments),
+    # its accessibility
+    usual_logsum: dict[str, np.ndarray | None] = field(default_factory=dict)
     accessibility: dict[int, np.ndarray] = field(default_factory=dict)
     skims_version: int = -1  # the `SkimStore.version` that the above, `od_terms` and `trips` are of; -1: none yet
     # Distance terms of the location choices, float32 (2, zones, zones), of the current skims: _steps.destination

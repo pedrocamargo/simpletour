@@ -166,6 +166,27 @@ def test_logsums_held_one_purpose_at_a_time(demand_model, region, tmp_path, monk
     assert streamed._context.logsum_buffer.size == zones * 5 * zones  # the memory of one purpose
 
 
+def test_usual_locations_of_purposes_of_other_names(demand_model, region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "renamed", ignore=shutil.ignore_patterns("output"))
+    names = {"work": "job", "education": "study"}
+
+    def renamed(node):
+        return {names.get(key, key): renamed(value) for key, value in node.items()} if isinstance(node, dict) else node
+
+    data = yaml.safe_load((folder / region.name).read_text())
+    usual = {"work": {"code": 1, "usual_location": "work"}, "education": {"code": 2, "usual_location": "school"}}
+    data["purposes"] = {names.get(name, name): entry | usual.get(name, {}) for name, entry in data["purposes"].items()}
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
+    for path in (folder / "coefficients").glob("*.yml"):
+        path.write_text(yaml.safe_dump(renamed(yaml.safe_load(path.read_text())), sort_keys=False))
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    demand_model.run()
+    model.run()
+    for table in ("tours", "trips", "households", "persons"):  # the purposes' codes and roles are the same
+        pd.testing.assert_frame_equal(getattr(model, table), getattr(demand_model, table))
+
+
 def test_bad_zone_fares(region, tmp_path):
     fare = {"base": 0.0, "per_extra_boarding": 0.5, "per_km": 0.0, "zones": "fares.csv"}
     path = fare_zone_region(region, tmp_path / "scenario", fare, np.repeat([1, 2], 30))

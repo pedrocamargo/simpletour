@@ -22,7 +22,20 @@ from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.population import check_columns
 
-USUAL_LOCATION = ("work", "education")
+# The usual location of the tours of a known purpose: the zone that work or school location chooses
+USUAL_LOCATIONS = {"work": "work", "education": "school"}
+USUAL_LOCATION = tuple(USUAL_LOCATIONS)  # their purposes, until the steps read Settings.usual_location
+# The person types without population.person_types, terms.PERSON_TYPES: the first rule that applies
+PERSON_TYPE_RULES = (
+    {"type": "preschool", "max_age": 5},
+    {"type": "school_child", "max_age": 15},
+    {"type": "driving_age_student", "max_age": 17},
+    {"type": "full_time_worker", "worker": 1},
+    {"type": "university_student", "student": "tertiary"},  # where a school level is named tertiary
+    {"type": "part_time_worker", "worker": 2},
+    {"type": "retired", "min_age": 65},
+    {"type": "non_worker"},
+)
 DEPARTURE_TERMS = ("out_hour", "ret_hour", "duration")
 LOT_PRICING = {"max_iterations": 20, "tolerance": 0.01}  # defaults of shadow_pricing in departure_mode.yml
 CAR_TERMS = (
@@ -44,6 +57,17 @@ class Period:
     start: int
     capacity_factor: float
     transit_period: int
+
+
+@dataclass(frozen=True)
+class PersonTypeRule:
+    """A rule of the person types: the persons of whom every condition given holds are of its type"""
+
+    person_type: int  # position in Settings.person_types
+    min_age: int | None = None
+    max_age: int | None = None
+    worker: int | None = None  # 0, 1 or 2
+    student: int | None = None  # 0 not a student, k the k-th school level
 
 
 @dataclass(frozen=True)
@@ -90,6 +114,8 @@ class Settings:
     sectors: tuple[str, ...]
     school_levels: tuple[str, ...]
     person_types: tuple[str, ...]  # their order is that of every array by person type
+    person_type_rules: tuple[PersonTypeRule, ...]  # the first that applies; none with a column
+    person_type_column: str | None  # the persons column of the types (names, or numbers from 1), in place of rules
     income_bands: tuple[float, ...]  # the upper limits of household income of the first bands; none: one band
     reference_period: int
     intrazonal_ratio: float
@@ -236,17 +262,24 @@ def _merge_purpose(section: dict, purpose: str) -> dict:
     return entry
 
 
+def _named(own: Iterable[str], known: Iterable[str]) -> tuple[str, ...]:
+    """The names that coefficient entries may have: the known ones, ignored where the model lacks them, and its own"""
+    known = tuple(known)
+    return (*known, *(name for name in own if name not in known))
+
+
 def _by_purpose(
     value: Any,
     spec: dict,
     purposes: Iterable[str],
     where: str,
-    allowed: Iterable[str] = tuple(keys.PURPOSES),
+    allowed: Iterable[str],
     optional: bool = False,
 ) -> dict[str, dict]:
     """The `all` entry overridden key by key, one level deep, by each purpose's entry
 
-    Without `all`, a section with entries needs one for every purpose, unless `optional`.
+    Entries of the `allowed` purposes that aren't `purposes` are checked and ignored. Without `all`, a section with
+    entries needs one for every purpose, unless `optional`.
     """
     section = check_mapping(value, where, ("all", *allowed), what="purpose")
     if section and "all" not in section and not optional:
@@ -291,13 +324,57 @@ def _load_fare_table(value: Any, where: str, folder: Path) -> FareTable:
     return FareTable(where, fares)
 
 
-def _load_fares(value: Any, where: str, folder: Path) -> tuple[np.ndarray, np.ndarray, tuple[FareTable | None, ...]]:
+def _person_types(
+    value: Any, where: str, levels: tuple[str, ...]
+) -> tuple[tuple[str, ...], tuple[PersonTypeRule, ...], str | None]:
+    """The names of the person types, by default terms.PERSON_TYPES, and their rules or the persons column of them"""
+    if value is None:  # without a level named tertiary, nobody is a university student
+        value = {"rules": [rule for rule in PERSON_TYPE_RULES if rule.get("student") in (None, *levels)]}
+    entry = check_mapping(value, where, ("names", "rules", "column"))
+    names = check_list(entry.get("names", list(terms.PERSON_TYPES)), _sub(where, "names"))
+    if not names or not all(isinstance(name, str) for name in names) or len(set(names)) < len(names) or "all" in names:
+        raise ValueError(f"{_sub(where, 'names')}: expected distinct names, other than all")
+    if ("rules" in entry) == ("column" in entry):
+        raise ValueError(f"{where}: expected rules or a column, not both")
+    if "column" in entry:
+        if not isinstance(entry["column"], str):
+            raise ValueError(f"{_sub(where, 'column')}: expected a column name, got {entry['column']!r}")
+        return tuple(names), (), entry["column"]
+
+    where_rules = _sub(where, "rules")
+    rules = check_list(entry["rules"], where_rules)
+    parsed = []
+    for i, rule in enumerate(rules):
+        at = f"{where_rules}[{i}]"
+        rule = check_mapping(rule, at, ("type", "min_age", "max_age", "worker", "student"), ("type",))
+        if rule["type"] not in names:
+            raise ValueError(f"{at}.type: unknown person type {rule['type']!r}")
+        if (len(rule) > 1) != (i < len(rules) - 1):
+            raise ValueError(f"{where_rules}: every rule but the last needs a condition, and the last has none")
+        integers = [key for key in ("min_age", "max_age", "worker") if key in rule]
+        found = {key: check_number(rule[key], _sub(at, key), int) for key in integers}
+        if min(found.values(), default=0) < 0 or found.get("worker", 0) > 2:
+            raise ValueError(f"{at}: ages can't be negative, and worker is 0, 1 or 2")
+        if "student" in rule:
+            if rule["student"] not in ("none", *levels):
+                raise ValueError(f"{at}.student: expected none or a school level, got {rule['student']!r}")
+            found["student"] = ("none", *levels).index(rule["student"])
+        parsed.append(PersonTypeRule(names.index(rule["type"]), **found))
+    if not parsed:
+        raise ValueError(f"{where_rules}: expected one rule at least")
+    return tuple(names), tuple(parsed), None
+
+
+def _load_fares(
+    value: Any, where: str, folder: Path, person_types: tuple[str, ...]
+) -> tuple[np.ndarray, np.ndarray, tuple[FareTable | None, ...]]:
     """The distinct fares, the general one first, the row of each person type's fare and each row's fare table"""
     names = terms.FARE_PARAMS
     entry_keys = (*names, "zones")
     general = check_mapping(value, where, (*entry_keys, "person_type"), names)
     where_types = _sub(where, "person_type")
-    by_type = check_mapping(general.get("person_type"), where_types, terms.PERSON_TYPES, what="person type")
+    allowed = _named(person_types, terms.PERSON_TYPES)
+    by_type = check_mapping(general.get("person_type"), where_types, allowed, what="person type")
 
     def fare(entry: dict, at: str) -> list[float]:
         return [check_number(entry[name], _sub(at, name)) for name in names]
@@ -306,14 +383,16 @@ def _load_fares(value: Any, where: str, folder: Path) -> tuple[np.ndarray, np.nd
         return _load_fare_table(entry["zones"], _sub(at, "zones"), folder) if "zones" in entry else default
 
     fares = [(fare(general, where), table(general, where))]
-    fare_class = np.zeros(len(terms.PERSON_TYPES), np.int8)
+    fare_class = np.zeros(len(person_types), np.int8)
     for person_type, entry in by_type.items():
         at = _sub(where_types, person_type)
         entry = check_mapping(entry, at, entry_keys)
         own = fare(general | entry, at), table(entry, at, fares[0][1])
+        if person_type not in person_types:  # a known type that the model doesn't have
+            continue
         if own not in fares:
             fares.append(own)
-        fare_class[terms.PERSON_TYPES.index(person_type)] = fares.index(own)
+        fare_class[person_types.index(person_type)] = fares.index(own)
     numbers, tables = zip(*fares, strict=True)
     return np.array(numbers), fare_class, tables
 
@@ -344,7 +423,7 @@ def load_settings(path: str | Path) -> Settings:
         "population",
         "skims",
     )
-    optional = ("transit_periods", "transit_access", "long_term_decisions")
+    optional = ("transit_periods", "transit_access", "long_term_decisions", "logsum_memory")
     cfg = check_mapping(_read_yaml(path), file, (*top, *optional), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
@@ -362,7 +441,16 @@ def load_settings(path: str | Path) -> Settings:
         return folder / value.replace("\\", "/")  # a path written on Windows reads everywhere
 
     inputs = section(cfg["inputs"], "inputs", ("landuse", "households", "persons"), ("centroids",))
-    population = section(cfg["population"], "population", ("driving_age", "sectors", "school_levels"))
+    required = ("driving_age", "sectors", "school_levels")
+    population = section(cfg["population"], "population", required, ("person_types", "income_bands"))
+    school_levels = tuple(names(population["school_levels"], "population.school_levels"))
+    person_types, type_rules, type_column = _person_types(
+        population.get("person_types"), f"{file}: population.person_types", school_levels
+    )
+    bands = names(population.get("income_bands", []), "population.income_bands")
+    income_bands = tuple(number(limit, "population.income_bands") for limit in bands)
+    if len(income_bands) > 2 or list(income_bands) != sorted(set(income_bands)):
+        raise ValueError(f"{file}: population.income_bands: expected at most two limits, in increasing order")
     skim_keys = (*terms.LOS_PARAMS, "reference_period", "parking_cost_column")
     skims = section(cfg["skims"], "skims", skim_keys, ("fare", "intrazonal_ratio"))
 
@@ -380,7 +468,7 @@ def load_settings(path: str | Path) -> Settings:
     fare = dict.fromkeys(terms.FARE_PARAMS, 0.0)
     if "fare" in skims or set(modes) & set(terms.TRANSIT_MODES):
         fare = skims.get("fare")
-    fares, fare_class, fare_tables = _load_fares(fare, f"{file}: skims.fare", folder)
+    fares, fare_class, fare_tables = _load_fares(fare, f"{file}: skims.fare", folder, person_types)
     if not set(modes) & set(terms.TRANSIT_MODES):  # the fares then change nothing: one set of logsums
         fares, fare_class, fare_tables = fares[:1], np.zeros_like(fare_class), (None,)
     candidate_keys = ("pnr_candidates", "knr_candidates")
@@ -417,13 +505,32 @@ def load_settings(path: str | Path) -> Settings:
     if skims["reference_period"] not in period_names:
         raise ValueError(f"{file}: skims.reference_period: unknown period {skims['reference_period']!r}")
 
-    purposes = check_mapping(cfg["purposes"], f"{file}: purposes", tuple(keys.PURPOSES), what="purpose")
-    max_tours = []
+    purposes = check_mapping(cfg["purposes"], f"{file}: purposes")
+    max_tours, codes, usual = [], {}, {}
     for name, entry in purposes.items():
         where = f"purposes.{name}"
-        max_tours.append(number(section(entry, where, ("max_tours",))["max_tours"], where, int))
+        if not isinstance(name, str) or name == "all":
+            raise ValueError(f"{file}: purposes: a purpose is named with text other than all, got {name!r}")
+        entry = section(entry, where, ("max_tours",), ("code", "usual_location"))
+        max_tours.append(number(entry["max_tours"], where, int))
         if not 1 <= max_tours[-1] <= 9:  # tour ids hold the instance in one digit
             raise ValueError(f"{file}: {where}.max_tours: must be between 1 and 9")
+        known = keys.PURPOSES.get(name)  # a known purpose has its code and usual location
+        if known is None and "code" not in entry:
+            raise ValueError(f"{file}: {where}: needs a code, not being one of {', '.join(keys.PURPOSES)}")
+        code = codes[name] = number(entry.get("code", known), f"{where}.code", int)
+        taken = [other for other in codes if codes[other] == code and other != name]
+        if known is not None and code != known:
+            raise ValueError(f"{file}: {where}.code: the code of {name} is {known}")
+        if not 1 <= code <= 9:  # tour ids hold the purpose code in one digit
+            raise ValueError(f"{file}: {where}.code: must be between 1 and 9")
+        if taken:
+            raise ValueError(f"{file}: {where}.code: {code} is the code of {taken[0]}")
+        location = usual[name] = entry.get("usual_location", USUAL_LOCATIONS.get(name))
+        if known is not None and location != USUAL_LOCATIONS.get(name):
+            raise ValueError(f"{file}: {where}.usual_location: {name} has {USUAL_LOCATIONS.get(name) or 'none'}")
+        if location not in ("work", "school", None) or (location and list(usual.values()).count(location) > 1):
+            raise ValueError(f"{file}: {where}.usual_location: expected work or school, of no other purpose")
 
     los_params = np.array([number(skims[name], f"skims.{name}") for name in terms.LOS_PARAMS])
     for name in ("walk_speed_kmh", "bike_speed_kmh"):
@@ -435,6 +542,9 @@ def load_settings(path: str | Path) -> Settings:
     seed = number(cfg["seed"], "seed", int)
     if not 0 <= seed < 2**64:
         raise ValueError(f"{file}: seed: must be from 0 to 2^64 - 1")
+    logsum_memory = number(cfg.get("logsum_memory", 1.0), "logsum_memory")
+    if logsum_memory < 0:
+        raise ValueError(f"{file}: logsum_memory: must not be negative")
     candidates = {key: number(access.get(key, 0), f"transit_access.{key}", int) for key in candidate_keys}
     for key, count in candidates.items():
         if count < 0:
@@ -445,7 +555,7 @@ def load_settings(path: str | Path) -> Settings:
         folder=folder,
         seed=seed,
         threads=number(cfg["threads"], "threads", int),
-        logsum_memory=1.0,
+        logsum_memory=logsum_memory,
         landuse_path=file_path(inputs["landuse"], "inputs.landuse"),
         households_path=file_path(inputs["households"], "inputs.households"),
         persons_path=file_path(inputs["persons"], "inputs.persons"),
@@ -457,15 +567,17 @@ def load_settings(path: str | Path) -> Settings:
         transit_periods=transit_periods,
         purposes=tuple(purposes),
         max_tours=np.array(max_tours, np.int8),
-        purpose_codes=np.array([keys.PURPOSES[name] for name in purposes], np.int64),
-        usual_location=tuple({"work": "work", "education": "school"}.get(name) for name in purposes),
+        purpose_codes=np.array(list(codes.values()), np.int64),
+        usual_location=tuple(usual.values()),
         accessibility_purpose=list(purposes).index("shopping") if "shopping" in purposes else -1,
         modes_enabled=np.array([mode in modes for mode in terms.MODES], np.uint8),
         driving_age=number(population["driving_age"], "population.driving_age", int),
         sectors=tuple(names(population["sectors"], "population.sectors")),
-        school_levels=tuple(names(population["school_levels"], "population.school_levels")),
-        person_types=terms.PERSON_TYPES,
-        income_bands=(),
+        school_levels=school_levels,
+        person_types=person_types,
+        person_type_rules=type_rules,
+        person_type_column=type_column,
+        income_bands=income_bands,
         reference_period=period_names.index(skims["reference_period"]),
         intrazonal_ratio=intrazonal_ratio,
         los_params=los_params,
@@ -527,7 +639,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     Returns
     -------
     Coefficients
-        Entries of known purposes that the settings leave out are checked and ignored.
+        Entries of the known purposes and person types that the settings leave out are checked and ignored.
     """
     needed = [("skims.parking_cost_column", settings.parking_cost_column)]
     needed += [("population.sectors", f"emp_{sector}") for sector in settings.sectors]
@@ -581,9 +693,10 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     }
     car = _fill(_read_yaml(folder / "car_ownership.yml"), car_spec, "car_ownership.yml")
 
+    purposes = _named(settings.purposes, keys.PURPOSES)
     frequency_spec = {
         "constant": 0,
-        "person_type": dict.fromkeys(terms.PERSON_TYPES, float),
+        "person_type": dict.fromkeys(_named(settings.person_types, terms.PERSON_TYPES), float),
         "accessibility": float,
         "tours_so_far": float,
         "log_income": float,
@@ -592,15 +705,18 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         "zone_columns": columns,
     }
     file = "tour_frequency.yml"
-    frequency = _by_purpose(_read_yaml(folder / file), frequency_spec, settings.purposes, file)
+    frequency = _by_purpose(_read_yaml(folder / file), frequency_spec, settings.purposes, file, purposes)
+    for entry in frequency.values():  # without the known types that the model doesn't have
+        entry["person_type"] = {name: entry["person_type"][name] for name in settings.person_types}
 
     file = "tour_destination.yml"
+    usual = dict(zip(settings.purposes, settings.usual_location, strict=True))
     destination = _by_purpose(
         _read_yaml(folder / file),
         {"size": columns} | location | {"zone_columns": columns, "zone_constants": (None, float, "zone")},
-        [p for p in settings.purposes if p not in USUAL_LOCATION],
+        [p for p in settings.purposes if usual[p] is None],
         file,
-        [p for p in keys.PURPOSES if p not in USUAL_LOCATION],
+        [p for p in purposes if usual.get(p, USUAL_LOCATIONS.get(p)) is None],
     )
     zone_ids = set(landuse.zone_ids.tolist())
     for purpose, entry in destination.items():
@@ -637,15 +753,16 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
 def _load_detours(settings: Settings, columns: tuple) -> dict:
     file = "detours.yml"
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, ("frequency", "purpose", "location"))
+    named = _named(settings.purposes, keys.PURPOSES)
     frequency_spec = dict.fromkeys(("constant", "duration", "transit", "active"), 4)
-    frequency = _by_purpose(raw.get("frequency"), frequency_spec, settings.purposes, f"{file}: frequency")
+    frequency = _by_purpose(raw.get("frequency"), frequency_spec, settings.purposes, f"{file}: frequency", named)
 
-    stops = (tuple(keys.PURPOSES), float, "purpose")
-    legs = (tuple(keys.PURPOSES), {"outbound": stops, "return": stops}, "purpose")
+    stops = (named, float, "purpose")
+    legs = (named, {"outbound": stops, "return": stops}, "purpose")
     table = _fill(raw.get("purpose"), legs, f"{file}: purpose")
     location_spec = {
         "impedance": dict.fromkeys(("car", "transit", "walk", "bike"), float),
-        "size": (tuple(keys.PURPOSES), columns, "purpose"),
+        "size": (named, columns, "purpose"),
     }
     location = _fill(raw.get("location"), location_spec, f"{file}: location")
     for mode, beta in location["impedance"].items():
@@ -673,10 +790,10 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     sections = ("nesting", "utility", "constants", "person_columns", "departure", "person_type_departure")
     sections += ("shadow_pricing",)
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
-    purposes = settings.purposes
+    purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
 
     def by_purpose(name: str, spec: dict, optional: bool = False) -> dict[str, dict]:
-        return _by_purpose(raw.get(name), spec, purposes, f"{file}: {name}", optional=optional)
+        return _by_purpose(raw.get(name), spec, purposes, f"{file}: {name}", named, optional=optional)
 
     scales = {"nest_scale": dict.fromkeys(terms.NESTS, float), "time_scale": float, "lot_scale": float}
     nesting = by_purpose("nesting", scales)
@@ -700,13 +817,13 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
             raise ValueError(f"{file}: nesting.{purpose}: needs 0 < lot_scale <= time_scale <= every nest_scale <= 1")
 
     hourly = {term: np.array([departure[p][term] for p in purposes]) for term in DEPARTURE_TERMS}
-    n_types = len(terms.PERSON_TYPES)
+    n_types = len(settings.person_types)
     by_type = {term: np.repeat(values[:, None, :], n_types, axis=1) for term, values in hourly.items()}
     if name := raw.get("person_type_departure"):
         path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
         if path is None or not path.is_file():
             raise ValueError(f"{file}: person_type_departure: no file {name!r}")
-        _add_person_type_shifts(path, purposes, by_type)
+        _add_person_type_shifts(path, settings, by_type)
 
     return DepartureModeCoefficients(
         mode_terms=np.array([[utility[p][term] for term in terms.MODE_TERMS] for p in purposes]),
@@ -725,14 +842,15 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     )
 
 
-def _add_person_type_shifts(path: Path, purposes: tuple[str, ...], by_type: dict[str, np.ndarray]) -> None:
+def _add_person_type_shifts(path: Path, settings: Settings, by_type: dict[str, np.ndarray]) -> None:
     try:
         table = pd.read_csv(path)
     except pd.errors.EmptyDataError:
         table = pd.DataFrame()
+    purposes, types = settings.purposes, settings.person_types
     allowed = {
-        "purpose": tuple(keys.PURPOSES),
-        "person_type": terms.PERSON_TYPES,
+        "purpose": _named(purposes, keys.PURPOSES),
+        "person_type": _named(types, terms.PERSON_TYPES),
         "term": DEPARTURE_TERMS,
         "hour": range(terms.HOURS),
     }
@@ -746,10 +864,10 @@ def _add_person_type_shifts(path: Path, purposes: tuple[str, ...], by_type: dict
         raise ValueError(f"{path.name}: duplicated rows")
     if not np.isfinite(pd.to_numeric(table["value"], errors="coerce")).all():
         raise ValueError(f"{path.name}: value must be a finite number")
-    for term, rows in table[table["purpose"].isin(purposes)].groupby("term"):
+    for term, rows in table[table["purpose"].isin(purposes) & table["person_type"].isin(types)].groupby("term"):
         index = (
             pd.Index(purposes).get_indexer(rows["purpose"]),
-            pd.Index(terms.PERSON_TYPES).get_indexer(rows["person_type"]),
+            pd.Index(types).get_indexer(rows["person_type"]),
             rows["hour"].to_numpy(int),
         )
         by_type[str(term)][index] += rows["value"].to_numpy(float)

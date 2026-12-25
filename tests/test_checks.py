@@ -1,7 +1,7 @@
 import shutil
 
 import pytest
-from test_settings import edit
+from test_settings import TWO_TYPES, edit, rename_work
 
 from simpletour import check_model
 
@@ -42,6 +42,19 @@ def test_implausible_values_are_warned_of(folder):
     edit(folder / "coefficients" / "departure_mode.yml", ["nesting", "work"], {"lot_scale": 0.05})
     small_scale = {("departure_mode.yml", "nesting.work.lot_scale")}
     assert warned(folder / "settings.yml") == REGION | set(changes) | small_scale
+
+
+def test_checks_follow_the_purposes_and_person_types_of_the_settings(folder):
+    rename_work(folder)  # its tours still go to the usual work zone, whose choice is checked
+    edit(folder / "settings.yml", ["population", "person_types"], TWO_TYPES)
+    edit(folder / "coefficients" / "work_location.yml", ["work_from_home", "commute_logsum"], 0.1)
+    edit(folder / "coefficients" / "tour_frequency.yml", ["escort", "person_type", "child"], -5.0)
+    expected = {  # not escort.person_type.preschool: preschool is not a type of the model
+        ("settings.yml", "transit_access.pnr_candidates"),
+        ("work_location.yml", "work_from_home.commute_logsum"),
+        ("tour_frequency.yml", "escort.person_type.child"),
+    }
+    assert warned(folder / "settings.yml") == expected
 
 
 def test_a_misspelt_key_is_an_error(folder):

@@ -579,9 +579,8 @@ class DemandModel:
             "destination_id": zone_ids[tours.destination],
             "stop_out_zone_id": _ids(zone_ids, tours.stop_out_zone),
             "stop_ret_zone_id": _ids(zone_ids, tours.stop_ret_zone),
-            "pnr_lot_id": _ids(station_ids, tours.pnr_lot),
-            "knr_out_station_id": _ids(station_ids, tours.knr_out_station),
-            "knr_ret_station_id": _ids(station_ids, tours.knr_ret_station),
+            "out_station_id": _ids(station_ids, tours.out_station),
+            "ret_station_id": _ids(station_ids, tours.ret_station),
             "out_clock_hour": _clock_hours(self.settings, tours.out_hour),
             "ret_clock_hour": _clock_hours(self.settings, tours.ret_hour),
         }

@@ -24,7 +24,7 @@ def expected_use(monkeypatch):
 
     def record(*args):
         result = simulate(*args)
-        runs.append(result["expected_lot_use"])
+        runs.append(result["expected_lot_use"].sum(axis=0))  # over the park-and-ride modes, which share the lots
         return result
 
     monkeypatch.setattr(departure_mode._departure_mode, "simulate_tours", record)
@@ -51,13 +51,11 @@ def test_choices_are_complete_and_consistent(model):
 
     pnr, knr = tours.mode == terms.PNR, tours.mode == terms.KNR
     assert pnr.any() and knr.any()
-    for station, used, candidates in (
-        (tours.pnr_lot, pnr, model.stations.pnr_candidates),
-        (tours.knr_out_station, knr, model.stations.knr_candidates),
-        (tours.knr_ret_station, knr, model.stations.knr_candidates),
-    ):
-        assert (station[~used] == -1).all() and (station[used] >= 0).all()
-        assert (station[used, None] == candidates[tours.origin[used]]).any(axis=1).all()
+    np.testing.assert_array_equal(tours.ret_station[pnr], tours.out_station[pnr])  # the lot, both ways
+    for station in (tours.out_station, tours.ret_station):
+        assert (station[~(pnr | knr)] == -1).all()
+        for used, candidates in ((pnr, model.stations.pnr_candidates), (knr, model.stations.knr_candidates)):
+            assert (station[used, None] == candidates[tours.origin[used]]).any(axis=1).all()
 
     # No two tours of a person overlap: in order of departure, each starts when the one before it is back
     day = np.lexsort((tours.ret_hour, tours.out_hour, tours.person_index))
@@ -115,7 +113,8 @@ def test_closed_and_unused_lots(model, expected_use):
     stations.capacity[closed] = 0
     model.tours = tours
     departure_mode.run(model)
-    assert expected_use[-1][closed] == 0 and not (model.tours.pnr_lot == closed).any()
+    parked = model.tours.mode == terms.PNR
+    assert expected_use[-1][closed] == 0 and not (model.tours.out_station[parked] == closed).any()
 
 
 def test_lot_prices_bring_use_to_capacity(model, expected_use):

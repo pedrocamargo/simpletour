@@ -28,9 +28,8 @@ def random_tours(ctx: ModelContext, n: int, modes: tuple[int, ...] = ALL_MODES) 
     hours = np.sort(rng.integers(0, terms.HOURS, (n, 2)), axis=1)
     tours.out_hour[:], tours.ret_hour[:] = hours.T
     tours.out_period[:], tours.ret_period[:] = ctx.settings.hour_period[hours].T
-    tours.pnr_lot[tours.mode == terms.PNR] = 0
-    tours.knr_out_station[tours.mode == terms.KNR] = 1
-    tours.knr_ret_station[tours.mode == terms.KNR] = 2
+    tours.out_station[tours.mode == terms.PNR] = tours.ret_station[tours.mode == terms.PNR] = 0
+    tours.out_station[tours.mode == terms.KNR], tours.ret_station[tours.mode == terms.KNR] = 1, 2
     ctx.tours = tours
     return tours
 

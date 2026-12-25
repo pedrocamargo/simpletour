@@ -55,15 +55,9 @@ def build(ctx: ModelContext) -> Trips:
 # Trips of consecutive tours, the first of which is tour `first_tour`
 def _of_tours(tours: Tours, first_tour: int, station_centroid: np.ndarray) -> Trips:
     n = len(tours)
-    pnr, knr = tours.mode == terms.PNR, tours.mode == terms.KNR
-
-    def via(stop: np.ndarray, knr_station: np.ndarray) -> np.ndarray:
-        # The centroid between the ends of a leg, -1 if it is direct
-        station = np.where(pnr, tours.pnr_lot, knr_station)
-        return np.where(pnr | knr, station_centroid[station], stop)
-
-    out = via(tours.stop_out_zone, tours.knr_out_station)
-    ret = via(tours.stop_ret_zone, tours.knr_ret_station)
+    # The centroid between the ends of each leg, its station or its stop; -1 if it is direct
+    out = np.where(tours.out_station >= 0, station_centroid[tours.out_station], tours.stop_out_zone)
+    ret = np.where(tours.ret_station >= 0, station_centroid[tours.ret_station], tours.stop_ret_zone)
     # The four possible trips of every tour, (tours, 4); the second part of a direct leg is unused
     used = np.column_stack([np.ones(n, bool), out >= 0, np.ones(n, bool), ret >= 0])
     tour = np.repeat(np.arange(n, dtype=np.int32), used.sum(axis=1))

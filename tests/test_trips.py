@@ -32,8 +32,8 @@ def tours_of_each_kind(ctx) -> Tours:
     tours.out_period[:], tours.ret_period[:] = OUT_PERIOD, RET_PERIOD
     first_hour = np.searchsorted(ctx.settings.hour_period, np.arange(len(ctx.settings.periods)))
     tours.out_hour[:], tours.ret_hour[:] = first_hour[OUT_PERIOD], first_hour[RET_PERIOD]
-    tours.pnr_lot[4] = LOT
-    tours.knr_out_station[5], tours.knr_ret_station[5] = OUT_STATION, RET_STATION
+    tours.out_station[4] = tours.ret_station[4] = LOT
+    tours.out_station[5], tours.ret_station[5] = OUT_STATION, RET_STATION
     ctx.tours = tours
     return tours
 

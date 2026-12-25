@@ -61,9 +61,8 @@ def test_run_and_outputs(demand_model, region, tmp_path):
     for name, ids, index in (
         ("stop_out_zone_id", zone_ids, tours.stop_out_zone),
         ("stop_ret_zone_id", zone_ids, tours.stop_ret_zone),
-        ("pnr_lot_id", station_ids, tours.pnr_lot),
-        ("knr_out_station_id", station_ids, tours.knr_out_station),
-        ("knr_ret_station_id", station_ids, tours.knr_ret_station),
+        ("out_station_id", station_ids, tours.out_station),
+        ("ret_station_id", station_ids, tours.ret_station),
     ):
         np.testing.assert_array_equal(tours[name], np.where(index >= 0, ids[index], -1))
         assert (tours[name] >= 0).any() and (tours[name] == -1).any()

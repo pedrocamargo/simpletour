@@ -35,8 +35,8 @@ for the stations of each station-access mode and, for a mode that parks, the cap
 Each home zone has as candidates the nearest stations of a mode, as many as its `candidates`: by free-flow car time for
 park-and-ride and kiss-and-ride, and for bike-and-ride by bike distance, among the stations within the mode's
 `max_km`. A bike-and-ride station that the bike skims don't reach, or reach only beyond that range, is never a
-candidate: the road distance doesn't stand in for the bike's. The candidates are fixed when the model first has skims,
-so the choice sets don't change between iterations: set the free-flow road skims, and for bike-and-ride the bike
+candidate: the road distance doesn't stand in for the bike's. The candidates are fixed when the model first uses its
+skims, so the choice sets don't change between iterations: set the free-flow road skims, and the walk and bike
 distances, before the first run.
 
 ## Station choice

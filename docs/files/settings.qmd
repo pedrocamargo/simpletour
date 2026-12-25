@@ -150,7 +150,7 @@ which are fixed in the code.
 | `sectors` | employment sectors: `industry` in the [persons](persons.qmd) counts them from 0, and the land use has `emp_<sector>` |
 | `school_levels` | `student` counts them from 1, and the land use has `enrol_<level>`; in the default person types, the level named `tertiary` defines university students |
 | `person_types` | optional: the model's own [person types](#person-types) |
-| `income_bands` | optional: one or two limits of household `income`, in its unit and in increasing order. A household's income band is the number of limits that its income reaches, 0 to 2; without the key, every household is in band 0 |
+| `income_bands` | optional: one or two limits of household `income`, in its unit and in increasing order. A household's income band is the number of limits that its income reaches, 0 to 2; without the key, every household is in band 0. The [welfare](../concepts/welfare.qmd) tables report by it |
 | `columns` | optional: the names in the population files of [columns](#population-columns) that the model names otherwise |
 
 #### Person types {#person-types}

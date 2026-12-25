@@ -188,8 +188,7 @@ def test_income_bands_and_logsum_memory(folder):
         (["population", "columns"], {"home_zone": "TAZ"}, "population.columns: unknown column 'home_zone'"),
         (["population", "columns"], {"PNUM": "n", "age": "n"}, "population.columns: expected the files' name of each"),
         (["logsum_memory"], -1.0, "logsum_memory: must not be negative"),
-        (["nests"], {"car": {}}, "settings.yml: nests: needs modes as a mapping"),
-        (["skims", "transit"], {"bus": {}}, "settings.yml: skims.transit: needs modes as a mapping"),
+        (["modes"], ["car_driver", "walk"], "settings.yml: nests: needs modes as a mapping"),
     ],
 )
 def test_bad_settings(folder, keys, value, message):
@@ -206,8 +205,8 @@ def test_bad_periods(folder):
 
 def test_keys_that_dont_apply_are_optional(folder):
     data = yaml.safe_load((folder / "settings.yml").read_text())
-    del data["transit_periods"], data["transit_access"], data["skims"]["fare"], data["inputs"]["centroids"]
-    data["modes"] = ["car_driver", "walk"]
+    del data["transit_periods"], data["nests"], data["skims"]["fare"], data["inputs"]["centroids"]
+    data["modes"] = {"car_driver": {"kind": "car_driver", "nest": "root"}, "walk": {"kind": "walk", "nest": "root"}}
     for period in data["periods"]:
         del period["transit_period"]
     (folder / "settings.yml").write_text(yaml.safe_dump(data, sort_keys=False))
@@ -227,7 +226,9 @@ def test_fares_by_person_type(folder):
     assert settings.fares.tolist() == [[[2.0, 0.5, 0.05]], [[1.0, 0.5, 0.0]], [[0.5, 0.5, 0.05]]]  # each one once
     classes = dict(zip(terms.PERSON_TYPES, settings.fare_class.tolist(), strict=True))
     assert {name: c for name, c in classes.items() if c} == {"school_child": 1, "driving_age_student": 1, "retired": 2}
-    edit(path, ["modes"], ["car_driver", "car_passenger", "walk", "bike"])
+    no_transit = ("car_driver", "car_passenger", "walk", "bike")
+    edit(path, ["modes"], {mode: {"kind": mode, "nest": "root"} for mode in no_transit})
+    edit(path, ["nests"], {})
     assert load_settings(path).fares.shape == (1, 1, 3)  # without transit the fares change nothing
 
     edit(path, ["skims", "fare", "person_type"], {"pensioner": student})
@@ -322,7 +323,6 @@ def medium_city(folder):
     layout = yaml.safe_load(MEDIUM_CITY)
     path = folder / "settings.yml"
     data = yaml.safe_load(path.read_text())
-    del data["transit_access"]
     path.write_text(yaml.safe_dump(data | layout, sort_keys=False))
     path = folder / "coefficients" / "departure_mode.yml"
     data = yaml.safe_load(path.read_text())
@@ -348,11 +348,12 @@ def test_todays_models_as_mappings_give_the_kernels_their_list_of_names(folder, 
             del section[name]
     data["nesting"]["all"]["nest_scale"] = {name: data["nesting"]["all"]["nest_scale"][name] for name in nests}
     path.write_text(yaml.safe_dump(data, sort_keys=False))
-    edit(folder / "settings.yml", ["modes"], list(modes))
-    listed, list_coefficients = load(folder)
     path = folder / "settings.yml"
     data = yaml.safe_load(path.read_text())
-    del data["transit_access"]
+    del data["nests"]
+    access = {"pnr_candidates": 5, "knr_candidates": 3}
+    path.write_text(yaml.safe_dump(data | {"modes": list(modes), "transit_access": access}, sort_keys=False))
+    listed, list_coefficients = load(folder)
     path.write_text(yaml.safe_dump(data | {"modes": declared, "nests": {name: {} for name in nests}}, sort_keys=False))
     settings, coefficients = load(folder)
 

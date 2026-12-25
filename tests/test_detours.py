@@ -104,10 +104,10 @@ def test_stop_zones_have_positive_weight(ctx):
 
 def test_walk_and_bike_stops_stay_within_the_distance_limits(ctx):
     limits = {terms.WALK: 2.0, terms.BIKE: 4.0}
-    los = ctx.settings.los_params.copy()
-    los[terms.LOS_PARAMS.index("max_walk_km")] = limits[terms.WALK]
-    los[terms.LOS_PARAMS.index("max_bike_km")] = limits[terms.BIKE]
-    ctx.settings = replace(ctx.settings, los_params=los)
+    table = ctx.settings.mode_table  # whose walk and bike modes have their own ranges
+    max_km = table.max_km.copy()
+    max_km[list(limits)] = list(limits.values())
+    ctx.settings = replace(ctx.settings, declared_modes=replace(table, max_km=max_km))
     tours = random_tours(ctx, 20_000, modes=(terms.WALK, terms.BIKE))
     detours.run(ctx)
     for rows, start, stop, end, _ in stops(tours):

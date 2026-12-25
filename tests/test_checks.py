@@ -9,7 +9,7 @@ from simpletour import check_model
 # escort tours of preschool children at -5, and 5 candidate lots of 3
 REGION = {
     ("tour_frequency.yml", "escort.person_type.preschool"),
-    ("settings.yml", "transit_access.pnr_candidates"),
+    ("settings.yml", "modes.pnr.candidates"),
 }
 
 
@@ -61,7 +61,7 @@ def test_checks_follow_the_purposes_and_person_types_of_the_settings(folder):
     edit(folder / "coefficients" / "work_location.yml", ["work_from_home", "commute_logsum"], 0.1)
     edit(folder / "coefficients" / "tour_frequency.yml", ["escort", "person_type", "child"], -5.0)
     expected = {  # not escort.person_type.preschool: preschool is not a type of the model
-        ("settings.yml", "transit_access.pnr_candidates"),
+        ("settings.yml", "modes.pnr.candidates"),
         ("work_location.yml", "work_from_home.commute_logsum"),
         ("tour_frequency.yml", "escort.person_type.child"),
     }

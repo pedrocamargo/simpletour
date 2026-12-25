@@ -1,5 +1,9 @@
 """A generated region for the tests and benchmarks: input tables, the files of `region_files`, and a closed-form supply
 of skims in place of assignment and skimming. Also the share check of the simulation tests.
+
+The region has today's seven modes; as the medium city of the design it has bus, light rail and rail, three ways to
+reach rail stations (park-and-ride, kiss-and-ride and bike-and-ride) and an e-bike, with the files of
+`region_files/medium_city`.
 """
 
 import shutil
@@ -12,6 +16,7 @@ import yaml
 from simpletour import DemandModel
 
 FILES = Path(__file__).with_name("region_files")  # settings, coefficients and calibration targets
+MEDIUM_CITY = FILES / "medium_city"  # the medium city's settings, departure_mode.yml and calibration targets
 HOUSEHOLD_SIZES = (0.28, 0.34, 0.16, 0.14, 0.06, 0.02)  # shares of households with 1..6 persons
 # In the order of the settings' sectors: share of workers, decay of employment from the centres (of the region's radius)
 SECTORS = {
@@ -28,7 +33,8 @@ LANDUSE_COLUMNS += ("parking_cost", "density")
 
 FIRST_RADIAL = 0.6  # angle of the radial line through the secondary centre
 MAX_ACCESS_KM = 1.5
-TRANSIT_KMH = 30.0
+# Speed in vehicle, km/h, and headway over the period's of each transit group: the region's, and the medium city's
+TRANSIT_GROUPS = {"transit": (30.0, 1.0), "bus": (20.0, 1.0), "light_rail": (30.0, 1.0), "rail": (45.0, 2.0)}
 HEADWAYS = {"am": 8.0, "pm": 8.0, "midday": 15.0, "offpeak": 30.0}
 
 ROAD_DETOUR, ACTIVE_DETOUR = 1.25, 1.2
@@ -118,11 +124,16 @@ def _population(n_persons: int, home_share: np.ndarray, rng: np.random.Generator
     return households, persons
 
 
-def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: int, seed: int = 1) -> Path:
-    """Write the input tables, settings and coefficient files of a region, and return the settings file.
+def make_region(
+    folder: str | Path, n_zones: int, n_persons: int, n_stations: int, seed: int = 1, medium_city: bool = False
+) -> Path:
+    """Write the input tables, settings, coefficient files and calibration targets of a region, and return the settings
+    file.
 
     Zones are about 1 km2 on a jittered grid, their columns ``x`` and ``y`` in km, as are the centroids' ``lon`` and
-    ``lat``. The centroids beyond the zones are park-and-ride and kiss-and-ride stations along the radial transit lines.
+    ``lat``. The centroids beyond the zones are park-and-ride and kiss-and-ride stations along the radial transit lines;
+    in the `medium_city`, every other one has bike parking for bike-and-ride too. The medium city's population and
+    zones are those of the region of the same arguments.
     """
     rng = np.random.default_rng(seed)
     folder = Path(folder)
@@ -179,6 +190,11 @@ def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: in
             "knr": 1,
         }
     )
+    if medium_city:  # the stations of its three station-access modes, by their names
+        bike = np.arange(n_stations) % 2 == 0
+        stations = stations.rename(columns={"pnr": "park_and_ride", "knr": "kiss_and_ride"})
+        spaces = np.where(bike, np.ceil(capacity / 4), 0).astype(int)  # a quarter of a car park's
+        stations = stations.assign(bike_and_ride=bike.astype(int), bike_spaces=spaces)
 
     pd.DataFrame(land).to_parquet(folder / "landuse.parquet", index=False)
     households.to_parquet(folder / "households.parquet", index=False)
@@ -186,17 +202,23 @@ def make_region(folder: str | Path, n_zones: int, n_persons: int, n_stations: in
     stations.to_csv(folder / "centroids.csv", index=False)
 
     shutil.copytree(FILES / "coefficients", folder / "coefficients", dirs_exist_ok=True)
-    return Path(shutil.copy(FILES / "settings.yml", folder))
+    files = MEDIUM_CITY if medium_city else FILES
+    if medium_city:  # its own departure_mode.yml
+        shutil.copytree(MEDIUM_CITY / "coefficients", folder / "coefficients", dirs_exist_ok=True)
+    shutil.copy(files / "calibration_targets.yml", folder)
+    return Path(shutil.copy(files / "settings.yml", folder))
 
 
 def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
-    """Set the free-flow road skims in every period, the transit skims and the walk and bike distances of a supply"""
+    """Set the free-flow road skims in every period, the transit skims of every group and the walk and bike distances of
+    a supply"""
     road = supply.free_flow_road()
     for period in model.settings.periods:
         model.skims.set_road(period.name, time=road[0], distance=road[1], toll=road[2])
-    for tperiod, name in enumerate(model.settings.transit_periods):
-        ivt, wait, walk, boardings = supply.transit_skims(tperiod)
-        model.skims.set_transit(name, ivt=ivt, wait=wait, walk=walk, boardings=boardings)
+    for group in model.skims.transit_groups:
+        for tperiod, name in enumerate(model.settings.transit_periods):
+            ivt, wait, walk, boardings = supply.transit_skims(tperiod, group)
+            model.skims.set_transit(name, ivt=ivt, wait=wait, walk=walk, boardings=boardings, group=group)
     walk, bike = supply.active_distances()
     model.skims.set_active(walk_distance=walk, bike_distance=bike)
 
@@ -260,8 +282,10 @@ class SyntheticSupply:
         road[0] *= 1 + 0.15 * saturation**4 * (self.centrality[:, None] + self.centrality) / 2
         return road
 
-    def transit_skims(self, tperiod: int) -> np.ndarray:
-        """In-vehicle, waiting and walking time and boardings of a transit period, float64 (4, N, N); inf: none"""
+    def transit_skims(self, tperiod: int, group: str = "transit") -> np.ndarray:
+        """In-vehicle, waiting and walking time and boardings of a transit period on the lines of a group of
+        `TRANSIT_GROUPS`, float64 (4, N, N); inf: none"""
+        speed, headway = TRANSIT_GROUPS[group]
         n = len(self.xy)
         s, ring, radial = self.line_radius, self.ring, ~self.ring
         same_line = self.line[:, None] == self.line
@@ -282,8 +306,8 @@ class SyntheticSupply:
         np.copyto(ivt, np.abs(s[:, None] - s), where=same_line & radial[:, None])
         boardings[same_line] = 1
 
-        ivt *= 60 / TRANSIT_KMH
-        wait[:] = boardings * self.headway[tperiod] / 2
+        ivt *= 60 / speed
+        wait[:] = boardings * (self.headway[tperiod] * headway) / 2
         walk[:] = (self.access[:, None] + self.access) * 60 / self.walk_speed
         near = self.access <= MAX_ACCESS_KM
         available = near[:, None] & near

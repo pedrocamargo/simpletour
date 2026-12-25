@@ -69,6 +69,16 @@ transit:
     offpeak: ../matrices/transit_offpeak.omx
 ```
 
+With several transit groups, `skims` has the files of each group by its name, and a timetable serves a model with one
+group only:
+
+```{.yaml filename="assignment.yml (excerpt, format only)"}
+transit:
+  skims:
+    bus: {am: ../matrices/bus_am.omx, midday: ../matrices/bus_midday.omx}
+    rail: {am: ../matrices/rail_am.omx, midday: ../matrices/rail_midday.omx}
+```
+
 Each file has
 
 - the cores `ivt`, `wait` and `walk` in minutes, and `boardings`;
@@ -102,8 +112,10 @@ else:
 
 The example's run module saves the skims of a run in the project's `matrices/`, as OMX files over the zones and then the
 stations: `skims_road_<period>.omx`, with the cores `time`, `distance` and `toll`, `skims_transit_<transit period>.omx`,
-with those of the [transit files](#transit-omx-files), and `skims_walk_bike.omx`, with `walk_distance` and
-`bike_distance`, over the zones. Its `last_run` and `load_run` give them back to a model.
+or `skims_transit_<group>_<transit period>.omx` with several transit groups, with those of the [transit
+files](#transit-omx-files), and `skims_walk_bike.omx`, with `walk_distance` and `bike_distance` between the zones and,
+for bike-and-ride, the bike distances from the zones to the stations and back. Its `last_run` and `load_run` give them
+back to a model.
 
 They keep the [link types](assignment.qmd#link-types) and intrazonal ratio of that run, so run the model again after
 changing either before calibrating on them.

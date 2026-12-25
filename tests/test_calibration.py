@@ -124,21 +124,30 @@ def test_a_distance_that_overshoots_converges(demand_model, tmp_path):
     assert report["final"].item() == pytest.approx(3.2, rel=0.02), report
 
 
-def test_shares_are_rescaled_when_no_other_mode_is_available(demand_model, tmp_path):
-    ctx = demand_model._context
-    enabled = np.array([mode in ("car_driver", "car_passenger", "walk", "bike") for mode in terms.MODES], np.uint8)
-    ctx.settings = replace(ctx.settings, modes_enabled=enabled)
-    path = tmp_path / "targets.yml"
+def test_shares_are_rescaled_when_no_other_mode_is_available(region, tmp_path):
     shares = {"car_driver": 0.5, "car_passenger": 0.2, "walk": 0.1, "bike": 0.1}  # add up to 0.9
+    folder = shutil.copytree(region.parent, tmp_path / "no_transit", ignore=shutil.ignore_patterns("output"))
+    data = yaml.safe_load((folder / region.name).read_text())  # the region with those four modes only
+    data |= {"modes": {name: data["modes"][name] for name in shares}, "nests": {"car": {}, "active": {}}}
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
+    file = folder / "coefficients" / "departure_mode.yml"
+    data = yaml.safe_load(file.read_text())
+    del data["nesting"]["all"]["nest_scale"]["transit"]
+    for constants in data["constants"].values():
+        for mode in set(constants) - set(shares):
+            del constants[mode]
+    file.write_text(yaml.safe_dump(data, sort_keys=False))
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"mode_shares": {"shopping": shares}}), encoding="utf-8")
-    report = demand_model.calibrate(path)
+    report = model.calibrate(path)
     np.testing.assert_allclose(report["final"], report["target"] / 0.9, rtol=0.01)
 
 
 def test_mode_shares_of_any_tree(region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "tree", ignore=shutil.ignore_patterns("output"))
     data = yaml.safe_load((folder / region.name).read_text())
-    del data["transit_access"]
     (folder / region.name).write_text(yaml.safe_dump(data | MEDIUM_CITY, sort_keys=False))
     file = folder / "coefficients" / "departure_mode.yml"
     data = yaml.safe_load(file.read_text())

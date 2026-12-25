@@ -44,7 +44,6 @@ def bike_and_ride_model(region, folder) -> DemandModel:
     """A model of a copy of the region with today's modes as a mapping and BIKE_AND_RIDE, on free-flow skims"""
     shutil.copytree(region.parent, folder, ignore=shutil.ignore_patterns("output"))
     data, layout = yaml.safe_load((folder / region.name).read_text()), yaml.safe_load(TODAY)
-    del data["transit_access"]
     data |= {"modes": layout["modes"] | {"bike_and_ride": BIKE_AND_RIDE}, "nests": layout["nests"]}
     (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
     centroids = pd.read_csv(folder / "centroids.csv")

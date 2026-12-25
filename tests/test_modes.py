@@ -10,7 +10,7 @@ from simpletour import _terms as terms
 from simpletour._data.modes import ModeTable, load_modes
 from simpletour._data.settings import load_settings
 
-# The seven modes of today's models in the layout of the mappings, with the region's candidates
+# The seven modes of simpletour 0.3 in the layout of the mappings, with the region's candidates
 TODAY = """
 modes:
   car_driver: {kind: car_driver, nest: car, assignment: car}

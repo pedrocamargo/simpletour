@@ -153,7 +153,7 @@ def test_mode_shares_of_any_tree(region, tmp_path):
     data = yaml.safe_load(file.read_text())
     scales = {"car": 0.8, "transit": 0.8, "rail_based": 0.7, "rail_access": 0.6, "active": 0.8}
     data["nesting"]["all"]["nest_scale"] = scales
-    del data["constants"]  # of today's modes
+    del data["constants"]  # of the region's modes
     file.write_text(yaml.safe_dump(data, sort_keys=False))
     centroids = pd.read_csv(folder / "centroids.csv").rename(columns={"pnr": "park_and_ride", "knr": "kiss_and_ride"})
     centroids["capacity"] *= 100  # lots that don't fill, whose prices would hold park-and-ride below its target

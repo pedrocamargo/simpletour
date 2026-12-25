@@ -28,7 +28,7 @@ purposes: # order is the tour frequency and scheduling order; work and education
   shopping: {max_tours: 3}
   personal_business: {max_tours: 3}
   social: {max_tours: 2}
-modes: # today's seven, in order, with their codes; candidates: stations per zone, nearest by free-flow car time
+modes: # the seven of simpletour 0.3, with its codes; candidates: stations per zone, nearest by free-flow car time
   car_driver: {kind: car_driver, nest: car, assignment: car} # code 1; vehicle trips, class car
   car_passenger: {kind: car_passenger, nest: car} # code 2; not assigned
   walk_transit: {kind: transit, code: 3, nest: transit, assignment: transit}

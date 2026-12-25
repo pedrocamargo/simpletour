@@ -14,7 +14,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from simpletour import _calibration, _checks
+from simpletour import _calibration, _checks, _welfare
 from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
@@ -323,7 +323,45 @@ class DemandModel:
         """
         return trips.demand(self._context, _index(self.skims.periods, period, "period"), transit)
 
-    def write_outputs(self, folder: str | Path, suffix: str = "") -> None:
+    def person_logsums(self) -> pd.DataFrame:
+        """The expected tours of every person and the utility of a tour, by purpose, which `consumer_surplus` compares
+
+        Expectations on the current skims, lot prices and long-term decisions, with nothing drawn: after `run`,
+        `long_term_decisions` or `load_long_term_decisions`, which with `load_state` give them without simulating. It
+        costs a pass of the logsums, which the steps compute as they reach them, and leaves the choices as they are.
+        The utility of a tour is in the units of the departure-time and mode choice, converted to minutes of car time
+        and to currency: only its differences between runs with the same coefficients mean anything. The Welfare and
+        accessibility page of the documentation (https://pedrocamargo.github.io/simpletour/concepts/welfare.html)
+        defines it.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per person: `person_id`, `home_zone_id`, `income_band` (0 without `population.income_bands`) and,
+            per purpose, `<purpose>_tours`, the expected tours, and the utility of a tour in `<purpose>_minutes` and
+            `<purpose>_currency`, float32: over the purpose's `|car_time|` and `|cost|` in departure_mode.yml. The
+            utility is NaN for a person who can't make such a tour, without a usual zone or a destination within reach.
+        """
+        self._ready()
+        return _welfare.tables(self._context)[0]
+
+    def accessibility(self) -> pd.DataFrame:
+        """The utility of a tour by home zone and logsum segment, in minutes of car time, on the current skims
+
+        That of `person_logsums` for each purpose without a usual location: its tour destination logsum over the
+        logsum coefficient, or, for a purpose with `logsum: 0` in tour_destination.yml, the mean of its destination
+        logsums over the destination probabilities. It needs no long-term decisions.
+
+        Returns
+        -------
+        pandas.DataFrame
+            `zone_id`, `purpose`, `segment` (the logsum segment of `destination_logsums`) and `minutes`, float32: NaN
+            where no destination is within reach.
+        """
+        self._ready()
+        return _welfare.accessibility(self._context)
+
+    def write_outputs(self, folder: str | Path, suffix: str = "", logsums: bool = False) -> None:
         """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
 
         `run()` fills what they hold. The household and person choices carry the seed of the settings.
@@ -334,15 +372,24 @@ class DemandModel:
             Created if missing.
         suffix : str
             Added to every file name before `.parquet`, such as "_iter_01".
+        logsums : bool
+            Also write person_logsums.parquet and zone_accessibility.parquet, the tables of `person_logsums` and
+            `accessibility`, from one pass of the logsums. The person logsums carry the digests of the long-term
+            decisions and of the destination utilities that `consumer_surplus` compares.
         """
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         self._context.tours.to_parquet(folder / f"tours{suffix}.parquet", **self._tour_columns())
         self._context.trips.to_parquet(folder / f"trips{suffix}.parquet", **self._trip_columns())
+        frames = {"household_choices": self.households, "person_choices": self.persons}
+        if logsums:
+            self._ready()
+            frames["person_logsums"], frames["zone_accessibility"] = _welfare.tables(self._context)
         seed = {b"seed": str(self.settings.seed).encode()}
-        for name, frame in (("household_choices", self.households), ("person_choices", self.persons)):
+        for name, frame in frames.items():
             table = pa.Table.from_pandas(frame, preserve_index=False)
-            table = table.replace_schema_metadata(table.schema.metadata | seed)
+            digests = {str(key).encode(): str(value).encode() for key, value in frame.attrs.items()}
+            table = table.replace_schema_metadata(table.schema.metadata | seed | digests)
             pq.write_table(table, folder / f"{name}{suffix}.parquet")
 
     def save_state(self, folder: str | Path) -> None:

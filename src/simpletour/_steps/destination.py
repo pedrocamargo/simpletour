@@ -84,6 +84,11 @@ class GroupedChoice:
         """Destination logsum of each chooser, float64 [n]."""
         return self._kernel(base, self.offsets)[1][self.group]
 
+    def mean_logsums(self, base: np.ndarray) -> np.ndarray:
+        """Mean of each chooser's row of destination logsums over its destination probabilities, float64 [n]; -inf
+        when no zone is available."""
+        return self._kernel(base, self.offsets, mean_logsums=True)[3][self.group]
+
     def expected(self, base: np.ndarray, counted: np.ndarray) -> np.ndarray:
         """Expected choosers per (kind, zone), float64 [K, Z], over the choosers where `counted`."""
         counts = np.bincount(self.group[counted], minlength=self.offsets.size - 1)
@@ -109,12 +114,13 @@ def distance_terms(ctx: ModelContext) -> np.ndarray:
     return ctx.od_terms
 
 
-def _zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
+def zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
+    """The zone terms of a tour destination entry, float64 [Z]: ln size, zone columns and constants; -inf for size 0"""
     utility = ln_size(ctx.landuse, coefficients["size"]) + ctx.landuse.size(coefficients["zone_columns"])
     return utility + zone_constants(ctx.landuse, coefficients)
 
 
-def accessibility(ctx: ModelContext, purpose_index: int) -> np.ndarray:
+def accessibility(ctx: ModelContext, purpose_index: int, mean: bool = False) -> np.ndarray:
     """Tour destination logsum of a purpose without a usual location, from every zone.
 
     Parameters
@@ -123,6 +129,9 @@ def accessibility(ctx: ModelContext, purpose_index: int) -> np.ndarray:
         With the destination logsums of the purpose held.
     purpose_index : int
         Position of the purpose in the settings.
+    mean : bool
+        Instead, the mean of the purpose's destination logsums (those of departure time and mode) over the destination
+        probabilities.
 
     Returns
     -------
@@ -140,7 +149,8 @@ def accessibility(ctx: ModelContext, purpose_index: int) -> np.ndarray:
         purpose_of_kind=[purpose_index],
         coefficients=[coefficients],
     )
-    return choice.logsums(_zone_utility(ctx, coefficients)[None]).reshape(n_zones, n_segments)
+    base = zone_utility(ctx, coefficients)[None]
+    return (choice.mean_logsums(base) if mean else choice.logsums(base)).reshape(n_zones, n_segments)
 
 
 def run(ctx: ModelContext, person: np.ndarray, purpose: np.ndarray, instance: np.ndarray) -> np.ndarray:
@@ -172,4 +182,4 @@ def run(ctx: ModelContext, person: np.ndarray, purpose: np.ndarray, instance: np
     chooser_keys = _rng.chooser_keys(
         settings.seed, keys.TOUR_DESTINATION, population.person_id[person], settings.purpose_codes[purpose], instance
     )
-    return choice.choose(np.stack([_zone_utility(ctx, c) for c in coefficients]), chooser_keys)
+    return choice.choose(np.stack([zone_utility(ctx, c) for c in coefficients]), chooser_keys)

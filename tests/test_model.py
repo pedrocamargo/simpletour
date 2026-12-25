@@ -8,7 +8,7 @@ from region import SyntheticSupply, set_skims
 
 from simpletour import MODES, PERSON_TYPES, DemandModel, check_model, read_person_types
 from simpletour._engine import _departure_mode
-from simpletour._steps import location, logsums
+from simpletour._steps import location
 
 
 def all_logsums(model) -> np.ndarray:
@@ -128,16 +128,24 @@ def test_one_fare_zone_is_a_base_fare(demand_model, region, tmp_path):
     pd.testing.assert_frame_equal(zoned.tours, demand_model.tours)
 
 
-def test_logsums_held_one_purpose_at_a_time(demand_model, region, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("room", "first", "later", "loaded"),
+    [
+        (1, [1] * 7, [1] * 7, [1] * 6),  # shopping twice in a simulated run: escort can't be held with it
+        (3, [1, 2, 3, 1], [2, 3, 1], [3, 3]),  # in the first run, shopping by itself before work and education
+    ],
+    ids=["one_purpose", "three_purposes"],
+)
+def test_logsums_held_in_groups(demand_model, region, tmp_path, monkeypatch, room, first, later, loaded):
     folder = shutil.copytree(region.parent, tmp_path / "streamed", ignore=shutil.ignore_patterns("output"))
+    zones, purposes = len(demand_model.zone_ids), demand_model.settings.purposes
     data = yaml.safe_load((folder / region.name).read_text())
-    (folder / region.name).write_text(yaml.safe_dump(data | {"logsum_memory": 0.0}, sort_keys=False))
+    memory = (room + 0.5) * zones * 5 * zones * 4 / 2**30  # GiB: the logsums of `room` purposes fit
+    (folder / region.name).write_text(yaml.safe_dump(data | {"logsum_memory": memory}, sort_keys=False))
     streamed = DemandModel(folder / region.name)
     set_skims(streamed, SyntheticSupply(folder))
-    zones, purposes = len(streamed.zone_ids), streamed.settings.purposes
-    assert logsums.plan(streamed._context) == [(i,) for i in range(len(purposes))]  # usual locations first
 
-    calls = []  # purposes of each kernel call
+    calls = []  # the purposes of each kernel call
     kernel = _departure_mode.destination_logsums
 
     def counted(skims, coefficients, *args):
@@ -145,25 +153,24 @@ def test_logsums_held_one_purpose_at_a_time(demand_model, region, tmp_path, monk
         kernel(skims, coefficients, *args)
 
     monkeypatch.setattr(_departure_mode, "destination_logsums", counted)
-    for _ in range(2):  # the first run of a model without cars, then a later one
-        for model in (demand_model, streamed):
+    for expected in (first, later):  # the first run of a model without cars, then a later one
+        for model, want in ((demand_model, [len(purposes)]), (streamed, expected)):
             calls.clear()
             model.run()
-            # once per purpose, shopping twice when the purposes before it can't be held with it
-            assert calls == ([len(purposes)] if model is demand_model else [1] * (len(purposes) + 1))
+            assert calls == want
         for table in ("tours", "trips", "households", "persons"):
             pd.testing.assert_frame_equal(getattr(streamed, table), getattr(demand_model, table))
     demand_model.write_outputs(tmp_path / "base")
-    for model in (demand_model, streamed):  # with the long-term decisions loaded, each purpose once
+    for model, want in ((demand_model, [len(purposes)]), (streamed, loaded)):  # with the long-term decisions loaded
         model.load_long_term_decisions(
             tmp_path / "base/household_choices.parquet", tmp_path / "base/person_choices.parquet"
         )
         calls.clear()
         model.run()
-        assert len(calls) == (1 if model is demand_model else len(purposes))
+        assert calls == want
     pd.testing.assert_frame_equal(streamed.tours, demand_model.tours)
     np.testing.assert_array_equal(all_logsums(streamed), all_logsums(demand_model))
-    assert streamed._context.logsum_buffer.size == zones * 5 * zones  # the memory of one purpose
+    assert streamed._context.logsum_buffer.size == room * zones * 5 * zones  # the memory of `room` purposes
 
 
 def test_usual_locations_of_purposes_of_other_names(demand_model, region, tmp_path):

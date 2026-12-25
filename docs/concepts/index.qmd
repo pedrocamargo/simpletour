@@ -59,15 +59,16 @@ asks for a purpose's logsums when it reaches them, and the model holds those of 
 
 | Logsums | Read by |
 | --- | --- |
-| first, of the purposes with a usual location: `work`, then `education` | work and school location; kept at each worker's and student's zone for car ownership and tour frequency |
+| first, of the purposes with a usual location: `work`, then `education` | work and school location, then car ownership and tour frequency at the workers' and students' zones, whose values are kept if the logsums go before these read them |
 | then of `shopping` | its accessibility, kept for car ownership |
 | last, of the purposes without a usual location, in the order of the settings | their accessibility, for tour frequency, and their tours' destinations, chosen before the next purposes' logsums replace theirs |
 
 The results don't depend on how many are held, and each purpose's logsums are computed once in a run, but for two
 cases that cost time only. Where the long-term decisions are simulated, `shopping` and the purposes without a usual
 location before it are held together; when they don't fit, those of `shopping` are computed again for its tours. And
-the first run of a model with no cars yet starts with `shopping`, whose logsums are computed again for its tours unless
-every purpose fits. [Memory](skims-memory.qmd#memory) has the sizes.
+the first run of a model with no cars yet starts with `shopping`: unless its logsums fit with those of the usual
+purposes, it computes them by themselves first, and again for its tours. [Memory](skims-memory.qmd#memory) has the
+sizes.
 [`destination_logsums`](`~simpletour.DemandModel.destination_logsums`) gives a purpose's logsums on the current skims
 and lot prices.
 

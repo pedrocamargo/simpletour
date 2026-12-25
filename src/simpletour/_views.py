@@ -88,7 +88,7 @@ def choice_tree(settings_path: str | Path, purpose: str) -> Mermaid:
                 label = f"{table.candidates[m]} {lots}<br/>lot scale {scales.lot_scale[r]:g}"
                 lines.append(f'  m{m}_time --> m{m}_lots{{{{"{label}"}}}}')
         for n in np.flatnonzero(table.nest_parent == nest).tolist():
-            scale = scales.nest_scale[r, table.nest_column[n]]
+            scale = scales.nest_scale[r, n]
             lines.append(f'  {node} --> n{n}["{table.nests[n]} nest<br/>scale {scale:g}"]')
             children(n, f"n{n}")
 
@@ -132,7 +132,7 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
         "persons": "Persons",
     }
     if settings.centroids_path is not None:
-        centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table)
+        centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table, settings.file)
         others = len(centroid_ids) - len(landuse.zone_ids)
         served = ", ".join(f"{serves.sum()} {names([mode])}" for mode, serves in stations.serves.items())
         inputs["centroids"] = f"Centroids<br/>{others} besides the zones" + (f"<br/>{served}" if served else "")

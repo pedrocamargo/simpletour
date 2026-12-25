@@ -10,8 +10,6 @@ import numpy as np
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 
-# The kind of each mode of terms.MODES
-_KIND_OF_MODE = ("car_driver", "car_passenger", "transit", "park_and_ride", "kiss_and_ride", "walk", "bike")
 # The keys of a mode of each kind besides kind, nest, code and assignment: the skims of a transit leg, the speed and
 # range of a walk or bike leg, the stations of station access and the class of the trips to them, and the columns of a
 # parked mode's lots
@@ -33,11 +31,12 @@ class ModeTable:
     """One row per mode, an instance of a kind of `terms.KINDS` with its skims and nest, and one per nest, parents first
 
     The children of a nest, or of the root, are its modes in table order, then its nests in table order: the order of
-    the kernels' sums. A trip's assignment class is a position in `classes` from 1, 0 where it is not assigned.
+    the kernels' sums. The kernels give a tour's `mode` as the row of its mode, which also indexes the constants and
+    the person terms, as a nest's row indexes the nest scales. A trip's assignment class is a position in `classes`
+    from 1, 0 where it is not assigned.
     """
 
     names: tuple[str, ...]  # of the modes
-    column: np.ndarray  # int32[M]: the mode's position in a tour's mode, the constants and the person terms
     kind: np.ndarray  # int8[M], index in terms.KINDS
     transit: np.ndarray  # int32[M], transit skim group of a mode with transit legs, else -1
     nest: np.ndarray  # int32[M], position in the nests, -1 under the root
@@ -51,7 +50,6 @@ class ModeTable:
     capacity: tuple[str, ...]  # by mode: the centroids column of its lots' capacities, "" for no limit
     daily_cost: tuple[str, ...]  # by mode: the centroids column of its lots' daily costs, "" for none
     nests: tuple[str, ...]  # of the nests
-    nest_column: np.ndarray  # int32[N]: the nest's position in the nest scales
     nest_parent: np.ndarray  # int32[N], -1 under the root
     nest_code: np.ndarray  # int64[N], of the keyed draws of the nest's node
     transit_groups: tuple[str, ...]  # the transit skim groups, which `transit` indexes
@@ -61,47 +59,6 @@ class ModeTable:
     def parked(self) -> np.ndarray:
         """bool[M], the modes of `terms.PARKED_KINDS`, whose lots have a capacity and a daily cost"""
         return np.isin(self.kind, [terms.KINDS.index(kind) for kind in terms.PARKED_KINDS])
-
-    @classmethod
-    def legacy(
-        cls, modes_enabled: np.ndarray, los_params: np.ndarray, pnr_candidates: int, knr_candidates: int
-    ) -> ModeTable:
-        """Today's model: the enabled modes of terms.MODES in that order, with their positions there, on one transit
-        skim group, with the walk and bike speeds and ranges of the settings and the candidates of transit_access,
-        under the nests of terms.NESTS that hold any of them, under the root; trips in the classes car and transit"""
-        column = np.flatnonzero(modes_enabled).astype(np.int32)
-        names = tuple(terms.MODES[m] for m in column)
-        kinds = [_KIND_OF_MODE[m] for m in column]
-        in_nest = np.array(terms.MODE_NEST, np.int32)[column]
-        nests = np.unique(in_nest)
-        los = dict(zip(terms.LOS_PARAMS, los_params.tolist(), strict=True))
-        speed = {"walk": los["walk_speed_kmh"], "bike": los["bike_speed_kmh"]}
-        limit = {"walk": los["max_walk_km"], "bike": los["max_bike_km"]}
-        candidates = {"park_and_ride": pnr_candidates, "kiss_and_ride": knr_candidates}
-        car, transit = terms.CAR_CLASS, terms.TRANSIT_CLASS
-        assignment = [car if kind == "car_driver" else transit if "skims" in _KEYS[kind] else 0 for kind in kinds]
-        return cls(
-            names=names,
-            column=column,
-            kind=np.array([terms.KINDS.index(kind) for kind in kinds], np.int8),
-            transit=np.array([0 if "skims" in _KEYS[kind] else -1 for kind in kinds], np.int32),
-            nest=np.searchsorted(nests, in_nest).astype(np.int32),
-            code=np.array([keys.MODES[name] for name in names], np.int64),
-            speed_kmh=np.array([speed.get(kind, np.nan) for kind in kinds], np.float64),
-            max_km=np.array([limit.get(kind, np.nan) for kind in kinds], np.float64),
-            candidates=np.array([candidates.get(kind, 0) for kind in kinds], np.int32),
-            assignment=np.array(assignment, np.int8),
-            access_assignment=np.array([car if kind in candidates else 0 for kind in kinds], np.int8),
-            stations=tuple(name if kind in candidates else "" for name, kind in zip(names, kinds, strict=True)),
-            capacity=tuple("capacity" if kind == "park_and_ride" else "" for kind in kinds),
-            daily_cost=tuple("daily_cost" if kind == "park_and_ride" else "" for kind in kinds),
-            nests=tuple(terms.NESTS[n] for n in nests),
-            nest_column=nests,
-            nest_parent=np.full(len(nests), -1, np.int32),
-            nest_code=np.array([keys.NESTS[terms.NESTS[n]] for n in nests], np.int64),
-            transit_groups=("transit",),
-            classes=("car", "transit"),
-        )
 
 
 def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...], los_params: np.ndarray) -> ModeTable:
@@ -121,10 +78,10 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
     Returns
     -------
     ModeTable
-        The modes in the order of `modes` and the nests in the order of `nests`, which give `column` and `nest_column`;
-        the classes in the order in which the modes first name them, each mode's `assignment` before its
-        `access_assignment`. A mode named after its kind has the kind's code of `keys.KINDS` unless it gives another,
-        and a nest named `car`, `transit` or `active` has its code of `keys.NESTS` likewise.
+        The modes in the order of `modes` and the nests in the order of `nests`; the classes in the order in which the
+        modes first name them, each mode's `assignment` before its `access_assignment`. A mode named after its kind
+        has the kind's code of `keys.KINDS` unless it gives another, and a nest named `car`, `transit` or `active` has
+        its code of `keys.NESTS` likewise.
     """
     from simpletour._data.settings import check_mapping, check_number  # settings.py imports this module
 
@@ -239,7 +196,6 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
 
     return ModeTable(
         names=tuple(entries),
-        column=np.arange(len(rows), dtype=np.int32),
         kind=column("kind", np.int8),
         transit=column("transit", np.int32),
         nest=column("nest", np.int32),
@@ -253,7 +209,6 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
         capacity=tuple(row["capacity"] for row in rows),
         daily_cost=tuple(row["daily_cost"] for row in rows),
         nests=tuple(nest_names),
-        nest_column=np.arange(len(nest_names), dtype=np.int32),
         nest_parent=np.array(nest_parent, np.int32),
         nest_code=np.array(list(nest_code.values()), np.int64),
         transit_groups=tuple(transit_groups),

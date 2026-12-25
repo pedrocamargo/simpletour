@@ -43,20 +43,20 @@ def run(ctx: ModelContext) -> None:
         zones[tour[chosen]] = zone[chosen]
 
 
-# The rows of the impedance factor stack: the row of each mode by its column in the mode table (-1: no stops), and what
-# each row is, with its index: its impedance and the transit group or the range in km of its modes. Modes of a kind
-# share a row where their skims or ranges are the same; the walk row of the settings' range is there with transit,
-# whose stops within the origin or destination zone are walked to
+# The rows of the impedance factor stack: the row of each mode of the mode table (-1: no stops), and what each row is,
+# with its index: its impedance and the transit group or the range in km of its modes. Modes of a kind share a row
+# where their skims or ranges are the same; the walk row of the settings' range is there with transit, whose stops
+# within the origin or destination zone are walked to
 def _impedance_rows(settings: Settings) -> tuple[np.ndarray, dict[tuple[str, float], int]]:
     table = settings.mode_table
-    row_of_mode = np.full(table.column.max(initial=-1) + 1, -1, np.int32)
+    row_of_mode = np.full(len(table.names), -1, np.int32)
     rows: dict[tuple[str, float], int] = {}
     for m, kind in enumerate(table.kind.tolist()):
         impedance = _IMPEDANCE.get(terms.KINDS[kind])
         if impedance is None:
             continue
         detail = {"car": 0.0, "transit": table.transit[m]}.get(impedance, table.max_km[m])
-        row_of_mode[table.column[m]] = rows.setdefault((impedance, float(detail)), len(rows))
+        row_of_mode[m] = rows.setdefault((impedance, float(detail)), len(rows))
     if any(impedance == "transit" for impedance, _ in rows):
         rows.setdefault(_walk(settings), len(rows))
     return row_of_mode, rows

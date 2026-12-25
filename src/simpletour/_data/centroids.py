@@ -16,10 +16,6 @@ from simpletour._data.landuse import read_table
 if TYPE_CHECKING:
     from simpletour._data.modes import ModeTable
 
-# The stations of the list of modes (until M9), as those of a mode table: name, stations column, kind, and the columns
-# of the capacity and daily cost of its lots
-_LIST_STATIONS = (("pnr", "pnr", "park_and_ride", "capacity", "daily_cost"), ("knr", "knr", "kiss_and_ride", "", ""))
-
 
 @dataclass
 class Stations:
@@ -32,50 +28,16 @@ class Stations:
     table order, or (S,) with one parked mode or none. A capacity is 0 where the mode doesn't park, which closes the
     lot, and inf without a limit. `candidates`, by station-access mode, are int32[Z, k] station indices with -1
     padding, which `set_mode_candidates` fills. `fare_zone` is the table's column, NaN where it gives no number.
-
-    Until M9, the stations of the list of modes are those of the modes `pnr` and `knr`, whose candidates
-    `set_candidates` fills; `pnr` and `knr` hold the stations of the park-and-ride and kiss-and-ride kinds.
     """
 
     centroid_id: np.ndarray
     index: np.ndarray
     capacity: np.ndarray
     daily_cost: np.ndarray
-    pnr: np.ndarray
-    knr: np.ndarray
     shadow_price: np.ndarray
     fare_zone: np.ndarray | None = None
     serves: dict[str, np.ndarray] = field(default_factory=dict)
     candidates: dict[str, np.ndarray] = field(default_factory=dict)
-
-    @property
-    def pnr_candidates(self) -> np.ndarray | None:
-        return self.candidates.get("pnr")
-
-    @pnr_candidates.setter
-    def pnr_candidates(self, value: np.ndarray) -> None:
-        self.candidates = self.candidates | {"pnr": value}
-
-    @property
-    def knr_candidates(self) -> np.ndarray | None:
-        return self.candidates.get("knr")
-
-    @knr_candidates.setter
-    def knr_candidates(self, value: np.ndarray) -> None:
-        self.candidates = self.candidates | {"knr": value}
-
-    def set_candidates(self, car_time_zs: np.ndarray, k_pnr: int, k_knr: int) -> None:
-        """Set the candidates of `pnr` and `knr` of the list of modes (until M9): the nearest reachable stations serving
-        each by free-flow car time, ties by station index.
-
-        Parameters
-        ----------
-        car_time_zs
-            float32[Z, S] free-flow car time from zone to station, not finite where unreachable.
-        k_pnr, k_knr
-            Candidates per zone.
-        """
-        self.candidates = {"pnr": _nearest(car_time_zs, self.pnr, k_pnr), "knr": _nearest(car_time_zs, self.knr, k_knr)}
 
     def set_mode_candidates(
         self, table: ModeTable, car_time_zs: np.ndarray, bike_km_zs: np.ndarray | None = None
@@ -105,24 +67,20 @@ class Stations:
         self.candidates = candidates
 
     @classmethod
-    def empty(cls, n_zones: int) -> Self:
-        """A region without stations: S = 0, and the candidates of `pnr` and `knr` with zero columns."""
-        none = np.empty((n_zones, 0), np.int32)
+    def empty(cls) -> Self:
+        """A region without stations: S = 0."""
         return cls(
             centroid_id=np.empty(0, np.int64),
             index=np.empty(0, np.int32),
             capacity=np.empty(0),
             daily_cost=np.empty(0),
-            pnr=np.empty(0, bool),
-            knr=np.empty(0, bool),
             shadow_price=np.empty(0),
             fare_zone=np.empty(0),
-            candidates={"pnr": none, "knr": none.copy()},
         )
 
 
 def read_centroids(
-    path: Path | None, zone_ids: np.ndarray, table: ModeTable | None = None
+    path: Path | None, zone_ids: np.ndarray, table: ModeTable, settings_file: str
 ) -> tuple[np.ndarray, Stations]:
     """The centroid ids, the zones first, and the stations among the other centroids
 
@@ -135,21 +93,21 @@ def read_centroids(
         beyond the zones.
     zone_ids : np.ndarray
         int64[Z]
-    table : ModeTable, optional
-        The modes, each station-access mode of which needs a station. Without it, those of the list of modes (until
-        M9): `pnr` and `knr`, which need none.
+    table : ModeTable
+        The modes, each station-access mode of which needs a station.
+    settings_file : str
+        The name of the settings file, which an error about its modes gives.
     """
-    access = _LIST_STATIONS
-    if table is not None:
-        access = tuple(
-            (name, table.stations[m], terms.KINDS[table.kind[m]], table.capacity[m], table.daily_cost[m])
-            for m, name in enumerate(table.names)
-            if table.stations[m]
-        )
+    access = tuple(
+        (name, table.stations[m], terms.KINDS[table.kind[m]], table.capacity[m], table.daily_cost[m])
+        for m, name in enumerate(table.names)
+        if table.stations[m]
+    )
     if path is None:
-        if table is not None and access:
-            raise ValueError(f"settings: modes.{access[0][0]}: needs inputs.centroids, a table with its stations")
-        return zone_ids, Stations.empty(len(zone_ids))
+        if access:
+            where = f"{settings_file}: modes.{access[0][0]}"
+            raise ValueError(f"{where}: needs inputs.centroids, a table with its stations")
+        return zone_ids, Stations.empty()
     centroids = read_table(path, ("centroid_id",), "inputs.centroids")
     ids = centroids["centroid_id"]
     repeated = ids[ids.duplicated() | ids.isin(zone_ids)]
@@ -164,7 +122,7 @@ def read_centroids(
     station = np.zeros(len(centroids), bool)
     lots: dict[str, list[np.ndarray]] = {"capacity": [], "daily_cost": []}
     for name, column, kind, capacity, daily_cost in access:
-        if table is not None and not serves[name].any():
+        if not serves[name].any():
             raise ValueError(f"{path.name}: no centroid with {column} = 1, a station of {name}")
         station |= serves[name]
         if kind not in terms.PARKED_KINDS:
@@ -188,21 +146,12 @@ def read_centroids(
             return values[0][rows]
         return np.stack(values)[:, rows] if values else np.zeros(len(rows))
 
-    def of_kind(kind: str) -> np.ndarray:
-        found = np.zeros(len(rows), bool)
-        for name, _, other, *_ in access:
-            if other == kind:
-                found |= serves[name][rows]
-        return found
-
     capacity = by_parked_mode(lots["capacity"])
     stations = Stations(
         centroid_id=centroid_id[rows],
         index=(len(zone_ids) + rows).astype(np.int32),
         capacity=capacity,
         daily_cost=by_parked_mode(lots["daily_cost"]),
-        pnr=of_kind("park_and_ride"),
-        knr=of_kind("kiss_and_ride"),
         shadow_price=np.zeros_like(capacity),
         fare_zone=fare_zone[rows],
         serves={name: values[rows] for name, values in serves.items()},

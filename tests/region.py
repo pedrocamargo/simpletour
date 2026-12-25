@@ -17,6 +17,9 @@ from simpletour import DemandModel
 
 FILES = Path(__file__).with_name("region_files")  # settings, coefficients and calibration targets
 MEDIUM_CITY = FILES / "medium_city"  # the medium city's settings, departure_mode.yml and calibration targets
+# The modes of the region's settings, and their rows in its mode table: a tour's mode in the steps
+MODES = ("car_driver", "car_passenger", "walk_transit", "pnr", "knr", "walk", "bike")
+CAR_DRIVER, CAR_PASSENGER, WALK_TRANSIT, PNR, KNR, WALK, BIKE = range(len(MODES))
 HOUSEHOLD_SIZES = (0.28, 0.34, 0.16, 0.14, 0.06, 0.02)  # shares of households with 1..6 persons
 # In the order of the settings' sectors: share of workers, decay of employment from the centres (of the region's radius)
 SECTORS = {

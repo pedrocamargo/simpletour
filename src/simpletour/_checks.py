@@ -81,7 +81,7 @@ def check_model(settings_path: str | Path, population: bool = True) -> pd.DataFr
         them, so one set for `all` purposes gives a row for every purpose.
     """
     settings, landuse, coefficients = _read(settings_path, population)
-    _, stations = read_centroids(settings.centroids_path, landuse.zone_ids, settings.mode_table)
+    _, stations = read_centroids(settings.centroids_path, landuse.zone_ids, settings.mode_table, settings.file)
     load_zone_fares(settings, landuse, stations)  # for its errors
     return _warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
 
@@ -169,7 +169,7 @@ def _terms_of_utility(modes: dict[str, str], utility: dict[str, float]) -> Itera
 
 def _constants(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     modes = _modes(settings)
-    asc = coefficients.departure_mode.asc[..., settings.mode_table.column]  # purpose, segment, mode in table order
+    asc = coefficients.departure_mode.asc  # purpose, segment, mode in table order
     for purpose, by_segment in zip(settings.purposes, asc.tolist(), strict=True):
         for segment, (households, constants) in enumerate(zip(SEGMENTS, by_segment, strict=True)):
             for (mode, kind), value in zip(modes.items(), constants, strict=True):
@@ -266,10 +266,9 @@ def _stations(settings_file: str, settings: Settings, stations: Stations) -> Ite
     for m in np.flatnonzero(table.candidates):  # the station-access modes
         mode, kind, candidates = table.names[m], terms.KINDS[table.kind[m]], int(table.candidates[m])
         count = int(stations.serves[mode].sum())
-        if candidates > count:  # the list of names (until M9) gives them in transit_access
-            key = f"transit_access.{mode}_candidates" if settings.declared_modes is None else f"modes.{mode}.candidates"
+        if candidates > count:
             message = f"more than the {count} {STATIONS[kind]}s, so every zone has them all as candidates"
-            yield settings_file, key, candidates, message
+            yield settings_file, f"modes.{mode}.candidates", candidates, message
 
 
 # The transit groups of `skims.transit` whose skims no mode takes; one group may be that of a model without transit

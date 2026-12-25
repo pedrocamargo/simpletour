@@ -71,7 +71,7 @@ def test_run_and_outputs(demand_model, region, tmp_path):
     modes = {1: "car_driver", 2: "car_passenger", 3: "walk_transit", 4: "pnr", 5: "knr", 6: "walk", 7: "bike"}
     assert demand_model.modes == modes
     ctx = demand_model._context
-    np.testing.assert_array_equal(tours["mode"], ctx.tours.mode + 1)  # the codes of the modes at these columns
+    np.testing.assert_array_equal(tours["mode"], ctx.tours.mode + 1)  # the codes of the modes at these rows
     np.testing.assert_array_equal(trips["mode"], tours["mode"][trips.tour_index])
     assert set(tours["mode"]) == set(modes) and tours["mode"].dtype == np.int8
     for name in ("tours", "trips"):

@@ -110,8 +110,7 @@ class Settings:
     purpose_codes: np.ndarray
     usual_location: tuple[str | None, ...]  # of each purpose: "work" or "school" where its tours go, or None
     accessibility_purpose: int  # the position of shopping, whose accessibility car ownership reads; -1 without
-    modes_enabled: np.ndarray  # uint8, of each of terms.MODES, which the list of names enables (until M9)
-    declared_modes: ModeTable | None  # the table of the modes and nests mappings; None with the list of names
+    mode_table: ModeTable  # the modes and their nests, as the kernels take them
     driving_age: int
     sectors: tuple[str, ...]
     school_levels: tuple[str, ...]
@@ -127,8 +126,6 @@ class Settings:
     fare_class: np.ndarray  # int8, the fare class of each person type
     fare_tables: tuple[tuple[FareTable | None, ...], ...]  # by fare class and transit group; None: no fare zones
     parking_cost_column: str
-    pnr_candidates: int  # of transit_access, with the list of names (until M9)
-    knr_candidates: int
     hour_period: np.ndarray
     pairs: np.ndarray
     transit_period_of: np.ndarray
@@ -138,21 +135,12 @@ class Settings:
         """The names of the modes"""
         return self.mode_table.names
 
-    @property
-    def mode_table(self) -> ModeTable:
-        """The modes and their nests, as the kernels take them: those of the mappings, or the enabled ones of the list
-        of names (until M9)"""
-        if self.declared_modes is not None:
-            return self.declared_modes
-        return ModeTable.legacy(self.modes_enabled, self.los_params, self.pnr_candidates, self.knr_candidates)
-
 
 @dataclass
 class DepartureModeCoefficients:
     """Departure-time and mode coefficients as dense arrays; the first axis is the purpose
 
-    The last axis of `asc` is the modes of `Settings.mode_table` at their `column`, and that of `nest_scale` its nests
-    at their `nest_column`.
+    The last axis of `asc` is the modes of `Settings.mode_table`, and that of `nest_scale` its nests, in table order.
     """
 
     mode_terms: np.ndarray  # with the cost of the first income band
@@ -463,7 +451,7 @@ def load_settings(path: str | Path) -> Settings:
         "population",
         "skims",
     )
-    optional = ("nests", "transit_periods", "transit_access", "long_term_decisions", "logsum_memory")
+    optional = ("nests", "transit_periods", "long_term_decisions", "logsum_memory")
     cfg = check_mapping(_read_yaml(path), file, (*top, *optional), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
@@ -510,37 +498,15 @@ def load_settings(path: str | Path) -> Settings:
         households, persons = (file_path(entry[name], f"long_term_decisions.{name}") for name in tables)
         long_term = households, persons
 
-    # The modes: the mappings of modes and nests, or until M9 a list of names of terms.MODES with transit_access
-    declared, candidates, groups = None, {"pnr_candidates": 0, "knr_candidates": 0}, {"transit": {}}
-    if isinstance(cfg["modes"], list):
-        modes = cfg["modes"]
-        unknown = [mode for mode in modes if mode not in terms.MODES]
-        if unknown:
-            raise ValueError(f"{file}: modes: unknown mode {unknown[0]!r}")
-        for key, given in (("nests", "nests" in cfg), ("skims.transit", "transit" in skims)):
-            if given:
-                raise ValueError(f"{file}: {key}: needs modes as a mapping")
-        needed = [key for key in candidates if key.removesuffix("_candidates") in modes]
-        access = check_mapping(cfg.get("transit_access"), f"{file}: transit_access", tuple(candidates), needed)
-        for key in candidates:
-            count = candidates[key] = number(access.get(key, 0), f"transit_access.{key}", int)
-            if count < 0:
-                raise ValueError(f"{file}: transit_access.{key}: must not be negative")
-            if count == 0 and key in needed:
-                raise ValueError(f"{file}: transit_access.{key}: must be at least 1 when its mode is enabled")
-        enabled = np.array([mode in modes for mode in terms.MODES], np.uint8)
-        table = ModeTable.legacy(enabled, los_params, candidates["pnr_candidates"], candidates["knr_candidates"])
-    else:
-        if "transit_access" in cfg:
-            raise ValueError(f"{file}: transit_access: not with modes as a mapping, whose modes give their candidates")
-        if "transit" in skims:
-            where = f"{file}: skims.transit"
-            groups = check_mapping(skims["transit"], where)
-            if not groups or not all(isinstance(name, str) and name for name in groups):
-                raise ValueError(f"{where}: expected the transit groups, by name")
-            groups = {name: check_mapping(group, f"{where}.{name}", ("fare",)) for name, group in groups.items()}
-        table = declared = load_modes(cfg["modes"], cfg.get("nests"), file, tuple(groups), los_params)
-        enabled = np.isin(terms.MODES, table.names).astype(np.uint8)
+    # The modes and nests, on the transit skim groups of skims.transit, or on one group
+    groups = {"transit": {}}
+    if "transit" in skims:
+        where = f"{file}: skims.transit"
+        groups = check_mapping(skims["transit"], where)
+        if not groups or not all(isinstance(name, str) and name for name in groups):
+            raise ValueError(f"{where}: expected the transit groups, by name")
+        groups = {name: check_mapping(group, f"{where}.{name}", ("fare",)) for name, group in groups.items()}
+    table = load_modes(cfg["modes"], cfg.get("nests"), file, tuple(groups), los_params)
 
     # The fare of each transit group: its own, or skims.fare, which a model with transit needs for the groups without
     transit = bool((table.transit >= 0).any())
@@ -649,8 +615,7 @@ def load_settings(path: str | Path) -> Settings:
         purpose_codes=np.array(list(codes.values()), np.int64),
         usual_location=tuple(usual.values()),
         accessibility_purpose=list(purposes).index("shopping") if "shopping" in purposes else -1,
-        modes_enabled=enabled,
-        declared_modes=declared,
+        mode_table=table,
         driving_age=number(population["driving_age"], "population.driving_age", int),
         sectors=tuple(names(population["sectors"], "population.sectors")),
         school_levels=school_levels,
@@ -666,8 +631,6 @@ def load_settings(path: str | Path) -> Settings:
         fare_class=fare_class,
         fare_tables=fare_tables,
         parking_cost_column=skims["parking_cost_column"],
-        pnr_candidates=candidates["pnr_candidates"],
-        knr_candidates=candidates["knr_candidates"],
         hour_period=np.repeat(np.arange(len(periods), dtype=np.int8), lengths),
         pairs=np.column_stack(np.triu_indices(len(periods))).astype(np.int8),
         transit_period_of=np.array([period.transit_period for period in periods], np.int32),
@@ -875,9 +838,7 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
     table = settings.mode_table
-    # The modes and nests that the file names: those of the mappings, or with the list of names all of terms.MODES
-    # and terms.NESTS (until M9)
-    modes, nests = (table.names, table.nests) if settings.declared_modes is not None else (terms.MODES, terms.NESTS)
+    modes, nests = table.names, table.nests  # those that the file may name
 
     def by_purpose(name: str, spec: dict, optional: bool = False) -> dict[str, dict]:
         return _by_purpose(raw.get(name), spec, purposes, f"{file}: {name}", named, optional=optional)
@@ -898,7 +859,7 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     nest_scale = np.array([[nesting[p]["nest_scale"][nest] for nest in nests] for p in purposes])
     time_scale = np.array([nesting[p]["time_scale"] for p in purposes])
     lot_scale = np.array([nesting[p]["lot_scale"] for p in purposes])
-    scale = np.column_stack([nest_scale[:, table.nest_column], np.ones(len(purposes))])  # the table's nests, the root
+    scale = np.column_stack([nest_scale, np.ones(len(purposes))])  # the table's nests, the root
     if len(unscaled := np.argwhere(scale[:, :-1] <= 0)):  # such as a declared nest that the file leaves out
         p, n = unscaled[0]
         raise ValueError(f"{file}: nesting.{purposes[p]}.nest_scale.{table.nests[n]}: needs a value above 0")

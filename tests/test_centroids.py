@@ -2,12 +2,14 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
+from region import FILES
 from test_modes import MEDIUM_CITY, MOUNT_ISA, table_of
 
 from simpletour._data.centroids import Stations, read_centroids
+from simpletour._data.settings import load_settings
 
 ZONES = np.array([1, 2, 3])
-# Park-and-ride stations 7 and 3, kiss-and-ride stations 3 and 9, park-and-ride station 4, and a traffic generator 8
+# Stations 7, 4 and 30 of the park-and-ride mode pnr, 9 and 30 of the kiss-and-ride mode knr, and a traffic generator 8
 TABLE = pd.DataFrame(
     {
         "centroid_id": [7, 8, 9, 4, 30],
@@ -32,10 +34,15 @@ CITY = pd.DataFrame(
 )
 
 
+def today():
+    """The mode table of the tests' region: today's seven modes, whose pnr and knr have the stations of TABLE"""
+    return load_settings(FILES / "settings.yml").mode_table
+
+
 def read(tmp_path, table, suffix=".csv", modes=None):
     path = tmp_path / f"centroids{suffix}"
     table.to_csv(path, index=False) if suffix == ".csv" else table.to_parquet(path)
-    return read_centroids(path, ZONES, modes)
+    return read_centroids(path, ZONES, today() if modes is None else modes, "settings.yml")
 
 
 def city(drop=()):
@@ -52,18 +59,16 @@ def test_stations_among_the_centroids(tmp_path, suffix):
     np.testing.assert_array_equal(centroid_ids, [1, 2, 3, 7, 8, 9, 4, 30])
     np.testing.assert_array_equal(stations.centroid_id, [7, 9, 4, 30])
     np.testing.assert_array_equal(centroid_ids[stations.index], stations.centroid_id)
-    np.testing.assert_array_equal(stations.pnr, [True, False, True, True])
-    np.testing.assert_array_equal(stations.knr, [False, True, False, True])
+    np.testing.assert_array_equal(stations.serves["pnr"], [True, False, True, True])
+    np.testing.assert_array_equal(stations.serves["knr"], [False, True, False, True])
     np.testing.assert_array_equal(stations.capacity, [100, 0, 20, 5])
     np.testing.assert_array_equal(stations.daily_cost, [5.0, 0.0, 2.5, 0.0])
 
 
-def test_flags_are_optional(tmp_path):
-    centroid_ids, stations = read(tmp_path, TABLE[["centroid_id"]])
+def test_flags_are_optional_without_station_access(tmp_path):
+    centroid_ids, stations = read(tmp_path, TABLE[["centroid_id"]], modes=table_of(yaml.safe_load(MOUNT_ISA)))
     np.testing.assert_array_equal(centroid_ids, [1, 2, 3, 7, 8, 9, 4, 30])
-    assert len(stations.centroid_id) == 0 and stations.pnr_candidates is None
-    empty = read_centroids(None, ZONES)[1].pnr_candidates
-    assert empty is not None and empty.shape == (3, 0)
+    assert len(stations.centroid_id) == 0 and not stations.serves
 
 
 @pytest.mark.parametrize(
@@ -95,8 +100,6 @@ def test_stations_of_every_station_access_mode(tmp_path):
     np.testing.assert_array_equal(stations.capacity, [[100, 0, 20, 0], [0, 10, 0, 40]])
     np.testing.assert_array_equal(stations.daily_cost, [[5.0, 0, 2.5, 0], [0, 0, 0, 0]])
     np.testing.assert_array_equal(stations.shadow_price, np.zeros((2, 4)))
-    np.testing.assert_array_equal(stations.pnr, [True, False, True, False])  # the park-and-ride kind's stations
-    np.testing.assert_array_equal(stations.knr, [True, True, False, False])
 
     # One parked mode: its lots alone; bike-and-ride without a capacity column has no limit
     cfg = yaml.safe_load(MEDIUM_CITY)
@@ -125,24 +128,25 @@ def test_every_station_access_mode_needs_its_stations(tmp_path, table, message):
 
 
 def test_a_model_with_station_access_needs_centroids():
-    with pytest.raises(ValueError, match="modes.park_and_ride: needs inputs.centroids, a table with its stations"):
-        read_centroids(None, ZONES, city())
-    centroid_ids, stations = read_centroids(None, ZONES, table_of(yaml.safe_load(MOUNT_ISA)))
+    message = "my_model.yml: modes.park_and_ride: needs inputs.centroids, a table with its stations"
+    with pytest.raises(ValueError, match=message):
+        read_centroids(None, ZONES, city(), "my_model.yml")
+    centroid_ids, stations = read_centroids(None, ZONES, table_of(yaml.safe_load(MOUNT_ISA)), "my_model.yml")
     np.testing.assert_array_equal(centroid_ids, ZONES)
     assert len(stations.centroid_id) == 0
 
 
 def test_candidates():
-    stations = Stations.empty(3)
-    stations.pnr, stations.knr = np.array([True, True, False, True]), np.array([False, True, True, False])
+    stations = Stations.empty()
+    stations.serves = {"pnr": np.array([True, True, False, True]), "knr": np.array([False, True, True, False])}
     inf = np.inf
     car_time = np.array([[5, 3, 1, 3], [inf, inf, 2, 9], [inf, inf, inf, inf]], np.float32)
 
-    # More candidates than the three park-and-ride stations; a tie between stations 1 and 3
-    stations.set_candidates(car_time, k_pnr=5, k_knr=1)
-    np.testing.assert_array_equal(stations.pnr_candidates, [[1, 3, 0, -1, -1], [3, -1, -1, -1, -1], [-1] * 5])
-    np.testing.assert_array_equal(stations.knr_candidates, [[2], [2], [-1]])
-    assert stations.pnr_candidates is not None and stations.pnr_candidates.dtype == np.int32
+    # More candidates (5) than the three park-and-ride stations; a tie between stations 1 and 3
+    stations.set_mode_candidates(today(), car_time)
+    assert stations.candidates["pnr"].tolist() == [[1, 3, 0, -1, -1], [3, -1, -1, -1, -1], [-1] * 5]
+    assert stations.candidates["knr"].tolist() == [[2, 1, -1], [2, -1, -1], [-1] * 3]
+    assert stations.candidates["pnr"].dtype == np.int32
 
 
 def test_candidates_of_every_station_access_mode(tmp_path):

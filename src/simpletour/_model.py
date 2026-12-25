@@ -60,7 +60,7 @@ class DemandModel:
         landuse = LandUse.read(settings.landuse_path)
         coefficients = load_coefficients(settings, landuse)
         population = Population.read(settings.households_path, settings.persons_path, landuse, settings)
-        centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table)
+        centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table, settings.file)
         zone_fares = load_zone_fares(settings, landuse, stations)
         warnings = _checks._warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
         for warning in warnings.itertuples(index=False):
@@ -706,10 +706,8 @@ def _clock_hours(settings: Settings, hour: np.ndarray) -> np.ndarray:
 
 
 def _codes(table: ModeTable, mode: np.ndarray) -> np.ndarray:
-    """The codes of the modes of tours or trips, from their columns in the table; -1 where the column is -1"""
-    codes = np.full(table.column.max(initial=-1) + 2, -1, np.int8)  # the last for the column -1
-    codes[table.column] = table.code
-    return codes[mode]
+    """The codes of the modes of tours or trips, from their rows in the table; -1 where the row is -1"""
+    return np.append(table.code, -1).astype(np.int8)[mode]
 
 
 def _station_access(table: ModeTable) -> list[str]:

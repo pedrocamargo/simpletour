@@ -120,7 +120,6 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     """The coefficient files by name as YAML data with the current values, and the names of the changed ones"""
     settings, new = ctx.settings, ctx.coefficients
     old = load_coefficients(settings, ctx.landuse, population=False)  # checked when the model loaded
-    table = settings.mode_table
     changes = []  # (file, keys down to the value, value)
 
     def compare(file: str, keys: tuple, value: object, before: object) -> None:
@@ -138,7 +137,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
                 compare("tour_destination.yml", (purpose, key), values, before)
         stops, before = new.detours["frequency"][purpose], old.detours["frequency"][purpose]
         compare("detours.yml", ("frequency", purpose, "constant"), stops["constant"], before["constant"])
-        for mode, m in zip(table.names, table.column.tolist(), strict=True):
+        for m, mode in enumerate(settings.modes):
             asc, before = new.departure_mode.asc[r, :, m], old.departure_mode.asc[r, :, m]
             compare("departure_mode.yml", ("constants", purpose, mode), asc.tolist(), before.tolist())
         for term in ("out_hour", "ret_hour"):
@@ -244,10 +243,9 @@ def _read_zone(zone: object, value: object, where: str, ctx: ModelContext) -> tu
     index = landuse.index(np.array([zone]))[0]
     if not any(landuse.size(ctx.coefficients.tour_destination[name]["size"])[index] for name in purposes):
         raise ValueError(f"{where}: the zone's size is 0 for {', '.join(purposes)}, so no constant brings tours there")
-    table = settings.mode_table
     counted = (
         purposes,
-        None if mode is None else int(table.column[table.names.index(mode)]),
+        None if mode is None else settings.modes.index(mode),
         None if period is None else periods.index(period),
     )
     return "+".join(purposes) if "purposes" in value else "all", target, counted
@@ -268,7 +266,6 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
     if zones:
         trips.build(ctx)
     settings, population, tours, cars = ctx.settings, ctx.population, ctx.tours, ctx.cars
-    table = settings.mode_table
     person_type = population.person_type[tours.person_index]
     road_km = ctx.skims.road[settings.reference_period, terms.ROAD_FIELDS.index("distance")]
     distance = road_km[tours.origin, tours.destination]
@@ -289,7 +286,7 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
         if measure in EXPECTED:
             sums = ctx.expected_departure[EXPECTED[measure]][r]
             if measure == "mode_shares":
-                column = table.column[table.names.index(category)]
+                column = settings.modes.index(category)
             else:  # a clock hour, counted from day_start in the table
                 column = (category - settings.day_start) % terms.HOURS
             values.append(sums[column] / sums.sum() if sums.any() else 0.0)
@@ -386,8 +383,8 @@ def _adjust(
             # A mode constant enters the choice as asc / the scale of the mode's nest, which is 1 under the root
             m = table.names.index(category)
             nest = table.nest[m]
-            scale = departure.nest_scale[r, table.nest_column[nest]] if nest >= 0 else 1.0
-            departure.asc[r, :, table.column[m]] += shift * scale
+            scale = departure.nest_scale[r, nest] if nest >= 0 else 1.0
+            departure.asc[r, :, m] += shift * scale
         else:
             # Hour terms enter as term / time_scale, so time_scale * ln(target / model) is the Newton step
             shift *= departure.time_scale[r]

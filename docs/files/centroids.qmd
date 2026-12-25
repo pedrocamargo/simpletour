@@ -45,7 +45,7 @@ the trip matrices are zero.
   columns `capacity` and `daily_cost` unless it names others.
 - Each home zone considers the nearest `candidates` stations of a mode: by free-flow car time for park-and-ride and
   kiss-and-ride, and by bike distance, within the mode's `max_km`, for bike-and-ride. They are fixed when the model
-  first has skims.
+  first uses its skims, so set the free-flow road skims, and the walk and bike distances, before the first run.
 - The [road network](network.qmd#centroids) needs each station of park-and-ride and kiss-and-ride as a centroid with car
   connectors, and bike-and-ride needs the bike distances from the zones to its stations and back.
 - The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every station

@@ -166,13 +166,23 @@ def test_medium_city():
     assert table.stations == ("", "", "", "", "", "park_and_ride", "kiss_and_ride", "bike_and_ride", "", "", "")
     assert table.capacity == ("", "", "", "", "", "capacity", "", "bike_spaces", "", "", "")
     assert table.daily_cost == ("", "", "", "", "", "daily_cost", "", "", "", "", "")
+    assert np.flatnonzero(table.parked).tolist() == [5, 7]
+
+
+def test_modes_are_numbered_as_the_modeller_wants():
+    cfg = yaml.safe_load(MEDIUM_CITY)
+    cfg["modes"]["walk"]["code"] = 2  # a kind's code is only the default of a mode named after it
+    cfg["modes"]["car_passenger"]["code"] = 99
+    cfg["modes"]["bus"]["code"] = 6
+    assert table_of(cfg).code.tolist() == [1, 99, 6, 12, 13, 4, 5, 8, 2, 7, 14]
 
 
 @pytest.mark.parametrize(
     ("path", "value", "message"),
     [
         ("modes.bus.code", DROP, "modes.bus: needs a code, not being named after its kind"),
-        ("modes.walk.code", 9, "modes.walk.code: the code of walk is 6"),
+        ("modes.ebike.code", 6, "modes.ebike.code: 6 is the code of walk"),
+        ("modes.walk.code", 0, "modes.walk.code: must be between 1 and 99"),
         ("modes.ebike.code", 11, "modes.ebike.code: 11 is the code of bus"),
         ("modes.ebike.code", 100, "modes.ebike.code: must be between 1 and 99"),
         ("modes.walk.kind", "skate", "modes.walk.kind: expected one of car_driver, car_passenger, transit,"),
@@ -183,6 +193,7 @@ def test_medium_city():
         ("modes.ebike.speed_kmh", 0, "modes.ebike.speed_kmh: must be positive"),
         ("nests.rail_based.parent", "rail_access", "nests.rail_based.parent: expected root or a nest declared before"),
         ("nests.rail_based.code", DROP, "nests.rail_based: needs a code, not being one of car, transit, active"),
+        ("nests.car.code", 5, "nests.car.code: the code of car is 0"),
         ("nests.spare", {"code": 5}, "nests.spare: holds no mode"),
     ],
 )

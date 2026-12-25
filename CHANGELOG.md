@@ -2,6 +2,35 @@
 
 ## 0.5.0 (unreleased)
 
+The destination logsums are computed as the steps reach them, for as many purposes at a time as fit in the new
+`logsum_memory` setting, in GiB (1 unless set, and one purpose at least), and are dropped once the tours have their
+destinations. Results don't depend on it. A model whose logsums fit, as those of up to about 2,990 zones with six
+purposes and one fare do, computes them in one call as before; a larger one holds part of them at a time, for more time
+in the logsum step: a model of 4,000 zones holds three of its six purposes, for 0.96 GB less memory and about 6% more
+time in that step. The kernel gathers the skims' return legs a strip of destinations at a time, with the same results,
+which makes a call about 10% faster at 2,000 to 4,000 zones, with less memory, and a call for a group of purposes much
+cheaper. A step prepares the model itself when the skims change, which `SkimStore.version` counts, so nothing has to be
+called first.
+
+The household and person tables are those that PopulationSim writes and ActivitySim reads, with ActivitySim's names for
+the keys and the home zone, so a tool that shows those populations shows simpletour's. A persons table may leave out
+`person_id`, as PopulationSim's output does: a person's id is then `household_id` × 100 + `PNUM`, the person's number in
+the household from 1 to 99, which no order of the rows changes. The optional `population.columns` of the settings gives
+the files' names of the layout's columns, such as `{home_zone_id: TAZ, PNUM: per_num}`, so that PopulationSim's CSV
+files are read as they are.
+
+Breaking changes:
+
+- `DemandModel.logsums` and `compute_logsums` are gone. `destination_logsums(purpose)` gives the logsums of one purpose
+  on the current skims and lot prices, which after a run are those it ended with, where `logsums` gave those it started
+  with.
+- `choose_tour_frequency` and `choose_tour_destinations` are merged into `choose_tours`.
+- The households' home zone is `home_zone_id`; `home_zone` is no longer read.
+- `sex` is no longer a required person column; the coefficient files can still name it like any other.
+- `SyntheticPopulation.write` writes `synthetic_households.parquet` and `synthetic_persons.parquet`, with `home_zone_id`
+  and `PNUM`, in place of `households.parquet` and `persons.parquet`.
+- The Mount Isa example's households have `home_zone_id`, and its persons `PNUM`.
+
 Work from home can have hybrid tiers, of some days a week at home, between commuting on every working day and working
 from home full time. They are optional, named under `hybrid` in the `work_from_home` section of `work_location.yml`,
 each with the terms of working from home full time and a `commute_probability`. Without them the model and its results
@@ -12,6 +41,40 @@ the feedback iterations and the scenarios of the same seed repeat: on a day at h
 choices of a model with tiers add `wfh_tier` and `commutes_today`, `load_long_term_decisions` reads `wfh_tier` back,
 and calibration targets the shares of workers by tier in a new `work_from_home` section. `check_model` warns of a
 positive `commute_logsum` of working from home.
+
+Purposes can have any name. A purpose other than the six known ones gives its `code`, from 1 to 9 and unique, which keys
+its draws and is its digit in the tour ids, and may take the usual work or school location, `usual_location: work` or
+`school`, in a model without work or education: the steps read the usual locations, the accessibility purpose and the
+person types from the settings. A model has at most nine purposes. `population.person_types` gives the model's own
+person types, from typed rules on age, `worker` and `student`, the first that applies giving the type, or from a column
+of the persons table with their names or their numbers from 1, so that an ActivitySim `ptype` column reads as it is;
+without it, the eight types and rules of before. The coefficient files, fares and departure shifts name the model's
+purposes and person types: entries for known ones that a model lacks are still checked and ignored, and others are
+errors. `departure_surface` takes the model's person types, and `check_model` checks the work and school location of
+whichever purposes go to them. `population.income_bands`, one or two limits of household income, puts each household
+in an income band from 0 to 2.
+
+`DemandModel.person_logsums()` gives the expected tours of every person and the utility of a tour by purpose, analytic
+and without simulation noise, and `DemandModel.accessibility()` that utility by home zone, purpose and logsum segment.
+`simpletour.consumer_surplus(base, scenario, by=("income_band", "purpose"))` gives the surplus of a scenario by the
+logsum and the rule of half, in minutes of car time and in currency, by any of income band, purpose and home zone; the
+purposes with `logsum: 0` use the mean logsum over the destination probabilities. `write_outputs(..., logsums=True)`
+also writes `person_logsums.parquet`, with digests of the long-term decisions and destination utilities, and
+`zone_accessibility.parquet`.
+
+`SkimStore` counts its changes in `version`, which each call of a setter or of `load_state` raises by one. Its transit
+arrays hold the transit groups in turn along their first axis, each with every transit period, and `set_transit` takes a
+group's name in `group`, which a model with one group leaves out. In a model with bike-and-ride it also keeps the bike
+distances from zones to stations and back, `bike_zs` and `bike_sz`, from the arrays of `set_active`, and saves them with
+the state. A model with one transit group and no bike-and-ride has the arrays, saved files and results of before.
+Internally, the kernels of the departure time and mode choice and of the logsums take the modes and nests as a table,
+`Settings.mode_table`, filled from the settings, with the same results.
+
+In the documentation:
+
+- A new page, Welfare and accessibility, among the concepts, gives the definitions, the conditions for results without
+  noise and an example on Mount Isa, with the references of Small and Rosen (1981), de Jong et al. (2007), Williams
+  (1977) and Neuburger (1971)
 
 ## 0.3.0
 

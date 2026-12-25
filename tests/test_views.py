@@ -4,10 +4,11 @@ from itertools import pairwise
 
 import numpy as np
 import pytest
+from region import MODES
 from test_checks import city
 from test_settings import TWO_TYPES, edit
 
-from simpletour import MODES, choice_tree, departure_surface, distance_decay, model_diagram, values_of_time
+from simpletour import choice_tree, departure_surface, distance_decay, model_diagram, values_of_time
 
 
 @pytest.fixture

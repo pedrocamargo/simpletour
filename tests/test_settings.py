@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import FILES, LANDUSE_COLUMNS
-from test_modes import MEDIUM_CITY, TODAY, assert_same
+from region import BIKE, FILES, LANDUSE_COLUMNS, WALK_TRANSIT
+from test_modes import MEDIUM_CITY
 
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
@@ -188,7 +188,7 @@ def test_income_bands_and_logsum_memory(folder):
         (["population", "columns"], {"home_zone": "TAZ"}, "population.columns: unknown column 'home_zone'"),
         (["population", "columns"], {"PNUM": "n", "age": "n"}, "population.columns: expected the files' name of each"),
         (["logsum_memory"], -1.0, "logsum_memory: must not be negative"),
-        (["modes"], ["car_driver", "walk"], "settings.yml: nests: needs modes as a mapping"),
+        (["modes"], ["car_driver", "walk"], "settings.yml: modes: expected a mapping"),  # not a list of names
     ],
 )
 def test_bad_settings(folder, keys, value, message):
@@ -259,8 +259,8 @@ def test_departure_mode_arrays(folder):
     assert dm.mode_terms.shape == (6, len(terms.MODE_TERMS))
     assert dm.mode_terms[[work, shopping]][:, [cost, parking]].tolist() == [[-0.18, 1.0], [-0.25, 0.5]]
     assert dm.asc.shape == (6, 3, 7)
-    assert dm.asc[education, :, terms.WALK_TRANSIT].tolist() == [1.6, 0.8, 0.0]
-    assert dm.asc[education, :, terms.BIKE].tolist() == [-0.4, -1.2, -1.8]
+    assert dm.asc[education, :, WALK_TRANSIT].tolist() == [1.6, 0.8, 0.0]
+    assert dm.asc[education, :, BIKE].tolist() == [-0.4, -1.2, -1.8]
     np.testing.assert_allclose(dm.nest_scale[work], [0.8, 0.7, 0.8])
     assert dm.out_hour[work, 4] == 0.335 and dm.duration[shopping, 1] == 0.25
     retired = terms.PERSON_TYPES.index("retired")
@@ -329,47 +329,6 @@ def medium_city(folder):
     path.write_text(yaml.safe_dump(data | {"nesting": CITY_NESTING, "constants": CITY_CONSTANTS}, sort_keys=False))
 
 
-@pytest.mark.parametrize(
-    "modes",
-    [
-        terms.MODES,  # the tests' region
-        ("car_driver", "car_passenger", "walk_transit", "walk", "bike"),  # Toowoomba
-        ("car_driver", "car_passenger", "walk", "bike"),  # Mount Isa
-    ],
-)
-def test_todays_models_as_mappings_give_the_kernels_their_list_of_names(folder, modes):
-    layout = yaml.safe_load(TODAY)
-    declared = {name: layout["modes"][name] for name in modes}
-    nests = [name for name in layout["nests"] if name in {entry["nest"] for entry in declared.values()}]
-    path = folder / "coefficients" / "departure_mode.yml"  # without the others' constants and nest scales
-    data = yaml.safe_load(path.read_text())
-    for section in data["constants"].values():
-        for name in set(section) - set(modes):
-            del section[name]
-    data["nesting"]["all"]["nest_scale"] = {name: data["nesting"]["all"]["nest_scale"][name] for name in nests}
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
-    path = folder / "settings.yml"
-    data = yaml.safe_load(path.read_text())
-    del data["nests"]
-    access = {"pnr_candidates": 5, "knr_candidates": 3}
-    path.write_text(yaml.safe_dump(data | {"modes": list(modes), "transit_access": access}, sort_keys=False))
-    listed, list_coefficients = load(folder)
-    path.write_text(yaml.safe_dump(data | {"modes": declared, "nests": {name: {} for name in nests}}, sort_keys=False))
-    settings, coefficients = load(folder)
-
-    table, expected = settings.mode_table, listed.mode_table
-    assert settings.declared_modes is table and listed.declared_modes is None
-    assert_same(table, expected, but=() if modes == terms.MODES else ("column", "nest_column", "classes"))
-    np.testing.assert_array_equal(settings.fares, listed.fares)
-    np.testing.assert_array_equal(settings.fare_class, listed.fare_class)
-    new, old = coefficients.departure_mode, list_coefficients.departure_mode
-    # The kernels take each mode's constants at its column, and each nest's scale at its nest column
-    np.testing.assert_array_equal(new.asc[..., table.column], old.asc[..., expected.column])
-    np.testing.assert_array_equal(new.nest_scale[:, table.nest_column], old.nest_scale[:, expected.nest_column])
-    for name in ("mode_terms", "cost_by_band", "time_scale", "lot_scale", "out_hour_pt", "ret_hour_pt", "duration_pt"):
-        np.testing.assert_array_equal(getattr(new, name), getattr(old, name), err_msg=name)
-
-
 def test_the_medium_city(folder):
     medium_city(folder)
     path = folder / "settings.yml"
@@ -382,7 +341,7 @@ def test_the_medium_city(folder):
     assert table.code.tolist() == [1, 2, 11, 12, 13, 4, 5, 8, 9, 7, 14]
     assert table.transit_groups == ("bus", "light_rail", "rail")
     assert table.transit.tolist() == [-1, -1, 0, 1, 2, 2, 2, 2, -1, -1, -1]
-    assert table.candidates.tolist() == [0, 0, 0, 0, 0, 5, 3, 3, 0, 0, 0] and settings.pnr_candidates == 0
+    assert table.candidates.tolist() == [0, 0, 0, 0, 0, 5, 3, 3, 0, 0, 0]
     # A fare class is a person type's fares on the bus, light rail and rail: skims.fare on the first two, rail's own
     general, child, rail, retired = [2.8, 0.0, 0.0], [1.4, 0.0, 0.0], [3.4, 0.0, 0.11], [1.7, 0.0, 0.055]
     assert settings.fares.tolist() == [[general, general, rail], [child, child, rail], [general, general, retired]]
@@ -400,7 +359,7 @@ def test_a_groups_own_fare_zones_price_its_legs_only(folder):
     edit(folder / "settings.yml", ["skims", "transit", "rail", "fare", "zones"], zones)
     settings = load_settings(folder / "settings.yml")
     landuse = LandUse(np.array([1, 2, 3]), {"fare_zone": np.array([1.0, 2.0, 2.0])})
-    fares = load_zone_fares(settings, landuse, Stations.empty(3))
+    fares = load_zone_fares(settings, landuse, Stations.empty())
     assert fares is not None and fares.zone.tolist() == [0, 1, 1]
     # By fare class (the retired take rail's zones too), transit group, and from and to fare zone
     assert fares.fare.shape == (2, 3, 2, 2) and not fares.fare[:, :2].any()
@@ -427,7 +386,6 @@ def test_cost_by_income_band(folder):
 @pytest.mark.parametrize(
     ("file", "keys", "value", "message"),
     [
-        ("settings.yml", ["transit_access"], {"pnr_candidates": 5}, "transit_access: not with modes as a mapping"),
         ("settings.yml", ["skims", "transit"], {}, "skims.transit: expected the transit groups, by name"),
         ("settings.yml", ["skims", "transit", "rail", "fares"], {}, "skims.transit.rail: unknown key 'fares'"),
         (

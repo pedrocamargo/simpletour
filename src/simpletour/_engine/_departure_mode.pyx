@@ -6,8 +6,8 @@ Both kernels take the objects that hold their arrays: `SkimStore` (skims, with t
 where a mode is bike-and-ride), `DepartureModeCoefficients` (coefficients), `Stations` (stations; `Stations.empty` for a
 region without them) and `Settings` (settings, whose `mode_table` gives the modes and nests), plus the candidate stations
 of every station-access mode and the parking cost of every zone (float64[Z]). A mode's constants, person terms and
-expected sums are at its `column` in the table, an index of the last axis of `coefficients.asc`. The VoT bands are the
-columns of `coefficients.cost_by_band`: each has its own cost coefficient, and the other terms of `mode_terms`.
+expected sums are at its row in the table, in the last axis of `coefficients.asc`. The VoT bands are the columns of
+`coefficients.cost_by_band`: each has its own cost coefficient, and the other terms of `mode_terms`.
 """
 
 from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t
@@ -36,11 +36,10 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         int32_t P, PT, n_transit
 
     cdef struct Modes:
-        int32_t n, n_columns, n_nests
+        int32_t n, n_nests
         const int8_t* kind
         const int32_t* transit
         const int32_t* nest
-        const int32_t* column
         const int64_t* code
         const double* speed_kmh
         const double* max_km
@@ -143,15 +142,14 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
             raise ValueError("bike_and_ride needs the bike distances to the stations: SkimStore(bike_to_stations=True)")
         m.skims.bike_zs = <const float*>_data(keep, skims.bike_zs, np.float32)
         m.skims.bike_sz = <const float*>_data(keep, skims.bike_sz, np.float32)
-    if len(candidates) != len(table.column):
-        raise ValueError(f"expected the candidates of {len(table.column)} modes, got {len(candidates)}")
-    m.modes.n = len(table.column)
-    m.modes.n_columns = coefficients.asc.shape[2]
-    m.modes.n_nests = len(table.nest_column)
+    m.modes.n, m.modes.n_nests = len(table.names), len(table.nests)
+    if len(candidates) != m.modes.n:
+        raise ValueError(f"expected the candidates of {m.modes.n} modes, got {len(candidates)}")
+    if coefficients.asc.shape[2] != m.modes.n or coefficients.nest_scale.shape[1] != m.modes.n_nests:
+        raise ValueError(f"expected the constants of {m.modes.n} modes and the scales of {m.modes.n_nests} nests")
     m.modes.kind = <const int8_t*>_data(keep, table.kind, np.int8)
     m.modes.transit = <const int32_t*>_data(keep, table.transit, np.int32)
     m.modes.nest = <const int32_t*>_data(keep, table.nest, np.int32)
-    m.modes.column = <const int32_t*>_data(keep, table.column, np.int32)
     m.modes.code = <const int64_t*>_data(keep, table.code, np.int64)
     m.modes.speed_kmh = <const double*>_data(keep, table.speed_kmh, np.float64)
     m.modes.max_km = <const double*>_data(keep, table.max_km, np.float64)
@@ -183,8 +181,8 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
         m.zone_fare = <const double*>_data(keep, between, np.float64)
         m.fare_zone = <const int32_t*>_data(keep, zone_fares.zone, np.int32)
         m.station_fare_zone = <const int32_t*>_data(keep, zone_fares.station, np.int32)
-    m.asc = <const double*>_data(keep, coefficients.asc[:, :, table.column], np.float64)
-    m.nest_scale = <const double*>_data(keep, coefficients.nest_scale[:, table.nest_column], np.float64)
+    m.asc = <const double*>_data(keep, coefficients.asc, np.float64)
+    m.nest_scale = <const double*>_data(keep, coefficients.nest_scale, np.float64)
     m.time_scale = <const double*>_data(keep, coefficients.time_scale, np.float64)
     m.lot_scale = <const double*>_data(keep, coefficients.lot_scale, np.float64)
     m.hour_period = <const int8_t*>_data(keep, settings.hour_period, np.int8)
@@ -296,7 +294,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     band : numpy.ndarray, optional
         int8[n], the VoT band of the person, a column of `coefficients.cost_by_band`; all in the first without.
     person_terms : numpy.ndarray, optional
-        float64 (n, columns of `coefficients.asc`), utility added to each mode from person and household columns.
+        float64 (n, modes of the table), utility added to each mode from person and household columns.
     expected : bool, optional
         Also return the sums of the tours' probabilities by mode, period pair, outbound hour and return hour.
     zone_fares : ZoneFares, optional
@@ -307,8 +305,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     dict of str to numpy.ndarray
         Arrays by name. The first seven are fields of `Tours`, -1 where not set:
 
-        - `mode`: int8[n], the mode's `column` in the mode table; -1 when no mode is available, and then every other
-          field is -1 too.
+        - `mode`: int8[n], the mode's row in the mode table; -1 when no mode is available, and then every other field
+          is -1 too.
         - `out_period`: int8[n], outbound period index.
         - `ret_period`: int8[n], return period index.
         - `out_hour`: int8[n], outbound hour, counted from `day_start`.
@@ -318,8 +316,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
         - `ret_station`: int32[n], that of the return leg: the same lot, or the station where its traveller is met.
         - `expected_lot_use`: float64 (parked modes, S), the sum over tours of the probability of parking at each
           station by each park-and-ride and bike-and-ride mode, in table order.
-        - `expected_mode`: float64 (NP, columns of `coefficients.asc`), with `expected`: the sum of probabilities by
-          purpose and mode.
+        - `expected_mode`: float64 (NP, modes of the table), with `expected`: the sum of probabilities by purpose and
+          mode.
         - `expected_pair`: float64[NP, n_pairs], with `expected`: by purpose and period pair, as `Settings.pairs`.
         - `expected_out_hour`: float64[NP, 24], with `expected`: by purpose and outbound hour, as `out_hour`.
         - `expected_ret_hour`: float64[NP, 24], with `expected`: by purpose and return hour, as `ret_hour`.
@@ -371,7 +369,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     cdef double* lot_use = <double*>_data(keep, result["expected_lot_use"], np.float64)
     cdef double* sums = NULL
     if expected:
-        n_modes, n_pairs = model.modes.n_columns, model.skims.P * (model.skims.P + 1) // 2
+        n_modes, n_pairs = model.modes.n, model.skims.P * (model.skims.P + 1) // 2
         table = np.empty((model.n_purposes, n_modes + n_pairs + 2 * terms.HOURS))
         result["expected_mode"] = table[:, :n_modes]
         result["expected_pair"] = table[:, n_modes:-2 * terms.HOURS]

@@ -18,7 +18,6 @@ WORK_FROM_HOME = 14
 COMMUTES_TODAY = 15  # whether a worker of a hybrid tier of work from home commutes on the simulated day
 
 PURPOSES = {"work": 1, "education": 2, "escort": 3, "shopping": 4, "personal_business": 5, "social": 6}
-MODES = {"car_driver": 1, "car_passenger": 2, "walk_transit": 3, "pnr": 4, "knr": 5, "walk": 6, "bike": 7}
 # The code of a mode named after its kind, unless it gives another
 KINDS = {
     "car_driver": 1,

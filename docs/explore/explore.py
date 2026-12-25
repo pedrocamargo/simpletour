@@ -339,6 +339,6 @@ def _centroids() -> str:
     if len(table) <= 20:
         return _table(list(table.columns), list(table.itertuples(index=False, name=None)))
     zones = LandUse.read(settings.landuse_path).zone_ids
-    stations = read_centroids(settings.centroids_path, zones, settings.mode_table)[1]
+    stations = read_centroids(settings.centroids_path, zones, settings.mode_table, settings.file)[1]
     counts = ", ".join(f"{serves.sum()} {mode.replace('_', ' ')}" for mode, serves in stations.serves.items())
     return f"<p>{len(table)} centroids besides the zones{f': {counts}' if counts else ''}.</p>"

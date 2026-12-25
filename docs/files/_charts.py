@@ -289,7 +289,7 @@ def mode_constants(settings_path: str | Path) -> Figure:
     """The constant of each mode by purpose, a panel for each car sufficiency"""
     settings, _, coefficients = _read(settings_path)
     table = settings.mode_table
-    asc = coefficients.departure_mode.asc[..., table.column]  # purpose, sufficiency, mode
+    asc = coefficients.departure_mode.asc  # purpose, sufficiency, mode
     names = _spaced(table.names)
     driven = [name for name, kind in zip(names, table.kind, strict=True) if terms.KINDS[kind] in DRIVER_KINDS]
     fig, axes = subplots(1, 3, figsize=(max(8.0, 1.15 * len(names)), 3), sharey=True)

@@ -19,20 +19,20 @@ _CAR_DRIVER, _KISS_AND_RIDE = terms.KINDS.index("car_driver"), terms.KINDS.index
 
 
 def _mode_classes(table: ModeTable) -> np.ndarray:
-    """int8 (columns, 4): the assignment class of the up to four trips of a tour of each mode, by the mode's column
+    """int8 (modes, 4): the assignment class of the up to four trips of a tour of each mode of the table
 
     The two parts of each leg, out and back: with t the mode's class and a its access class, (t, t, t, t) for the kinds
     without station access, (a, t, t, a) for those that park and (0, t, t, 0) for kiss-and-ride, whose trips between
     home and the station are those of a driver whom the model doesn't simulate.
     """
-    classes = np.zeros((table.column.max(initial=-1) + 1, 4), np.int8)
+    classes = np.zeros((len(table.names), 4), np.int8)
     for m, kind in enumerate(table.kind.tolist()):
         trip, access = table.assignment[m], table.access_assignment[m]
         if not table.stations[m]:
             access = trip
         elif kind == _KISS_AND_RIDE:
             access = 0
-        classes[table.column[m]] = access, trip, trip, access
+        classes[m] = access, trip, trip, access
     return classes
 
 
@@ -111,9 +111,7 @@ def demand(ctx: ModelContext, period: int, classes: Sequence[str] | None = None)
     now = np.flatnonzero(trips.period == period)
     origin, destination, assign_class = trips.origin[now], trips.destination[now], trips.assign_class[now]
     # The class of the kiss-and-ride driver of each trip's mode, 0 for the other modes
-    driver = np.zeros(table.column.max(initial=-1) + 1, np.int8)
-    dropped = table.kind == _KISS_AND_RIDE
-    driver[table.column[dropped]] = table.access_assignment[dropped]
+    driver = np.where(table.kind == _KISS_AND_RIDE, table.access_assignment, 0).astype(np.int8)
     driver_class = driver[trips.mode[now]]
     driven = np.flatnonzero(driver_class)
     # Of those, the trips between home and the station: towards the station (a centroid after the zones) on the way out,

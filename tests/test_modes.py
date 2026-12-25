@@ -4,7 +4,7 @@ import re
 import numpy as np
 import pytest
 import yaml
-from region import FILES
+from region import FILES, MODES
 
 from simpletour import _terms as terms
 from simpletour._data.modes import ModeTable, load_modes
@@ -100,11 +100,9 @@ def table_of(cfg: dict) -> ModeTable:
     return load_modes(cfg["modes"], cfg.get("nests"), "settings.yml", groups, los_of(cfg))
 
 
-def assert_same(table: ModeTable, expected: ModeTable, but: tuple[str, ...] = ()) -> None:
-    """Every field of the tables but those named holds the same values, of the same type"""
+def assert_same(table: ModeTable, expected: ModeTable) -> None:
+    """Every field of the tables holds the same values, of the same type"""
     for field in dataclasses.fields(ModeTable):
-        if field.name in but:
-            continue
         value, other = getattr(table, field.name), getattr(expected, field.name)
         if isinstance(value, np.ndarray):
             assert value.dtype == other.dtype, field.name
@@ -113,22 +111,25 @@ def assert_same(table: ModeTable, expected: ModeTable, but: tuple[str, ...] = ()
             assert value == other, field.name
 
 
-def test_todays_seven_modes_give_the_legacy_table():
-    settings = load_settings(FILES / "settings.yml")  # the list of the seven names, and transit_access
+# The draw keys and class ids of today's models: their results are those of today
+def test_todays_seven_modes_keep_their_codes_nests_and_classes():
+    settings = load_settings(FILES / "settings.yml")  # the tests' region, which declares them as TODAY does
     cfg = yaml.safe_load(TODAY)
     table = load_modes(cfg["modes"], cfg["nests"], "settings.yml", ("transit",), settings.los_params)
-    assert_same(table, settings.mode_table)  # ModeTable.legacy, which the kernels take
+    assert_same(table, settings.mode_table)
+    assert table.names == MODES and table.kind.tolist() == list(range(7))  # the first seven kinds
+    assert table.code.tolist() == [1, 2, 3, 4, 5, 6, 7] and table.nest.tolist() == [0, 0, 1, 1, 1, 2, 2]
+    assert table.nests == ("car", "transit", "active") and table.nest_code.tolist() == [0, 1, 2]
+    assert table.classes == ("car", "transit") and table.assignment.tolist() == [1, 0, 2, 2, 2, 0, 0]
+    assert table.access_assignment.tolist() == [0, 0, 0, 1, 1, 0, 0]
 
 
-def test_mount_isa_gives_the_kernels_todays_modes_at_other_positions():
-    cfg = yaml.safe_load(MOUNT_ISA)
-    table = table_of(cfg)
+def test_mount_isa_keeps_todays_codes():
+    table = table_of(yaml.safe_load(MOUNT_ISA))
     assert table.names == ("car_driver", "car_passenger", "walk", "bike")
-    assert table.column.tolist() == [0, 1, 2, 3]
-    assert table.nest_column.tolist() == [0, 1]
+    assert table.code.tolist() == [1, 2, 6, 7] and table.nest.tolist() == [0, 0, 1, 1]
+    assert table.nests == ("car", "active") and table.nest_code.tolist() == [0, 2]
     assert table.classes == ("car",)
-    legacy = ModeTable.legacy(np.isin(terms.MODES, table.names), los_of(cfg), 0, 0)
-    assert_same(table, legacy, but=("column", "nest_column", "classes"))
 
 
 def test_medium_city():
@@ -146,12 +147,10 @@ def test_medium_city():
         "bike",
         "ebike",
     )
-    assert table.column.tolist() == list(range(11))
     kinds = ["car_driver", "car_passenger", "transit", "transit", "transit", "park_and_ride", "kiss_and_ride"]
     assert [terms.KINDS[k] for k in table.kind] == [*kinds, "bike_and_ride", "walk", "bike", "bike"]
     assert table.code.tolist() == [1, 2, 11, 12, 13, 4, 5, 8, 6, 7, 14]
     assert table.nests == ("car", "transit", "rail_based", "rail_access", "active")
-    assert table.nest_column.tolist() == [0, 1, 2, 3, 4]
     assert table.nest_parent.tolist() == [-1, -1, 1, 2, -1]
     assert table.nest_code.tolist() == [0, 1, 3, 4, 2]
     assert table.nest.tolist() == [0, 0, 1, 2, 2, 3, 3, 3, 4, 4, 4]

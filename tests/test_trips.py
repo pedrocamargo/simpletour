@@ -3,22 +3,23 @@ import dataclasses
 import numpy as np
 import pytest
 import yaml
+from region import BIKE, CAR_DRIVER, CAR_PASSENGER, KNR, PNR, WALK, WALK_TRANSIT
 from test_modes import MEDIUM_CITY, table_of
 
 from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._data.containers import Tours
 
-CAR, TRANSIT, NONE = terms.CAR_CLASS, terms.TRANSIT_CLASS, terms.NOT_ASSIGNED
+CAR, TRANSIT, NONE = 1, 2, 0  # the ids of the region's assignment classes, 0 not assigned
 # One tour of each kind: mode, origin, destination, outbound stop (purpose, zone), return stop
 TOURS = (
-    (terms.CAR_DRIVER, 1, 2, None, None),
-    (terms.WALK_TRANSIT, 3, 4, (3, 5), None),
-    (terms.CAR_PASSENGER, 6, 7, None, (2, 8)),
-    (terms.BIKE, 9, 10, (4, 11), (5, 12)),
-    (terms.PNR, 13, 14, None, None),
-    (terms.KNR, 15, 16, None, None),
-    (terms.WALK, 17, 18, None, None),
+    (CAR_DRIVER, 1, 2, None, None),
+    (WALK_TRANSIT, 3, 4, (3, 5), None),
+    (CAR_PASSENGER, 6, 7, None, (2, 8)),
+    (BIKE, 9, 10, (4, 11), (5, 12)),
+    (PNR, 13, 14, None, None),
+    (KNR, 15, 16, None, None),
+    (WALK, 17, 18, None, None),
 )
 OUT_PERIOD, RET_PERIOD = np.array([1, 1, 2, 2, 3, 3, 4]), np.array([5, 5, 6, 6, 5, 7, 4])
 LOT, OUT_STATION, RET_STATION = 1, 2, 3
@@ -119,10 +120,10 @@ def medium_city_tours(ctx, cfg) -> Tours:
     """A tour of each mode of the medium city from zone 0 to zone 1, out in period 2 and back in period 5: one that
     parks through station 1 both ways, and kiss-and-ride through station 1 out and station 2 back"""
     table = table_of(cfg)
-    ctx.settings = dataclasses.replace(ctx.settings, declared_modes=table)
+    ctx.settings = dataclasses.replace(ctx.settings, mode_table=table)
     n = len(table.names)
     tours = Tours.empty(n)
-    tours.mode[:] = table.column
+    tours.mode[:] = np.arange(n)
     tours.origin[:], tours.destination[:], tours.purpose[:] = 0, 1, 0
     tours.tour_id[:] = 100_000 + 11 * np.arange(n)
     tours.out_period[:], tours.ret_period[:] = 2, 5

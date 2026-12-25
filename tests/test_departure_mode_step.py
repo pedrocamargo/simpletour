@@ -2,7 +2,7 @@ import dataclasses
 
 import numpy as np
 import pytest
-from region import SyntheticSupply, set_skims
+from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, SyntheticSupply, set_skims
 from test_model import bike_and_ride_model
 
 from simpletour import DemandModel
@@ -49,16 +49,16 @@ def test_choices_are_complete_and_consistent(model):
 
     no_car = model.segment[tours.household_index] == 0
     too_young = population.age[tours.person_index] < settings.driving_age
-    drives = np.isin(tours.mode, (terms.CAR_DRIVER, terms.PNR))
+    drives = np.isin(tours.mode, (CAR_DRIVER, PNR))
     assert no_car.any() and (too_young & ~no_car).any() and drives.any()
     assert not drives[no_car | too_young].any()
 
-    pnr, knr = tours.mode == terms.PNR, tours.mode == terms.KNR
+    pnr, knr = tours.mode == PNR, tours.mode == KNR
     assert pnr.any() and knr.any()
     np.testing.assert_array_equal(tours.ret_station[pnr], tours.out_station[pnr])  # the lot, both ways
     for station in (tours.out_station, tours.ret_station):
         assert (station[~(pnr | knr)] == -1).all()
-        for used, candidates in ((pnr, model.stations.pnr_candidates), (knr, model.stations.knr_candidates)):
+        for used, candidates in ((pnr, model.stations.candidates["pnr"]), (knr, model.stations.candidates["knr"])):
             assert (station[used, None] == candidates[tours.origin[used]]).any(axis=1).all()
 
     # No two tours of a person overlap: in order of departure, each starts when the one before it is back
@@ -98,7 +98,7 @@ def test_expected_departure(model):
     np.testing.assert_array_equal(model.tours.mode, chosen)
     n_purposes = len(model.settings.purposes)
     per_purpose = np.bincount(model.tours.purpose, minlength=n_purposes)
-    assert model.expected_departure["mode"].shape == (n_purposes, len(terms.MODES))
+    assert model.expected_departure["mode"].shape == (n_purposes, len(MODES))
     assert model.expected_departure["out_hour"].shape == (n_purposes, terms.HOURS)
     assert model.expected_departure["ret_hour"].shape == (n_purposes, terms.HOURS)
     for sums in model.expected_departure.values():
@@ -107,7 +107,7 @@ def test_expected_departure(model):
 
 def test_closed_and_unused_lots(model, expected_use):
     stations = model.stations
-    unused = np.flatnonzero(~stations.pnr)[0]  # no zone's candidate lot
+    unused = np.flatnonzero(~stations.serves["pnr"])[0]  # no zone's candidate lot
     stations.capacity[unused], stations.shadow_price[unused] = 1, -2.0
     tours = model.tours.take(slice(None))
     departure_mode.run(model)
@@ -117,12 +117,12 @@ def test_closed_and_unused_lots(model, expected_use):
     stations.capacity[closed] = 0
     model.tours = tours
     departure_mode.run(model)
-    parked = model.tours.mode == terms.PNR
+    parked = model.tours.mode == PNR
     assert expected_use[-1][closed] == 0 and not (model.tours.out_station[parked] == closed).any()
 
 
 def test_lot_prices_bring_use_to_capacity(model, expected_use):
-    model.coefficients.departure_mode.asc[:, :, terms.PNR] += 3  # enough park-and-ride tours to fill the lots
+    model.coefficients.departure_mode.asc[:, :, PNR] += 3  # enough park-and-ride tours to fill the lots
     stations, tours = model.stations, model.tours.take(slice(None))
     stations.capacity[:] = np.inf  # no limit
     departure_mode.run(model)
@@ -155,21 +155,23 @@ def test_person_and_household_columns(model):
     coefficients.person_columns = {"car_passenger": {"sex": 100.0}}
     departure_mode.run(model)
     boosted = model.population.person_columns["sex"][model.tours.person_index] == 1
-    passenger = model.tours.mode == terms.CAR_PASSENGER
+    passenger = model.tours.mode == CAR_PASSENGER
     assert passenger[boosted].all() and not passenger[~boosted].all()
 
     coefficients.person_columns = {"car_passenger": {"hh_size": 100.0}}
     departure_mode.run(model)
-    assert (model.tours.mode == terms.CAR_PASSENGER).all()
+    assert (model.tours.mode == CAR_PASSENGER).all()
 
 
 def test_tours_without_a_mode_are_dropped(model):
-    driver = {"car_driver": {"kind": "car_driver", "nest": "car"}}  # a model of that one mode
+    driver = {"car_driver": {"kind": "car_driver", "nest": "car"}}  # a model of that one mode, the region's first
     table = load_modes(driver, {"car": {}}, "settings.yml", ("transit",), model.settings.los_params)
-    model.settings = dataclasses.replace(model.settings, declared_modes=table)
+    model.settings = dataclasses.replace(model.settings, mode_table=table)
+    coefficients = model.coefficients.departure_mode  # with its constants and its nest's scale only
+    coefficients.asc, coefficients.nest_scale = coefficients.asc[..., :1], coefficients.nest_scale[:, :1]
     n = len(model.tours)
     departure_mode.run(model)
-    assert 0 < len(model.tours) < n and (model.tours.mode == terms.CAR_DRIVER).all()
+    assert 0 < len(model.tours) < n and (model.tours.mode == CAR_DRIVER).all()
 
 
 def bike_and_ride_tours(model):
@@ -185,7 +187,7 @@ def bike_and_ride_tours(model):
 def test_bike_and_ride(region, tmp_path, monkeypatch):
     ctx = bike_and_ride_tours(bike_and_ride_model(region, tmp_path / "bike"))
     table, stations = ctx.settings.mode_table, ctx.stations
-    bike = table.column[table.names.index("bike_and_ride")]
+    bike = table.names.index("bike_and_ride")
     runs, simulate = [], departure_mode._departure_mode.simulate_tours
 
     def record(*args):
@@ -232,7 +234,7 @@ def test_a_station_the_bike_skims_do_not_reach_is_never_a_candidate(region, tmp_
     assert not np.isin(candidates["bike_and_ride"], [0, 1]).any() and (candidates["bike_and_ride"] >= 0).any()
     assert np.isin(candidates["pnr"], [0, 1]).any()
     departure_mode.run(ctx)
-    ridden = ctx.tours.mode == table.column[bike_and_ride]
+    ridden = ctx.tours.mode == bike_and_ride
     assert ridden.any() and not np.isin(ctx.tours.out_station[ridden], [0, 1]).any()
 
 

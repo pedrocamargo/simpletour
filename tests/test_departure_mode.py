@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import FILES, LANDUSE_COLUMNS, assert_shares
+from region import CAR_DRIVER, FILES, KNR, LANDUSE_COLUMNS, PNR, WALK, WALK_TRANSIT, assert_shares
 
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
@@ -96,8 +96,8 @@ def fill_skims(skims: SkimStore, rng: np.random.Generator) -> None:
 
 
 def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
-    """Today's modes in the test region's coefficients, 4 periods on 2 transit periods, bike disabled, three fares by
-    person type, skims random, some unavailable"""
+    """Today's modes but bike in the test region's coefficients, 4 periods on 2 transit periods, three fares by person
+    type, skims random, some unavailable"""
     rng = np.random.default_rng(seed)
     folder = shutil.copytree(FILES, folder / "case")
     config = yaml.safe_load((folder / "settings.yml").read_text())
@@ -107,6 +107,7 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     config["transit_periods"] = ["peak", "offpeak"]
     config["skims"]["reference_period"] = periods[len(periods) // 2][0]
     del config["modes"]["bike"]
+    config["modes"]["pnr"]["candidates"], config["modes"]["knr"]["candidates"] = 3, 2
     config["skims"]["fare"]["person_type"] = {
         "retired": {"base": 0.0, "per_extra_boarding": 0.0, "per_km": 0.0},
         "university_student": {"base": 0.8, "per_km": 0.2},
@@ -123,26 +124,24 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     landuse = LandUse.read(settings.landuse_path)
     coefficients = load_coefficients(settings, landuse).departure_mode
     coefficients.mode_terms[:, terms.MODE_TERMS.index("passenger_cost_share")] = 0.3
-    coefficients.asc[:, :, [terms.PNR, terms.KNR]] = [-0.5, 0.0]
+    coefficients.asc[:, :, [PNR, KNR]] = [-0.5, 0.0]
     for term in ("out_hour", "ret_hour", "duration"):  # person types differ from the purpose level
         getattr(coefficients, f"{term}_pt")[:] += rng.uniform(-0.5, 0.5, getattr(coefficients, f"{term}_pt").shape)
 
     skims = empty_skims(settings, n_zones, n_stations)
     fill_skims(skims, rng)
-    stations = Stations.empty(n_zones)
-    if n_stations:
-        stations = Stations(
-            centroid_id=np.arange(n_stations, dtype=np.int64) + 1001,
-            index=np.arange(n_zones, n_zones + n_stations, dtype=np.int32),
-            capacity=np.full(n_stations, 100.0),
-            daily_cost=rng.uniform(1, 6, n_stations),
-            pnr=np.arange(n_stations) != 2,  # one station is kiss-and-ride only, so lot candidates are padded
-            knr=np.ones(n_stations, bool),
-            shadow_price=-rng.uniform(0, 1, n_stations),
-        )
-        stations.set_candidates(skims.road_zs[0, 0], k_pnr=3, k_knr=2)
+    stations = Stations(
+        centroid_id=np.arange(n_stations, dtype=np.int64) + 1001,
+        index=np.arange(n_zones, n_zones + n_stations, dtype=np.int32),
+        capacity=np.full(n_stations, 100.0),
+        daily_cost=rng.uniform(1, 6, n_stations),
+        shadow_price=-rng.uniform(0, 1, n_stations),
+        # one station is kiss-and-ride only, so lot candidates are padded
+        serves={"pnr": np.arange(n_stations) != 2, "knr": np.ones(n_stations, bool)},
+    )
+    stations.set_mode_candidates(settings.mode_table, skims.road_zs[0, 0])  # all -1 without stations
     return SimpleNamespace(
-        settings=SimpleNamespace(**vars(settings) | {"mode_table": settings.mode_table}),
+        settings=SimpleNamespace(**vars(settings)),
         coefficients=coefficients,
         skims=skims,
         stations=stations,
@@ -333,11 +332,11 @@ def legs(case, r, o, d, fare_class, band=0):
 def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0):
     """The utility of every (mode, period pair) leaf, (M, pairs), and below the leaves of a station-access mode, by
     mode, the utilities of its alternatives, (alternatives, pairs): each lot of a parked mode, each (outbound, return)
-    station pair of a kiss-and-ride mode. extra: utility by mode column, from person terms"""
-    table, coefficients = case.settings.mode_table, case.coefficients
+    station pair of a kiss-and-ride mode. extra: utility by mode, from person terms"""
+    coefficients = case.coefficients
     lot_scale = coefficients.lot_scale[r]
     c = utility_terms(coefficients, r, band)
-    constant = coefficients.asc[r, segment, table.column] + (0.0 if extra is None else extra[table.column])
+    constant = coefficients.asc[r, segment] + (0.0 if extra is None else extra)
     kind = np.array(kinds(case))
     constant[kind == "car_driver"] += c["cost"] * c["parking_share"] * case.parking[d]
     if segment == 0 or not can_drive:
@@ -416,7 +415,7 @@ def test_destination_logsums_match_enumeration(tmp_path, n_stations):
 
 
 # exp(constant / nest scale) overflows single precision; segments without the car driver don't have its constant
-@pytest.mark.parametrize(("mode", "constant"), [(terms.KNR, 65.0), (terms.CAR_DRIVER, 90.0)])
+@pytest.mark.parametrize(("mode", "constant"), [(KNR, 65.0), (CAR_DRIVER, 90.0)])
 def test_destination_logsums_with_large_constants(tmp_path, mode, constant):
     case = make_case(tmp_path)
     case.coefficients.asc[:, :, mode] = constant
@@ -499,7 +498,7 @@ def make_choosable(case):
 def case(tmp_path_factory):
     case = make_case(tmp_path_factory.mktemp("tours"))
     make_choosable(case)  # with park-and-ride and kiss-and-ride worth choosing
-    case.coefficients.asc[:, :, [terms.PNR, terms.KNR]] = [2.5, 0.0]
+    case.coefficients.asc[:, :, [PNR, KNR]] = [2.5, 0.0]
     return case
 
 
@@ -556,10 +555,9 @@ def pair_of(case, result, rows=slice(None)):
 
 def leaf_counts(case, result, rows=slice(None)):
     """The tours by (mode of the table, period pair)"""
-    column = case.settings.mode_table.column
-    mode = np.searchsorted(column, result["mode"][rows])
-    assert np.array_equal(column[mode], result["mode"][rows])
-    counts = np.zeros((len(column), len(case.settings.pairs)))
+    mode = result["mode"][rows]
+    assert (mode >= 0).all()
+    counts = np.zeros((len(case.settings.mode_table.names), len(case.settings.pairs)))
     np.add.at(counts, (mode, pair_of(case, result, rows)), 1)
     return counts
 
@@ -567,9 +565,9 @@ def leaf_counts(case, result, rows=slice(None)):
 def assert_expected(case, result, tour, n):
     """The expected outputs of n tours like the analytic one: the sums of its probabilities by mode and period pair, and
     of parking at each lot by each parked mode"""
-    probabilities, column = tour.probabilities, case.settings.mode_table.column
-    np.testing.assert_allclose(result["expected_mode"][0, column] / n, probabilities.sum(axis=1), rtol=1e-6)
-    assert not np.delete(result["expected_mode"], column, axis=1).any() and not result["expected_mode"][1:].any()
+    probabilities = tour.probabilities
+    np.testing.assert_allclose(result["expected_mode"][0] / n, probabilities.sum(axis=1), rtol=1e-6)
+    assert not result["expected_mode"][1:].any()
     np.testing.assert_allclose(result["expected_pair"][0] / n, probabilities.sum(axis=0), rtol=1e-6)
     use = lot_use(case, tour)
     assert use.sum() > 0.05
@@ -591,10 +589,10 @@ def lot_use(case, tour):
 def assert_station_draws(case, result, tour):
     """Below the period pair of its tour, a lot or an (outbound, return) station pair is drawn by the logit of their
     utilities at the lot scale; the tours of the other modes have none"""
-    table, lot_scale = case.settings.mode_table, case.coefficients.lot_scale[0]
+    lot_scale = case.coefficients.lot_scale[0]
     pair = pair_of(case, result)
     for m, kind in enumerate(kinds(case)):
-        rows = result["mode"] == table.column[m]
+        rows = result["mode"] == m
         out, ret = result["out_station"][rows], result["ret_station"][rows]
         if kind not in STATION_ACCESS:
             assert (out == -1).all() and (ret == -1).all()
@@ -615,7 +613,7 @@ def assert_station_draws(case, result, tour):
 
 def test_shares_match_the_nested_logit(case):
     extra = np.zeros(6)
-    extra[terms.WALK_TRANSIT], extra[terms.WALK] = 0.4, -0.3
+    extra[WALK_TRANSIT], extra[WALK] = 0.4, -0.3
     result = simulate(case, (0,), N, person_terms=np.tile(extra, (N, 1)), expected=True)
     tour = analytic(case, 0, extra=extra)
     assert np.all(tour.probabilities.sum(axis=1) > 0.01)
@@ -676,7 +674,7 @@ def test_a_station_the_bike_skims_do_not_reach_is_never_chosen(tree_tours):
     assert_station_draws(case, result, tour)
     parked = [m for m, kind in enumerate(kinds(case)) if kind in PARKED]
     for m, station in ((bike, unreachable), (ebike, too_far)):
-        rows = result["mode"] == table.column[m]
+        rows = result["mode"] == m
         assert rows.sum() > 1000 and not (result["out_station"][rows] == station).any()
         assert result["expected_lot_use"][parked.index(m), station] == 0
 
@@ -730,8 +728,8 @@ def test_zone_fares_match_enumeration(tmp_path):
         np.testing.assert_allclose(out[o, r, :, d], reference_logsum(case, r, o, d), rtol=0, atol=2e-5)
     result = simulate(case, (0,), 1, expected=True)  # one tour: its expected outputs are its probabilities
     probabilities = analytic(case, 0).probabilities.sum(axis=1)
-    assert np.all(probabilities[[terms.WALK_TRANSIT, terms.PNR, terms.KNR]] > 1e-4)
-    np.testing.assert_allclose(result["expected_mode"][0, case.settings.mode_table.column], probabilities, rtol=1e-6)
+    assert np.all(probabilities[[WALK_TRANSIT, PNR, KNR]] > 1e-4)
+    np.testing.assert_allclose(result["expected_mode"][0], probabilities, rtol=1e-6)
 
 
 def test_tours_of_a_person_do_not_overlap(case):
@@ -796,20 +794,20 @@ def test_threads_availability_and_consistency(case):
 
     for kwargs in ({"segment": 0}, {"can_drive": np.zeros(60_000, bool)}):
         mode = simulate(case, purposes, 20_000, **kwargs)["mode"]
-        assert not np.isin(mode, [terms.CAR_DRIVER, terms.PNR, terms.BIKE]).any() and (mode >= 0).any()
+        assert not np.isin(mode, [CAR_DRIVER, PNR]).any() and (mode >= 0).any()
 
     # A better mode only takes tours from the others, and leaves its own tours where they were
     before = simulate(case, (0,), 50_000)
     asc = case.coefficients.asc.copy()
     try:
-        case.coefficients.asc[:, :, terms.WALK_TRANSIT] += 0.5
+        case.coefficients.asc[:, :, WALK_TRANSIT] += 0.5
         after = simulate(case, (0,), 50_000)
     finally:
         case.coefficients.asc[:] = asc
     changed = np.any([before[name] != after[name] for name in before if not name.startswith("expected")], axis=0)
     assert changed.any()
-    assert (after["mode"][changed] == terms.WALK_TRANSIT).all()
-    assert (before["mode"][changed] != terms.WALK_TRANSIT).all()
+    assert (after["mode"][changed] == WALK_TRANSIT).all()
+    assert (before["mode"][changed] != WALK_TRANSIT).all()
 
 
 # Lots and station pairs are alternatives of the one maximisation: a worse station loses its own tours only, a better
@@ -834,10 +832,10 @@ def test_a_change_at_one_station_moves_only_its_own_tours(case):
         before, worse, better, closed = run(), run(10), run(-4), run(closed=True)
     finally:
         run()
-    for after, movers in ((worse, uses(before)), (better, uses(better)), (closed, uses(before, terms.PNR))):
+    for after, movers in ((worse, uses(before)), (better, uses(better)), (closed, uses(before, PNR))):
         changed = np.any([before[name] != after[name] for name in before], axis=0)
         assert changed.any() and movers[changed].all()
-    for mode in (terms.PNR, terms.KNR):
+    for mode in (PNR, KNR):
         assert ((before["mode"] == mode) & ~uses(before)).any()
 
 
@@ -878,9 +876,8 @@ def test_tours_take_the_legs_of_their_band(tree_tours):
         assert_shares(leaf_counts(case, result, rows), tour.probabilities)
         of_band = {name: values[rows] for name, values in result.items() if not name.startswith("expected")}
         assert_station_draws(case, of_band, tour)
-    column = case.settings.mode_table.column
     expected = sum(tour.probabilities.sum(axis=1) for tour in tours)
-    np.testing.assert_allclose(result["expected_mode"][0, column] / N, expected, rtol=1e-6)
+    np.testing.assert_allclose(result["expected_mode"][0] / N, expected, rtol=1e-6)
     np.testing.assert_allclose(result["expected_lot_use"] / N, sum(lot_use(case, tour) for tour in tours), rtol=1e-6)
 
 

@@ -88,19 +88,17 @@ def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray 
     return [stations.candidates.get(name) for name in table.names]
 
 
-# float64 [tours, columns of the constants]: the utility that the person and household columns of the coefficient file
-# add to each mode of the table, None when it names no column
+# float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file add
+# to each mode, None when it names no column
 def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
-    population, table, coefficients = ctx.population, ctx.settings.mode_table, ctx.coefficients.departure_mode
+    population, modes, coefficients = ctx.population, ctx.settings.modes, ctx.coefficients.departure_mode
     if not any(coefficients.person_columns.values()):
         return None
-    utility = np.zeros((len(tours), coefficients.asc.shape[2]))
+    utility = np.zeros((len(tours), len(modes)))
     for mode, columns in coefficients.person_columns.items():
-        if mode not in table.names:
-            continue  # switched off
-        column = table.column[table.names.index(mode)]
+        m = modes.index(mode)
         for name, coefficient in columns.items():
-            utility[:, column] += coefficient * population.column(name, tours.person_index)
+            utility[:, m] += coefficient * population.column(name, tours.person_index)
     return utility
 
 

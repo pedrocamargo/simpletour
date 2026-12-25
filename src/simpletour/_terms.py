@@ -3,12 +3,6 @@
 The order of every tuple here is part of the kernels' interface: never reorder, only append.
 """
 
-# Settings can only disable modes; the kernels take the others, and the nests that hold them, as a mode table
-MODES = ("car_driver", "car_passenger", "walk_transit", "pnr", "knr", "walk", "bike")
-"""The modes: the `mode` of a tour or trip is its position here"""
-CAR_DRIVER, CAR_PASSENGER, WALK_TRANSIT, PNR, KNR, WALK, BIKE = range(7)
-NESTS = ("car", "transit", "active")
-MODE_NEST = (0, 0, 1, 1, 1, 2, 2)
 # The kinds of mode, each with its utility formula in the kernels: every mode is an instance of one
 KINDS = ("car_driver", "car_passenger", "transit", "park_and_ride", "kiss_and_ride", "walk", "bike", "bike_and_ride")
 PARKED_KINDS = ("park_and_ride", "bike_and_ride")  # one station both ways, whose lots have a capacity and a daily cost
@@ -16,7 +10,8 @@ PARKED_KINDS = ("park_and_ride", "bike_and_ride")  # one station both ways, whos
 # Car sufficiency: 0 no car, 1 fewer cars than adults, 2 at least one car per adult
 N_SEGMENTS = 3
 # The segments of the destination logsums: the car sufficiencies, then 1 and 2 of persons under the driving age, who
-# have no car driver or park-and-ride. In car sufficiency 0 nobody has them. Each fare class has its own five, in order.
+# have no car driver or park-and-ride. In car sufficiency 0 nobody has them. Each fare class of each VoT band has its
+# own five, in order: segment (band × fare classes + fare class) × 5 + s.
 N_LOGSUM_SEGMENTS = 5
 
 PERSON_TYPES = (
@@ -67,7 +62,5 @@ FARE_PARAMS = (
 ROAD_FIELDS = ("time", "distance", "toll")  # minutes, km, currency
 TRANSIT_FIELDS = ("ivt", "wait", "walk", "boardings")  # minutes, minutes, minutes, count (0 = no transit)
 ACTIVE_FIELDS = ("walk_distance", "bike_distance")  # km
-
-NOT_ASSIGNED, CAR_CLASS, TRANSIT_CLASS = 0, 1, 2
 
 HOURS = 24

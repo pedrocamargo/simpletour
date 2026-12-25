@@ -42,13 +42,13 @@ constexpr int SPARE = 16;          // doubles left unused at the end of each buf
 constexpr float LOWEST = -1e30f;  // starting value of maxima: exp(-inf - LOWEST) = 0
 constexpr double NEG_INF = -std::numeric_limits<double>::infinity();
 
-// The modes, one row each, and the nests above them, listed parents first
+// The modes, one row each, and the nests above them, listed parents first. A mode's row is its position in the
+// outputs, the constants and the person terms.
 struct Modes {
-    int32_t n, n_columns, n_nests;
+    int32_t n, n_nests;
     const int8_t* kind;      // n, Kind
     const int32_t* transit;  // n, transit skim group of a mode with transit legs
     const int32_t* nest;     // n, the mode's nest; -1 under the root
-    const int32_t* column;   // n, the mode's position in the outputs, constants and person terms (n_columns)
     const int64_t* code;     // n, of the keyed draws of the mode's node and leaves
     const double* speed_kmh;  // n, of a walk or bike mode, or of the bike leg of bike-and-ride
     const double* max_km;     // n, the range of a walk or bike mode, or of the bike leg of bike-and-ride
@@ -911,7 +911,7 @@ struct Tours {
     const int8_t* segment;
     const uint8_t* can_drive;
     const int8_t* band;          // the person's VoT band; null: band 0 for every tour
-    const double* person_terms;  // n, Modes::n_columns; may be null
+    const double* person_terms;  // n, Modes::n; may be null
 };
 
 struct DrawKeys {
@@ -967,7 +967,7 @@ struct TourSetup {
 
     TourSetup(const Model& model, const DrawKeys& keys)
         : P(model.skims.P), M(model.modes.n), N(model.modes.n_nests), n_pairs(P * (P + 1) / 2),
-          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(model.modes.n_columns + n_pairs + 2 * HOURS),
+          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(M + n_pairs + 2 * HOURS),
           zone_fares(zone_fare_utilities(model)), groups(model.modes), children(model.modes) {
         const Modes& modes = model.modes;
         for (int p = 0; p < P; ++p) {
@@ -1180,7 +1180,7 @@ private:
         const bool no_car = segment == 0 || !tours_.can_drive[i];
         for (int m = 0; m < M_; ++m) {
             constant_[m] = no_car && modes.drives(m) ? NEG_INF : model_.asc[(r * N_SEGMENTS + segment) * M_ + m];
-            if (tours_.person_terms) constant_[m] += tours_.person_terms[i * modes.n_columns + modes.column[m]];
+            if (tours_.person_terms) constant_[m] += tours_.person_terms[i * M_ + m];
         }
         const double* c = model_.terms(r, band);
         for (int m = 0; m < M_; ++m) {
@@ -1298,7 +1298,7 @@ private:
         int mode = -1, p = -1, q = -1, h_out = -1, h_ret = -1, out_station = -1, ret_station = -1;
         if (leaf >= 0) {
             const int m = setup_.leaf_mode[leaf], k = leaf - m * n_pairs, slot = setup_.groups.slot[m];
-            mode = modes.column[m];
+            mode = m;
             p = setup_.pair_p[k];
             q = setup_.pair_q[k];
             if (slot >= 0) {  // a lot, or an (outbound, return) station pair
@@ -1385,8 +1385,8 @@ private:
         }
         if (!sums) return;
 
-        double* pair_sums = sums + modes.n_columns;
-        for (int m = 0; m < M_; ++m) sums[modes.column[m]] += p_mode_[m];
+        double* pair_sums = sums + M_;
+        for (int m = 0; m < M_; ++m) sums[m] += p_mode_[m];
         for (int k = 0; k < n_pairs; ++k) {
             double p_pair = 0.0;
             for (int m = 0; m < M_; ++m) p_pair += p_mode_[m] * share_[m * n_pairs + k];
@@ -1410,7 +1410,7 @@ private:
 };
 
 // lot_use: parked modes, S: the sums of the tours' probabilities of parking at each station, by each parked mode
-// expected: NP rows of Modes::n_columns mode sums, the period pair sums, 24 outbound and 24 return hour sums, or null
+// expected: NP rows of Modes::n mode sums, the period pair sums, 24 outbound and 24 return hour sums, or null
 inline void simulate_tours(const Model& model, const Tours& tours, const DrawKeys& keys, const Choices& choices,
                            double* lot_use, double* expected) {
     const TourSetup setup(model, keys);

@@ -35,7 +35,7 @@ CITY = pd.DataFrame(
 
 
 def today():
-    """The mode table of the tests' region: today's seven modes, whose pnr and knr have the stations of TABLE"""
+    """The mode table of the tests' region, the seven modes of 0.3, whose pnr and knr have the stations of TABLE"""
     return load_settings(FILES / "settings.yml").mode_table
 
 

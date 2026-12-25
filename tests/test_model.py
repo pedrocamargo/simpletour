@@ -6,7 +6,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 import yaml
-from region import SyntheticSupply, set_skims
+from region import SyntheticSupply, make_region, set_skims
 from test_modes import TODAY
 
 from simpletour import PERSON_TYPES, DemandModel, check_model, read_person_types
@@ -41,7 +41,7 @@ def scenario_of(region, folder, change_centroids) -> DemandModel:
 
 
 def bike_and_ride_model(region, folder) -> DemandModel:
-    """A model of a copy of the region with today's modes as a mapping and BIKE_AND_RIDE, on free-flow skims"""
+    """A model of a copy of the region with the region's modes and BIKE_AND_RIDE, on free-flow skims"""
     shutil.copytree(region.parent, folder, ignore=shutil.ignore_patterns("output"))
     data, layout = yaml.safe_load((folder / region.name).read_text()), yaml.safe_load(TODAY)
     data |= {"modes": layout["modes"] | {"bike_and_ride": BIKE_AND_RIDE}, "nests": layout["nests"]}
@@ -495,3 +495,16 @@ def test_a_scenario_with_bike_and_ride_warm_starts_from_a_base_without(demand_mo
     assert not stations.shadow_price[1].any()  # bike parks: new
     with pytest.raises(FileNotFoundError, match="bike_zs"):
         scenario.load_state(tmp_path / "base")  # all its skims, which have no bike distances
+
+
+def test_medium_city(tmp_path):
+    # The region as the medium city of the benchmarks: three transit groups, three station-access modes and an e-bike
+    model = DemandModel(make_region(tmp_path, 100, 20_000, 12, medium_city=True))
+    set_skims(model, SyntheticSupply(tmp_path))
+    model.run()
+    assert len(model.modes) == 11
+    tours = model.tours.assign(name=model.tours["mode"].map(model.modes))
+    assert {"bus", "light_rail", "rail", "kiss_and_ride", "bike_and_ride", "ebike"} <= set(tours.name)
+    parked = tours[tours.name == "bike_and_ride"]
+    np.testing.assert_array_equal(parked.out_station_id, parked.ret_station_id)
+    assert list(model.trip_matrices("am2")) == ["car", "transit", "bike"]

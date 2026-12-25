@@ -1,9 +1,9 @@
 """A generated region for the tests and benchmarks: input tables, the files of `region_files`, and a closed-form supply
 of skims in place of assignment and skimming. Also the share check of the simulation tests.
 
-The region has today's seven modes; as the medium city of the design it has bus, light rail and rail, three ways to
-reach rail stations (park-and-ride, kiss-and-ride and bike-and-ride) and an e-bike, with the files of
-`region_files/medium_city`.
+The region has the seven modes of simpletour 0.3, those of `region_files/settings.yml`; as the medium city of the page
+Modes and nests it has bus, light rail and rail, three ways to reach rail stations (park-and-ride, kiss-and-ride and
+bike-and-ride) and an e-bike, with the files of `region_files/medium_city`.
 """
 
 import shutil

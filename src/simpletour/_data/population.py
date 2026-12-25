@@ -17,8 +17,12 @@ if TYPE_CHECKING:
 
 # Household columns counted from the persons; they replace table columns of the same name
 DERIVED_COLUMNS = ("hh_size", "adults", "children", "workers")
-# The keys and the home zone, by ActivitySim's names, which no coefficient file may name
-ID_COLUMNS = {"household": ("household_id", "home_zone_id"), "person": ("person_id", "household_id", "PNUM")}
+# The keys and the home zone, by ActivitySim's names, which no coefficient file may name; PopulationSim writes the zone
+# in both files
+ID_COLUMNS = {
+    "household": ("household_id", "home_zone_id"),
+    "person": ("person_id", "household_id", "PNUM", "home_zone_id"),
+}
 # The columns of the layout that population.columns may give other names in the files: the households', then the
 # persons' but household_id
 LAYOUT_COLUMNS = ("household_id", "home_zone_id", "income", "cars")
@@ -35,18 +39,18 @@ def _require(ok: pd.Series, values: pd.Series, message: str) -> None:
 
 def _person_ids(pp: pd.DataFrame, where: str, names: dict[str, str]) -> pd.Series:
     """`person_id`, or else household_id * 100 + PNUM, which no order of the rows changes"""
-    if "person_id" not in pp and "PNUM" not in pp:
-        person_id, number = (names.get(column, column) for column in ("person_id", "PNUM"))
-        raise ValueError(
-            f"{where}: missing column {person_id!r}, or {number!r}, the person's number in the household, to form it: "
-            "PopulationSim writes its seed's number where output_synthetic_population.persons.columns lists it"
-        )
-    if "person_id" in pp:
+    if "person_id" in pp or "person_id" in names:  # never formed where the settings name the file's
         check_numeric(pp, ("person_id",), where, names)
         return pp.person_id
+    number, hh_id = names.get("PNUM", "PNUM"), names.get("household_id", "household_id")
+    if "PNUM" not in pp:
+        raise ValueError(
+            f"{where}: missing column 'person_id', or {number!r}, the person's number in the household, to form it: "
+            "PopulationSim writes its seed's number where output_synthetic_population.persons.columns lists it"
+        )
     check_numeric(pp, ("PNUM",), where, names)
-    _require(pp.PNUM.isin(range(1, 100)), pp.PNUM, f"{where}: PNUM must be from 1 to 99, got")
-    _require(pp.household_id <= MAX_HOUSEHOLD_ID, pp.household_id, f"{where}: household_id too large to form person_id")
+    _require(pp.PNUM.isin(range(1, 100)), pp.PNUM, f"{where}: {number} must be from 1 to 99, got")
+    _require(pp.household_id <= MAX_HOUSEHOLD_ID, pp.household_id, f"{where}: {hh_id} too large to form person_id")
     return pp.household_id.astype(np.int64) * 100 + pp.PNUM.astype(np.int64)
 
 
@@ -99,7 +103,7 @@ def check_columns(
                     raise ValueError(f"{where}: column {name!r}, named in {file}, has missing or infinite values")
                 break
         else:
-            raise ValueError(f"{file}: unknown {' or '.join(tables)} column {name!r}")
+            raise ValueError(f"{file}: unknown numeric {' or '.join(tables)} column {name!r}")
 
 
 @dataclass
@@ -148,17 +152,19 @@ class Population:
         hh = hh.sort_values("household_id", ignore_index=True)
         pp = pp.sort_values(["household_id", "person_id"], ignore_index=True)
 
+        named = {column: names.get(column, column) for column in LAYOUT_COLUMNS}  # as the files name them
         where = households.name
-        _require(~hh.household_id.duplicated(), hh.household_id, f"{where}: duplicated household_id")
-        _require(hh.home_zone_id.isin(landuse.zone_ids), hh.home_zone_id, f"{where}: unknown home_zone_id")
-        _require(hh.cars >= 0, hh.cars, f"{where}: negative cars")
+        _require(~hh.household_id.duplicated(), hh.household_id, f"{where}: duplicated {named['household_id']}")
+        _require(hh.home_zone_id.isin(landuse.zone_ids), hh.home_zone_id, f"{where}: unknown {named['home_zone_id']}")
+        _require(hh.cars >= 0, hh.cars, f"{where}: negative {named['cars']}")
         where = persons.name
-        _require(~pp.person_id.duplicated(), pp.person_id, f"{where}: duplicated person_id")
+        _require(~pp.person_id.duplicated(), pp.person_id, f"{where}: duplicated {named['person_id']}")
         _require(pp.household_id.isin(hh.household_id), pp.person_id, f"{where}: person without a household")
-        _require(pp.age >= 0, pp.age, f"{where}: negative age")
-        _require(pp.worker.isin(range(3)), pp.worker, f"{where}: worker must be 0, 1 or 2, got")
-        _require(pp.student.isin(range(len(settings.school_levels) + 1)), pp.student, f"{where}: unknown student level")
-        _require(pp.industry.isin(range(-1, len(settings.sectors))), pp.industry, f"{where}: unknown industry")
+        _require(pp.age >= 0, pp.age, f"{where}: negative {named['age']}")
+        _require(pp.worker.isin(range(3)), pp.worker, f"{where}: {named['worker']} must be 0, 1 or 2, got")
+        levels, sectors = range(len(settings.school_levels) + 1), range(-1, len(settings.sectors))
+        _require(pp.student.isin(levels), pp.student, f"{where}: unknown {named['student']} level")
+        _require(pp.industry.isin(sectors), pp.industry, f"{where}: unknown {named['industry']}")
         _require((pp.worker == 0) | (pp.industry >= 0), pp.person_id, f"{where}: worker without an industry")
 
         household_index = pd.Index(hh.household_id).get_indexer(pp.household_id).astype(np.int32)

@@ -176,7 +176,7 @@ def test_income_bands_and_logsum_memory(folder):
         (["purposes", "recreation"], {"max_tours": 1, "code": 7, "usual_location": "school"}, "of no other purpose"),
         (["purposes", "all"], {"max_tours": 1, "code": 7}, "a purpose is named with text other than all"),
         (["population", "person_types"], {"names": ["a", "a"], "column": "kind"}, "expected distinct names"),
-        (["population", "person_types"], {"names": ["a"]}, "person_types: expected rules or a column"),
+        (["population", "person_types"], {"names": ["a"]}, "person_types: expected rules or a column, one of the two"),
         (["population", "person_types"], {"names": ["a"], "rules": [{"type": "b"}]}, "unknown person type 'b'"),
         (["population", "person_types"], TWO_TYPES | {"rules": TWO_TYPES["rules"][::-1]}, "every rule but the last"),
         (
@@ -442,6 +442,12 @@ def test_cost_by_income_band(folder):
         ("departure_mode.yml", ["person_columns"], {"pnr": {"sex": 1.0}}, "person_columns: unknown mode 'pnr'"),
         ("departure_mode.yml", ["nesting", "all", "nest_scale", "transit"], 0.65, "nesting.work: needs 0 < lot_scale"),
         ("departure_mode.yml", ["nesting", "all", "time_scale"], 0.65, "nesting.work: needs 0 < lot_scale"),
+        (
+            "departure_mode.yml",
+            ["nesting", "all", "nest_scale", "rail_access"],
+            None,
+            "nesting.work.nest_scale.rail_access: needs a value above 0",
+        ),
     ],
 )
 def test_bad_layouts(folder, file, keys, value, message):

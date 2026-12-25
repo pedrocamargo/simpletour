@@ -19,7 +19,7 @@ class SkimStore:
     The setters take arrays (N, N) over the model's `centroid_ids`, not finite where unavailable. With `weight` 1 they
     replace the stored skims; with 1/k they blend the new ones in, as the method of successive averages does in its
     iteration k. The store keeps float32 blocks: zone to zone, and zone to station and station to zone, where the
-    stations are the park-and-ride and kiss-and-ride centroids. Road, walk and bike values within a zone are replaced by
+    stations are those of every station-access mode. Road, walk and bike values within a zone are replaced by
     `intrazonal_ratio` times the smallest value from the zone to another zone. Transit is never available within a zone,
     nor where boardings are 0 or a value isn't finite.
 

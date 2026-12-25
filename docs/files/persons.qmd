@@ -27,7 +27,7 @@ The person table, `inputs.persons` in the [settings](settings.qmd), gives the at
 | `student` | 0 not a student, $k$ the $k$th level of `population.school_levels`, from 1 | [school location](school-location.qmd), person type |
 | `industry` | position in `population.sectors`, from 0; -1 none | the worker's size term and capacity, and working from home; every worker needs one |
 | `population.person_types.column`, where given | one of `population.person_types.names`, or its number in them from 1 | person type, in place of rules |
-| any other | number | when a coefficient file names it (`person_columns`) |
+| any other but `home_zone_id` | number | when a coefficient file names it (`person_columns`) |
 
 The codes of `worker`, `student` and `industry` are the model's, and no setting maps others: they are made where the
 population or its seed is prepared. An ActivitySim population needs them added, as its `pemploy` and `pstudent` don't

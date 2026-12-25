@@ -27,7 +27,7 @@ vehicles](../files/vehicles.qmd):
 for k in range(1, max_iterations + 1):
     model.run()
     for i, period in enumerate(model.settings.periods):
-        demand = model.trip_matrices(period.name, transit=False)["car"]
+        demand = model.trip_matrices(period.name, classes=["car"])["car"]
         classes = {"car": demand, **others.trips(i)}  # with the external trips and commercial vehicles
         skims = road.assign(period, classes)  # time, distance and toll over model.centroid_ids
         change = model.skims.set_road(period.name, **skims, weight=1 / k, demand=demand)
@@ -89,9 +89,10 @@ the loop. What a project must provide is on the
 ## Saved state and warm starts
 
 [`save_state`](`~simpletour.DemandModel.save_state`) writes the skims (`skims/`, one `.npy` file per array) and
-`state.npz`: the seed, the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and
-candidates, and the shadow prices of the usual locations. The run module keeps the state of its last run in the project
-instead: `state.npz` in `demand_results/`, and the [skims as OMX files](../files/skims.qmd#saved-skims) in `matrices/`.
+`state.npz`: the seed, the zone and station ids, the lot prices of each mode that parks and has a capacity
+(`lot_price_<mode>`), the candidates of each station-access mode (`candidates_<mode>`) and the shadow prices of the
+usual locations. The run module keeps the state of its last run in the project instead: `state.npz` in
+`demand_results/`, and the [skims as OMX files](../files/skims.qmd#saved-skims) in `matrices/`.
 
 [`load_state`](`~simpletour.DemandModel.load_state`) reads it back: all the skims, to
 [calibrate](parameters.qmd#calibration-targets) on, or with `warm_start=True` only the road skims and shadow prices, as
@@ -108,10 +109,10 @@ same folder, so a scenario that keeps those of its base runs in [a scenario of i
 own](../setup.qmd#running-the-model). The [scenario example](../examples/long_term_decisions.ipynb) does that, with the
 long-term decisions of the base fixed and simulated.
 
-The seed, zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new
-ones keep their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them,
-as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base's prices, so
-that their differences don't include the non-convergence of the pricing.
+The seed, zones and periods must be the same. Stations are matched by id, and new ones keep their free-flow skims, as
+the lots of a mode that the saved state doesn't have keep their prices. The first iteration chooses on the warm skims,
+and its assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its
+base starts from the base's prices, so that their differences don't include the non-convergence of the pricing.
 
 ## Outputs
 
@@ -120,7 +121,7 @@ To `demand_results/`:
 
 | File | Content | Written by |
 | --- | --- | --- |
-| `tours_iter_<nn>.parquet` | One row per tour, with person, household, zone and centroid ids and clock hours next to the indices; -1 where a tour has no stop, lot or station | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
+| `tours_iter_<nn>.parquet` | One row per tour, with person, household, zone and centroid ids and clock hours next to the indices, and the [code of its mode](../files/modes.qmd#outputs); -1 where a tour has no stop or station | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
 | `trips_iter_<nn>.parquet` | One row per trip, with person, household and centroid ids and the clock hour | `write_outputs` |
 | `household_choices_iter_<nn>.parquet` | `household_id`, `cars` (3 is 3 or more) and `segment`: 0 no car, 1 fewer cars than adults, 2 at least one per adult | `write_outputs` |
 | `person_choices_iter_<nn>.parquet` | `person_id`, the usual `work_zone_id` and `school_zone_id` (-1 none) and `works_from_home` (full time); with [hybrid tiers](../files/work-location.qmd#hybrid-tiers), `wfh_tier` and `commutes_today` too | `write_outputs` |

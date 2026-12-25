@@ -154,7 +154,7 @@ network.
 ## Without AequilibraE {#without-aequilibrae}
 
 The demand model needs no project. Give it skims as arrays over `model.centroid_ids`, the zones, then the other
-[centroids](files/centroids.qmd) (P&R stations, traffic generators, etc.), and run it:
+[centroids](files/centroids.qmd) (stations, traffic generators, etc.), and run it:
 
 ```python
 from simpletour import DemandModel
@@ -164,6 +164,6 @@ for period in model.settings.periods:
     model.skims.set_road(period.name, time=car_minutes, distance=car_km)
 model.skims.set_active(walk_distance=walk_km, bike_distance=bike_km)  # set_transit too, for the transit modes
 model.run()
-model.trip_matrices("am1")["car"]  # for the assignment of a period
+model.trip_matrices("am1")["car"]  # the class car, for the assignment of a period
 model.write_outputs("demand_results")
 ```

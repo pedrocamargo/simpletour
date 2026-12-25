@@ -22,12 +22,12 @@ iteration of the demand model takes 14 s at 5 million persons and 3,000 zones, a
   factors are float32 but the products are taken in double precision, so long tours don't underflow.
 - **Destination logsums by decomposition.** Per mode, the sum over period pairs is built from per-period leg
   exponentials, in single precision over blocks of destinations, in loops the compiler vectorises.
-- **Tour by tour.** Departure time and mode gathers each skim once per period and leg, then draws over 252 alternatives
-  (7 modes by 36 pairs) with one utility maximisation. Persons are simulated by home zone, so that consecutive ones
-  read the same skim rows.
+- **Tour by tour.** Departure time and mode gathers each skim once per period and leg, then draws over all its
+  alternatives with one utility maximisation, 252 with 7 modes and 36 period pairs. Persons are simulated by home
+  zone, so that consecutive ones read the same skim rows.
 - **Iterate on expectations.** Shadow prices are adjusted on expected values, which change smoothly with the price.
-  The usual locations are drawn once, after their prices. Where park-and-ride lots fill up, the passes that price them
-  draw again only the tours that can park.
+  The usual locations are drawn once, after their prices. Where lots fill up, the passes that price them draw again
+  only the tours that can park.
 - **Columnar data.** Persons, tours and trips are column arrays; pandas appears only at the edges. Skims are shared with
   the kernels without copies, and trips are built over chunks of tours in threads.
 

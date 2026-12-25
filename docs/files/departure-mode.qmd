@@ -34,7 +34,7 @@ code("coefficients/departure_mode.yml")
 | [`person_columns`](#person-columns) | person and household terms by mode | no |
 | [`departure`](#departure) | hourly and duration terms | yes |
 | `person_type_departure` | `null`, or a [CSV file of shifts](person-type-departure.qmd) | no |
-| [`shadow_pricing`](#shadow_pricing) | convergence of the park-and-ride lot prices; optional | no |
+| [`shadow_pricing`](#shadow_pricing) | convergence of the lot prices; optional | no |
 
 The sections merged by purpose have `all` and purpose entries, [merged key by
 key](../concepts/parameters.qmd#merging-purpose-entries). Terms not listed are zero.
@@ -50,37 +50,42 @@ pair, and $\text{out}_{mp}$ and $\text{ret}_{mq}$ the legs from origin to destin
 
 ### Leg utility {#leg-utility}
 
-With the coefficients of `utility` and the constants of the settings' [`skims`](settings.qmd#skims) section:
+With the coefficients of `utility` and the constants of the settings' [`skims`](settings.qmd#skims) section, the legs
+of a mode have the utility of its [kind](modes.qmd#kinds):
 
-| Mode | Utility of one leg | Unavailable when |
+| Kind | Utility of one leg | Unavailable when |
 | --- | --- | --- |
 | `car_driver` | `car_time` × time + `cost` × (operating cost per km × distance + toll) | no road path |
 | `car_passenger` | `car_passenger_time` × time + `cost` × `passenger_cost_share` × (operating cost per km × distance + toll) | no road path |
-| `walk_transit` | `transit_ivt` × ivt + `transit_wait` × wait + `transit_walk` × walk + `transit_boarding` × (boardings − 1) + `cost` × fare | no boardings |
-| `walk`, `bike` | `walk_time` or `bike_time` × 60 × distance / speed | distance over `max_walk_km` or `max_bike_km` |
-| `pnr` | `access_car_time` × time + `cost` × (operating cost per km × distance + toll) to or from a lot, and the transit leg beyond it; once a tour, `cost` × the lot's daily cost, and the lot's [price](../concepts/park-and-ride.qmd#lot-capacity) | no candidate lot that has capacity above 0, road paths and boardings |
-| `knr` | `access_car_time` × time to or from a station, with no operating cost or toll, and the transit leg beyond it | no candidate station with road paths and boardings |
+| `transit` | `transit_ivt` × ivt + `transit_wait` × wait + `transit_walk` × walk + `transit_boarding` × (boardings − 1) + `cost` × fare, on the skims of the mode's transit group | no boardings |
+| `walk`, `bike` | `walk_time` or `bike_time` × 60 × walk or bike distance / the mode's speed | distance over the mode's `max_km` |
+| `park_and_ride` | `access_car_time` × time + `cost` × (operating cost per km × distance + toll) to or from a lot, and the transit leg beyond it; once a tour, `cost` × the lot's daily cost, and the lot's [price](../concepts/park-and-ride.qmd#lot-capacity) | no candidate lot that has capacity above 0, road paths and boardings |
+| `kiss_and_ride` | `access_car_time` × time to or from a station, with no operating cost or toll, and the transit leg beyond it | no candidate station with road paths and boardings |
+| `bike_and_ride` | `bike_time` × 60 × bike distance / the mode's speed to or from a station, the same in every period, and the transit leg beyond it; once a tour, `cost` × the daily cost of the station's bike park, and its [price](../concepts/park-and-ride.qmd#lot-capacity) | no candidate station that has capacity above 0 and boardings |
 
-`pnr` combines its candidate lots, and `knr` the candidate stations of each leg, by a logsum of scale `lot_scale`
-([park-and-ride and kiss-and-ride](../concepts/park-and-ride.qmd)).
+Park-and-ride and bike-and-ride combine their candidate stations, the same one both ways, and kiss-and-ride the
+candidate stations of each leg, by a logsum of scale `lot_scale` ([park-and-ride, kiss-and-ride and
+bike-and-ride](../concepts/park-and-ride.qmd)). The candidates of bike-and-ride are within the mode's `max_km` by bike.
 
 The fare of a leg is `base` + `zones`[from, to] + `per_extra_boarding` × (boardings − 1) + `per_km` × road distance,
-with the [`fare`](settings.qmd#skims) of the person's type. `zones`[from, to] is the fare between the
-[fare zones](settings.qmd#fare-zones) of the leg's ends, which are zones or stations, and 0 without fare zones.
+with the fare of the mode's [transit group](settings.qmd#transit-groups) for the person's type. `zones`[from, to] is
+the fare between the [fare zones](settings.qmd#fare-zones) of the leg's ends, which are zones or stations, and 0
+without fare zones.
 
-The tour terms are the car driver's parking, `cost` × `parking_share` × the parking cost of the destination, and the
-`person_columns`. Households without a car have no car driver or park-and-ride, and neither have persons under the
-driving age. Modes left out of the settings' `modes` are never available.
+The tour terms are the parking of a car driver mode, `cost` × `parking_share` × the parking cost of the destination,
+and the `person_columns`. Households without a car have no mode of the kinds `car_driver` and `park_and_ride`, and
+neither have persons under the driving age.
 
 ## `nesting` {#nesting}
 
 | Key | Meaning |
 | --- | --- |
-| `nest_scale.car`, `.transit`, `.active` | scales of the car (`car_driver`, `car_passenger`), transit (`walk_transit`, `pnr`, `knr`) and active (`walk`, `bike`) nests |
+| `nest_scale.<nest>` | the scale of each nest of the settings' [`nests`](modes.qmd#nests) |
 | `time_scale` | $\tau$, scale of the period pairs within a mode, and of their hour pairs |
-| `lot_scale` | scale of the lot or station choice of park-and-ride and kiss-and-ride |
+| `lot_scale` | scale of the station choice of park-and-ride, kiss-and-ride and bike-and-ride |
 
-All scales are needed, with $0 <$ `lot_scale` $\le$ `time_scale` $\le$ every `nest_scale` $\le 1$. The kernels work in
+All scales are needed, with $0 <$ `lot_scale` $\le$ `time_scale` $\le$ the scale of every nest that holds a mode, and
+every nest's scale at most that of its parent, and at most 1 ([the tree](modes.qmd#tree)). The kernels work in
 single precision, so alternatives more than about 87 scaled units below the best legs of their mode drop out. A smaller
 scale makes the scaled differences larger: below about 0.1, typical utilities start to lose accuracy, and
 [`check_model`](checks.qmd) warns.
@@ -94,13 +99,27 @@ side_by_side({p: merged(f["nesting"], p) for p in purposes()})
 | Term | Units |
 | --- | --- |
 | `car_time`, `car_passenger_time` | per minute in the car |
-| `cost` | per unit of currency: operating cost, tolls, parking, fares, lot cost |
+| `cost` | per unit of currency: operating cost, tolls, parking, fares, lot cost; one number, or a list of one for each [income band](settings.qmd#population) |
 | `transit_ivt`, `transit_wait`, `transit_walk` | per minute in vehicle, waiting and walking |
 | `transit_boarding` | per boarding beyond the first |
-| `walk_time`, `bike_time` | per minute of the walk and bike modes |
-| `access_car_time` | per minute of car time to a lot or station |
+| `walk_time`, `bike_time` | per minute of a walk or bike mode; `bike_time` also of the bike leg of bike-and-ride |
+| `access_car_time` | per minute of car time to or from the station, of park-and-ride and kiss-and-ride |
 | `parking_share` | multiplier: share of the destination's parking cost that a tour pays |
 | `passenger_cost_share` | multiplier: share of the operating cost and tolls that a car passenger pays |
+
+With [income bands](settings.qmd#population), `cost` can be a list of one value for each band, in `all` or in a
+purpose's entry, so that the value of time depends on income, or on income and purpose. No other term varies by band. A
+model whose `cost` is the same in every band, for every purpose, has one band in the choices, whatever its
+`income_bands`. How each band's `cost` enters the choices, the trip matrices and the welfare is to be described with the
+value-of-time bands.
+
+```{.yaml filename="departure_mode.yml (excerpt, format only)"}
+utility:
+  all:
+    cost: [-0.12, -0.08, -0.05] # by income band, with two limits in population.income_bands
+  work:
+    cost: -0.06 # every band of work tours
+```
 
 The example's values by purpose, with the value of car time, `car_time` / `cost` × 60, in currency per hour:
 
@@ -114,7 +133,8 @@ print(side_by_side(entries, "term", missing=0.0).data + "\n| value of car time, 
 ## `constants` {#constants}
 
 `<mode>: [no car, fewer cars than adults, a car per adult]`, three constants by [car
-sufficiency](households.qmd#columns). A purpose's list replaces that of `all`. The example's:
+sufficiency](households.qmd#columns), for the modes of the settings; those left out are 0. A purpose's list replaces
+that of `all`. The example's:
 
 ```{python}
 by_purpose = {p: merged(f["constants"], p) for p in purposes()}
@@ -125,8 +145,8 @@ table(["mode", *by_purpose], rows)
 ## `person_columns` {#person-columns}
 
 `<mode>: {<column>: coefficient}` adds the coefficient times a column of the persons, or else of the households, to the
-utility of a mode, for every purpose. These terms apply to tours only: destination logsums are computed by origin,
-purpose and [logsum segment](../concepts/destination-choice.qmd#destination-logsums), without these terms.
+utility of a mode of the settings, for every purpose. These terms apply to tours only: destination logsums are computed
+by origin, purpose and [logsum segment](../concepts/destination-choice.qmd#destination-logsums), without these terms.
 
 ## `departure` {#departure}
 
@@ -153,8 +173,9 @@ table(["position", "clock hour", "out_hour", "ret_hour", "hours away", "duration
 
 ## `shadow_pricing` {#shadow_pricing}
 
-The [lot prices](../concepts/park-and-ride.qmd#lot-capacity) are adjusted, and the choices repeated, until the lots are
-within capacity. The section and its keys are optional:
+The [lot prices](../concepts/park-and-ride.qmd#lot-capacity) are adjusted, and the choices repeated, until the lots of
+the modes that park, park-and-ride and bike-and-ride, are within their capacity. The section and its keys are
+optional:
 
 | Key | Default | Meaning |
 | --- | --- | --- |

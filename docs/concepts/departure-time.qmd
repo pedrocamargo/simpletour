@@ -55,14 +55,15 @@ work tours, drawn from its files by [](`~simpletour.choice_tree`):
 print(f"```{{mermaid}}\n{choice_tree(example() / 'demand_model' / 'settings.yml', 'work')}\n```")
 ```
 
-The example has no public transport. Where a model has it, the transit nest holds walk-transit, park-and-ride and
-kiss-and-ride, and the last two end in their candidate lots or drop-off points with the scale `lot_scale`
-([Park-and-ride](park-and-ride.qmd)).
+The example has no public transport. A model's tree is its own ([modes and nests](../files/modes.qmd)): nests of any
+depth, with modes under them or under the root. The station-access modes, park-and-ride, kiss-and-ride and
+bike-and-ride, end in their candidate stations with the scale `lot_scale` ([Park-and-ride](park-and-ride.qmd)).
 
-The nest scales (`nest_scale`) and the scale of the period pairs within a mode (`time_scale`) satisfy
-`time_scale <= nest_scale <= 1`. Nesting time under mode lets destination logsums be computed by decomposition: for each
-mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all
-leaves is needed per zone. The example model's scales, estimated on Toowoomba, are:
+The nest scales (`nest_scale`) and the scale of the period pairs within a mode (`time_scale`) satisfy `time_scale` $\le$
+the scale of every nest that holds a mode, and every nest's scale is at most its parent's and at most 1. Nesting time
+under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of
+per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example
+model's scales, estimated on Toowoomba, are:
 
 ```{python}
 subsection("coefficients/departure_mode.yml", "nesting")
@@ -77,20 +78,21 @@ $$V_{mpq} = \text{constant}_{ms} + \text{tour terms}_m + D_{pq} + \text{out}_{mp
 where the outbound leg goes from origin to destination with the skims of period $p$ and the return leg back with those
 of $q$. Congested peaks therefore lose tours to their shoulders.
 
-| Mode | Leg utility in one period | Unavailable when |
+| Mode, by kind | Leg utility in one period | Unavailable when |
 | --- | --- | --- |
 | Car driver | `car_time`, and `cost` on operating cost and toll | no road path on a leg |
 | Car passenger | `car_passenger_time`, and `cost` on the passenger's share of operating cost and toll | no road path on a leg |
-| Walk-transit | in-vehicle, waiting and walking time, boardings beyond the first, and `cost` on the fare | no boardings |
-| Walk, bike | time at the settings' speed | distance beyond the maximum |
-| Park-and-ride, kiss-and-ride | see [park-and-ride and kiss-and-ride](park-and-ride.qmd) | no candidate station |
+| Transit | in-vehicle, waiting and walking time on the skims of the mode's transit group, boardings beyond the first, and `cost` on the fare | no boardings |
+| Walk, bike | time at the mode's speed | distance beyond the mode's maximum |
+| Park-and-ride, kiss-and-ride, bike-and-ride | see [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) | no candidate station |
 
-The fare is a base fare plus an amount per extra boarding and per road kilometre, and, where the settings give
-[fare zones](../files/settings.qmd#fare-zones), a fare between those of the leg's ends; fares aren't skimmed. The car driver
-also pays a share of the destination's parking cost. The person and household terms of `person_columns` apply at tour
-level.
+The fare is that of the mode's transit group: a base fare plus an amount per extra boarding and per road kilometre,
+and, where the settings give [fare zones](../files/settings.qmd#fare-zones), a fare between those of the leg's ends;
+fares aren't skimmed. The car driver also pays a share of the destination's parking cost. The person and household
+terms of `person_columns` apply at tour level.
 
-Households without a car have no car driver or park-and-ride, and neither do persons under the driving age.
+Households without a car have no mode of the kinds car driver and park-and-ride, and neither do persons under the
+driving age.
 
 ## Time windows
 

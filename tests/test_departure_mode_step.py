@@ -24,7 +24,7 @@ def expected_use(monkeypatch):
 
     def record(*args):
         result = simulate(*args)
-        runs.append(result["expected_lot_use"].sum(axis=0))  # over the park-and-ride modes, which share the lots
+        runs.append(result["expected_lot_use"][0])  # of the one parked mode, park-and-ride
         return result
 
     monkeypatch.setattr(departure_mode._departure_mode, "simulate_tours", record)

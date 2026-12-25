@@ -49,16 +49,16 @@ struct Modes {
     const int32_t* nest;     // n, the mode's nest; -1 under the root
     const int32_t* column;   // n, the mode's position in the outputs, constants and person terms (n_columns)
     const int64_t* code;     // n, of the keyed draws of the mode's node and leaves
-    const double* speed_kmh;  // n, of a walk or bike mode
-    const double* max_km;     // n, the range of a walk or bike mode
+    const double* speed_kmh;  // n, of a walk or bike mode, or of the bike leg of bike-and-ride
+    const double* max_km;     // n, the range of a walk or bike mode, or of the bike leg of bike-and-ride
     const int64_t* at;       // n, where a station-access mode's (Z, k) candidates start in Model::candidates
     const int32_t* k;        // n, candidates per zone of a station-access mode
     const int32_t* nest_parent;  // n_nests, nest; -1 for the root
     const int64_t* nest_code;    // n_nests, of the keyed draws of the nest's node
 
-    bool stations(int m) const { return kind[m] == PARK_AND_RIDE || kind[m] == KISS_AND_RIDE; }
+    bool stations(int m) const { return kind[m] == PARK_AND_RIDE || kind[m] == KISS_AND_RIDE || parks(m); }
     // Leaves a vehicle at the station: one station both ways, with the lot's daily cost and capacity price
-    bool parks(int m) const { return kind[m] == PARK_AND_RIDE; }
+    bool parks(int m) const { return kind[m] == PARK_AND_RIDE || kind[m] == BIKE_AND_RIDE; }
     // Needs a person who can drive, in a household with a car
     bool drives(int m) const { return kind[m] == CAR_DRIVER || kind[m] == PARK_AND_RIDE; }
     // The active skim field of a walk or bike mode: walk or bike distance
@@ -531,7 +531,7 @@ public:
     }
 
 private:
-    // A station-access mode's candidates of the origin and its car legs to them
+    // A station-access mode's candidates of the origin and its access legs to them
     struct Station {
         std::vector<int32_t> at;
         std::vector<float> out, ret;  // station, period
@@ -556,6 +556,7 @@ private:
     float* row(int m) { return value_.data() + m * BLOCK; }
     float* entry(int item) { return entry_.data() + item * BLOCK; }
 
+    // A station-access mode's access legs: by car in each period, or by bike, the same in every period
     void station_legs() {
         const Skims& s = model_.skims;
         const Modes& modes = model_.modes;
@@ -565,6 +566,16 @@ private:
             const LegCoef& k = setup_.purposes[r_].legs[m];
             Station& station = stations_[i];
             candidates(model_.candidates + modes.at[m], modes.k[m], o_, station.at);
+            if (modes.kind[m] == BIKE_AND_RIDE) {
+                for (size_t c = 0; c < station.at.size(); ++c) {
+                    const int64_t l = station.at[c];
+                    const float out = active_leg(s.bike_zs[o_ * S + l], k.km_active, k.max_km);
+                    const float ret = active_leg(s.bike_sz[l * Z_ + o_], k.km_active, k.max_km);
+                    std::fill_n(station.out.data() + c * P_, P_, out);
+                    std::fill_n(station.ret.data() + c * P_, P_, ret);
+                }
+                continue;
+            }
             for (int p = 0; p < P_; ++p) {
                 for (size_t c = 0; c < station.at.size(); ++c) {
                     const int64_t l = station.at[c];
@@ -685,7 +696,7 @@ private:
         for (int i = 0; i < n; ++i) value[i] = active_leg(out[i], k_km, max_km) + active_leg(ret[i], k_km, max_km) + flat;
     }
 
-    // Rows (station, period) of scaled leg utilities: (car access + transit leg + extra) / lot_scale. extra: the daily
+    // Rows (station, period) of scaled leg utilities: (access leg + transit leg + extra) / lot_scale. extra: the daily
     // cost and shadow price of a parked mode's lots, or none where these are null
     void station_rows(float* rows, const std::vector<int32_t>& stations, const std::vector<float>& car,
                       const std::vector<float>& transit, const double* daily_cost, const double* shadow_price,
@@ -731,7 +742,7 @@ private:
         inclusive(value, sum, mo, mr, u.lot_scale, n);
     }
 
-    // A station-access mode that leaves a car at the station: park-and-ride
+    // A station-access mode that leaves a vehicle at the station: park-and-ride and bike-and-ride
     void park_and_ride(float* value, int m, int64_t j0, int n) {
         const PurposeLogsum& u = setup_.purposes[r_];
         const Station& station = stations_[setup_.groups.slot[m]];
@@ -1022,7 +1033,7 @@ private:
     struct Station {
         std::vector<int32_t> at;
         std::vector<double> out, ret;  // station, period: the leg utilities
-        std::vector<double> cost;      // station: the lot cost of a mode that leaves a car there
+        std::vector<double> cost;      // station: the lot cost of a mode that leaves a vehicle there
         std::vector<double> share;     // pair, station: of such a mode, each lot's share of the pair
         std::vector<uint64_t> key;     // alternative keys of the stations, or of the (outbound, return) pairs
         std::vector<int32_t> pick;     // pair: the station, or station pair, drawn under it
@@ -1072,10 +1083,11 @@ private:
                     u[m * P_ + p] = active_leg(s.active[modes.field(m) * ZZ + cell], k[m].km_active, k[m].max_km);
                 }
             }
-            // Station legs: by car between the home zone and the station, by transit between the station and d
+            // Station legs: by car or bike between the home zone and the station, by transit between the station and d
             for (size_t i = 0; i < stations_.size(); ++i) {
                 const int m = groups.stations[i];
-                const LegCoef access = k[m];  // of the car leg between home and the station
+                const LegCoef access = k[m];  // of the leg between home and the station
+                const bool bike = modes.kind[m] == BIKE_AND_RIDE;  // the same in every period
                 const TransitCoef& t = fare[modes.transit[m]];
                 const float* transit_zs = s.transit_zs_of(modes.transit[m]);
                 const float* transit_sz = s.transit_sz_of(modes.transit[m]);
@@ -1096,6 +1108,11 @@ private:
                     const double from_d = transit_leg(pt_ret[0], pt_ret[ZS], pt_ret[2 * ZS], pt_ret[3 * ZS],
                                                       s.road_zs[(p * N_ROAD + R_DISTANCE) * ZS + d * S + l], t,
                                                       flat_fare(t, b, z, N));
+                    if (bike) {
+                        out[c * P_ + p] = to_d + active_leg(s.bike_zs[o * S + l], access.km_active, access.max_km);
+                        ret[c * P_ + p] = from_d + active_leg(s.bike_sz[l * Z + o], access.km_active, access.max_km);
+                        continue;
+                    }
                     out[c * P_ + p] =
                         to_d + car_leg(car_out[0], car_out[ZS], car_out[2 * ZS], access.time, access.km, access.toll);
                     ret[c * P_ + p] =

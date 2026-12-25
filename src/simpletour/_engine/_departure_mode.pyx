@@ -2,11 +2,11 @@
 # cython: language_level=3, boundscheck=False, wraparound=False
 """Destination logsums and tour departure time and mode choice (departure_mode.hpp).
 
-Both kernels take the objects that hold their arrays: `SkimStore` (skims), `DepartureModeCoefficients`
-(coefficients), `Stations` (stations; `Stations.empty` for a region without them) and `Settings` (settings, whose
-`mode_table` gives the modes and nests), plus the candidate stations of every station-access mode and the parking cost of
-every zone (float64[Z]). A mode's constants, person terms and expected sums are at its `column` in the table, an index of
-the last axis of `coefficients.asc`.
+Both kernels take the objects that hold their arrays: `SkimStore` (skims, with the bike distances to the stations
+where a mode is bike-and-ride), `DepartureModeCoefficients` (coefficients), `Stations` (stations; `Stations.empty` for a
+region without them) and `Settings` (settings, whose `mode_table` gives the modes and nests), plus the candidate stations
+of every station-access mode and the parking cost of every zone (float64[Z]). A mode's constants, person terms and
+expected sums are at its `column` in the table, an index of the last axis of `coefficients.asc`.
 """
 
 from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t
@@ -16,7 +16,8 @@ import numpy as np
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 
-_PARK_AND_RIDE, _BIKE_AND_RIDE = terms.KINDS.index("park_and_ride"), terms.KINDS.index("bike_and_ride")
+_BIKE_AND_RIDE = terms.KINDS.index("bike_and_ride")
+_PARKED = (terms.KINDS.index("park_and_ride"), _BIKE_AND_RIDE)  # the kinds that leave a vehicle at the station
 
 cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
     cdef struct Skims:
@@ -27,6 +28,8 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const float* road_sz
         const float* transit_zs
         const float* transit_sz
+        const float* bike_zs
+        const float* bike_sz
         const int32_t* transit_period
         int64_t Z, S
         int32_t P, PT, n_transit
@@ -131,8 +134,13 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.skims.transit_period = <const int32_t*>_data(keep, skims.transit_period_of, np.int32)
 
     table = settings.mode_table
+    m.skims.bike_zs = NULL  # read by bike-and-ride only
+    m.skims.bike_sz = NULL
     if _BIKE_AND_RIDE in table.kind:
-        raise ValueError("the kernels have no bike_and_ride mode yet")
+        if skims.bike_zs is None:
+            raise ValueError("bike_and_ride needs the bike distances to the stations: SkimStore(bike_to_stations=True)")
+        m.skims.bike_zs = <const float*>_data(keep, skims.bike_zs, np.float32)
+        m.skims.bike_sz = <const float*>_data(keep, skims.bike_sz, np.float32)
     if len(candidates) != len(table.column):
         raise ValueError(f"expected the candidates of {len(table.column)} modes, got {len(candidates)}")
     m.modes.n = len(table.column)
@@ -176,7 +184,7 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.hour_period = <const int8_t*>_data(keep, settings.hour_period, np.int8)
     m.parking_cost = <const double*>_data(keep, parking_cost, np.float64)
     # the lots of each parked mode; a lot without capacity is closed
-    lots = (np.count_nonzero(table.kind == _PARK_AND_RIDE), m.skims.S)
+    lots = (np.count_nonzero(np.isin(table.kind, _PARKED)), m.skims.S)
     m.daily_cost = <const double*>_data(keep, np.broadcast_to(stations.daily_cost, lots), np.float64)
     shadow_price = np.where(stations.capacity > 0, stations.shadow_price, -np.inf)
     m.shadow_price = <const double*>_data(keep, np.broadcast_to(shadow_price, lots), np.float64)
@@ -202,13 +210,14 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
     Parameters
     ----------
     skims : SkimStore
-        Road, transit and active level of service between zones, and between zones and stations.
+        Road, transit and active level of service between zones, and between zones and stations; by bike too where a
+        mode is bike-and-ride.
     coefficients : DepartureModeCoefficients
         Departure time and mode coefficients. The purposes are the rows of its arrays.
     stations : Stations
-        Stations; `Stations.empty` for a region without them. Its `daily_cost`, `capacity` and `shadow_price` are by
-        station, shared by every park-and-ride mode, or one row per park-and-ride mode in table order. A lot with
-        capacity 0 is closed.
+        Stations; `Stations.empty` for a region without them. Its `daily_cost`, `capacity` and `shadow_price` have one
+        row per parked mode, park-and-ride or bike-and-ride, in table order, or one by station for the same lots in
+        every parked mode. A lot with capacity 0 is closed.
     candidates : list
         One entry per mode of the table: int32 (Z, k), the candidate stations of a station-access mode from each zone,
         padded with -1; None for the other modes.
@@ -247,7 +256,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     Parameters
     ----------
     skims : SkimStore
-        Road, transit and active level of service between zones, and between zones and stations.
+        Road, transit and active level of service between zones, and between zones and stations; by bike too where a
+        mode is bike-and-ride.
     coefficients : DepartureModeCoefficients
         Departure time and mode coefficients. The purposes are the rows of its arrays.
     stations : Stations
@@ -270,7 +280,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     destination : numpy.ndarray
         int32[n], the destination zone index.
     person_type : numpy.ndarray
-        int8[n], the person's index in `terms.PERSON_TYPES`.
+        int8[n], the person's index in `Settings.person_types`.
     segment : numpy.ndarray
         int8[n], the household's car sufficiency: 0 no car, 1 fewer cars than adults, 2 otherwise.
     can_drive : numpy.ndarray
@@ -296,8 +306,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
         - `out_station`: int32[n], the station index of the outbound leg of a station-access mode: its lot, or the
           station where its traveller is dropped.
         - `ret_station`: int32[n], that of the return leg: the same lot, or the station where its traveller is met.
-        - `expected_lot_use`: float64 (park-and-ride modes, S), the sum over tours of the probability of parking at each
-          station by each park-and-ride mode, in table order.
+        - `expected_lot_use`: float64 (parked modes, S), the sum over tours of the probability of parking at each
+          station by each park-and-ride and bike-and-ride mode, in table order.
         - `expected_mode`: float64 (NP, columns of `coefficients.asc`), with `expected`: the sum of probabilities by
           purpose and mode.
         - `expected_pair`: float64[NP, n_pairs], with `expected`: by purpose and period pair, as `Settings.pairs`.
@@ -343,7 +353,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     choices.out_station = <int32_t*>_data(keep, result["out_station"], np.int32)
     choices.ret_station = <int32_t*>_data(keep, result["ret_station"], np.int32)
 
-    parked = np.count_nonzero(settings.mode_table.kind == _PARK_AND_RIDE)
+    parked = np.count_nonzero(np.isin(settings.mode_table.kind, _PARKED))
     result["expected_lot_use"] = np.empty((parked, model.skims.S))
     cdef double* lot_use = <double*>_data(keep, result["expected_lot_use"], np.float64)
     cdef double* sums = NULL

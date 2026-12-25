@@ -68,6 +68,11 @@ Where the settings give some [person types their own transit fare](../files/sett
 repeated for every [fare class](../files/settings.qmd#fare-classes), and a person takes those of the type's class. Only
 the modes with transit legs, and the sums over modes and nests, are computed again.
 
+Where `cost` differs between [VoT bands](../files/departure-mode.qmd#utility), the segments of the fare classes are
+repeated for every band, segment (band × fare classes + fare class) × 5 + $s$, and a person takes those of the
+household's band, as the shopping accessibility of car ownership does. The walk and bike modes are computed once; the
+car modes, the modes with transit legs and the sums over modes and nests again for every band.
+
 ## Grouped enumeration
 
 ```{mermaid}

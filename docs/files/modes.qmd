@@ -136,6 +136,12 @@ matrices = model.trip_matrices("am1")  # every class, in the order of their numb
 car = model.trip_matrices("am1", classes=["car"])["car"]  # the class car only, for the road assignment
 ```
 
+In a model with [VoT bands](departure-mode.qmd#utility), a class that `car_driver` feeds comes once per band, as
+`<class>_vot1`, `<class>_vot2` and, with three bands, `<class>_vot3`, so that the road assignment can give each band
+its own value of time. Each holds the trips of the travellers of its band, with their trips to and from the
+park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole, and
+`classes=["car"]` gives the matrices of `car` by band.
+
 ## Outputs {#outputs}
 
 The `mode` of the tours and trips, in [`tours`](`~simpletour.DemandModel.tours`),
@@ -157,7 +163,9 @@ tours["mode_name"] = tours["mode"].map(modes)
 A tour of a station-access mode has the station of each leg in `out_station` and `ret_station`, by index among the
 stations, the same one both ways for a mode that parks, and their centroid ids in `out_station_id` and
 `ret_station_id`; the other tours have -1 there. The trips' `assign_class` is the number of their
-[class](#assignment-classes), 0 where they are not assigned.
+[class](#assignment-classes), 0 where they are not assigned. In a model with [VoT bands](departure-mode.qmd#utility),
+the tours and trips also have `vot_band`, the band of the traveller's household from 1, as in the names of the car
+matrices.
 
 ## Examples
 

@@ -842,10 +842,11 @@ struct DrawKeys {
     int64_t node_base;
 };
 
-// The outbound and return stations of a station-access mode, the same for one that leaves a car there; -1 for others
+// The stations of a tour: the lot of a mode that leaves a vehicle there, or the outbound and return stations of one
+// that drops its traveller; -1 for the others
 struct Choices {
     int8_t *mode, *out_period, *ret_period, *out_hour, *ret_hour;
-    int32_t *out_station, *ret_station;
+    int32_t *park_station, *drop_out_station, *drop_ret_station;
 };
 
 // ln sum exp(x), -inf when every x is; share, if given, receives each term's part of the sum
@@ -876,6 +877,7 @@ struct TourSetup {
     Children children;
     std::vector<int> pair_p, pair_q;
     std::vector<int32_t> leaf_mode;            // n_leaves
+    int32_t station_leaves[2] = {0, 0};        // the leaves from the first station-access mode's to the last one's
     std::vector<TransitCoef> transit;          // NP, person types
     std::vector<LegCoef> legs;                 // NP, M
     std::vector<double> lambda;                // NP, n_nodes
@@ -898,6 +900,10 @@ struct TourSetup {
         for (int m = 0; m < M; ++m) {
             parent.insert(parent.end(), n_pairs, N + m);
             leaf_mode.insert(leaf_mode.end(), n_pairs, m);
+        }
+        if (!groups.stations.empty()) {
+            station_leaves[0] = groups.stations.front() * n_pairs;
+            station_leaves[1] = (groups.stations.back() + 1) * n_pairs;
         }
         parent.insert(parent.end(), modes.nest_parent, modes.nest_parent + N);
         parent.insert(parent.end(), modes.parent, modes.parent + M);
@@ -1016,11 +1022,15 @@ private:
             // Station legs: by car between the home zone and the station, by transit between the station and d
             for (size_t i = 0; i < stations_.size(); ++i) {
                 const int m = groups.stations[i];
-                Station& station = stations_[i];
+                const LegCoef access = k[m];  // of the car leg between home and the station
                 const float* transit_zs = s.transit_zs_of(modes.transit[m]);
                 const float* transit_sz = s.transit_sz_of(modes.transit[m]);
-                for (size_t c = 0; c < station.at.size(); ++c) {
-                    const int64_t l = station.at[c];
+                const int32_t* at = stations_[i].at.data();
+                double* out = stations_[i].out.data();
+                double* ret = stations_[i].ret.data();
+                const int n = static_cast<int>(stations_[i].at.size());
+                for (int c = 0; c < n; ++c) {
+                    const int64_t l = at[c];
                     const float* car_out = s.road_zs + (p * N_ROAD) * ZS + o * S + l;
                     const float* car_ret = s.road_sz + (p * N_ROAD) * ZS + l * Z + o;
                     const float* pt_out = transit_sz + (tp * N_TRANSIT) * ZS + l * Z + d;
@@ -1032,10 +1042,10 @@ private:
                     const double from_d = transit_leg(pt_ret[0], pt_ret[ZS], pt_ret[2 * ZS], pt_ret[3 * ZS],
                                                       s.road_zs[(p * N_ROAD + R_DISTANCE) * ZS + d * S + l], t,
                                                       flat_fare(t, b, z, N));
-                    station.out[c * P_ + p] =
-                        to_d + car_leg(car_out[0], car_out[ZS], car_out[2 * ZS], k[m].time, k[m].km, k[m].toll);
-                    station.ret[c * P_ + p] =
-                        from_d + car_leg(car_ret[0], car_ret[ZS], car_ret[2 * ZS], k[m].time, k[m].km, k[m].toll);
+                    out[c * P_ + p] =
+                        to_d + car_leg(car_out[0], car_out[ZS], car_out[2 * ZS], access.time, access.km, access.toll);
+                    ret[c * P_ + p] =
+                        from_d + car_leg(car_ret[0], car_ret[ZS], car_ret[2 * ZS], access.time, access.km, access.toll);
                 }
             }
         }
@@ -1099,6 +1109,7 @@ private:
             const int slot = setup_.groups.slot[m];
             Station* lots = slot >= 0 && modes.parks(m) ? &stations_[slot] : nullptr;
             const int n_lots = lots ? static_cast<int>(lots->at.size()) : 0;
+            const double constant = constant_[m];
             for (int k = 0; k < n_pairs; ++k) {
                 const int p = setup_.pair_p[k], q = setup_.pair_q[k];
                 double legs_pq;
@@ -1110,7 +1121,7 @@ private:
                 } else {
                     legs_pq = out_[m * P_ + p] + ret_[m * P_ + q];
                 }
-                V[k] = constant_[m] + D[p * P_ + q] + legs_pq;
+                V[k] = constant + D[p * P_ + q] + legs_pq;
             }
         }
 
@@ -1138,7 +1149,9 @@ private:
             }
             station.chooser = chooser(modes.parks(m) ? keys_.step_lot : keys_.step_knr);
         }
+        const int32_t first = setup_.station_leaves[0], end = setup_.station_leaves[1];
         auto below = [&](int32_t j, double floor, double& u) {
+            if (j < first || j >= end) return false;  // without a lookup: every leaf asks
             const int m = setup_.leaf_mode[j], slot = setup_.groups.slot[m];
             if (slot < 0) return false;
             Station& station = stations_[slot];
@@ -1177,7 +1190,7 @@ private:
             probabilities(r, hours, window, D, lot_use, sums);
         }
 
-        int mode = -1, p = -1, q = -1, h_out = -1, h_ret = -1, out_station = -1, ret_station = -1;
+        int mode = -1, p = -1, q = -1, h_out = -1, h_ret = -1, park = -1, drop_out = -1, drop_ret = -1;
         if (leaf >= 0) {
             const int m = setup_.leaf_mode[leaf], k = leaf - m * n_pairs, slot = setup_.groups.slot[m];
             mode = modes.id[m];
@@ -1186,8 +1199,12 @@ private:
             if (slot >= 0) {
                 const Station& station = stations_[slot];
                 const int32_t drawn = station.pick[k], n = static_cast<int32_t>(station.at.size());
-                out_station = station.at[modes.parks(m) ? drawn : drawn / n];
-                ret_station = station.at[modes.parks(m) ? drawn : drawn % n];
+                if (modes.parks(m)) {
+                    park = station.at[drawn];
+                } else {
+                    drop_out = station.at[drawn / n];
+                    drop_ret = station.at[drawn % n];
+                }
             }
             const uint64_t key = chooser(keys_.step_hours);  // MNL over the free hour pairs on X
             double best = NEG_INF;
@@ -1210,8 +1227,9 @@ private:
         choices_.ret_period[i] = static_cast<int8_t>(q);
         choices_.out_hour[i] = static_cast<int8_t>(h_out);
         choices_.ret_hour[i] = static_cast<int8_t>(h_ret);
-        choices_.out_station[i] = out_station;
-        choices_.ret_station[i] = ret_station;
+        choices_.park_station[i] = park;
+        choices_.drop_out_station[i] = drop_out;
+        choices_.drop_ret_station[i] = drop_ret;
         return leaf >= 0;
     }
 

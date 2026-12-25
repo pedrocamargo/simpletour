@@ -96,8 +96,9 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         int8_t* ret_period
         int8_t* out_hour
         int8_t* ret_hour
-        int32_t* out_station
-        int32_t* ret_station
+        int32_t* park_station
+        int32_t* drop_out_station
+        int32_t* drop_ret_station
 
     void destination_logsums_kernel "simpletour::destination_logsums"(const Model& model, float* out) except +
     void simulate_tours_kernel "simpletour::simulate_tours"(
@@ -146,7 +147,7 @@ cdef Model _model(list keep, skims, coefficients, stations, settings, parking_co
     of_mode = [candidates.get(kind) for kind in table.kind.tolist()]
     sizes = [0 if c is None else c.size for c in of_mode]
     m.modes.k = <const int32_t*>_data(keep, [0 if c is None else c.shape[1] for c in of_mode], np.int32)
-    m.modes.at = <const int64_t*>_data(keep, np.cumsum([0, *sizes[:-1]]), np.int64)
+    m.modes.at = <const int64_t*>_data(keep, np.cumsum(sizes) - sizes, np.int64)
     tables = [np.empty(0, np.int32), *(c.ravel() for c in of_mode if c is not None)]
     m.candidates = <const int32_t*>_data(keep, np.concatenate(tables), np.int32)
 
@@ -288,8 +289,7 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
     cdef Model model = _model(keep, skims, coefficients, stations, settings, parking_cost, zone_fares)
     cdef Py_ssize_t n = len(person_id)
     result = {name: np.empty(n, np.int8) for name in ("mode", "out_period", "ret_period", "out_hour", "ret_hour")}
-    result |= dict.fromkeys(("pnr_lot", "knr_out_station", "knr_ret_station"))  # from the stations of each tour
-    stations_of = {name: np.empty(n, np.int32) for name in ("out", "ret")}
+    result |= {name: np.empty(n, np.int32) for name in ("pnr_lot", "knr_out_station", "knr_ret_station")}
 
     cdef Tours tours
     tours.n = n
@@ -321,8 +321,9 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
     choices.ret_period = <int8_t*>_data(keep, result["ret_period"], np.int8)
     choices.out_hour = <int8_t*>_data(keep, result["out_hour"], np.int8)
     choices.ret_hour = <int8_t*>_data(keep, result["ret_hour"], np.int8)
-    choices.out_station = <int32_t*>_data(keep, stations_of["out"], np.int32)
-    choices.ret_station = <int32_t*>_data(keep, stations_of["ret"], np.int32)
+    choices.park_station = <int32_t*>_data(keep, result["pnr_lot"], np.int32)
+    choices.drop_out_station = <int32_t*>_data(keep, result["knr_out_station"], np.int32)
+    choices.drop_ret_station = <int32_t*>_data(keep, result["knr_ret_station"], np.int32)
 
     result["expected_lot_use"] = np.empty(model.skims.S)
     cdef double* lot_use = <double*>_data(keep, result["expected_lot_use"], np.float64)
@@ -337,11 +338,4 @@ def simulate_tours(skims, coefficients, stations, settings, parking_cost, person
         sums = <double*>_data(keep, table, np.float64)
     with nogil:
         simulate_tours_kernel(model, tours, draws, choices, lot_use, sums)
-    # The kind of each mode; the last entry, -1, is that of no mode
-    kind = np.full(len(terms.MODES) + 1, -1, np.int8)
-    kind[settings.mode_table.mode] = settings.mode_table.kind
-    park, kiss = kind[result["mode"]] == _PARK_AND_RIDE, kind[result["mode"]] == _KISS_AND_RIDE
-    result["pnr_lot"] = np.where(park, stations_of["out"], -1)
-    result["knr_out_station"] = np.where(kiss, stations_of["out"], -1)
-    result["knr_ret_station"] = np.where(kiss, stations_of["ret"], -1)
     return result

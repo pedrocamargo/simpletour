@@ -81,7 +81,7 @@ def test_defaults_of_purposes_types_and_bands(folder):
     assert settings.purposes[settings.accessibility_purpose] == "shopping"
     assert settings.person_types == terms.PERSON_TYPES and settings.person_type_column is None
     assert len(settings.person_type_rules) == 8 and settings.person_type_rules[4] == PersonTypeRule(2, student=3)
-    assert settings.logsum_memory == 1.0 and settings.income_bands == () and settings.population_columns == {}
+    assert settings.logsum_memory == 2.0 and settings.income_bands == () and settings.population_columns == {}
 
     edit(folder / "settings.yml", ["population", "school_levels"], ["primary", "secondary", "college"])
     rules = load_settings(folder / "settings.yml").person_type_rules  # no level named tertiary: no university students

@@ -3,11 +3,10 @@
 ## 0.5.0 (unreleased)
 
 The destination logsums are computed as the steps reach them, for as many purposes at a time as fit in the new
-`logsum_memory` setting, in GiB (1 unless set, and one purpose at least), and are dropped once the tours have their
-destinations. Results don't depend on it. A model whose logsums fit, as those of up to about 2,990 zones with six
-purposes and one fare do, computes them in one call as before; a larger one holds part of them at a time, for more time
-in the logsum step: a model of 4,000 zones holds three of its six purposes, for 0.96 GB less memory and about 6% more
-time in that step. The kernel gathers the skims' return legs a strip of destinations at a time, with the same results,
+`logsum_memory` setting, in GiB (2 unless set, and one purpose at least), and are dropped once the tours have their
+destinations. Results don't depend on it. A model whose logsums fit, as those of up to about 4,230 zones with six
+purposes and one fare do, computes them in one call as before; a larger one holds part of them at a time, for less memory
+and more time in the logsum step: at 5,000 zones the default holds four of its six purposes, 1.0 GB less. The kernel gathers the skims' return legs a strip of destinations at a time, with the same results,
 which makes a call about 10% faster at 2,000 to 4,000 zones, with less memory, and a call for a group of purposes much
 cheaper. A step prepares the model itself when the skims change, which `SkimStore.version` counts, so nothing has to be
 called first.

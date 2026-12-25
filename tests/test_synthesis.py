@@ -47,13 +47,14 @@ def test_households_persons_and_rules(tmp_path):
     population = synthesise_population(ZONES, **tables(), seed=3)
     households, persons = population.households, population.persons
 
-    home = persons.household_id.map(households.set_index("household_id").home_zone)
+    home = persons.household_id.map(households.set_index("household_id").home_zone_id)
     pd.testing.assert_series_equal(
-        households.home_zone.value_counts().sort_index(), ZONES.households[ZONES.households > 0], check_names=False
+        households.home_zone_id.value_counts().sort_index(), ZONES.households[ZONES.households > 0], check_names=False
     )
     pd.testing.assert_series_equal(
         home.value_counts().sort_index(), ZONES.persons[ZONES.persons > 0], check_names=False
     )
+    assert persons.PNUM.eq(persons.groupby("household_id").cumcount() + 1).all()
     assert persons.groupby("household_id").age.max().ge(18).all()
     assert ((persons.worker > 0) == (persons.industry >= 0)).all()
     assert not persons.licence[persons.age < 16].any()
@@ -83,10 +84,9 @@ def test_households_persons_and_rules(tmp_path):
     # within one in each zone, age band and sex
     assert (fit.loc["worker"].synthetic - fit.loc["worker"].target).abs().max() < 3 * 3 * 2
 
-    population.write(tmp_path)
-    types = read_person_types(
-        FILES / "settings.yml", tmp_path / "households.parquet", tmp_path / "persons.parquet", ZONES.index.to_numpy()
-    )
+    population.write(tmp_path)  # PopulationSim's file names, in the layout that the model reads
+    households_path, persons_path = tmp_path / "synthetic_households.parquet", tmp_path / "synthetic_persons.parquet"
+    types = read_person_types(FILES / "settings.yml", households_path, persons_path, ZONES.index.to_numpy())
     assert len(types) == len(persons)
 
 
@@ -118,7 +118,7 @@ def test_keyed_draws():
     other = synthesise_population(zones, **tables(zones), seed=3)
 
     def but_zone_12(population):
-        households = population.households[population.households.home_zone != 12]
+        households = population.households[population.households.home_zone_id != 12]
         persons = population.persons[population.persons.household_id.isin(households.household_id)]
         return households.reset_index(drop=True), persons.reset_index(drop=True)
 

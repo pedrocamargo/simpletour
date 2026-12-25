@@ -47,11 +47,11 @@ class SyntheticPopulation:
     Attributes
     ----------
     households : DataFrame
-        `household_id`, `home_zone`, `income`, `cars` and `type`, one of `TYPES`.
+        `household_id`, `home_zone_id`, `income`, `cars` and `type`, one of `TYPES`.
     persons : DataFrame
-        `person_id`, `household_id`, `age`, `sex`, `relationship`, one of `ROLES`, `worker`, `student`, `industry` and
-        a column per person attribute. Households and persons are numbered within their zone, as
-        `zone_id * 10**7 + n` with n from 1.
+        `person_id`, `household_id`, `PNUM`, the person's number in the household from 1, `age`, `sex`,
+        `relationship`, one of `ROLES`, `worker`, `student`, `industry` and a column per person attribute. Households
+        and persons are numbered within their zone, as `zone_id * 10**7 + n` with n from 1.
     fit : DataFrame
         Indexed by table and category: `target` and `synthetic`, the totals over all zones, and `rmse`, the root mean
         square difference of the zones' counts. The targets of relationships and rate tables are the expected counts of
@@ -64,9 +64,9 @@ class SyntheticPopulation:
     fit: pd.DataFrame
 
     def write(self, folder: str | Path) -> None:
-        """Writes households.parquet and persons.parquet into `folder`"""
-        self.households.to_parquet(Path(folder) / "households.parquet", index=False)
-        self.persons.to_parquet(Path(folder) / "persons.parquet", index=False)
+        """Writes synthetic_households.parquet and synthetic_persons.parquet, PopulationSim's names, into `folder`"""
+        self.households.to_parquet(Path(folder) / "synthetic_households.parquet", index=False)
+        self.persons.to_parquet(Path(folder) / "synthetic_persons.parquet", index=False)
 
 
 def synthesise_population(
@@ -349,7 +349,7 @@ def synthesise_population(
             pd.DataFrame(
                 {
                     "household_id": np.arange(first, first + n_hh),
-                    "home_zone": np.full(n_hh, zone),
+                    "home_zone_id": np.full(n_hh, zone),
                     "income": income_column,
                     "cars": car_column,
                     "type": np.array(TYPES)[kind],
@@ -361,6 +361,7 @@ def synthesise_population(
                 {
                     "person_id": np.arange(first, first + n_pp),
                     "household_id": first + member,
+                    "PNUM": np.arange(n_pp) - np.searchsorted(member, member) + 1,
                     "age": age,
                     "sex": sex,
                     "relationship": np.array(ROLES)[role],
@@ -374,8 +375,8 @@ def synthesise_population(
 
     households_out = pd.concat(household_frames, ignore_index=True).astype({"cars": np.int8})
     persons = pd.concat(person_frames, ignore_index=True)
-    small = persons.columns.drop(["person_id", "household_id", "age", "relationship"])
-    persons = persons.astype({"age": np.int16} | dict.fromkeys(small, np.int8))
+    small = persons.columns.drop(["person_id", "household_id", "PNUM", "age", "relationship"])
+    persons = persons.astype({"PNUM": np.int16, "age": np.int16} | dict.fromkeys(small, np.int8))
     fit = pd.concat(
         {
             name: pd.DataFrame(

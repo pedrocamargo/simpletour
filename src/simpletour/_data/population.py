@@ -10,19 +10,44 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from simpletour._data.landuse import LandUse, read_table
+from simpletour._data.landuse import LandUse, check_numeric, read_table
 
 if TYPE_CHECKING:
     from simpletour._data.settings import PersonTypeRule, Settings
 
 # Household columns counted from the persons; they replace table columns of the same name
 DERIVED_COLUMNS = ("hh_size", "adults", "children", "workers")
-ID_COLUMNS = {"household": ("household_id", "home_zone"), "person": ("person_id", "household_id")}
+# The keys and the home zone, by ActivitySim's names, which no coefficient file may name
+ID_COLUMNS = {"household": ("household_id", "home_zone_id"), "person": ("person_id", "household_id", "PNUM")}
+# The columns of the layout that population.columns may give other names in the files: the households', then the
+# persons' but household_id
+LAYOUT_COLUMNS = ("household_id", "home_zone_id", "income", "cars")
+LAYOUT_COLUMNS += ("person_id", "PNUM", "age", "worker", "student", "industry")
+# Without person_id, a person's is household_id * 100 + PNUM, and its tours' and trips' ids, person_id * 1000 + up to
+# 999, stay in int64 for household ids up to this
+MAX_HOUSEHOLD_ID = ((2**63 - 1) // 1000 - 99) // 100
 
 
 def _require(ok: pd.Series, values: pd.Series, message: str) -> None:
     if not ok.all():
         raise ValueError(f"{message}: {values[~ok].iloc[0]}")
+
+
+def _person_ids(pp: pd.DataFrame, where: str, names: dict[str, str]) -> pd.Series:
+    """`person_id`, or else household_id * 100 + PNUM, which no order of the rows changes"""
+    if "person_id" not in pp and "PNUM" not in pp:
+        person_id, number = (names.get(column, column) for column in ("person_id", "PNUM"))
+        raise ValueError(
+            f"{where}: missing column {person_id!r}, or {number!r}, the person's number in the household, to form it: "
+            "PopulationSim writes its seed's number where output_synthetic_population.persons.columns lists it"
+        )
+    if "person_id" in pp:
+        check_numeric(pp, ("person_id",), where, names)
+        return pp.person_id
+    check_numeric(pp, ("PNUM",), where, names)
+    _require(pp.PNUM.isin(range(1, 100)), pp.PNUM, f"{where}: PNUM must be from 1 to 99, got")
+    _require(pp.household_id <= MAX_HOUSEHOLD_ID, pp.household_id, f"{where}: household_id too large to form person_id")
+    return pp.household_id.astype(np.int64) * 100 + pp.PNUM.astype(np.int64)
 
 
 def _applies(rule: PersonTypeRule, age: np.ndarray, worker: np.ndarray, student: np.ndarray) -> np.ndarray:
@@ -40,11 +65,13 @@ def _applies(rule: PersonTypeRule, age: np.ndarray, worker: np.ndarray, student:
 
 
 def _numeric_columns(table: pd.DataFrame, ids: tuple[str, ...]) -> dict[str, np.ndarray]:
-    numeric = table.drop(columns=list(ids)).select_dtypes(["number", "bool"])
+    numeric = table.drop(columns=list(ids), errors="ignore").select_dtypes(["number", "bool"])
     return {str(name): values.to_numpy(np.float64, na_value=np.nan) for name, values in numeric.items()}
 
 
-def check_columns(households: Path, persons: Path, named: Iterable[tuple[str, tuple[str, ...], str]]) -> None:
+def check_columns(
+    households: Path, persons: Path, named: Iterable[tuple[str, tuple[str, ...], str]], names: dict[str, str]
+) -> None:
     """Check that the household and person columns named by coefficient files are complete numbers
 
     Parameters
@@ -54,6 +81,8 @@ def check_columns(households: Path, persons: Path, named: Iterable[tuple[str, tu
     named : iterable of (str, tuple of str, str)
         The coefficient file, the tables that may hold the column ("person", "household"; the first that does wins)
         and the column name.
+    names : dict of str to str
+        `population.columns`: the files' name of a column by simpletour's name of it.
     """
     paths = {"household": households, "person": persons}
     columns: dict[str, dict[str, np.ndarray]] = {}
@@ -62,7 +91,7 @@ def check_columns(households: Path, persons: Path, named: Iterable[tuple[str, tu
             if table == "household" and name in DERIVED_COLUMNS:
                 break
             if table not in columns:
-                rows = read_table(paths[table], ID_COLUMNS[table], f"inputs.{table}s")
+                rows = read_table(paths[table], (), f"inputs.{table}s", names)
                 columns[table] = _numeric_columns(rows, ID_COLUMNS[table])
             if name in columns[table]:
                 if not np.isfinite(columns[table][name]).all():
@@ -90,7 +119,6 @@ class Population:
     person_id: np.ndarray
     household_index: np.ndarray
     age: np.ndarray
-    sex: np.ndarray
     worker: np.ndarray
     student: np.ndarray
     industry: np.ndarray
@@ -104,23 +132,25 @@ class Population:
         Parameters
         ----------
         households, persons : Path
-            Parquet or CSV files.
+            Parquet or CSV files; `settings.population_columns` gives the names of their columns that differ.
 
         Returns
         -------
         Population
             `hh_columns` holds every numeric household column plus `hh_size`, `adults`, `children` and `workers`
-            derived from the persons; `person_columns` every numeric person column.
+            derived from the persons; `person_columns` every numeric person column. Neither has the keys or the home
+            zone.
         """
-        hh = read_table(households, ("household_id", "home_zone", "income", "cars"), "inputs.households")
-        person_columns = ("person_id", "household_id", "age", "sex", "worker", "student", "industry")
-        pp = read_table(persons, person_columns, "inputs.persons")
+        names = settings.population_columns
+        hh = read_table(households, ("household_id", "home_zone_id", "income", "cars"), "inputs.households", names)
+        pp = read_table(persons, ("household_id", "age", "worker", "student", "industry"), "inputs.persons", names)
+        pp["person_id"] = _person_ids(pp, persons.name, names)
         hh = hh.sort_values("household_id", ignore_index=True)
         pp = pp.sort_values(["household_id", "person_id"], ignore_index=True)
 
         where = households.name
         _require(~hh.household_id.duplicated(), hh.household_id, f"{where}: duplicated household_id")
-        _require(hh.home_zone.isin(landuse.zone_ids), hh.home_zone, f"{where}: unknown home_zone")
+        _require(hh.home_zone_id.isin(landuse.zone_ids), hh.home_zone_id, f"{where}: unknown home_zone_id")
         _require(hh.cars >= 0, hh.cars, f"{where}: negative cars")
         where = persons.name
         _require(~pp.person_id.duplicated(), pp.person_id, f"{where}: duplicated person_id")
@@ -160,7 +190,7 @@ class Population:
         income = hh.income.to_numpy(np.float64)
         return cls(
             household_id=hh.household_id.to_numpy(np.int64),
-            home_zone=landuse.index(hh.home_zone.to_numpy()),
+            home_zone=landuse.index(hh.home_zone_id.to_numpy()),
             hh_size=hh_size,
             adults=adults,
             children=children,
@@ -173,7 +203,6 @@ class Population:
             person_id=pp.person_id.to_numpy(np.int64),
             household_index=household_index,
             age=age,
-            sex=pp.sex.to_numpy(np.int8),
             worker=worker,
             student=student,
             industry=pp.industry.to_numpy(np.int8),

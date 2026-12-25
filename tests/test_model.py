@@ -38,7 +38,7 @@ def test_run_and_outputs(demand_model, region, tmp_path):
     zone_ids, centroid_ids = demand_model.zone_ids, demand_model.centroid_ids
     households = pd.read_parquet(region.parent / "households.parquet").set_index("household_id")
     np.testing.assert_array_equal(tours.person_id, tours.tour_id // 100)
-    np.testing.assert_array_equal(tours.origin_id, households.home_zone[tours.household_id])
+    np.testing.assert_array_equal(tours.origin_id, households.home_zone_id[tours.household_id])
     np.testing.assert_array_equal(tours.destination_id, zone_ids[tours.destination])
     np.testing.assert_array_equal(trips.person_id, trips.trip_id // 1000)
     np.testing.assert_array_equal(trips.household_id, tours.household_id[trips.tour_index])

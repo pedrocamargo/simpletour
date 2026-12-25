@@ -81,7 +81,7 @@ def test_defaults_of_purposes_types_and_bands(folder):
     assert settings.purposes[settings.accessibility_purpose] == "shopping"
     assert settings.person_types == terms.PERSON_TYPES and settings.person_type_column is None
     assert len(settings.person_type_rules) == 8 and settings.person_type_rules[4] == PersonTypeRule(2, student=3)
-    assert settings.logsum_memory == 1.0 and settings.income_bands == ()
+    assert settings.logsum_memory == 1.0 and settings.income_bands == () and settings.population_columns == {}
 
     edit(folder / "settings.yml", ["population", "school_levels"], ["primary", "secondary", "college"])
     rules = load_settings(folder / "settings.yml").person_type_rules  # no level named tertiary: no university students
@@ -173,6 +173,8 @@ def test_income_bands_and_logsum_memory(folder):
             r"rules\[0\].student: expected none or a school level",
         ),
         (["population", "income_bands"], [104_000, 52_000], "income_bands: expected at most two limits, in increasing"),
+        (["population", "columns"], {"home_zone": "TAZ"}, "population.columns: unknown column 'home_zone'"),
+        (["population", "columns"], {"PNUM": "n", "age": "n"}, "population.columns: expected the files' name of each"),
         (["logsum_memory"], -1.0, "logsum_memory: must not be negative"),
     ],
 )
@@ -279,7 +281,7 @@ def test_disabled_purpose_is_ignored(folder):
 
 
 def test_population_columns_are_checked_at_load(folder):
-    households = {"household_id": [1, 2], "home_zone": [1, 2], "tenure": [1.0, np.nan]}
+    households = {"household_id": [1, 2], "home_zone_id": [1, 2], "tenure": [1.0, np.nan]}
     persons = {"person_id": [1, 2], "household_id": [1, 2], "licence": [1, 0]}
     pd.DataFrame(households).to_parquet(folder / "households.parquet")
     pd.DataFrame(persons).to_parquet(folder / "persons.parquet")
@@ -289,10 +291,13 @@ def test_population_columns_are_checked_at_load(folder):
 
 
 def test_complete_population_columns_load(folder):
-    households = {"household_id": [1, 2], "home_zone": [1, 2]}
+    households = {"household_id": [1, 2], "home_zone_id": [1, 2]}
     pd.DataFrame(households).to_parquet(folder / "households.parquet")
-    persons = {"person_id": [1, 2], "household_id": [1, 2], "licence": [1, 0]}
+    persons = {"household_id": [1, 2], "PNUM": [1, 1], "licence": [1, 0], "AGEP": [30, 40]}  # without person_id
     pd.DataFrame(persons).to_parquet(folder / "persons.parquet")
-    columns = {"walk": {"licence": 1.0, "hh_size": 1.0}}  # a person column, and one counted from the persons
+    edit(folder / "settings.yml", ["population", "columns"], {"age": "AGEP"})
+    # a person column, one counted from the persons and one of the layout that the file names otherwise
+    columns = {"walk": {"licence": 1.0, "hh_size": 1.0, "age": 1.0}}
     edit(folder / "coefficients" / "departure_mode.yml", ["person_columns"], columns)
-    assert load(folder)[1].departure_mode.person_columns == columns
+    settings, coefficients = load(folder)
+    assert settings.population_columns == {"age": "AGEP"} and coefficients.departure_mode.person_columns == columns

@@ -38,11 +38,11 @@ constexpr double NEG_INF = -std::numeric_limits<double>::infinity();
 
 // The modes, one row each, and the nests above them, listed parents first
 struct Modes {
-    int32_t n, n_ids, n_nests;
+    int32_t n, n_columns, n_nests;
     const int8_t* kind;      // n, Kind
     const int32_t* transit;  // n, transit skim group of a mode with transit legs
-    const int32_t* parent;   // n, nest; -1 for the root
-    const int32_t* id;       // n, column of the mode in the person terms and the outputs, which have n_ids
+    const int32_t* nest;     // n, the mode's nest; -1 under the root
+    const int32_t* column;   // n, the mode's position in the outputs, constants and person terms (n_columns)
     const int64_t* code;     // n, of the keyed draws of the mode's node and leaves
     const double* speed_kmh;  // n, of a walk or bike mode
     const double* max_km;     // n, the range of a walk or bike mode
@@ -127,7 +127,7 @@ struct Children {
     explicit Children(const Modes& modes) {
         const int M = modes.n, N = modes.n_nests;
         std::vector<std::vector<int32_t>> of(N + 1);
-        for (int m = 0; m < M; ++m) of[modes.parent[m] < 0 ? N : modes.parent[m]].push_back(m);
+        for (int m = 0; m < M; ++m) of[modes.nest[m] < 0 ? N : modes.nest[m]].push_back(m);
         for (int n = 0; n < N; ++n) of[modes.nest_parent[n] < 0 ? N : modes.nest_parent[n]].push_back(M + n);
         start.push_back(0);
         for (const std::vector<int32_t>& children : of) {
@@ -338,7 +338,7 @@ inline PurposeLogsum purpose_logsum(const Model& model, int r, const std::vector
     u.time_scale = static_cast<float>(model.time_scale[r]);
     u.lot_scale = static_cast<float>(model.lot_scale[r]);
     u.parking = static_cast<float>(c[COST] * c[PARKING_SHARE]);
-    for (int m = 0; m < M; ++m) u.inv.push_back(1.0f / static_cast<float>(model.scale_of(r, modes.parent[m])));
+    for (int m = 0; m < M; ++m) u.inv.push_back(1.0f / static_cast<float>(model.scale_of(r, modes.nest[m])));
     for (int n = 0; n < N; ++n) {
         u.factor.push_back(static_cast<float>(model.nest_scale[r * N + n] / model.scale_of(r, modes.nest_parent[n])));
     }
@@ -350,7 +350,7 @@ inline PurposeLogsum purpose_logsum(const Model& model, int r, const std::vector
         for (int m = 0; m < M; ++m) {
             const double asc = model.asc[(r * N_SEGMENTS + sufficiency) * M + m];
             const bool ok = drives || !modes.drives(m);
-            u.asc.push_back(ok ? static_cast<float>(asc / model.scale_of(r, modes.parent[m])) : -INF);
+            u.asc.push_back(ok ? static_cast<float>(asc / model.scale_of(r, modes.nest[m])) : -INF);
         }
     }
     HourPairs hours;
@@ -832,7 +832,7 @@ struct Tours {
     const int8_t* person_type;
     const int8_t* segment;
     const uint8_t* can_drive;
-    const double* person_terms;  // n, Modes::n_ids; may be null
+    const double* person_terms;  // n, Modes::n_columns; may be null
 };
 
 struct DrawKeys {
@@ -888,7 +888,7 @@ struct TourSetup {
 
     TourSetup(const Model& model, const DrawKeys& keys)
         : P(model.skims.P), M(model.modes.n), N(model.modes.n_nests), n_pairs(P * (P + 1) / 2),
-          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(model.modes.n_ids + n_pairs + 2 * HOURS),
+          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(model.modes.n_columns + n_pairs + 2 * HOURS),
           zone_fares(zone_fare_utilities(model)), groups(model.modes), children(model.modes) {
         const Modes& modes = model.modes;
         for (int p = 0; p < P; ++p) {
@@ -906,7 +906,7 @@ struct TourSetup {
             station_leaves[1] = (groups.stations.back() + 1) * n_pairs;
         }
         parent.insert(parent.end(), modes.nest_parent, modes.nest_parent + N);
-        parent.insert(parent.end(), modes.parent, modes.parent + M);
+        parent.insert(parent.end(), modes.nest, modes.nest + M);
         // A leaf's id depends only on its mode and periods: its error stays when other modes are disabled
         for (int m = 0; m < M; ++m) {
             for (int k = 0; k < n_pairs; ++k) {
@@ -1075,7 +1075,7 @@ private:
         const bool no_car = segment == 0 || !tours_.can_drive[i];
         for (int m = 0; m < M_; ++m) {
             constant_[m] = no_car && modes.drives(m) ? NEG_INF : model_.asc[(r * N_SEGMENTS + segment) * M_ + m];
-            if (tours_.person_terms) constant_[m] += tours_.person_terms[i * modes.n_ids + modes.id[m]];
+            if (tours_.person_terms) constant_[m] += tours_.person_terms[i * modes.n_columns + modes.column[m]];
         }
         const double* c = model_.mode_terms + r * N_TERMS;
         for (int m = 0; m < M_; ++m) {
@@ -1193,7 +1193,7 @@ private:
         int mode = -1, p = -1, q = -1, h_out = -1, h_ret = -1, park = -1, drop_out = -1, drop_ret = -1;
         if (leaf >= 0) {
             const int m = setup_.leaf_mode[leaf], k = leaf - m * n_pairs, slot = setup_.groups.slot[m];
-            mode = modes.id[m];
+            mode = modes.column[m];
             p = setup_.pair_p[k];
             q = setup_.pair_q[k];
             if (slot >= 0) {
@@ -1268,7 +1268,7 @@ private:
             lp_[n] = lp_[up] + scaled_item_[M_ + n] - sum_[up];
         }
         for (int m = 0; m < M_; ++m) {
-            const int up = modes.parent[m] < 0 ? N : modes.parent[m];
+            const int up = modes.nest[m] < 0 ? N : modes.nest[m];
             p_mode_[m] = pairs_[m] == NEG_INF ? 0.0 : std::exp(lp_[up] + scaled_item_[m] - sum_[up]);
         }
         for (size_t s = 0; s < stations_.size(); ++s) {
@@ -1284,8 +1284,8 @@ private:
         }
         if (!sums) return;
 
-        double* pair_sums = sums + modes.n_ids;
-        for (int m = 0; m < M_; ++m) sums[modes.id[m]] += p_mode_[m];
+        double* pair_sums = sums + modes.n_columns;
+        for (int m = 0; m < M_; ++m) sums[modes.column[m]] += p_mode_[m];
         for (int k = 0; k < n_pairs; ++k) {
             double p_pair = 0.0;
             for (int m = 0; m < M_; ++m) p_pair += p_mode_[m] * share_[m * n_pairs + k];
@@ -1309,7 +1309,7 @@ private:
 };
 
 // lot_use: S sums of the tours' probabilities of parking at each station
-// expected: NP rows of Modes::n_ids mode sums, the period pair sums, 24 outbound and 24 return hour sums, or null
+// expected: NP rows of Modes::n_columns mode sums, the period pair sums, 24 outbound and 24 return hour sums, or null
 inline void simulate_tours(const Model& model, const Tours& tours, const DrawKeys& keys, const Choices& choices,
                            double* lot_use, double* expected) {
     const TourSetup setup(model, keys);

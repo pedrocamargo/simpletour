@@ -58,6 +58,14 @@ def test_periods_and_derived_arrays(folder):
     assert settings.transit_period_of.tolist() == [3, 0, 0, 0, 1, 2, 2, 3]
 
 
+def test_defaults_of_purposes_types_and_bands(folder):
+    settings = load_settings(folder / "settings.yml")
+    assert settings.usual_location == ("work", "school", None, None, None, None)
+    assert settings.purposes[settings.accessibility_purpose] == "shopping"
+    assert settings.person_types == terms.PERSON_TYPES
+    assert settings.logsum_memory == 1.0 and settings.income_bands == ()
+
+
 def test_bad_periods(folder):
     edit(folder / "settings.yml", ["periods", 2, "start"], 6)
     with pytest.raises(ValueError, match="settings.yml: periods"):

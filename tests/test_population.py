@@ -55,6 +55,7 @@ def test_households_persons_and_types(tmp_path):
     assert population.children.tolist() == [3, 0]
     assert population.workers.tolist() == [2, 2]
     assert population.cars_synthetic.tolist() == [1, 3]
+    assert population.income_band.tolist() == [0, 0]
     assert [terms.PERSON_TYPES[t] for t in population.person_type] == [p[-1] for p in sorted(PERSONS)]
     assert population.hh_columns["children"].tolist() == [3.0, 0.0]
     assert population.hh_columns["tenure"].tolist() == [2.0, 1.0]

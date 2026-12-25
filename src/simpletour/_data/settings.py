@@ -70,6 +70,7 @@ class Settings:
     folder: Path
     seed: int
     threads: int
+    logsum_memory: float  # GiB of destination logsums held at once; one purpose is always held
     landuse_path: Path
     households_path: Path
     persons_path: Path
@@ -82,10 +83,14 @@ class Settings:
     purposes: tuple[str, ...]
     max_tours: np.ndarray
     purpose_codes: np.ndarray
+    usual_location: tuple[str | None, ...]  # of each purpose: "work" or "school" where its tours go, or None
+    accessibility_purpose: int  # the position of shopping, whose accessibility car ownership reads; -1 without
     modes_enabled: np.ndarray
     driving_age: int
     sectors: tuple[str, ...]
     school_levels: tuple[str, ...]
+    person_types: tuple[str, ...]  # their order is that of every array by person type
+    income_bands: tuple[float, ...]  # the upper limits of household income of the first bands; none: one band
     reference_period: int
     intrazonal_ratio: float
     los_params: np.ndarray
@@ -440,6 +445,7 @@ def load_settings(path: str | Path) -> Settings:
         folder=folder,
         seed=seed,
         threads=number(cfg["threads"], "threads", int),
+        logsum_memory=1.0,
         landuse_path=file_path(inputs["landuse"], "inputs.landuse"),
         households_path=file_path(inputs["households"], "inputs.households"),
         persons_path=file_path(inputs["persons"], "inputs.persons"),
@@ -452,10 +458,14 @@ def load_settings(path: str | Path) -> Settings:
         purposes=tuple(purposes),
         max_tours=np.array(max_tours, np.int8),
         purpose_codes=np.array([keys.PURPOSES[name] for name in purposes], np.int64),
+        usual_location=tuple({"work": "work", "education": "school"}.get(name) for name in purposes),
+        accessibility_purpose=list(purposes).index("shopping") if "shopping" in purposes else -1,
         modes_enabled=np.array([mode in modes for mode in terms.MODES], np.uint8),
         driving_age=number(population["driving_age"], "population.driving_age", int),
         sectors=tuple(names(population["sectors"], "population.sectors")),
         school_levels=tuple(names(population["school_levels"], "population.school_levels")),
+        person_types=terms.PERSON_TYPES,
+        income_bands=(),
         reference_period=period_names.index(skims["reference_period"]),
         intrazonal_ratio=intrazonal_ratio,
         los_params=los_params,

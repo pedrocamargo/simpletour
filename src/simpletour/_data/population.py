@@ -71,6 +71,7 @@ class Population:
     children: np.ndarray
     workers: np.ndarray
     income: np.ndarray
+    income_band: np.ndarray  # int8: the number of `population.income_bands` that the income reaches
     cars_synthetic: np.ndarray
     hh_columns: dict[str, np.ndarray]
     person_id: np.ndarray
@@ -146,6 +147,7 @@ class Population:
         ).astype(np.int8)
 
         derived = dict(zip(DERIVED_COLUMNS, (hh_size, adults, children, workers), strict=True))
+        income = hh.income.to_numpy(np.float64)
         return cls(
             household_id=hh.household_id.to_numpy(np.int64),
             home_zone=landuse.index(hh.home_zone.to_numpy()),
@@ -153,7 +155,8 @@ class Population:
             adults=adults,
             children=children,
             workers=workers,
-            income=hh.income.to_numpy(np.float64),
+            income=income,
+            income_band=np.searchsorted(settings.income_bands, income, side="right").astype(np.int8),
             cars_synthetic=np.minimum(hh.cars.to_numpy(), 3).astype(np.int8),
             hh_columns=_numeric_columns(hh, ID_COLUMNS["household"])
             | {name: values.astype(np.float64) for name, values in derived.items()},

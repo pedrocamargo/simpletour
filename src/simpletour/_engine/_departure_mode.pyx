@@ -30,11 +30,11 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         int32_t P, PT, n_transit
 
     cdef struct Modes:
-        int32_t n, n_ids, n_nests
+        int32_t n, n_columns, n_nests
         const int8_t* kind
         const int32_t* transit
-        const int32_t* parent
-        const int32_t* id
+        const int32_t* nest
+        const int32_t* column
         const int64_t* code
         const double* speed_kmh
         const double* max_km
@@ -118,8 +118,8 @@ cdef Model _model(list keep, skims, coefficients, stations, settings, parking_co
     cdef Model m
     m.skims.P, _, m.skims.Z, _ = skims.road.shape
     m.skims.S = skims.road_zs.shape[3]
-    m.skims.PT = skims.transit.shape[0]
-    m.skims.n_transit = 1  # the SkimStore's transit arrays are one group
+    m.skims.PT = len(skims.transit_periods)
+    m.skims.n_transit = len(skims.transit_groups)
     m.skims.road = <const float*>_data(keep, skims.road, np.float32)
     m.skims.transit = <const float*>_data(keep, skims.transit, np.float32)
     m.skims.active = <const float*>_data(keep, skims.active, np.float32)
@@ -130,13 +130,13 @@ cdef Model _model(list keep, skims, coefficients, stations, settings, parking_co
     m.skims.transit_period = <const int32_t*>_data(keep, skims.transit_period_of, np.int32)
 
     table = settings.mode_table
-    m.modes.n = len(table.mode)
-    m.modes.n_ids = len(terms.MODES)
-    m.modes.n_nests = len(table.nest)
+    m.modes.n = len(table.column)
+    m.modes.n_columns = len(terms.MODES)
+    m.modes.n_nests = len(table.nest_column)
     m.modes.kind = <const int8_t*>_data(keep, table.kind, np.int8)
     m.modes.transit = <const int32_t*>_data(keep, table.transit, np.int32)
-    m.modes.parent = <const int32_t*>_data(keep, table.parent, np.int32)
-    m.modes.id = <const int32_t*>_data(keep, table.mode, np.int32)
+    m.modes.nest = <const int32_t*>_data(keep, table.nest, np.int32)
+    m.modes.column = <const int32_t*>_data(keep, table.column, np.int32)
     m.modes.code = <const int64_t*>_data(keep, table.code, np.int64)
     m.modes.speed_kmh = <const double*>_data(keep, table.speed_kmh, np.float64)
     m.modes.max_km = <const double*>_data(keep, table.max_km, np.float64)
@@ -163,8 +163,8 @@ cdef Model _model(list keep, skims, coefficients, stations, settings, parking_co
         m.zone_fare = <const double*>_data(keep, zone_fares.fare, np.float64)
         m.fare_zone = <const int32_t*>_data(keep, zone_fares.zone, np.int32)
         m.station_fare_zone = <const int32_t*>_data(keep, zone_fares.station, np.int32)
-    m.asc = <const double*>_data(keep, coefficients.asc[:, :, table.mode], np.float64)
-    m.nest_scale = <const double*>_data(keep, coefficients.nest_scale[:, table.nest], np.float64)
+    m.asc = <const double*>_data(keep, coefficients.asc[:, :, table.column], np.float64)
+    m.nest_scale = <const double*>_data(keep, coefficients.nest_scale[:, table.nest_column], np.float64)
     m.time_scale = <const double*>_data(keep, coefficients.time_scale, np.float64)
     m.lot_scale = <const double*>_data(keep, coefficients.lot_scale, np.float64)
     m.hour_period = <const int8_t*>_data(keep, settings.hour_period, np.int8)

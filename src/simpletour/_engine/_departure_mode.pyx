@@ -120,6 +120,9 @@ cdef const void* _data(list keep, array, dtype):
 
 cdef Model _model(list keep, skims, coefficients, stations, candidates, settings, parking_cost, zone_fares):
     cdef Model m
+    if coefficients.cost_by_band.shape[1] > 1:
+        raise ValueError("departure_mode.yml: utility.cost differs between income bands, which the kernels don't take "
+                         "yet: give one cost to every band")
     m.skims.P, _, m.skims.Z, _ = skims.road.shape
     m.skims.S = skims.road_zs.shape[3]
     m.skims.PT = len(skims.transit_periods)

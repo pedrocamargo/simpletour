@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_PARK_AND_RIDE, _KISS_AND_RIDE = terms.KINDS.index("park_and_ride"), terms.KINDS.index("kiss_and_ride")
+_PARK_AND_RIDE = terms.KINDS.index("park_and_ride")
 _PARKED = (_PARK_AND_RIDE, terms.KINDS.index("bike_and_ride"))  # the kinds that leave a vehicle at the station
 
 
@@ -82,13 +82,9 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
 
 
 def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray | None]:
-    """The candidate stations of every mode of a mode table, as the kernels take them
-
-    int32 (zones, k) for a station-access mode, those of its kind in `stations`, and None for the other modes and for
-    bike-and-ride, whose candidates `stations` doesn't hold yet.
-    """
-    of_kind = {_PARK_AND_RIDE: stations.pnr_candidates, _KISS_AND_RIDE: stations.knr_candidates}
-    return [of_kind.get(kind) for kind in table.kind.tolist()]
+    """The candidate stations of every mode of a mode table, as the kernels take them: int32 (zones, k) for a
+    station-access mode, its own in `stations`, and None for the other modes"""
+    return [stations.candidates.get(name) for name in table.names]
 
 
 # float64 [tours, columns of the constants]: the utility that the person and household columns of the coefficient file

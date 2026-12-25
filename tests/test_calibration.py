@@ -7,7 +7,7 @@ import pytest
 import yaml
 from region import FILES, SyntheticSupply, set_skims
 
-from simpletour import DemandModel, _checks
+from simpletour import DemandModel
 from simpletour import _terms as terms
 from simpletour._data.settings import load_coefficients
 
@@ -135,9 +135,7 @@ def test_shares_are_rescaled_when_no_other_mode_is_available(demand_model, tmp_p
     np.testing.assert_allclose(report["final"], report["target"] / 0.9, rtol=0.01)
 
 
-@pytest.mark.skip(reason="DemandModel runs a mapping of modes once task M4 is in")
-def test_mode_shares_of_any_tree(region, tmp_path, monkeypatch):
-    monkeypatch.setattr(_checks, "_constants", lambda *args: ())  # by today's modes until task M6
+def test_mode_shares_of_any_tree(region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "tree", ignore=shutil.ignore_patterns("output"))
     data = yaml.safe_load((folder / region.name).read_text())
     del data["transit_access"]

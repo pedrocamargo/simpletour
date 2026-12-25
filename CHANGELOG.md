@@ -2,12 +2,70 @@
 
 ## 0.5.0 (unreleased)
 
+A model's modes and the tree of nests above them are its own. `modes` in the settings is a mapping of named modes, each
+an instance of one of eight kinds, `car_driver`, `car_passenger`, `transit`, `park_and_ride`, `kiss_and_ride`, `walk`,
+`bike` and the new `bike_and_ride`, with its nest, its code and the keys of its kind: the transit skims of its transit
+legs (`skims`), the speed and range of a walk or bike mode (`speed_kmh` and `max_km`), the candidates, stations and lots
+of a station-access mode, and the assignment classes of its trips (`assignment` and `access_assignment`). The new
+`nests` names the nests, each with its parent and code, so nests can be of any depth and modes can hang from the root. A
+model can have several modes of a kind, such as a bus and a rail mode, or a bike and an e-bike: they share the terms of
+their kind and differ by their constants, skims, fares, speed, range, nest and stations. The codes are the modeller's,
+1 to 99 for a mode and 0 to 99 for a nest. A mode named after its kind has the kind's code, and the nests `car`,
+`transit` and `active` have 0, 1 and 2, unless they give another. A code keys the error terms of its mode or nest, so a
+mode added to a model moves no other mode's draws. `departure_mode.yml` names the model's own modes and nests:
+`nest_scale` has a scale for every nest, checked over the tree, and `constants` and `person_columns` are keyed by mode.
+
+`skims.transit` names groups of transit skims, such as one per network of buses, light rail and rail, each with skims in
+every transit period, which `SkimStore.set_transit` takes by `group`, and optionally with a complete fare of its own. A
+transit leg rides one group and pays that group's fare, with no fare through from one group to another. A person type's
+fare class is the list of its fares on the groups, and every fare class adds a set of destination logsums, as every
+distinct fare did.
+
+Each station-access mode has its own stations, the centroids with 1 in the column of its `stations` key, or of its name,
+and its own number of `candidates`, the nearest stations that a home zone chooses from: by free-flow car time for
+park-and-ride and kiss-and-ride, and by bike distance within the mode's range for bike-and-ride. A mode that parks has
+its own lots, from the `capacity` and `daily_cost` columns that it names, priced for capacity apart from those of any
+other mode. Bike-and-ride cycles to a station, parks the bike and rides transit beyond it, from the same station both
+ways. Its bike leg is on the bike distances to and from the stations, from the arrays of `set_active`, at the mode's
+speed and within its range; it needs no car or licence, and its bike parks have a limit and a cost only where it names
+their columns. A station that the bike distances don't reach within the range is never a candidate of bike-and-ride, and
+a model raises an error if it has to fix the candidates of bike-and-ride before it has the bike distances.
+
+`cost` in `departure_mode.yml` can be a list of one value for each income band of `population.income_bands`, under `all`
+or by purpose, so that the value of time depends on income. A model whose `cost` is the same in every band has one band
+in the choices. Otherwise the bands are value-of-time bands: the tours of a household's persons take the `cost` of its
+band in every money term, from operating costs to fares and the lots' daily cost. The destination logsums have the
+segments of every band, which multiplies their memory, and every choice that reads them takes those of the person's
+band. The car matrices come by band, as `<class>_vot1` to `<class>_vot3`, so that the road assignment can give each band
+its own value of time, the tours and trips have `vot_band`, `values_of_time` gives a row per purpose and band, and the
+welfare's currency is over the `cost` of each person's band. Income bands count from 1 wherever they are shown: in
+`vot_band`, in the names of the matrices and in the `income_band` of `person_logsums`, `consumer_surplus` and
+`values_of_time`.
+
+The `mode` of the tours and trips is the mode's code: `DemandModel.modes` gives the names by code, and `tours.parquet`
+and `trips.parquet` carry them in their metadata, as JSON under `modes`. The trips go to the assignment classes of their
+mode, numbered from 1 in the trips' `assign_class` (0 where they are not assigned), and `trip_matrices` gives a matrix
+of each class, by name; the class of a kiss-and-ride mode's `access_assignment` holds the trips of its unsimulated
+driver. Stops follow the kind of the tour's mode: those of a transit mode weigh the skims of its group, and those of a
+walk or bike mode stay within its range. `save_state` keeps the lot prices and candidates by mode, with the bike
+distances to the stations in a model with bike-and-ride. A warm start takes the road skims only, so a scenario that adds
+bike-and-ride warm-starts from a base without it.
+
+On the same skims and seed, a model of 0.3 written in the new layout, with its modes in their order of 0.3 and the codes
+3, 4 and 5 for walk to transit, park-and-ride and kiss-and-ride, gives the results of 0.3 bit for bit: tours, trips,
+household and person choices, trip matrices, destination logsums and saved state. This is verified on Windows x86-64, on
+Mount Isa, a copy of Toowoomba and two generated regions with park-and-ride, kiss-and-ride, lots that fill, fares by
+person type and fare zones. The x86-64 Linux wheels are built for the same instruction set, x86-64-v2, which has no
+fused multiply-add. The aarch64 Linux and macOS arm64 wheels are not verified: their compilers may fuse a multiplication
+and an addition into one instruction, so the formulas that 0.5 rearranged may give results that differ in the last bits.
+
 The destination logsums are computed as the steps reach them, for as many purposes at a time as fit in the new
 `logsum_memory` setting, in GiB (2 unless set, and one purpose at least), and are dropped once the tours have their
 destinations. Results don't depend on it. A model whose logsums fit, as those of up to about 4,230 zones with six
-purposes and one fare do, computes them in one call as before; a larger one holds part of them at a time, for less memory
-and more time in the logsum step: at 5,000 zones the default holds four of its six purposes, 1.0 GB less. The kernel gathers the skims' return legs a strip of destinations at a time, with the same results,
-which makes a call about 10% faster at 2,000 to 4,000 zones, with less memory, and a call for a group of purposes much
+purposes, one fare class and one band do, computes them in one call as before; a larger one holds part of them at a
+time, for less memory and more time in the logsum step: at 5,000 zones the default holds four of its six purposes,
+1.0 GB less. The kernel gathers the skims' return legs a strip of destinations at a time, with the same results, which
+makes a call about 10% faster at 2,000 to 4,000 zones, with less memory, and a call for a group of purposes much
 cheaper. A step prepares the model itself when the skims change, which `SkimStore.version` counts, so nothing has to be
 called first.
 
@@ -16,10 +74,26 @@ the keys and the home zone, so a tool that shows those populations shows simplet
 `person_id`, as PopulationSim's output does: a person's id is then `household_id` × 100 + `PNUM`, the person's number in
 the household from 1 to 99, which no order of the rows changes. The optional `population.columns` of the settings gives
 the files' names of the layout's columns, such as `{home_zone_id: TAZ, PNUM: per_num}`, so that PopulationSim's CSV
-files are read as they are.
+files are read as they are; a column named there is read under the file's name only.
 
 Breaking changes:
 
+- `modes` is a mapping only. The list of mode names is no longer read, and with it go the fixed names `walk_transit`,
+  `pnr` and `knr` and the `transit_access` section, whose candidates each station-access mode now gives.
+  `simpletour.MODES` is gone: `DemandModel.modes` gives the names of the modes by code.
+- `departure_mode.yml` names the model's modes and nests only: constants, person columns and nest scales of others are
+  errors.
+- The centroids table marks the stations of each station-access mode in its own column, and the lots of each mode that
+  parks in the `capacity` and `daily_cost` columns that it names. `pnr` and `knr` are no longer read, and a
+  station-access mode without a station is an error.
+- The `mode` of the tours and trips is the mode's code, not its position among the modes.
+- `out_station` and `ret_station`, with `out_station_id` and `ret_station_id`, the station of each leg of a
+  station-access mode, replace `pnr_lot`, `knr_out_station` and `knr_ret_station` and their ids.
+- `trip_matrices(period, classes=None)` replaces `trip_matrices(period, transit=True)`: a matrix of each assignment
+  class that the modes name, in place of the fixed `car` and `transit`.
+- `state.npz` has `lot_price_<mode>` and `candidates_<mode>` in place of `lot_price`, `pnr_candidates` and
+  `knr_candidates`, so the lot prices and candidates of a state saved by 0.3 are not read, and `load_state` refuses a
+  state without a seed, as those saved before 0.3 are.
 - `DemandModel.logsums` and `compute_logsums` are gone. `destination_logsums(purpose)` gives the logsums of one purpose
   on the current skims and lot prices, which after a run are those it ended with, where `logsums` gave those it started
   with.
@@ -28,7 +102,15 @@ Breaking changes:
 - `sex` is no longer a required person column; the coefficient files can still name it like any other.
 - `SyntheticPopulation.write` writes `synthetic_households.parquet` and `synthetic_persons.parquet`, with `home_zone_id`
   and `PNUM`, in place of `households.parquet` and `persons.parquet`.
-- The Mount Isa example's households have `home_zone_id`, and its persons `PNUM`.
+- The Mount Isa example's households have `home_zone_id`, and its persons `PNUM`. Its settings declare its four modes
+  and two nests, its `departure_mode.yml` has no `walk_transit` constants or `transit` scale, and its centroids table no
+  `pnr` and `knr` columns.
+- The example's run module takes the modes by code and the matrices by class: it assigns to the road the classes of the
+  vehicle trips, each as the sum of its bands, finds transit by the modes' kind, reads and saves the transit skims of
+  each group, as `skims_transit_<group>_<transit period>.omx` with several groups and with the files of each group in
+  `transit.skims` of `assignment.yml`, and gives bike-and-ride the bike distances to and from the stations. A warm start
+  takes the road skims only, and the external and commercial vehicles read the model's own land use, so a CSV land use
+  runs too. A copy of the 0.3 run module doesn't run on 0.5.
 
 Work from home can have hybrid tiers, of some days a week at home, between commuting on every working day and working
 from home full time. They are optional, named under `hybrid` in the `work_from_home` section of `work_location.yml`,
@@ -37,9 +119,9 @@ are as before. With them the choice is a multinomial logit, keyed so that a tier
 who take it. A worker of a hybrid tier chooses a work zone, which counts against employment in shadow pricing and enters
 car ownership as a commuter's does, and commutes on the simulated day with the tier's probability, by a keyed draw that
 the feedback iterations and the scenarios of the same seed repeat: on a day at home they make no work tour. The person
-choices of a model with tiers add `wfh_tier` and `commutes_today`, `load_long_term_decisions` reads `wfh_tier` back,
-and calibration targets the shares of workers by tier in a new `work_from_home` section. `check_model` warns of a
-positive `commute_logsum` of working from home.
+choices of a model with tiers add `wfh_tier` and `commutes_today`, `load_long_term_decisions` reads `wfh_tier` back, and
+calibration targets the shares of workers by tier in a new `work_from_home` section. `check_model` warns of a positive
+`commute_logsum` of working from home.
 
 Purposes can have any name. A purpose other than the six known ones gives its `code`, from 1 to 9 and unique, which keys
 its draws and is its digit in the tour ids, and may take the usual work or school location, `usual_location: work` or
@@ -50,8 +132,8 @@ of the persons table with their names or their numbers from 1, so that an Activi
 without it, the eight types and rules of before. The coefficient files, fares and departure shifts name the model's
 purposes and person types: entries for known ones that a model lacks are still checked and ignored, and others are
 errors. `departure_surface` takes the model's person types, and `check_model` checks the work and school location of
-whichever purposes go to them. `population.income_bands`, one or two limits of household income, puts each household
-in an income band from 0 to 2.
+whichever purposes go to them. `population.income_bands`, one or two limits of household income, puts each household in
+an income band from 1 to 3.
 
 `DemandModel.person_logsums()` gives the expected tours of every person and the utility of a tour by purpose, analytic
 and without simulation noise, and `DemandModel.accessibility()` that utility by home zone, purpose and logsum segment.
@@ -65,15 +147,43 @@ also writes `person_logsums.parquet`, with digests of the long-term decisions an
 arrays hold the transit groups in turn along their first axis, each with every transit period, and `set_transit` takes a
 group's name in `group`, which a model with one group leaves out. In a model with bike-and-ride it also keeps the bike
 distances from zones to stations and back, `bike_zs` and `bike_sz`, from the arrays of `set_active`, and saves them with
-the state. A model with one transit group and no bike-and-ride has the arrays, saved files and results of before.
-Internally, the kernels of the departure time and mode choice and of the logsums take the modes and nests as a table,
-`Settings.mode_table`, filled from the settings, with the same results.
+the state. With one transit group and no bike-and-ride, its arrays and saved skims are those of 0.3.
+
+`check_model` checks a model of any modes and nests: the time terms and the stops by the kind of each mode, with
+`bike_time` covering the bike leg of bike-and-ride, and the candidates of each station-access mode against its own
+stations; it warns of a transit group whose skims no mode takes. `choice_tree` draws the declared tree, of any depth,
+`model_diagram` counts the stations of each station-access mode and names the transit groups, and the Explore page shows
+the modes and nests as the settings declare them, the stations of each station-access mode, the hybrid tiers of work
+from home as columns and the fare tables of every transit group.
+
+Calibration targets the shares of the model's own modes, by name, in `mode_shares` and in the `mode` of a zone target. A
+constant's step is scaled by the scale of its mode's nest, or by 1 for a mode under the root, so that any tree
+calibrates, and the calibrated constants are written under the modes' names. A mode that parks takes no step up while
+every open lot of it has a price: its lots hold its share, and a higher constant only lowered their prices by as much,
+so the constant grew with `max_iterations`.
+
+The kernels read the thread count once, and size their buffers and parallel regions from it: on Windows, another thread
+of the process, such as one running a second model, could change the count in between and give a parallel region more
+threads than buffers.
+
+The synthesis writes cars, sex, worker, student, industry and the person attributes in the smallest integer type that
+holds their codes, where codes above 127 wrapped. It refuses a rate table whose sex codes aren't those of `age_sex`, a
+female code that isn't one of them, and a table by zone without a zone of the zones table, naming the table.
+
+The Windows wheels carry the C++ and OpenMP runtime libraries of Visual C++ that the kernels need, `msvcp140.dll` and
+`vcomp140.dll`, so simpletour imports on a machine without the Visual C++ Redistributable.
 
 In the documentation:
 
+- A new page, Modes and nests, among the model files: the kinds and their keys, the codes, the tree and its scales,
+  transit groups, stations, assignment classes and outputs, with Mount Isa and a medium city as examples
+- The pages of the settings, centroids, skims, departure time and mode, park-and-ride (now with bike-and-ride), feedback
+  and calibration targets describe the new layout
 - A new page, Welfare and accessibility, among the concepts, gives the definitions, the conditions for results without
   noise and an example on Mount Isa, with the references of Small and Rosen (1981), de Jong et al. (2007), Williams
   (1977) and Neuburger (1971)
+- The Benchmarks page has the figures of 0.5, and those of the regions as the medium city, which
+  `benchmarks/components.py --medium-city` runs
 
 ## 0.3.0
 

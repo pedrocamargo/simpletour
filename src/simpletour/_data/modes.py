@@ -57,6 +57,11 @@ class ModeTable:
     transit_groups: tuple[str, ...]  # the transit skim groups, which `transit` indexes
     classes: tuple[str, ...]  # the assignment classes
 
+    @property
+    def parked(self) -> np.ndarray:
+        """bool[M], the modes of `terms.PARKED_KINDS`, whose lots have a capacity and a daily cost"""
+        return np.isin(self.kind, [terms.KINDS.index(kind) for kind in terms.PARKED_KINDS])
+
     @classmethod
     def legacy(
         cls, modes_enabled: np.ndarray, los_params: np.ndarray, pnr_candidates: int, knr_candidates: int
@@ -118,7 +123,8 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
     ModeTable
         The modes in the order of `modes` and the nests in the order of `nests`, which give `column` and `nest_column`;
         the classes in the order in which the modes first name them, each mode's `assignment` before its
-        `access_assignment`.
+        `access_assignment`. A mode named after its kind has the kind's code of `keys.KINDS` unless it gives another,
+        and the nests `car`, `transit` and `active` have theirs of `keys.NESTS`.
     """
     from simpletour._data.settings import check_mapping, check_number  # settings.py imports this module
 
@@ -127,11 +133,9 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
             raise ValueError(f"{at}: expected a name, got {value!r}")
         return value
 
-    def code(entry: dict, name: str, at: str, known: int | None, low: int, taken: dict[str, int]) -> int:
-        """The entry's code: `known`, for a name that has one; from `low` to 99, and not one of `taken`"""
-        value = check_number(entry.get("code", known), f"{at}.code", int)
-        if known is not None and value != known:
-            raise ValueError(f"{at}.code: the code of {name} is {known}")
+    def code(value: Any, at: str, low: int, taken: dict[str, int]) -> int:
+        """`value` as a code from `low` to 99 that none of `taken` has"""
+        value = check_number(value, f"{at}.code", int)
         if not low <= value <= 99:
             raise ValueError(f"{at}.code: must be between {low} and 99")
         other = next((key for key, used in taken.items() if used == value), None)
@@ -159,10 +163,13 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
         parent = entry.get("parent", "root")
         if parent != "root" and parent not in nest_names:
             raise ValueError(f"{at}.parent: expected root or a nest declared before it, got {parent!r}")
-        if name not in keys.NESTS and "code" not in entry:
+        known = keys.NESTS.get(name)
+        if known is None and "code" not in entry:
             raise ValueError(f"{at}: needs a code, not being one of {', '.join(keys.NESTS)}")
         nest_parent.append(nest_names.index(parent) if parent != "root" else -1)
-        nest_code[name] = code(entry, name, at, keys.NESTS.get(name), 0, nest_code)
+        nest_code[name] = code(entry.get("code", known), at, 0, nest_code)
+        if known is not None and nest_code[name] != known:
+            raise ValueError(f"{at}.code: the code of {name} is {known}")
         nest_names.append(name)
 
     where = f"{file}: modes"
@@ -186,7 +193,7 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
             raise ValueError(f"{at}.nest: expected root or one of the nests, got {entry['nest']!r}")
         if name != kind and "code" not in entry:
             raise ValueError(f"{at}: needs a code, not being named after its kind")
-        codes[name] = code(entry, name, at, terms.KINDS.index(kind) + 1 if name == kind else None, 1, codes)
+        codes[name] = code(entry.get("code", keys.KINDS[kind]), at, 1, codes)
         row = {
             "kind": terms.KINDS.index(kind),
             "nest": nest_names.index(entry["nest"]) if entry["nest"] != "root" else -1,

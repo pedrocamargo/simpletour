@@ -1,3 +1,4 @@
+import re
 import shutil
 
 import numpy as np
@@ -5,12 +6,23 @@ import pandas as pd
 import pytest
 import yaml
 from region import FILES, LANDUSE_COLUMNS
+from test_modes import MEDIUM_CITY, TODAY, assert_same
 
 from simpletour import _terms as terms
+from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse
-from simpletour._data.settings import PersonTypeRule, load_coefficients, load_settings
+from simpletour._data.settings import PersonTypeRule, load_coefficients, load_settings, load_zone_fares
 
 TWO_TYPES = {"names": ["adult", "child"], "rules": [{"type": "child", "max_age": 17}, {"type": "adult"}]}
+# The departure_mode.yml entries of the medium city of test_modes
+CITY_NESTING = {
+    "all": {
+        "nest_scale": {"car": 0.6, "transit": 0.8, "rail_based": 0.7, "rail_access": 0.6, "active": 0.9},
+        "time_scale": 0.4,
+        "lot_scale": 0.3,
+    }
+}
+CITY_CONSTANTS = {"all": {"car_driver": [0.0] * 3, "bus": [1.0, -0.4, -1.2], "rail": [0.5, -0.2, -0.8]}}
 
 
 @pytest.fixture
@@ -126,7 +138,7 @@ def test_person_types_of_the_model(folder):
     expected = (PersonTypeRule(2, max_age=17), PersonTypeRule(0, worker=1), PersonTypeRule(1, 18, student=3))
     assert settings.person_type_rules == (*expected, PersonTypeRule(3))
     # retired, preschool and the other known types that the model doesn't have are checked and ignored
-    assert settings.fares.tolist() == [[2.0, 0.5, 0.05], [1.0, 0.5, 0.05]]
+    assert settings.fares.tolist() == [[[2.0, 0.5, 0.05]], [[1.0, 0.5, 0.05]]]  # fare class, transit group
     assert settings.fare_class.tolist() == [0, 0, 1, 0]
     escort = coefficients.tour_frequency["escort"]["person_type"]
     assert escort == {"worker": 0.0, "student": 0.0, "child": -3.0, "other": 0.0}
@@ -176,6 +188,8 @@ def test_income_bands_and_logsum_memory(folder):
         (["population", "columns"], {"home_zone": "TAZ"}, "population.columns: unknown column 'home_zone'"),
         (["population", "columns"], {"PNUM": "n", "age": "n"}, "population.columns: expected the files' name of each"),
         (["logsum_memory"], -1.0, "logsum_memory: must not be negative"),
+        (["nests"], {"car": {}}, "settings.yml: nests: needs modes as a mapping"),
+        (["skims", "transit"], {"bus": {}}, "settings.yml: skims.transit: needs modes as a mapping"),
     ],
 )
 def test_bad_settings(folder, keys, value, message):
@@ -204,17 +218,17 @@ def test_keys_that_dont_apply_are_optional(folder):
 def test_fares_by_person_type(folder):
     path = folder / "settings.yml"
     settings = load_settings(path)
-    assert settings.fares.tolist() == [[2.0, 0.5, 0.05]] and not settings.fare_class.any()
+    assert settings.fares.tolist() == [[[2.0, 0.5, 0.05]]] and not settings.fare_class.any()
 
     student = {"base": 1.0, "per_km": 0.0}
     by_type = {"school_child": student, "retired": {"base": 0.5}, "driving_age_student": student, "preschool": {}}
     edit(path, ["skims", "fare", "person_type"], by_type)
     settings = load_settings(path)
-    assert settings.fares.tolist() == [[2.0, 0.5, 0.05], [1.0, 0.5, 0.0], [0.5, 0.5, 0.05]]  # each distinct one once
+    assert settings.fares.tolist() == [[[2.0, 0.5, 0.05]], [[1.0, 0.5, 0.0]], [[0.5, 0.5, 0.05]]]  # each one once
     classes = dict(zip(terms.PERSON_TYPES, settings.fare_class.tolist(), strict=True))
     assert {name: c for name, c in classes.items() if c} == {"school_child": 1, "driving_age_student": 1, "retired": 2}
     edit(path, ["modes"], ["car_driver", "car_passenger", "walk", "bike"])
-    assert load_settings(path).fares.shape == (1, 3)  # without transit the fares change nothing
+    assert load_settings(path).fares.shape == (1, 1, 3)  # without transit the fares change nothing
 
     edit(path, ["skims", "fare", "person_type"], {"pensioner": student})
     with pytest.raises(ValueError, match="skims.fare.person_type: unknown person type 'pensioner'"):
@@ -228,7 +242,7 @@ def test_fare_tables_by_person_type(folder):
     same, own = {"zones": {1: {1: 2.5}}}, {"zones": {1: {1: 1.0}}}
     edit(path, ["skims", "fare", "person_type"], {"retired": same, "school_child": own, "preschool": {}})
     settings = load_settings(path)
-    assert [table.fares for table in settings.fare_tables if table] == [{(1, 1): 2.5}, {(1, 1): 1.0}]
+    assert [table.fares for (table,) in settings.fare_tables if table] == [{(1, 1): 2.5}, {(1, 1): 1.0}]
     assert settings.fare_class.tolist() == [name == "school_child" for name in terms.PERSON_TYPES]
 
 
@@ -301,3 +315,141 @@ def test_complete_population_columns_load(folder):
     edit(folder / "coefficients" / "departure_mode.yml", ["person_columns"], columns)
     settings, coefficients = load(folder)
     assert settings.population_columns == {"age": "AGEP"} and coefficients.departure_mode.person_columns == columns
+
+
+def medium_city(folder):
+    """The folder's model as the medium city of test_modes, without bike-and-ride, which the kernels don't have yet"""
+    layout = yaml.safe_load(MEDIUM_CITY)
+    del layout["modes"]["bike_and_ride"]
+    path = folder / "settings.yml"
+    data = yaml.safe_load(path.read_text())
+    del data["transit_access"]
+    path.write_text(yaml.safe_dump(data | layout, sort_keys=False))
+    path = folder / "coefficients" / "departure_mode.yml"
+    data = yaml.safe_load(path.read_text())
+    path.write_text(yaml.safe_dump(data | {"nesting": CITY_NESTING, "constants": CITY_CONSTANTS}, sort_keys=False))
+
+
+@pytest.mark.parametrize(
+    "modes",
+    [
+        terms.MODES,  # the tests' region
+        ("car_driver", "car_passenger", "walk_transit", "walk", "bike"),  # Toowoomba
+        ("car_driver", "car_passenger", "walk", "bike"),  # Mount Isa
+    ],
+)
+def test_todays_models_as_mappings_give_the_kernels_their_list_of_names(folder, modes):
+    layout = yaml.safe_load(TODAY)
+    declared = {name: layout["modes"][name] for name in modes}
+    nests = [name for name in layout["nests"] if name in {entry["nest"] for entry in declared.values()}]
+    path = folder / "coefficients" / "departure_mode.yml"  # without the others' constants and nest scales
+    data = yaml.safe_load(path.read_text())
+    for section in data["constants"].values():
+        for name in set(section) - set(modes):
+            del section[name]
+    data["nesting"]["all"]["nest_scale"] = {name: data["nesting"]["all"]["nest_scale"][name] for name in nests}
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    edit(folder / "settings.yml", ["modes"], list(modes))
+    listed, list_coefficients = load(folder)
+    path = folder / "settings.yml"
+    data = yaml.safe_load(path.read_text())
+    del data["transit_access"]
+    path.write_text(yaml.safe_dump(data | {"modes": declared, "nests": {name: {} for name in nests}}, sort_keys=False))
+    settings, coefficients = load(folder)
+
+    table, expected = settings.mode_table, listed.mode_table
+    assert settings.declared_modes is table and listed.declared_modes is None
+    assert_same(table, expected, but=() if modes == terms.MODES else ("column", "nest_column", "classes"))
+    np.testing.assert_array_equal(settings.fares, listed.fares)
+    np.testing.assert_array_equal(settings.fare_class, listed.fare_class)
+    new, old = coefficients.departure_mode, list_coefficients.departure_mode
+    # The kernels take each mode's constants at its column, and each nest's scale at its nest column
+    np.testing.assert_array_equal(new.asc[..., table.column], old.asc[..., expected.column])
+    np.testing.assert_array_equal(new.nest_scale[:, table.nest_column], old.nest_scale[:, expected.nest_column])
+    for name in ("mode_terms", "cost_by_band", "time_scale", "lot_scale", "out_hour_pt", "ret_hour_pt", "duration_pt"):
+        np.testing.assert_array_equal(getattr(new, name), getattr(old, name), err_msg=name)
+
+
+def test_the_medium_city(folder):
+    medium_city(folder)
+    path = folder / "settings.yml"
+    edit(path, ["skims", "fare", "person_type"], {"school_child": {"base": 1.4}, "preschool": {"base": 1.4}})
+    edit(path, ["modes", "walk", "code"], 9)  # a mode named after its kind may have another code
+    settings, coefficients = load(folder)
+    table = settings.mode_table
+    names = ("car_driver", "car_passenger", "bus", "light_rail", "rail", "park_and_ride", "kiss_and_ride")
+    assert settings.modes == table.names == (*names, "walk", "bike", "ebike")
+    assert table.code.tolist() == [1, 2, 11, 12, 13, 4, 5, 9, 7, 14]
+    assert table.transit_groups == ("bus", "light_rail", "rail")
+    assert table.transit.tolist() == [-1, -1, 0, 1, 2, 2, 2, -1, -1, -1]
+    assert table.candidates.tolist() == [0, 0, 0, 0, 0, 5, 3, 0, 0, 0] and settings.pnr_candidates == 0
+    # A fare class is a person type's fares on the bus, light rail and rail: skims.fare on the first two, rail's own
+    general, child, rail, retired = [2.8, 0.0, 0.0], [1.4, 0.0, 0.0], [3.4, 0.0, 0.11], [1.7, 0.0, 0.055]
+    assert settings.fares.tolist() == [[general, general, rail], [child, child, rail], [general, general, retired]]
+    classes = dict(zip(settings.person_types, settings.fare_class.tolist(), strict=True))
+    assert {name: c for name, c in classes.items() if c} == {"school_child": 1, "preschool": 1, "retired": 2}
+    dm = coefficients.departure_mode
+    assert dm.asc.shape == (6, 3, 10) and dm.nest_scale.tolist() == [[0.6, 0.8, 0.7, 0.6, 0.9]] * 6
+    assert dm.asc[:, :, table.names.index("rail")].tolist() == [[0.5, -0.2, -0.8]] * 6
+    assert not dm.asc[:, :, table.names.index("walk")].any()
+
+
+def test_a_groups_own_fare_zones_price_its_legs_only(folder):
+    medium_city(folder)
+    zones = {1: {1: 0.5, 2: 1.5}, 2: {1: 1.5, 2: 0.5}}
+    edit(folder / "settings.yml", ["skims", "transit", "rail", "fare", "zones"], zones)
+    settings = load_settings(folder / "settings.yml")
+    landuse = LandUse(np.array([1, 2, 3]), {"fare_zone": np.array([1.0, 2.0, 2.0])})
+    fares = load_zone_fares(settings, landuse, Stations.empty(3))
+    assert fares is not None and fares.zone.tolist() == [0, 1, 1]
+    # By fare class (the retired take rail's zones too), transit group, and from and to fare zone
+    assert fares.fare.shape == (2, 3, 2, 2) and not fares.fare[:, :2].any()
+    assert fares.fare[:, 2].tolist() == [[[0.5, 1.5], [1.5, 0.5]]] * 2
+
+
+def test_cost_by_income_band(folder):
+    edit(folder / "settings.yml", ["population", "income_bands"], [52_000, 104_000])
+    _, coefficients = load(folder)
+    assert coefficients.departure_mode.cost_by_band.shape == (6, 1)  # one cost in every band: one band
+    path = folder / "coefficients" / "departure_mode.yml"
+    edit(path, ["utility", "all", "cost"], [-0.3, -0.2, -0.1])
+    settings, coefficients = load(folder)
+    dm = coefficients.departure_mode
+    work, shopping = (settings.purposes.index(p) for p in ("work", "shopping"))
+    assert dm.cost_by_band.shape == (6, 3) and dm.cost_by_band[work].tolist() == [-0.18] * 3
+    assert dm.cost_by_band[shopping].tolist() == [-0.3, -0.2, -0.1]
+    assert dm.mode_terms[[work, shopping], terms.MODE_TERMS.index("cost")].tolist() == [-0.18, -0.3]  # the first band
+    edit(path, ["utility", "work", "cost"], [-0.18, -0.1])
+    with pytest.raises(ValueError, match="utility.work.cost: expected a number, or a list of 3: one per income band"):
+        load(folder)
+
+
+BIKE_AND_RIDE = {"kind": "bike_and_ride", "skims": "rail", "nest": "rail_access", "candidates": 3}
+
+
+@pytest.mark.parametrize(
+    ("file", "keys", "value", "message"),
+    [
+        ("settings.yml", ["transit_access"], {"pnr_candidates": 5}, "transit_access: not with modes as a mapping"),
+        ("settings.yml", ["modes", "bike_and_ride"], BIKE_AND_RIDE, "modes.bike_and_ride.kind: bike_and_ride is not"),
+        ("settings.yml", ["skims", "transit"], {}, "skims.transit: expected the transit groups, by name"),
+        ("settings.yml", ["skims", "transit", "rail", "fares"], {}, "skims.transit.rail: unknown key 'fares'"),
+        (
+            "settings.yml",
+            ["skims", "transit", "rail", "fare", "base"],
+            None,
+            "skims.transit.rail.fare.base: expected a",
+        ),
+        ("settings.yml", ["skims", "fare"], None, "skims.fare: missing key 'base'"),  # of the bus and light rail
+        ("settings.yml", ["modes", "bus", "skims"], "tram", "modes.bus.skims: expected one of bus, light_rail, rail"),
+        ("departure_mode.yml", ["constants", "all", "pnr"], [0.0] * 3, "constants.all: unknown key 'pnr'"),
+        ("departure_mode.yml", ["person_columns"], {"pnr": {"sex": 1.0}}, "person_columns: unknown mode 'pnr'"),
+        ("departure_mode.yml", ["nesting", "all", "nest_scale", "transit"], 0.65, "nesting.work: needs 0 < lot_scale"),
+        ("departure_mode.yml", ["nesting", "all", "time_scale"], 0.65, "nesting.work: needs 0 < lot_scale"),
+    ],
+)
+def test_bad_layouts(folder, file, keys, value, message):
+    medium_city(folder)
+    edit(folder / file if file == "settings.yml" else folder / "coefficients" / file, keys, value)
+    with pytest.raises(ValueError, match=re.escape(f"{file}: {message}")):
+        load(folder)

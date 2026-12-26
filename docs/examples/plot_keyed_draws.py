@@ -63,7 +63,7 @@ print(f"{len(base.tours):,} tours, the same with one thread: {base.tours.equals(
 
 # %%
 landuse = pd.read_parquet(files / "inputs" / "landuse.parquet")
-households = pd.read_parquet(files / "inputs" / "households.parquet").home_zone.value_counts()
+households = pd.read_parquet(files / "inputs" / "households.parquet").home_zone_id.value_counts()
 ratio = households.reindex(landuse.zone_id, fill_value=0).to_numpy() / (1 + landuse.emp_retail.to_numpy())
 new = landuse.zone_id.iloc[np.argmax(ratio)]
 landuse.loc[landuse.zone_id == new, "emp_retail"] += 500

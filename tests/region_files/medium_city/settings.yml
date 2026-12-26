@@ -1,0 +1,78 @@
+# simpletour settings of the test region as the design's medium city: bus, light rail and rail, three ways to reach
+# rail stations, and an e-bike. Paths are relative to this file. Its coefficients are the region's, departure_mode.yml
+# apart.
+seed: 20261222
+threads: 0
+
+inputs:
+  landuse: landuse.parquet
+  households: households.parquet
+  persons: persons.parquet
+  centroids: centroids.csv # park_and_ride, kiss_and_ride and bike_and_ride (0 or 1), and the lots' columns
+coefficients: coefficients
+
+day_start: 3
+periods:
+  - {name: early, start: 3, capacity_factor: 2.0, transit_period: offpeak}
+  - {name: am1, start: 6, capacity_factor: 1.0, transit_period: am}
+  - {name: am2, start: 7, capacity_factor: 1.0, transit_period: am}
+  - {name: am3, start: 8, capacity_factor: 1.0, transit_period: am}
+  - {name: midday, start: 9, capacity_factor: 5.0, transit_period: midday}
+  - {name: pm1, start: 15, capacity_factor: 2.0, transit_period: pm}
+  - {name: pm2, start: 17, capacity_factor: 2.0, transit_period: pm}
+  - {name: night, start: 19, capacity_factor: 4.0, transit_period: offpeak}
+transit_periods: [am, midday, pm, offpeak] # shared by the transit groups
+
+purposes:
+  work: {max_tours: 2}
+  education: {max_tours: 1}
+  escort: {max_tours: 3}
+  shopping: {max_tours: 3}
+  personal_business: {max_tours: 3}
+  social: {max_tours: 2}
+
+modes:
+  car_driver:    {kind: car_driver, nest: car, assignment: car}
+  car_passenger: {kind: car_passenger, nest: car}
+  bus:           {kind: transit, code: 11, skims: bus, nest: transit, assignment: transit}
+  light_rail:    {kind: transit, code: 12, skims: light_rail, nest: rail_based, assignment: transit}
+  rail:          {kind: transit, code: 13, skims: rail, nest: rail_based, assignment: transit}
+  park_and_ride: {kind: park_and_ride, skims: rail, nest: rail_access, candidates: 5,
+                  assignment: transit, access_assignment: car}
+  kiss_and_ride: {kind: kiss_and_ride, skims: rail, nest: rail_access, candidates: 3,
+                  assignment: transit, access_assignment: car}
+  bike_and_ride: {kind: bike_and_ride, skims: rail, nest: rail_access, candidates: 3,
+                  capacity: bike_spaces, assignment: transit, access_assignment: bike}
+  walk:          {kind: walk, nest: active}
+  bike:          {kind: bike, nest: active, assignment: bike}
+  ebike:         {kind: bike, code: 14, nest: active, speed_kmh: 22.0, max_km: 30.0, assignment: bike}
+nests:
+  car: {}
+  transit: {}
+  rail_based:  {parent: transit, code: 3}
+  rail_access: {parent: rail_based, code: 4}
+  active: {}
+
+population:
+  driving_age: 16
+  sectors: [retail, service, office, industrial, other]
+  school_levels: [primary, secondary, tertiary]
+
+skims:
+  reference_period: midday
+  operating_cost_per_km: 0.18
+  walk_speed_kmh: 4.8
+  bike_speed_kmh: 15.0
+  max_walk_km: 5.0
+  max_bike_km: 20.0
+  parking_cost_column: parking_cost
+  fare: {base: 2.80, per_extra_boarding: 0.0, per_km: 0.0} # of the groups without their own
+  transit:
+    bus: {}
+    light_rail: {}
+    rail:
+      fare:
+        base: 3.40
+        per_extra_boarding: 0.0
+        per_km: 0.11
+        person_type: {retired: {base: 1.70, per_km: 0.055}}

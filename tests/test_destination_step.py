@@ -2,34 +2,18 @@ import numpy as np
 import pytest
 
 from simpletour import _keys as keys
-from simpletour._data.containers import Tours
 from simpletour._engine import _rng
-from simpletour._steps import destination, location
+from simpletour._steps import destination
 from simpletour._terms import ROAD_FIELDS
 
 
 @pytest.fixture
 def model(ctx):
-    n_zones, n_purposes = len(ctx.landuse.zone_ids), len(ctx.settings.purposes)
-    shape = (n_zones, n_purposes, 5, n_zones)
-    ctx.logsums = np.random.default_rng(2).uniform(-2, 2, shape).astype(np.float32)
-    ctx.segment = ctx.location_segment()
+    n_zones, purposes = len(ctx.landuse.zone_ids), ctx.settings.purposes
+    ctx.logsums = np.random.default_rng(2).uniform(-2, 2, (n_zones, 2, 5, n_zones)).astype(np.float32)
+    ctx.logsum_purposes = (purposes.index("social"), purposes.index("shopping"))  # held, in another order
+    ctx.segment = ctx.population.car_sufficiency(ctx.population.cars_synthetic)
     return ctx
-
-
-def all_tours(ctx) -> Tours:
-    """One tour of every purpose for every person"""
-    population, n_purposes = ctx.population, len(ctx.settings.purposes)
-    n_persons = len(population.person_id)
-    tours = Tours.empty(n_persons * n_purposes)
-    tours.person_index[:] = np.repeat(np.arange(n_persons), n_purposes)
-    tours.household_index[:] = population.household_index[tours.person_index]
-    tours.purpose[:] = np.tile(np.arange(n_purposes), n_persons)
-    tours.instance[:] = 1
-    tours.origin[:] = population.home_zone[tours.household_index]
-    codes = ctx.settings.purpose_codes[tours.purpose]
-    tours.tour_id[:] = population.person_id[tours.person_index] * 100 + codes * 10 + 1
-    return tours
 
 
 def utility(ctx, purpose, origin, segment):
@@ -38,7 +22,7 @@ def utility(ctx, purpose, origin, segment):
     distance = ctx.skims.road[ctx.settings.reference_period, ROAD_FIELDS.index("distance")].astype(float)[origin]
     with np.errstate(divide="ignore"):
         v = np.tile(np.log(ctx.landuse.size(coefficients["size"])), (len(origin), 1))
-    v += coefficients["logsum"] * ctx.logsums[origin, purpose, segment].astype(float)
+    v += coefficients["logsum"] * ctx.logsums[origin, ctx.logsum_purposes.index(purpose), segment].astype(float)
     v += coefficients["distance"]["linear"] * distance + coefficients["distance"]["log"] * np.log1p(distance)
     v[np.arange(len(origin)), origin] += coefficients["intrazonal"]
     return v
@@ -46,37 +30,27 @@ def utility(ctx, purpose, origin, segment):
 
 def test_tour_destinations(model):
     model.coefficients.tour_destination["shopping"]["size"] = {"enrol_secondary": 1.0}  # most zones have none
-    location.run(model)
-    model.tours = all_tours(model)
-    destination.run(model)
-    tours, purposes = model.tours, model.settings.purposes
+    population, settings = model.population, model.settings
+    shopping, social = settings.purposes.index("shopping"), settings.purposes.index("social")
+    n = len(population.person_id)
+    person = np.tile(np.arange(n), 2)  # a shopping and a social tour of every person
+    purpose = np.repeat(np.array([shopping, social], np.int8), n)
+    chosen = destination.run(model, person, purpose, np.ones(2 * n, np.int8))
+    assert (model.landuse.column("enrol_secondary")[chosen[:n]] > 0).all()
 
-    for name, zone in (("work", model.work_zone), ("education", model.school_zone)):
-        of_purpose = tours.purpose == purposes.index(name)
-        np.testing.assert_array_equal(tours.destination[of_purpose], zone[tours.person_index[of_purpose]])
-        assert of_purpose.sum() == (zone >= 0).sum()  # tours without a usual zone are dropped
-
-    shopping = purposes.index("shopping")
-    rows = tours.purpose == shopping
-    assert rows.sum() == len(model.population.person_id)
-    assert (model.landuse.column("enrol_secondary")[tours.destination[rows]] > 0).all()
-
-    person = tours.person_index[rows]
-    segment = model.person_segment(model.segment)[person]
-    sufficiency = model.segment[tours.household_index[rows]]
-    non_driver = (model.population.age[person] < model.settings.driving_age) & (sufficiency > 0)
+    segment = model.person_segment(model.segment)
+    sufficiency = model.segment[population.household_index]
+    non_driver = (population.age < settings.driving_age) & (sufficiency > 0)
     assert non_driver.any()
     np.testing.assert_array_equal(segment, np.where(non_driver, sufficiency + 2, sufficiency))
-    chooser_keys = _rng.chooser_keys(
-        model.settings.seed,
-        keys.TOUR_DESTINATION,
-        model.population.person_id[tours.person_index[rows]],
-        np.full(rows.sum(), keys.PURPOSES["shopping"]),
-        tours.instance[rows],
-    )
-    errors = _rng.gumbels(chooser_keys, _rng.alt_keys(model.landuse.zone_ids))
-    best = (utility(model, shopping, tours.origin[rows], segment) + errors).argmax(axis=1)
-    np.testing.assert_array_equal(tours.destination[rows], best)
+    origin = population.home_zone[population.household_index]
+    for index, rows in ((shopping, slice(None, n)), (social, slice(n, None))):
+        code = np.full(n, settings.purpose_codes[index])
+        chooser_keys = _rng.chooser_keys(settings.seed, keys.TOUR_DESTINATION, population.person_id, code, np.ones(n))
+        errors = _rng.gumbels(chooser_keys, _rng.alt_keys(model.landuse.zone_ids))
+        np.testing.assert_array_equal(chosen[rows], (utility(model, index, origin, segment) + errors).argmax(axis=1))
+    none = np.empty(0, np.int8)
+    assert destination.run(model, none, none, none).size == 0  # the purposes waiting made no tours
 
 
 def test_accessibility(model):

@@ -43,8 +43,8 @@ with Project.open(create_example("mount_isa")) as project:  # unpacks the exampl
 ```
 
 The example's run module is the loop between the model and AequilibraE's assignment. The model itself needs no
-AequilibraE: give it skims as arrays over `model.centroid_ids`, the zones, then the other centroids (P&R stations,
-traffic generators, etc.), and run it.
+AequilibraE: give it skims as arrays over `model.centroid_ids`, the zones, then the other centroids (stations, traffic
+generators, etc.), and run it.
 
 ```python
 from simpletour import DemandModel
@@ -54,7 +54,7 @@ for period in model.settings.periods:
     model.skims.set_road(period.name, time=car_minutes, distance=car_km)
 model.skims.set_active(walk_distance=walk_km, bike_distance=bike_km)  # set_transit too, for the transit modes
 model.run()
-model.trip_matrices("am1")["car"]  # for the assignment of a period
+model.trip_matrices("am1")["car"]  # a period's trips by the assignment classes of the settings
 model.write_outputs("demand_results")  # tours, trips, and the household and person choices
 ```
 

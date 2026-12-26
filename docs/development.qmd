@@ -115,8 +115,8 @@ publishing settings:
 2. Tag that commit and push the tag:
 
    ```bash
-   git tag v0.3.0
-   git push origin v0.3.0
+   git tag v0.5.0
+   git push origin v0.5.0
    ```
 
 3. Publish a GitHub release for the tag, with the changelog entry as its notes.

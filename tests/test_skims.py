@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from simpletour import DemandModel
 from simpletour._data.skims import _ARRAYS, SkimStore
 from simpletour._engine import _rng
 
@@ -8,19 +9,21 @@ Z, S = 5, 2
 N = Z + S
 
 
-def skim_store(z: int = Z, s: int = S, periods: int = 1, transit_period_of=(0,), ratio: float = 0.5) -> SkimStore:
+def skim_store(
+    z: int = Z, s: int = S, periods: int = 1, transit_period_of=(0,), ratio: float = 0.5, **options
+) -> SkimStore:
     names = [f"p{i}" for i in range(periods)]
     transit = [f"t{i}" for i in range(max(transit_period_of) + 1)]
-    return SkimStore(z, z + s, np.arange(z, z + s), names, transit, transit_period_of, ratio)
+    return SkimStore(z, z + s, np.arange(z, z + s), names, transit, transit_period_of, ratio, **options)
 
 
 def set_road(store: SkimStore, new: np.ndarray, period: int = 0, k: int = 1, demand=None) -> float:
     return store.set_road(f"p{period}", time=new[0], distance=new[1], toll=new[2], weight=1 / k, demand=demand)
 
 
-def set_transit(store: SkimStore, new: np.ndarray, tperiod: int = 0, k: int = 1) -> None:
+def set_transit(store: SkimStore, new: np.ndarray, tperiod: int = 0, k: int = 1, group=None) -> None:
     ivt, wait, walk, boardings = new
-    store.set_transit(f"t{tperiod}", ivt=ivt, wait=wait, walk=walk, boardings=boardings, weight=1 / k)
+    store.set_transit(f"t{tperiod}", ivt=ivt, wait=wait, walk=walk, boardings=boardings, weight=1 / k, group=group)
 
 
 def constant(value: float, n_fields: int = 3) -> np.ndarray:
@@ -124,6 +127,56 @@ def test_transit_availability_and_msa():
     np.testing.assert_array_equal(store.transit[0][:, 2, 3], [15, 15, 15, 1.5])
     np.testing.assert_array_equal(store.transit_zs[0][:, 2, 0], [15, 15, 15, 1.5])
     assert not np.diagonal(store.transit[0], axis1=1, axis2=2).any()
+
+
+def test_transit_groups_take_turns_in_the_first_axis():
+    new = random_skims(np.random.default_rng(5), 4)
+    one = skim_store(transit_period_of=(1,))
+    set_transit(one, new, tperiod=1)
+    store = skim_store(transit_period_of=(1,), transit_groups=("bus", "rail"))
+    set_transit(store, new, tperiod=1, group="rail")
+    for name in ("transit", "transit_zs", "transit_sz"):
+        grouped = getattr(store, name)
+        assert grouped.shape[0] == 4 and not grouped[:2].any()  # the two transit periods of bus, not set
+        np.testing.assert_array_equal(grouped[2:], getattr(one, name))
+    with pytest.raises(ValueError, match="give the transit group: one of bus, rail"):
+        set_transit(store, new)
+    with pytest.raises(ValueError, match="unknown transit group 'tram'; expected one of bus, rail"):
+        set_transit(store, new, group="tram")
+
+
+def test_bike_distances_to_and_from_stations(tmp_path):
+    walk, bike = random_skims(np.random.default_rng(6), 2)
+    bike[0, Z] = np.nan
+    assert skim_store().bike_zs is None
+    store = skim_store(bike_to_stations=True)
+    store.set_active(walk_distance=walk, bike_distance=bike)
+    expected = np.where(np.isfinite(bike), bike, np.inf).astype(np.float32)
+    np.testing.assert_array_equal(store.bike_zs, expected[:Z, Z:])
+    np.testing.assert_array_equal(store.bike_sz, expected[Z:, :Z])
+
+    # Saved with the state only where they are kept
+    skim_store()._save(tmp_path / "without")
+    assert {file.stem for file in (tmp_path / "without").iterdir()} == set(_ARRAYS)
+    store._save(tmp_path / "with")
+    saved = store._read(tmp_path / "with")
+    assert saved.keys() == {*_ARRAYS, "bike_zs", "bike_sz"}
+    np.testing.assert_array_equal(saved["bike_zs"], store.bike_zs)
+    np.testing.assert_array_equal(saved["bike_sz"], store.bike_sz)
+
+
+def test_version_counts_the_changes(demand_model, region, tmp_path):
+    store = skim_store()
+    assert store.version == 0
+    set_road(store, constant(1.0))
+    set_transit(store, constant(1.0, 4))
+    store.set_active(walk_distance=constant(1.0)[0], bike_distance=constant(1.0)[0])
+    assert store.version == 3
+
+    demand_model.save_state(tmp_path)
+    model = DemandModel(region)
+    model.load_state(tmp_path)
+    assert model.skims.version == 1
 
 
 def test_change_is_the_demand_weighted_relative_change_of_car_time():

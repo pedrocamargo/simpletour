@@ -32,7 +32,7 @@ $$V_c = \sum_k \beta_{kc}\,x_{kh} + \beta^{work}_c \sum_{w \in h} LS_{w}(c) + \b
 | `terms.workers` | workers |
 | `terms.children` | persons under 18 |
 | `terms.log_income` | $\ln(\max(\text{income}, 1000) / 10{,}000)$ |
-| `terms.work_accessibility` | sum over the household's commuters of the work logsum from home to their usual work zone, $LS_w(c)$ |
+| `terms.work_accessibility` | sum over the household's commuters, hybrid tiers included, of the work logsum from home to their usual work zone, $LS_w(c)$ |
 | `terms.shopping_accessibility` | the shopping destination logsum of the home zone, $A_o(c)$, over all zones |
 | `household_columns.<column>` | a column of the households |
 | `zone_columns.<column>` | a column of the land use, at the home zone |

@@ -160,7 +160,7 @@ households = pd.read_parquet(files / "inputs" / "households.parquet").set_index(
 zone_index = pd.Index(model.zone_ids)
 distances = {}
 for purpose, chosen, zone in (("work", commuters, "work_zone_id"), ("education", students, "school_zone_id")):
-    home = zone_index.get_indexer(households.home_zone.loc[chosen.household_id])
+    home = zone_index.get_indexer(households.home_zone_id.loc[chosen.household_id])
     distances[purpose] = road_km[home, zone_index.get_indexer(chosen[zone])]
 fig, ax = plt.subplots(figsize=(8, 4))
 upper = np.quantile(np.concatenate(list(distances.values())), 0.99)

@@ -74,7 +74,7 @@ for iteration in range(1, 5):
     model.run()
     change, times = {}, []
     for i, period in enumerate(periods):
-        demand = model.trip_matrices(period, transit=False)["car"]
+        demand = model.trip_matrices(period, classes=["car"])["car"]
         new = road.assign(model.settings.periods[i], {"car": demand, **others.trips(i)})
         change[period] = model.skims.set_road(period, **new, weight=1 / iteration, demand=demand)
         times.append(new["time"][:n_zones, :n_zones].astype(np.float32))

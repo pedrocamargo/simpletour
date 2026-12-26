@@ -1,19 +1,25 @@
+import dataclasses
+
 import numpy as np
+import pytest
+import yaml
+from region import BIKE, CAR_DRIVER, CAR_PASSENGER, KNR, PNR, WALK, WALK_TRANSIT
+from test_modes import MEDIUM_CITY, table_of
 
 from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._data.containers import Tours
 
-CAR, TRANSIT, NONE = terms.CAR_CLASS, terms.TRANSIT_CLASS, terms.NOT_ASSIGNED
+CAR, TRANSIT, NONE = 1, 2, 0  # the ids of the region's assignment classes, 0 not assigned
 # One tour of each kind: mode, origin, destination, outbound stop (purpose, zone), return stop
 TOURS = (
-    (terms.CAR_DRIVER, 1, 2, None, None),
-    (terms.WALK_TRANSIT, 3, 4, (3, 5), None),
-    (terms.CAR_PASSENGER, 6, 7, None, (2, 8)),
-    (terms.BIKE, 9, 10, (4, 11), (5, 12)),
-    (terms.PNR, 13, 14, None, None),
-    (terms.KNR, 15, 16, None, None),
-    (terms.WALK, 17, 18, None, None),
+    (CAR_DRIVER, 1, 2, None, None),
+    (WALK_TRANSIT, 3, 4, (3, 5), None),
+    (CAR_PASSENGER, 6, 7, None, (2, 8)),
+    (BIKE, 9, 10, (4, 11), (5, 12)),
+    (PNR, 13, 14, None, None),
+    (KNR, 15, 16, None, None),
+    (WALK, 17, 18, None, None),
 )
 OUT_PERIOD, RET_PERIOD = np.array([1, 1, 2, 2, 3, 3, 4]), np.array([5, 5, 6, 6, 5, 7, 4])
 LOT, OUT_STATION, RET_STATION = 1, 2, 3
@@ -32,8 +38,8 @@ def tours_of_each_kind(ctx) -> Tours:
     tours.out_period[:], tours.ret_period[:] = OUT_PERIOD, RET_PERIOD
     first_hour = np.searchsorted(ctx.settings.hour_period, np.arange(len(ctx.settings.periods)))
     tours.out_hour[:], tours.ret_hour[:] = first_hour[OUT_PERIOD], first_hour[RET_PERIOD]
-    tours.pnr_lot[4] = LOT
-    tours.knr_out_station[5], tours.knr_ret_station[5] = OUT_STATION, RET_STATION
+    tours.out_station[4] = tours.ret_station[4] = LOT
+    tours.out_station[5], tours.ret_station[5] = OUT_STATION, RET_STATION
     ctx.tours = tours
     return tours
 
@@ -108,3 +114,93 @@ def test_demand_counts_trips_and_kiss_and_ride_drivers(ctx):
         for name, matrix in demand.items():
             assert matrix.dtype == np.float64
             np.testing.assert_array_equal(matrix, expected[name])
+
+
+def medium_city_tours(ctx, cfg) -> Tours:
+    """A tour of each mode of the medium city from zone 0 to zone 1, out in period 2 and back in period 5: one that
+    parks through station 1 both ways, and kiss-and-ride through station 1 out and station 2 back"""
+    table = table_of(cfg)
+    ctx.settings = dataclasses.replace(ctx.settings, mode_table=table)
+    n = len(table.names)
+    tours = Tours.empty(n)
+    tours.mode[:] = np.arange(n)
+    tours.origin[:], tours.destination[:], tours.purpose[:] = 0, 1, 0
+    tours.tour_id[:] = 100_000 + 11 * np.arange(n)
+    tours.out_period[:], tours.ret_period[:] = 2, 5
+    tours.out_hour[:], tours.ret_hour[:] = 4, 12
+    tours.out_station[table.parked | (table.kind == terms.KINDS.index("kiss_and_ride"))] = 1
+    tours.ret_station[table.parked] = 1
+    tours.ret_station[table.kind == terms.KINDS.index("kiss_and_ride")] = 2
+    ctx.tours = tours
+    return tours
+
+
+def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
+    cfg = yaml.safe_load(MEDIUM_CITY)
+    del cfg["modes"]["kiss_and_ride"]["assignment"]  # its transit trips aren't assigned, its drivers are
+    medium_city_tours(ctx, cfg)
+    table = ctx.settings.mode_table
+    got = trips.build(ctx)
+
+    car, transit, bike = 1, 2, 3
+    assert table.classes == ("car", "transit", "bike")
+    expected = {
+        "car_driver": [car, car],
+        "car_passenger": [0, 0],
+        "bus": [transit, transit],
+        "light_rail": [transit, transit],
+        "rail": [transit, transit],
+        "park_and_ride": [car, transit, transit, car],
+        "kiss_and_ride": [0, 0, 0, 0],
+        "bike_and_ride": [bike, transit, transit, bike],
+        "walk": [0, 0],
+        "bike": [bike, bike],
+        "ebike": [bike, bike],
+    }
+    for m, name in enumerate(table.names):
+        np.testing.assert_array_equal(got.assign_class[got.tour_index == m], expected[name], name)
+
+    z = len(ctx.landuse.zone_ids)
+    for period, station in ((2, z + 1), (5, z + 2)):
+        matrices = trips.demand(ctx, period)
+        assert list(matrices) == ["car", "transit", "bike"]
+        now = got.period == period
+        for name, class_id in zip(table.classes, (car, transit, bike), strict=True):
+            rows = now & (got.assign_class == class_id)
+            counted = np.zeros_like(matrices[name])
+            np.add.at(counted, (got.origin[rows], got.destination[rows]), 1)
+            if name == "car":  # the driver of kiss-and-ride, from home to its station on the leg and back
+                counted[0, station] += 1
+                counted[station, 0] += 1
+            np.testing.assert_array_equal(matrices[name], counted, name)
+    assert list(trips.demand(ctx, 2, classes=["bike", "car"])) == ["bike", "car"]
+    with pytest.raises(ValueError, match="unknown assignment class 'walk'; expected one of car, transit, bike"):
+        trips.demand(ctx, 2, classes=["walk"])
+
+
+# With VoT bands, the class that car_driver feeds comes by band, each with the trips of its travellers, park-and-ride's
+# access trips and kiss-and-ride's drivers included; the transit and bike classes come whole
+def test_car_matrices_by_vot_band(demand_model, ctx):
+    tours = medium_city_tours(ctx, yaml.safe_load(MEDIUM_CITY))
+    n = len(tours)
+    trips.build(ctx)
+    one = [trips.demand(ctx, period) for period in (2, 5)]  # of one band
+    assert "vot_band" not in demand_model.trips
+
+    ctx.population.income_band[:3] = 0, 1, 2
+    coefficients = ctx.coefficients.departure_mode
+    coefficients.cost_by_band = coefficients.cost_by_band * [1.5, 1.0, 0.5]
+    household = np.repeat(np.arange(3), [1, 2, 3])  # of each copy of the tours: band b has b copies, from 1
+    ctx.tours = tours.take(np.tile(np.arange(n), len(household)))
+    ctx.tours.household_index[:] = np.repeat(household, n)
+    got = trips.build(ctx)
+    for period, single in zip((2, 5), one, strict=True):
+        matrices = trips.demand(ctx, period)
+        assert list(matrices) == ["car_vot1", "car_vot2", "car_vot3", "transit", "bike"]
+        for band in range(3):
+            np.testing.assert_array_equal(matrices[f"car_vot{band + 1}"], (band + 1) * single["car"])
+        for name in ("transit", "bike"):
+            np.testing.assert_array_equal(matrices[name], len(household) * single[name])
+    assert list(trips.demand(ctx, 2, classes=["bike", "car"])) == ["bike", "car_vot1", "car_vot2", "car_vot3"]
+    np.testing.assert_array_equal(demand_model.tours.vot_band, np.repeat(household + 1, n))
+    np.testing.assert_array_equal(demand_model.trips.vot_band, household[got.tour_index // n] + 1)

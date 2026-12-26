@@ -13,15 +13,16 @@ households = input_table("households")
 ```
 
 The household table, `inputs.households` in the [settings](settings.qmd), is one half of the synthetic population; the
-[persons](persons.qmd) are the other. Every person of it is simulated. Any synthesiser can write it, such as
-PopulationSim.
+[persons](persons.qmd) are the other. Every person of it is simulated. The two tables are those that PopulationSim
+writes and ActivitySim reads, with ActivitySim's names for the keys and the home zone, so a tool that shows those
+populations shows the model's too. Each is a Parquet or CSV file, by its extension.
 
 ## Columns
 
 | Column | Type and units | Used for |
 | --- | --- | --- |
 | `household_id` | integer, unique | joins the persons; keys the car ownership error terms |
-| `home_zone` | a `zone_id` of the [land use](landuse.qmd) | origin of every choice |
+| `home_zone_id` | a `zone_id` of the [land use](landuse.qmd) | origin of every choice |
 | `income` | number, annual household income in the currency of the coefficients | $\ln(\max(\text{income}, 1000)/10{,}000)$ in [car ownership](car-ownership.qmd) and [tour frequency](tour-frequency.qmd); income / 100,000 in [working from home](work-location.qmd) |
 | `cars` | integer, 0 or more; capped at 3 | car sufficiency of the location choices, until car ownership has run |
 | any other | number | when a coefficient file names it (`household_columns`, `person_columns`) |
@@ -38,7 +39,36 @@ Four more columns are counted from the persons, and replace table columns of the
 | a car per adult | at least as many cars as adults |
 
 The [segments of the destination logsums](../concepts/destination-choice.qmd#destination-logsums) are these three, and
-two more for persons under the driving age in households with a car, who have no car driver or park-and-ride.
+two more for persons under the driving age in households with a car, who have no car driver or park-and-ride mode.
+
+## From PopulationSim {#populationsim}
+
+PopulationSim writes the households and the persons as two CSV files, `synthetic_households.csv` and
+`synthetic_persons.csv` in its examples, which the model reads as they are. The zone of a household has the name of
+PopulationSim's zone geography, such as `TAZ`, and the other columns are those of its seed that its settings list,
+copied as they are. The seed is prepared with the model's codes, such as those of `worker`, `student` and `industry`.
+[`population.columns`](settings.qmd#population-columns) in the settings gives the files' names of the columns that the
+model names otherwise:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+inputs:
+  households: populationsim/output/synthetic_households.csv
+  persons: populationsim/output/synthetic_persons.csv
+population:
+  columns: {home_zone_id: TAZ, PNUM: per_num, age: AGEP}
+```
+
+PopulationSim's settings list the columns that it copies from the seed:
+
+```{.yaml filename="populationsim/configs/settings.yaml (excerpt, format only)"}
+output_synthetic_population:
+  household_id: household_id
+  households: {filename: synthetic_households.csv, columns: [income, cars]}
+  persons: {filename: synthetic_persons.csv, columns: [per_num, AGEP, worker, student, industry]}
+```
+
+PopulationSim writes no person id: the model forms it from the household and the person's number in it, here the
+seed's `per_num` ([persons](persons.qmd#person-ids)).
 
 ## Example
 

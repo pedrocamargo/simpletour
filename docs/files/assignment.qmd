@@ -72,6 +72,19 @@ transit:
   projected_crs: EPSG:7856
 ```
 
+## What the run module assigns {#what-the-run-module-assigns}
+
+In every iteration of the feedback loop, the road takes the residents' vehicle trips by
+[class](modes.qmd#assignment-classes): the classes that the `car_driver` modes give in `assignment`, and park-and-ride
+and kiss-and-ride in `access_assignment`. Each is a traffic class of its name, with the road's `toll_field` and
+`value_of_time`, beside the [other vehicles](vehicles.qmd); in a model with [VoT bands](departure-mode.qmd#utility), it
+is the sum of the class's bands. The road skims are those of the residents' paths.
+
+After the loop, the trips of the last iteration in the class `transit` take a transit [`service`](#transit), and those
+of the modes named `walk` and `bike`, between zones and whatever their classes, the graphs of `walk_mode` and
+`bike_mode`. Nothing else is assigned: not car passengers, the trips of other walk and bike modes, such as an e-bike, or
+the bike legs of bike-and-ride.
+
 ## Keys
 
 | Key | Required | Meaning |
@@ -143,14 +156,15 @@ walking links and frequencies of AequilibraE's graph with those of these keys, a
 | `projected_crs` | a coordinate system in metres |
 
 Alternatively, `skims` has the [transit skim OMX file](skims.qmd#transit-omx-files) of each transit period, made by other
-means. Passengers are not assigned then.
+means. Passengers are not assigned then. A `service` skims one transit group: a model with several
+[groups](settings.qmd#transit-groups) gives the files of each in `skims`, by the group's name.
 
 ### `bike_routes` {#bike-routes}
 
-A file of parameters, relative to `assignment.yml`, for `run/cycling.py`: a path-size logit of the route, after Broach,
-Dill and Gliebe (2012), on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares
-of each link's length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields `slope_2_4_ab`,
-`slope_4_6_ab` and `slope_6up_ab`, and the same with `_ba`. The [bike skims](skims.qmd) stay the shortest distances.
+A file of parameters, relative to `assignment.yml`, for `run/cycling.py`: a path-size logit of the route, after
+@broach2012, on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares of each
+link's length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields `slope_2_4_ab`, `slope_4_6_ab`
+and `slope_6up_ab`, and the same with `_ba`. The [bike skims](skims.qmd) stay the shortest distances.
 
 ### `feedback` {#feedback}
 

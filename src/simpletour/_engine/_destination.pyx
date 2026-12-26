@@ -25,8 +25,8 @@ cdef extern from "destination.hpp" namespace "simpletour" nogil:
         const uint64_t* alt_key
 
     void kernel "simpletour::destination_choice"(const Groups& d, const uint64_t* chooser_key, int32_t* choice,
-                                                 double* logsum, const int32_t* expected_row, int64_t n_rows,
-                                                 double* expected) except +
+                                                 double* logsum, double* mean, const int32_t* expected_row,
+                                                 int64_t n_rows, double* expected) except +
 
 
 def group_choosers(origin, group_type):
@@ -66,7 +66,7 @@ def group_choosers(origin, group_type):
 
 def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_keys, base, logsums, ls_coef,
                        od_terms, od_coef, intrazonal, alt_keys, choose=True, expected_row_of_type=None,
-                       n_expected_rows=0):
+                       n_expected_rows=0, mean_logsums=False):
     """MNL destination choice over every zone for groups of choosers sharing an origin and a type.
 
     The utility of zone j for group g, with t = group_type[g], o = group_origin[g] and r = group_ls_row[g], is
@@ -104,6 +104,8 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
         Row of the expected values that each type adds to; None computes none.
     n_expected_rows : int
         Number of rows of the expected values.
+    mean_logsums : bool
+        Also compute the mean of each group's row of `logsums` over its destination probabilities.
 
     Returns
     -------
@@ -112,6 +114,9 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
     group_logsums : float64 [G]
     expected : float64 [n_expected_rows, Z] or None
         Expected choosers per (row, zone).
+    group_mean_logsums : float64 [G] or None
+        ``sum_j P_j * logsums[r, j]``, P_j being the group's probability of zone j: -inf when no zone is available,
+        else NaN when r is -1.
     """
     cdef const int32_t[::1] origin = np.ascontiguousarray(group_origin, np.int32)
     cdef const int32_t[::1] types = np.ascontiguousarray(group_type, np.int32)
@@ -156,6 +161,14 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
     group_logsums = np.empty(d.n_groups)
     cdef double[::1] logsum_out = group_logsums
 
+    cdef double[::1] mean_v
+    cdef double* mean_p = NULL
+    group_mean_logsums = None
+    if mean_logsums:
+        group_mean_logsums = np.empty(d.n_groups)
+        mean_v = group_mean_logsums
+        mean_p = &mean_v[0]
+
     cdef const int32_t[::1] row_v
     cdef const int32_t* row_p = NULL
     cdef double[:, ::1] expected_v
@@ -170,5 +183,5 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
         expected_p = &expected_v[0, 0]
 
     with nogil:
-        kernel(d, keys_p, choice_p, &logsum_out[0], row_p, n_rows, expected_p)
-    return choices, group_logsums, expected
+        kernel(d, keys_p, choice_p, &logsum_out[0], mean_p, row_p, n_rows, expected_p)
+    return choices, group_logsums, expected, group_mean_logsums

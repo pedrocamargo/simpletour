@@ -12,8 +12,8 @@ from _model import code, load, merged, purposes, side_by_side, table
 f = load("coefficients/detours.yml")
 ```
 
-`detours.yml` is read by [step 7](../concepts/index.qmd#daily-per-person), for every tour except park-and-ride and
-kiss-and-ride, which make no stops.
+`detours.yml` is read by [step 7](../concepts/index.qmd#daily-per-person), for every tour but those of the
+station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, which make no stops.
 
 ## Example
 
@@ -34,8 +34,8 @@ $$V_a = \text{constant}_a + \text{duration}_a\,(h_2 - h_1) + \text{transit}_a\,[
 | --- | --- |
 | `constant` | 1 |
 | `duration` | hours from the outbound to the return departure hour |
-| `transit` | 1 for walk-transit tours |
-| `active` | 1 for walk and bike tours |
+| `transit` | 1 for the tours of a mode of the kind `transit` |
+| `active` | 1 for the tours of a walk or bike mode |
 
 The merged values that the example applies:
 
@@ -75,9 +75,9 @@ with $\alpha_{pj}$ the zone's [constant](tour-destination.qmd#keys) of purpose $
 
 | Key | Meaning |
 | --- | --- |
-| `impedance.car` | $\beta$ per minute of road time in the leg's period, for car driver and passenger tours |
-| `impedance.transit` | per minute of in-vehicle, waiting and walking time of the leg's transit period |
-| `impedance.walk`, `impedance.bike` | per km of walk or bike distance, each leg within the maximum distance |
+| `impedance.car` | $\beta$ per minute of road time in the leg's period, for the tours of car driver and car passenger modes |
+| `impedance.transit` | per minute of in-vehicle, waiting and walking time of the leg's transit period, on the skims of the mode's transit group |
+| `impedance.walk`, `impedance.bike` | per km of walk or bike distance, for the tours of walk and bike modes, each leg within the mode's `max_km` |
 | `size.<purpose>.<column>` | $\gamma_{pc}$; a size term for every stop purpose with a positive weight, non-negative, at least one positive |
 
 The impedances are not positive. There is no intrazonal transit, so a transit tour reaches a stop in its origin or

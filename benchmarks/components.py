@@ -3,6 +3,7 @@
     python benchmarks/components.py --grid full     # on an idle machine
     python benchmarks/components.py --grid smoke    # tiny sizes, to test the harness
     python benchmarks/components.py --grid full --resume    # carry on after an interrupted run
+    python benchmarks/components.py --grid full --medium-city    # the regions as the design's medium city
 
 Each configuration runs in a fresh process, once other processes use less than 10% of the CPU:
 
@@ -13,7 +14,9 @@ Each configuration runs in a fresh process, once other processes use less than 1
 
 Times and errors of the model come from simpletour's log records. Memory is the process's working set, sampled every
 10 ms; 1 GB is 1e9 bytes. The regions are written once and reused. The results go to docs/benchmarks/results.json,
-which the documentation's Benchmarks page reads, after every configuration.
+which the documentation's Benchmarks page reads, after every configuration. With `--medium-city`, the regions have the
+modes of the design's medium city (bus, light rail and rail, three ways to reach rail stations and an e-bike), and the
+results go to docs/benchmarks/results_medium_city.json.
 """
 
 import argparse
@@ -228,7 +231,7 @@ def measure(kind: str, folder: Path, threads: int, iterations: int, scratch: Pat
     supply = SyntheticSupply(folder)
     if kind == "calibration":
         recorder.time("initial skims", set_skims, model, supply)
-        model.calibrate(FILES / "calibration_targets.yml", CALIBRATION_ITERATIONS, CALIBRATION_TOLERANCE)
+        model.calibrate(folder / "calibration_targets.yml", CALIBRATION_ITERATIONS, CALIBRATION_TOLERANCE)
     else:
         chain(model, supply, iterations, recorder, scratch)
 
@@ -271,14 +274,14 @@ def run(kind: str, folder: Path, threads: int, iterations: int, max_wait: float)
     return {"cpu_before": cpu, "waited_s": waited} | result
 
 
-def region(root: Path, persons: int, zones: int, stations: int) -> Path:
+def region(root: Path, persons: int, zones: int, stations: int, medium_city: bool) -> Path:
     """Folder of a generated region, written on first use; a changed generator or file writes a new one"""
     sources = [FILES.with_name("region.py"), *sorted(FILES.rglob("*.yml"))]
     version = hashlib.sha256(b"".join(source.read_bytes() for source in sources)).hexdigest()[:8]
-    folder = root / f"{persons}p_{zones}z_{stations}s_{version}"
+    folder = root / f"{'medium_city_' if medium_city else ''}{persons}p_{zones}z_{stations}s_{version}"
     if not (folder / "settings.yml").exists():
         print(f"writing the region of {persons:,} persons and {zones:,} zones", flush=True)
-        make_region(folder, zones, persons, stations)
+        make_region(folder, zones, persons, stations, medium_city=medium_city)
     return folder
 
 
@@ -363,7 +366,8 @@ def main() -> None:
         default=Path(tempfile.gettempdir()) / "simpletour_benchmarks",
         help="folder of the generated regions, kept between runs; default: %(default)s",
     )
-    parser.add_argument("--output", type=Path, default=REPO / "docs" / "benchmarks" / "results.json")
+    parser.add_argument("--medium-city", action="store_true", help="the regions as the design's medium city")
+    parser.add_argument("--output", type=Path, help="default: docs/benchmarks/results[_medium_city].json")
     parser.add_argument(
         "--resume", action="store_true", help="keep the runs of this grid and commit in the output, and do the rest"
     )
@@ -379,10 +383,12 @@ def main() -> None:
         return
 
     start = time.monotonic()
+    if args.output is None:
+        args.output = REPO / "docs" / "benchmarks" / f"results{'_medium_city' if args.medium_city else ''}.json"
     grid = GRIDS[args.grid]
     max_wait = args.max_wait if args.max_wait is not None else 0 if args.grid == "smoke" else math.inf
     sizes = {persons: (zones, stations) for persons, zones, stations in grid["regions"]}
-    folders = {persons: region(args.regions, persons, *size) for persons, size in sizes.items()}
+    folders = {persons: region(args.regions, persons, *size, args.medium_city) for persons, size in sizes.items()}
     cores = psutil.cpu_count() or 1
 
     configurations = [

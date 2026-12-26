@@ -8,7 +8,7 @@
 
 # %% [markdown]
 # [](`~simpletour.choice_tree`) reads a model's settings file and its coefficient files, without the population, and
-# draws the nested logit of departure time and mode of one purpose: the nests with their scales, the enabled modes, and
+# draws the nested logit of departure time and mode of one purpose: the nests with their scales, the declared modes, and
 # under each mode its period pairs and hour pairs with the time scale. A nest with scale 1 adds no correlation between
 # its modes.
 

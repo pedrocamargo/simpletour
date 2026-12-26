@@ -1,4 +1,5 @@
-# Detours: stop frequency per tour, stop purpose, stop location. Park-and-ride and kiss-and-ride tours make no stops.
+# Detours: stop frequency per tour, stop purpose, stop location. Station-access tours, bike-and-ride included, make no
+# stops.
 
 frequency: # MNL over [none, outbound only, return only, both]; `all` applies to every tour purpose
   all:

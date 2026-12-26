@@ -1,11 +1,12 @@
 ---
-title: "Park-and-ride and kiss-and-ride"
-description: "Lots and drop-off points as centroids, lot and station choice, lot capacity and driver trips."
+title: "Park-and-ride, kiss-and-ride and bike-and-ride"
+description: "Stations as centroids, their candidates and choice, lot capacity and the kiss-and-ride driver's trips."
 ---
 
-Park-and-ride lots and kiss-and-ride drop-off points are **centroids of their own** in the road and transit skims. The
-legs to and from a station are skimmed directly, with no approximation by the station's zone, which matters most where
-zones are large.
+The station-access modes reach transit at a station: by car, parked at a lot for the day (**park-and-ride**), dropped
+off and met by a driver (**kiss-and-ride**), or by bike, parked at the station (**bike-and-ride**). Their stations are
+**centroids of their own** in the road and transit skims. The legs to and from a station are skimmed directly, with no
+approximation by the station's zone, which matters most where zones are large.
 
 ```{mermaid}
 flowchart LR
@@ -17,34 +18,50 @@ flowchart LR
     direction LR
     O2(("home")) -->|"driven, p"| SA{{"A"}} -->|"transit, p"| D2(("work")) -->|"transit, q"| SB{{"B"}} -->|"driven, q"| H2(("home"))
   end
+  subgraph bnr["Bike-and-ride: one bike park"]
+    direction LR
+    O3(("home")) -->|"bike"| B1{{"station"}} -->|"transit, p"| D3(("work")) -->|"transit, q"| B2{{"station"}} -->|"bike"| H3(("home"))
+  end
 ```
 
-## Lots and stations
+A model can have any number of these modes, each of one of the three kinds with its own stations and candidates
+([modes and nests](../files/modes.qmd)).
 
-The [centroids table](../files/centroids.qmd) lists the lots and drop-off points among the other centroids, with the
-modes they serve and, for a lot, its capacity and daily cost.
+## Stations and candidates
 
-Each home zone has as candidates the nearest lots (`transit_access.pnr_candidates` of the settings) and drop-off points
-(`transit_access.knr_candidates`) by free-flow car time. They are fixed when the model first has skims, so the choice
-sets don't change between iterations.
+The [centroids table](../files/centroids.qmd) lists the stations among the other centroids, with a column of 0 and 1
+for the stations of each station-access mode and, for a mode that parks, the capacity and daily cost of its lots.
 
-## Lot and station choice
+Each home zone has as candidates the nearest stations of a mode, as many as its `candidates`: by free-flow car time for
+park-and-ride and kiss-and-ride, and for bike-and-ride by bike distance, among the stations within the mode's
+`max_km`. A bike-and-ride station that the bike skims don't reach, or reach only beyond that range, is never a
+candidate: the road distance doesn't stand in for the bike's. The candidates are fixed when the model first uses its
+skims, so the choice sets don't change between iterations: set the free-flow road skims, and the walk and bike
+distances, before the first run.
 
-Both modes carry the logsum over their candidates as the utility of their period pairs, with the scale `lot_scale`
-($\lambda \le$ `time_scale`). The candidates are [alternatives of the same choice](error-terms.qmd#lots) as modes and
-periods, so improving a lot or station only attracts tours to it.
+## Station choice
 
-**Park-and-ride.** The same lot serves both legs. For lot $l$, the utility of period pair $(p, q)$ is the car leg to the
-lot, with its operating cost and tolls, and the transit leg beyond it in $p$, the reverse in $q$, and the lot's daily
-cost and capacity price:
+The three kinds carry the logsum over their candidates as the utility of their period pairs, with the scale
+`lot_scale` ($\lambda \le$ `time_scale`). The candidates are [alternatives of the same choice](error-terms.qmd#lots) as
+modes and periods, so improving a station only attracts tours to it.
+
+**Park-and-ride and bike-and-ride.** The vehicle stays at the station, so the same station serves both legs. For
+station $l$, the utility of period pair $(p, q)$ is the leg to the station and the transit leg beyond it in $p$, the
+reverse in $q$, and the daily cost and capacity price of the station's lot:
 
 $$V_{pq} = \lambda \ln \sum_l \exp \frac{\text{out}_{lp} + \text{ret}_{lq} + \beta_{cost}\, c_l + \mu_l}{\lambda}$$
 
-**Kiss-and-ride.** No car is left behind, so each leg chooses its station on its own, with no parking cost or capacity.
-The car legs count their time alone, at `access_car_time`, with no operating cost or tolls. The logsum of each leg is
-taken separately and the two are added. The driver is not simulated; the driver's car trips, from home to the station
-and back on each leg, are added to car demand. Escort tours are defined without drop-offs at stations, so the two don't
-double count.
+The leg to a park-and-ride lot is a car leg, weighted by `access_car_time`, with its operating cost and tolls, and needs
+a car: only persons of driving age in households with a car have park-and-ride. The leg to a bike park is a bike leg
+at the mode's speed, weighted by `bike_time`, the same in every period, and needs no car: everyone has bike-and-ride,
+persons under the driving age and in households without a car included. The bike parks have their own capacities and
+daily costs; without them, they have no limit and cost nothing.
+
+**Kiss-and-ride.** No vehicle is left behind, so each leg chooses its station on its own, with no parking cost or
+capacity. The car legs count their time alone, at `access_car_time`, with no operating cost or tolls. The logsum of each
+leg is taken separately and the two are added. The driver is not simulated; with an `access_assignment`, the driver's
+car trips, from home to the station and back on each leg, are added to the matrices of that class. Escort tours are
+defined without drop-offs at stations, so the two don't double count.
 
 ## Lot capacity
 
@@ -54,23 +71,32 @@ exceeds the capacity and relaxes towards 0 where it doesn't:
 
 $$\mu_l \leftarrow \min\Big(\mu_l + \lambda \ln \frac{\text{capacity}_l}{\text{use}_l},\; 0\Big)$$
 
-The expected use is the sum over tours of the probability of parking at the lot, which, unlike a count of the simulated
-tours, changes smoothly with the price; the simulated tours of a lot scatter around it. The step is scaled by the lot
-scale (the smallest over the purposes) because the lot choice responds to price divided by that scale, and it is
-accelerated as that of the [usual locations](destination-choice.qmd#shadow-pricing) is. After the first pass, only the
-tours that can park choose again. The prices start from those of the previous run, so a region without full lots takes
-one pass, and so do most later iterations of a feedback loop.
+Each mode that parks and has a capacity is priced on its own, lot by lot: a station with a car park of park-and-ride and
+a bike park of bike-and-ride has a capacity and a price for each. The expected use is the sum over tours of the
+probability of parking at the lot, which, unlike a count of the simulated tours, changes smoothly with the price; the
+simulated tours of a lot scatter around it. The step is scaled by the lot scale (the smallest over the purposes) because
+the lot choice responds to price divided by that scale, and it is accelerated as that of the [usual
+locations](destination-choice.qmd#shadow-pricing) is. After the first pass, only the tours that can park at an open lot
+of a mode with a capacity choose again: for park-and-ride, the tours of persons of driving age in households with a car
+that have such a lot among their candidates, and for bike-and-ride, the tours that have such a bike park among theirs,
+those of persons without a car included. The prices start from those of the previous run, so a region without full lots
+takes one pass, and so do most later iterations of a feedback loop.
 [`shadow_pricing`](../files/departure-mode.qmd#shadow_pricing) limits the passes and sets how close the use must come.
 
-A lot with capacity 0 is closed: no tour parks there. Kiss-and-ride ignores capacity.
+A lot with capacity 0 is closed: no tour of its mode parks there. A lot without a limit, as the bike parks of a
+bike-and-ride mode without `capacity` are, has no price. Kiss-and-ride ignores capacity.
 
 ## Networks
 
-- **Skims:** road skims cover all the centroids, and transit skims at least the zones, lots and stations. The store keeps
-  the zone to zone block, and the blocks from zones to lots and stations and back; what is between them is dropped.
-- **Road:** each lot and station is a centroid of the network, with car connectors.
-- **Transit:** the [OMX skims](../files/skims.qmd#transit-omx-files) cover the lots and stations too, so whatever builds
-  them connects each one to its stops.
+- **Skims:** road skims cover all the centroids, and transit skims at least the zones and stations. The store keeps the
+  zone to zone block, and the blocks from zones to stations and back; what is between them is dropped. A model with
+  bike-and-ride also keeps the bike distances from zones to stations and back, from the arrays of
+  [`set_active`](`~simpletour.SkimStore.set_active`).
+- **Road:** each station of park-and-ride or kiss-and-ride is a centroid of the network, with car connectors.
+- **Bike:** the bike distances to a bike-and-ride station are those of its centroid, so whatever builds them connects
+  each station to the bike network.
+- **Transit:** the [OMX skims](../files/skims.qmd#transit-omx-files) cover the stations too, so whatever builds them
+  connects each one to its stops.
 
-Park-and-ride and kiss-and-ride tours make no detours. A model without lots or stations, such as Toowoomba's, which has
-no rail, has neither mode.
+Tours of the station-access modes make no detours. A model without stations, such as Toowoomba's, which has no rail,
+has no station-access mode.

@@ -6,6 +6,7 @@ from contextlib import closing
 import pandas as pd
 import yaml
 
+from simpletour import DemandModel
 from simpletour.examples import create_example
 
 
@@ -20,6 +21,11 @@ def test_project_periods_are_those_of_the_settings(tmp_path):
     with closing(sqlite3.connect(folder / "project_database.sqlite")) as connection:
         columns = "period_id, period_start, period_end, period_description"
         assert connection.execute(f"SELECT {columns} FROM periods ORDER BY period_id").fetchall() == expected
+
+
+def test_the_model_declares_its_four_modes(tmp_path):
+    model = DemandModel(create_example(tmp_path) / "demand_model" / "settings.yml")
+    assert model.modes == {1: "car_driver", 2: "car_passenger", 6: "walk", 7: "bike"}  # by code
 
 
 def test_external_trips_are_of_the_models_stations_and_periods(tmp_path):

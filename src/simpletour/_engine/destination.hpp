@@ -49,6 +49,17 @@ inline void utility_row(const Groups& d, int64_t g, double* V) {
     V[o] += d.intrazonal[t];
 }
 
+// Mean of group g's logsum row over its destination probabilities w_j / total; NaN without a logsum row
+inline double mean_logsum(const Groups& d, int64_t g, const double* w, double total) {
+    const int64_t Z = d.n_zones, r = d.ls_row[g];
+    if (r < 0) return std::numeric_limits<double>::quiet_NaN();
+    const float* ls = d.logsums + r * Z;
+    double sum = 0.0;
+    for (int64_t j = 0; j < Z; ++j)
+        if (w[j] > 0.0) sum += w[j] * ls[j];  // an unavailable zone's logsum may be -inf
+    return sum / total;
+}
+
 // argmax over j of V_j + gumbel(chooser, alt_j), given w_j = exp(V_j - V[jmax]). Alternative j can only beat the best
 // value B when U_j > exp(-exp(V_j - B)) >= 1 - w_j * exp(Vmax - B), so the logs are taken for the few that pass.
 inline int32_t bound_choice(const double* V, const double* w, const uint64_t* alt_key, int32_t n, int32_t jmax,
@@ -71,10 +82,11 @@ inline int32_t bound_choice(const double* V, const double* w, const uint64_t* al
     return arg;
 }
 
-// Writes the logsum of every group and, unless null, the choice of every chooser (-1 when no zone is available) and
-// the expected choosers per (expected_row[type], zone), added to `expected`.
+// Writes the logsum of every group and, unless null, the mean_logsum of every group (-inf when no zone is available),
+// the choice of every chooser (-1 when no zone is available) and the expected choosers per (expected_row[type], zone),
+// added to `expected`.
 inline void destination_choice(const Groups& d, const uint64_t* chooser_key, int32_t* choice, double* logsum,
-                               const int32_t* expected_row, int64_t n_rows, double* expected) {
+                               double* mean, const int32_t* expected_row, int64_t n_rows, double* expected) {
     // Expected values are summed per block of groups and the blocks added in order, so the result does not depend on
     // the number of threads. At most MAX_BLOCKS partial arrays are held.
     constexpr int64_t MAX_BLOCKS = 256;
@@ -83,10 +95,12 @@ inline void destination_choice(const Groups& d, const uint64_t* chooser_key, int
     const int64_t block = expected ? std::max<int64_t>(1, (d.n_groups + MAX_BLOCKS - 1) / MAX_BLOCKS) : 1;
     const int n_blocks = static_cast<int>((d.n_groups + block - 1) / block);
     std::vector<double> partial(expected ? n_blocks * size : 0);
-    // V and w of each thread, allocated here: an exception cannot leave a parallel region
-    std::vector<double> scratch(2 * Z * omp_get_max_threads());
+    // V and w of each thread, allocated here: an exception cannot leave a parallel region. The region is given the
+    // number of threads, as another thread of the process may change the thread count meanwhile
+    const int threads = omp_get_max_threads();
+    std::vector<double> scratch(2 * Z * threads);
 
-#pragma omp parallel for schedule(dynamic)
+#pragma omp parallel for num_threads(threads) schedule(dynamic)
     for (int b = 0; b < n_blocks; ++b) {
         double* V = scratch.data() + 2 * Z * omp_get_thread_num();
         double* w = V + Z;
@@ -105,6 +119,7 @@ inline void destination_choice(const Groups& d, const uint64_t* chooser_key, int
             }
             if (vmax == NINF) {
                 logsum[g] = NINF;
+                if (mean) mean[g] = NINF;
                 if (choice) std::fill(choice + lo, choice + hi, -1);
                 continue;
             }
@@ -114,6 +129,7 @@ inline void destination_choice(const Groups& d, const uint64_t* chooser_key, int
                 total += w[j];
             }
             logsum[g] = vmax + std::log(total);
+            if (mean) mean[g] = mean_logsum(d, g, w, total);
             if (expected) {
                 double* row = partial.data() + b * size + expected_row[d.type[g]] * Z;
                 const double scale = static_cast<double>(hi - lo) / total;

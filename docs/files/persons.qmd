@@ -19,20 +19,36 @@ The person table, `inputs.persons` in the [settings](settings.qmd), gives the at
 
 | Column | Type and values | Used for |
 | --- | --- | --- |
-| `person_id` | integer, unique | keys every person, tour and stop error term; written to the outputs |
+| `person_id` | integer, unique; may be left out | keys every person, tour and stop error term; written to the outputs. Without it, `household_id` × 100 + `PNUM` ([person ids](#person-ids)) |
 | `household_id` | a `household_id` of the households | |
+| `PNUM` | the person's number in the household, 1 to 99 | forms `person_id` where the table has none, and is read only then |
 | `age` | integer, years, 0 or more | person type; adults and children; the [driving age](settings.qmd#population) |
-| `sex` | integer code | not interpreted by the code; available to coefficient files |
 | `worker` | 0 not working, 1 full time, 2 part time | [work location](work-location.qmd), person type |
 | `student` | 0 not a student, $k$ the $k$th level of `population.school_levels`, from 1 | [school location](school-location.qmd), person type |
 | `industry` | position in `population.sectors`, from 0; -1 none | the worker's size term and capacity, and working from home; every worker needs one |
-| any other | number | when a coefficient file names it (`person_columns`) |
+| `population.person_types.column`, where given | one of `population.person_types.names`, or its number in them from 1 | person type, in place of rules |
+| any other but `home_zone_id` | number | when a coefficient file names it (`person_columns`) |
+
+The codes of `worker`, `student` and `industry` are the model's, and no setting maps others: they are made where the
+population or its seed is prepared. An ActivitySim population needs them added, as its `pemploy` and `pstudent` don't
+carry a sector or a school level; its `ptype` gives the default [person types](#person-types) as it is.
+
+## Person ids {#person-ids}
+
+A table without `person_id`, as PopulationSim writes them ([households](households.qmd#populationsim)), gives each
+person `household_id` × 100 + `PNUM`. The ids don't depend on the order of the rows, so a file can be sorted or
+filtered and keep every error term, and the outputs give back the household and the number as `person_id // 100` and
+`person_id % 100`. Household ids then go up to 92,233,720,368,546, for the ids of the tours and trips to fit in 64 bits.
+A table with neither column is refused: numbering the rows would tie every error term to the order of the file.
 
 ## Person types
 
-The first rule that applies. Tour frequency has terms by person type, and so can the departure time shifts. A type can
-also have its own transit [fare](settings.qmd#skims).
-[](`~simpletour.read_person_types`) gives the types of a population before there is a model.
+Tour frequency has terms by person type, and so can the departure time shifts. A type can also have its own transit
+[fare](settings.qmd#skims). [](`~simpletour.read_person_types`) gives the types of a population before there is a model.
+
+A model can name its own types, given by rules on these columns or by a column of this table
+([`population.person_types`](settings.qmd#person-types)). Without them, a person's type is the first of these rules that
+applies:
 
 | Type | Rule |
 | --- | --- |
@@ -47,10 +63,11 @@ also have its own transit [fare](settings.qmd#skims).
 
 ## Example
 
-The example model has `{python} f"{len(persons):,}"` persons. As in Toowoomba, `sex` is 0 male and 1 female;
-`student` counts primary, secondary and tertiary from 1; `industry` counts retail, service, office, industrial and
-other from 0. `licence` (1 for a licence holder) and `no_licence` (its complement) are extra columns that the
-coefficient files can name, as Toowoomba's estimated [departure time and mode](departure-mode.qmd) coefficients do.
+The example model has `{python} f"{len(persons):,}"` persons, with their ids and their numbers in the household, from 1
+in the order of the ids. `student` counts primary, secondary and tertiary from 1; `industry` counts retail, service,
+office, industrial and other from 0. `sex` (0 male and 1 female, as in Toowoomba), `licence` (1 for a licence holder)
+and `no_licence` (its complement) are extra columns that the coefficient files name, as Toowoomba's estimated
+[tour frequency](tour-frequency.qmd) and [departure time and mode](departure-mode.qmd) coefficients do.
 
 The persons of the households shown on the [households](households.qmd#example) page:
 

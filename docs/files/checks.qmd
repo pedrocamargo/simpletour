@@ -19,16 +19,17 @@ the file and the key, for example
 departure_mode.yml: utility.all: unknown key 'cots'; expected one of car_time, car_passenger_time, cost, ...
 ```
 
-Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, person types and columns;
-a key given twice; values of the wrong type or length; a purpose without values in a section that has entries but no
-`all` (the mode constants aside); and duplicate and unknown ids. [](`~simpletour.DemandModel`) also refuses files of
+Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, nests, person types and
+columns; a key given twice; values of the wrong type or length; a purpose without values in a section that has entries
+but no `all` (the mode constants aside); duplicate and unknown ids; and a station-access mode without a station among
+the centroids. [](`~simpletour.DemandModel`) also refuses files of
 [fixed long-term decisions](settings.qmd#long-term-decisions) whose households, persons or zones aren't the model's, or
 whose seed isn't that of the settings.
 
 The scales of the [nested logit](../concepts/departure-time.qmd) are errors too. They must satisfy
-`0 < lot_scale <= time_scale <= nest_scale <= 1` for every nest: with each scale in (0, 1] and none larger than the one
-of the level above, the model is consistent with utility maximisation at all values of its variables
-[@mcfadden1978; @benakiva1985; @train2009].
+`0 < lot_scale <= time_scale <=` the `nest_scale` of every nest that holds a mode, and every `nest_scale` must be at
+most its parent's, and at most 1: with each scale in (0, 1] and none larger than the one of the level above, the model
+is consistent with utility maximisation at all values of its variables [@mcfadden1978; @benakiva1985; @train2009].
 
 ## Warnings
 
@@ -60,20 +61,21 @@ check_model(settings_file())
 
 | Parameter | Warned when | Why |
 |:--------------------|:---------------|:----------------------------------------------|
-| time terms of `utility`, of enabled modes | zero or positive | time should make a mode less attractive |
+| time terms of `utility` that enter a mode of the model, by its kind (`bike_time` also the bike leg of bike-and-ride) | zero or positive | time should make a mode less attractive |
 | `cost` | zero or positive | money should make a mode less attractive, and values of time divide by it |
 | `transit_boarding` | positive | changing vehicles should not attract |
 | `parking_share`, `passenger_cost_share` | outside 0 to 1 | they are shares of a cost |
 | transit wait and walk time over in-vehicle time | outside 1 to 4 | waiting and walking are commonly valued at twice the time in vehicle, and a meta-analysis of British studies finds substantially less than that [@abrantes2011]; far outside the range, a coefficient is likely wrong |
 | a boarding beyond the first | above 30 minutes in vehicle | it would all but rule out transfers |
 | mode `constants` | beyond ±10 | it multiplies the odds of a mode by over 22,000, which all but forces or removes it |
-| `time_scale`, and `lot_scale` where `pnr` or `knr` is enabled | below 0.1 | the kernels work in single precision, so alternatives more than about 87 scaled units below a mode's best legs drop out |
+| `time_scale`, and `lot_scale` in a model with station access | below 0.1 | the kernels work in single precision, so alternatives more than about 87 scaled units below a mode's best legs drop out |
 | distance terms of work, school and tour destinations | utility rises with distance anywhere up to 50 km, or both are zero | of two equal zones, the farther one should not be the more attractive |
 | `logsum` of work, school and tour destinations | outside (0, 1] | it is the scale of the choice of mode and time under the destination: at 0 their times and costs don't matter, and outside [0, 1] the nested logit is not consistent with utility maximisation [@benakiva1985; @train2009] |
+| `commute_logsum` of work from home and its hybrid tiers, where work is a purpose | positive | the easier the commute, the more workers would work from home |
 | size terms | no zone can be chosen | their land-use columns total 0, or the zones that have them have no jobs or enrolments |
 | `person_type` shifts of tour frequency | 4 or more either way | it multiplies or divides the odds of a tour by 55 or more |
 | `tours_so_far` | positive | a tour takes time from the next one |
 | `accessibility` of tour frequency | negative | easier travel should not mean fewer tours |
-| `location.impedance` of stops | zero, for an enabled mode | stops would ignore how far out of the way they are (positive values are errors) |
-| `pnr` or `knr` enabled | no centroid serves it | [](`~simpletour.DemandModel`) won't load the model |
-| `pnr_candidates`, `knr_candidates` | above the lots or stations | every zone has them all, so the number limits nothing |
+| `location.impedance` of stops | zero, for the stops of a kind of mode of the model (station access makes none) | stops would ignore how far out of the way they are (positive values are errors) |
+| `candidates` of a station-access mode | above its lots or stations | every zone has them all, so the number limits nothing |
+| a transit group of `skims.transit` | no mode takes its skims | a mode may name the wrong group, and the model holds the group's skims all the same |

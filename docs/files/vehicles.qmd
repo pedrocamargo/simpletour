@@ -27,7 +27,7 @@ optional, and the code is in `run/vehicles.py`.
 | `external` | file of the [external trips](#external), made once in a run, on free-flow times |
 | `commercial` | file of the [commercial vehicles](#commercial), distributed in every iteration on the times so far |
 | `matrices` | [OMX file](#matrices) of each period, with `{period}` for its name, of vehicles that are taken as they are |
-| `classes` | the classes of all of them, none named `car`, each with a passenger-car equivalent or a mapping |
+| `classes` | the classes of all of them, none named as a class of the residents' vehicle trips, such as `car`, each with a passenger-car equivalent or a mapping |
 | `classes.<class>.pce` | passenger-car equivalent, positive |
 | `classes.<class>.toll_field` | its own toll field; by default the road's |
 | `classes.<class>.value_of_time` | its own value of time, currency per hour; by default the road's |

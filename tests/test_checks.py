@@ -1,20 +1,31 @@
 import shutil
 
+import pandas as pd
 import pytest
-from test_settings import edit
+from test_settings import TWO_TYPES, edit, medium_city, rename_work
 
 from simpletour import check_model
 
 # escort tours of preschool children at -5, and 5 candidate lots of 3
 REGION = {
     ("tour_frequency.yml", "escort.person_type.preschool"),
-    ("settings.yml", "transit_access.pnr_candidates"),
+    ("settings.yml", "modes.pnr.candidates"),
 }
 
 
 def warned(settings):
     warnings = check_model(settings)
     return set(zip(warnings["file"], warnings["key"], strict=True))
+
+
+def city(folder):
+    """The settings of the folder's region as the medium city of test_modes, every station serving its three
+    station-access modes: 3 park-and-ride lots, and 4 kiss-and-ride stations and bike-and-ride lots"""
+    medium_city(folder)
+    path = folder / "centroids.csv"
+    stations = pd.read_csv(path).rename(columns={"pnr": "park_and_ride", "knr": "kiss_and_ride"})
+    stations.assign(bike_and_ride=1, bike_spaces=10).to_csv(path, index=False)
+    return folder / "settings.yml"
 
 
 @pytest.fixture
@@ -34,6 +45,7 @@ def test_implausible_values_are_warned_of(folder):
         ("school_location.yml", "levels.primary.logsum"): 1.2,
         ("tour_destination.yml", "shopping.distance"): {"linear": 0.05, "log": -0.35},
         ("tour_frequency.yml", "social.tours_so_far"): 0.2,
+        ("work_location.yml", "work_from_home.commute_logsum"): 0.1,
         ("detours.yml", "location.impedance.walk"): 0.0,
     }
     for (file, key), value in changes.items():
@@ -41,6 +53,51 @@ def test_implausible_values_are_warned_of(folder):
     edit(folder / "coefficients" / "departure_mode.yml", ["nesting", "work"], {"lot_scale": 0.05})
     small_scale = {("departure_mode.yml", "nesting.work.lot_scale")}
     assert warned(folder / "settings.yml") == REGION | set(changes) | small_scale
+
+
+def test_checks_follow_the_purposes_and_person_types_of_the_settings(folder):
+    rename_work(folder)  # its tours still go to the usual work zone, whose choice is checked
+    edit(folder / "settings.yml", ["population", "person_types"], TWO_TYPES)
+    edit(folder / "coefficients" / "work_location.yml", ["work_from_home", "commute_logsum"], 0.1)
+    edit(folder / "coefficients" / "tour_frequency.yml", ["escort", "person_type", "child"], -5.0)
+    expected = {  # not escort.person_type.preschool: preschool is not a type of the model
+        ("settings.yml", "modes.pnr.candidates"),
+        ("work_location.yml", "work_from_home.commute_logsum"),
+        ("tour_frequency.yml", "escort.person_type.child"),
+    }
+    assert warned(folder / "settings.yml") == expected
+
+
+def test_checks_follow_the_kinds_of_the_modes(folder):
+    settings = city(folder)
+    path = folder / "coefficients" / "departure_mode.yml"
+    edit(path, ["utility", "all", "bike_time"], 0.0)  # of the bike, the e-bike and the bike leg of bike-and-ride
+    # Without a car: bike-and-ride needs none, park-and-ride can't be chosen
+    edit(path, ["constants", "escort"], {"bike_and_ride": [-12.0, 0.0, 0.0], "park_and_ride": [-12.0, 0.0, 0.0]})
+    edit(folder / "coefficients" / "detours.yml", ["location", "impedance", "transit"], 0.0)  # bus and rail tours stop
+    edit(settings, ["skims", "transit", "ferry"], {})  # no mode takes its skims
+    warnings = check_model(settings)
+    purposes = ("work", "education", "escort", "shopping", "personal_business", "social")
+    assert set(zip(warnings["file"], warnings["key"], strict=True)) == {
+        ("tour_frequency.yml", "escort.person_type.preschool"),
+        ("settings.yml", "modes.park_and_ride.candidates"),  # 5 of the 3 lots
+        *(("departure_mode.yml", f"utility.{purpose}.bike_time") for purpose in purposes),
+        ("departure_mode.yml", "constants.escort.bike_and_ride"),
+        ("detours.yml", "location.impedance.transit"),
+        ("settings.yml", "skims.transit"),
+    }
+    rows = dict(zip(warnings["key"], warnings["value"].astype(str) + ": " + warnings["message"], strict=True))
+    assert rows["utility.work.bike_time"] == "0.0: time doesn't affect the choice of bike_and_ride, bike, ebike"
+    assert rows["modes.park_and_ride.candidates"].startswith("5: more than the 3 park-and-ride lots")
+    assert rows["skims.transit"].startswith("ferry: no mode takes its skims")
+
+
+def test_a_station_access_mode_without_stations_is_an_error(folder):
+    settings = city(folder)
+    path = folder / "centroids.csv"
+    pd.read_csv(path).assign(bike_and_ride=0).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="no centroid with bike_and_ride = 1, a station of bike_and_ride"):
+        check_model(settings)
 
 
 def test_a_misspelt_key_is_an_error(folder):

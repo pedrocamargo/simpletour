@@ -20,7 +20,6 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -45,7 +44,7 @@ with Project.open(root) as project:
 
 tours = model.tours
 purposes = np.array(model.settings.purposes)
-modes = np.array(MODES)
+modes = model.modes  # the names of the modes by code, the `mode` of the tours
 
 # %% [markdown]
 # ## Stops per tour
@@ -86,7 +85,7 @@ for zone, start, end in (
     chosen = zone >= 0
     via = road_km[start[chosen], zone[chosen]] + road_km[zone[chosen], end[chosen]]
     km = via - road_km[start[chosen], end[chosen]]
-    added.append(pd.DataFrame({"mode": modes[tours["mode"][chosen]], "km": km}))
+    added.append(pd.DataFrame({"mode": tours["mode"][chosen].map(modes), "km": km}))
 added = pd.concat(added)
 fig, ax = plt.subplots(figsize=(8, 4))
 limits = (0, added.km.quantile(0.98))
@@ -105,7 +104,7 @@ added.groupby("mode").km.agg(["size", "mean", "median"]).round(2)
 # %%
 # thumbnail: 2
 columns = ["origin", "stop_out_zone", "destination", "stop_ret_zone"]
-apart = (tours.stop_out_zone >= 0) & (tours.stop_ret_zone >= 0) & (modes[tours["mode"]] == "car_driver")
+apart = (tours.stop_out_zone >= 0) & (tours.stop_ret_zone >= 0) & (tours["mode"].map(modes) == "car_driver")
 apart &= tours[columns].nunique(axis=1) == 4
 candidates = np.flatnonzero(apart)
 length = road_km[tours.origin[candidates], tours.destination[candidates]]

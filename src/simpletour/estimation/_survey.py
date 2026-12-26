@@ -36,7 +36,8 @@ class Survey:
     persons : str or Path
         `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry` and any named column; optionally
         `work_zone_id`, `school_zone_id`, `works_from_home` (-1 or null: unknown), `commutes_today` (0 for a hybrid
-        worker at home on the day; 1 or null otherwise) and `weight`.
+        worker at home on the day; 1 or null otherwise), `free_parking` (1 parks free at work, 0 pays; -1 or null: drawn
+        as in a run) and `weight`.
     tours : str or Path
         `person_id`, `purpose`, `destination_id`, `mode`, `out_clock_hour` and `ret_clock_hour`, as in tours.parquet,
         with -1 or null for unknown; optionally `instance` and `weight`.

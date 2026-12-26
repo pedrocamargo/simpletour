@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import SyntheticSupply, set_skims, write_survey
+from region import SyntheticSupply, price_parking, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
 
@@ -38,9 +38,10 @@ def set_hour_terms(folder, share: float) -> None:
 
 @pytest.fixture(scope="module")
 def survey(region, tmp_path_factory):
-    """A survey of a run of the region with transit fare classes, VoT bands and hour shifts by person type, whose files
-    have since moved away from the generating hour terms"""
+    """A survey of a run of the region with transit fare classes, VoT bands, hour shifts by person type and parking by
+    the hour, free for some workers, whose files have since moved away from the generating hour terms"""
     folder = shutil.copytree(region.parent, tmp_path_factory.mktemp("hours") / "region")
+    price_parking(folder)
     settings = yaml.safe_load((folder / region.name).read_text())
     settings["population"]["income_bands"] = [30_000, 60_000]
     fares = {"part_time_worker": {"base": 1.0}, "school_child": {"base": 0.5}}

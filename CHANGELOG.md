@@ -1,6 +1,75 @@
 # Changelog
 
-## 0.5.0 (unreleased)
+## 0.6.0 (unreleased)
+
+Coefficients can be estimated from a household travel survey with Biogeme, in the new `simpletour.estimation`. A
+`Survey` takes a model with skims and three tables, households, persons and tours, in the population layout with the
+observed choices. `departure_time`, `mode_choice`, `tour_destination`, `work_location`, `school_location`,
+`car_ownership` and `tour_frequency` each build the data of a step's likelihood with the step's own code, and
+`tour_destination`, `work_location` and `school_location` can sample their alternatives. Work from home and stops are
+not estimated, but transferred and calibrated.
+
+A `Spec` says which places of a coefficient file, such as `utility.all.walk_time`, are free, tied or set, with `hats`
+and `steps` as bases of the hour terms, and the choice of specification stays in the modeller's script. `estimate` first
+checks that the likelihood at the files' values gives the engine's own log-probability of every observed choice, within
+1e-4, and then runs Biogeme. `Result.write` puts the estimates into a copy of the coefficient files, which lose their
+comments, loads it and compares, and leaves a file as it was where that fails. It raises where `calibrate` has changed
+coefficients of the model that its files don't have. `DemandModel.read_coefficients` takes the coefficient files of a
+folder in place of those of the settings.
+
+The usual locations are estimated with the model's shadow prices as a fixed offset, so `work_location` and
+`school_location` raise unless the long-term decisions have been made since the last `read_coefficients` or
+`load_state`: they are estimated in rounds, each with new shadow prices, until the estimates settle. Estimation also
+refuses a place that the data doesn't hold, `all` in data of one purpose, which would write over the other purposes, a
+`time_scale` moved in `departure_time`, or in `mode_choice` for a purpose with `person_type_departure` shifts, and basis
+hours out of order.
+
+Only `Spec`, `check`, `biogeme` and `estimate` need Biogeme, which is not a dependency. Biogeme 3.3.5 needs Python 3.12
+or newer and declares `pandas<3`, so there is no `simpletour[estimation]` extra: the documentation shows how to install
+it with uv. CI has a job that installs it and runs the estimation tests.
+
+TODO(0.6): district constants of the usual work and school locations, and the loop of estimation and shadow pricing.
+
+Parking can be priced by the hour, and part of the workers can park free. Three optional keys of `skims`,
+`parking_rate_column`, `parking_cap_column` and `free_parking_column`, name land-use columns: a rate per hour parked,
+the most a tour pays of it, and the share of the workers with a job in the zone who pay no parking there. A car driver's
+tour pays the rate times the hours from the outbound to the return hour, one at least, up to the cap, with the cost per
+tour of `parking_cost_column`, both times the purpose's `parking_share`. It adds no coefficient. The charge enters every
+hour pair, so it moves car drivers to other modes and to shorter stays, and through the destination logsums it reaches
+work from home, the work and school locations, car ownership, tour frequency, tour destinations and the consumer
+surplus. Passengers and stops pay nothing, and station lots keep their daily cost.
+
+A free share applies to the tours of the purposes whose usual location is work: their logsum to a zone is the mean of
+those with and without parking by the zone's share, and each worker then has a keyed draw at their work zone, which a
+`free_parking` of 0 or 1 in the persons table replaces. `DemandModel.persons` and the person choices give
+`free_parking`. In estimation, `departure_time` takes the hourly charge of each hour pair and `mode_choice` splits it
+between the cost term and a fixed offset, and a survey can say in `free_parking` who parks free. A cap without a rate, a
+negative rate or cap and a share outside 0 to 1 are errors, and `check_model` warns of parking settings that do not do
+what they seem to. A model calibrated before its parking was priced needs calibrating again.
+
+Calibration has three new targets. `mode_shares` can be given under `all`, as shares of the tours of every purpose
+together, which move the mode's constants of every purpose; a mode can't have a target both there and under a purpose.
+`work_from_home` can give `worked_at_home`, the share of workers at home on the day, as a census does, which moves the
+constants of working from home and of every hybrid tier alike. `tour_durations`, the shares of a purpose's tours by the
+hours from the outbound to the return departure, moves the duration terms.
+
+`DemandModel.summary()` gives the tours, trips, person km, vehicle km and parking paid by purpose, mode and period, and
+`write_outputs(..., summary=True)` writes it as `summary.parquet`. `simpletour.compare(base, scenario, by=("mode",))`
+gives the differences of two models, summaries or summary files. `simpletour.elasticities(model)` changes road times,
+the operating cost, tolls, parking prices, fares, transit in-vehicle time and transit waiting, one at a time by 10%,
+runs the short-term steps, or with `long_term=True` the long-term ones too, and gives the arc elasticities of the
+summary's measures by mode. Its skims are fixed, so an elasticity with congestion is a scenario run with feedback.
+
+The example's run module has a new `elasticities`, which writes `elasticities.csv`. Its `demand_model` takes a
+`coefficients` folder and writes the summary of every iteration, as `summary_iter_<nn>.parquet`, and its `calibrate`
+takes `rounds`: each one after the first calibrates on the skims of a run with the coefficients of the one before. The
+documentation has pages on estimation and on scenarios and elasticities, with an example of each.
+
+Without the three parking keys, a model of 0.5 gives the same results in 0.6, bit for bit: tours, trips, household and
+person choices, trip matrices, destination logsums, saved state and skims. This is verified on Windows x86-64, on Mount
+Isa, a copy of Toowoomba and two generated regions.
+
+## 0.5.0 (2026-12-26)
 
 A model's modes and the tree of nests above them are its own. `modes` in the settings is a mapping of named modes, each
 an instance of one of eight kinds, `car_driver`, `car_passenger`, `transit`, `park_and_ride`, `kiss_and_ride`, `walk`,

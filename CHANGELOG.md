@@ -19,16 +19,19 @@ folder in place of those of the settings.
 
 The usual locations are estimated with the model's shadow prices as a fixed offset, so `work_location` and
 `school_location` raise unless the long-term decisions have been made since the last `read_coefficients` or
-`load_state`: they are estimated in rounds, each with new shadow prices, until the estimates settle. Estimation also
-refuses a place that the data doesn't hold, `all` in data of one purpose, which would write over the other purposes, a
-`time_scale` moved in `departure_time`, or in `mode_choice` for a purpose with `person_type_departure` shifts, and basis
-hours out of order.
+`load_state`. The prices depend on the coefficients that are estimated, so `estimation.estimate_usual_location`
+repeats the estimation and the shadow pricing of the location, extrapolating the coefficients between rounds, until
+the two agree; it assumes well-converged skims. With `districts`, a land-use column of district ids, the two data
+functions and the loop also estimate a constant per district, which stands in for the zone effects that shadow prices
+capture in application and is not written to the coefficient files.
 
-Only `Spec`, `check`, `biogeme` and `estimate` need Biogeme, which is not a dependency. Biogeme 3.3.5 needs Python 3.12
-or newer and declares `pandas<3`, so there is no `simpletour[estimation]` extra: the documentation shows how to install
-it with uv. CI has a job that installs it and runs the estimation tests.
+Estimation also refuses a place that the data doesn't hold, `all` in data of one purpose, which would write over the
+other purposes, a `time_scale` moved in `departure_time`, or in `mode_choice` for a purpose with
+`person_type_departure` shifts, and basis hours out of order.
 
-TODO(0.6): district constants of the usual work and school locations, and the loop of estimation and shadow pricing.
+Only `Spec`, `check`, `biogeme`, `estimate` and `estimate_usual_location` need Biogeme, which is not a dependency.
+Biogeme 3.3.5 needs Python 3.12 or newer and declares `pandas<3`, so there is no `simpletour[estimation]` extra: the
+documentation shows how to install it with uv. CI has a job that installs it and runs the estimation tests.
 
 Parking can be priced by the hour, and part of the workers can park free. Three optional keys of `skims`,
 `parking_rate_column`, `parking_cap_column` and `free_parking_column`, name land-use columns: a rate per hour parked,

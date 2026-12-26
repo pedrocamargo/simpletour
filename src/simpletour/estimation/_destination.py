@@ -2,21 +2,25 @@
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 
 from simpletour._steps import destination, location, logsums
-from simpletour.estimation._spec import EstimationData
+from simpletour._steps.common import accelerate
+from simpletour.estimation._spec import EstimationData, Result, Spec, _unshared, _values, estimate
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
-    from simpletour.estimation._spec import Spec
     from simpletour.estimation._survey import Survey
 
 # Utilities held at once while the choosers' utilities over all zones are computed
 BLOCK = 1_000_000
+
+logger = logging.getLogger(__name__)
 
 
 def tour_destination(survey: Survey, purpose: str, alternatives: int | None = None) -> EstimationData:
@@ -58,13 +62,17 @@ def tour_destination(survey: Survey, purpose: str, alternatives: int | None = No
     )
 
 
-def work_location(survey: Survey, alternatives: int | None = None) -> EstimationData:
+def work_location(survey: Survey, alternatives: int | None = None, districts: str | None = None) -> EstimationData:
     """The usual work zones of the workers with a `work_zone_id`, with the places of `work_location.yml`
 
     The shadow prices of the model enter as an offset, as in application, and must be those of its current
     coefficients: call `long_term_decisions` before the first estimate and after each `read_coefficients` or
     `load_state`, or this raises. One pass is not an estimate, as the estimates move the prices: repeat until they
-    settle (see the documentation of estimation). `alternatives` as in `tour_destination`.
+    settle (`estimate_usual_location` does that). `alternatives` as in `tour_destination`.
+
+    `districts` names a land-use column of district ids, which gives each district a constant of its own, a free beta
+    `commute.district.<id>`, but for the most chosen one, held at 0. They stand in for the zone effects that shadow
+    prices capture in application: `estimate` reports them and `Result.write` writes none of them.
     """
     _require_prices(survey, "work_location")
     ctx = survey.context()
@@ -94,13 +102,17 @@ def work_location(survey: Survey, alternatives: int | None = None) -> Estimation
             "works from home": int(np.count_nonzero(zone == location.HOME)),
         },
         alternatives=alternatives,
+        districts=districts,
     )
 
 
-def school_location(survey: Survey, level: str, alternatives: int | None = None) -> EstimationData:
+def school_location(
+    survey: Survey, level: str, alternatives: int | None = None, districts: str | None = None
+) -> EstimationData:
     """The usual school zones of the students of the level with a `school_zone_id`, `school_location.yml`
 
-    Shadow prices and `alternatives` as in `work_location`.
+    Shadow prices, `alternatives` and `districts` as in `work_location`, the constants named
+    `levels.<level>.district.<id>`.
     """
     _require_prices(survey, "school_location")
     ctx = survey.context()
@@ -129,14 +141,108 @@ def school_location(survey: Survey, level: str, alternatives: int | None = None)
         constants=prices,
         dropped={"no school zone": int(np.count_nonzero(~known))},
         alternatives=alternatives,
+        districts=districts,
     )
+
+
+def estimate_usual_location(
+    survey: Survey,
+    usual: str,
+    specify: Callable[[Spec], None],
+    alternatives: int | None = None,
+    districts: str | None = None,
+    tolerance: float = 0.1,
+    rounds: int = 20,
+) -> tuple[Result, pd.DataFrame]:
+    """Estimate a usual location until its estimates and the shadow prices agree
+
+    Each round builds the data with the current shadow prices, estimates, puts the estimates into the model's
+    coefficients and makes the location choice again, shadow priced with the model's settings of it, on the same skims,
+    logsums and cars. The coefficients put in are extrapolated from the estimates of the last rounds, as they would
+    otherwise settle slowly. The skims must be those of a converged run.
+
+    The model keeps the zones and shadow prices of the last of these choices, but its own coefficients: `write` the
+    result and `read_coefficients` it, and call `long_term_decisions` before what reads the shadow prices.
+
+    Parameters
+    ----------
+    survey : Survey
+        The observed usual zones.
+    usual : str
+        "work" for `work_location`, or a school level for `school_location`.
+    specify : callable
+        Fills the `Spec` of each round's data.
+    alternatives, districts : optional
+        As in `work_location`.
+    tolerance : float, default 0.1
+        Stops once no estimate differs from the value that the round's shadow prices are of by more than this share of
+        its robust standard error.
+    rounds : int, default 20
+        The largest number of estimations.
+
+    Returns
+    -------
+    Result
+        Of the last round.
+    pandas.DataFrame
+        The estimates of every round, a row each.
+    """
+    model, ctx = survey.model, survey.model._context
+    work = usual == "work"
+    name = "work_location" if work else "school_location"
+    choose = location.work if work else location.school
+    original = getattr(ctx.coefficients, name)
+    current = _unshared(original)  # so that a place is set without those that share it in the file
+    history: list[pd.Series] = []
+    updates: list = []  # of the betas, to extrapolate from
+    held = None  # the betas that the shadow prices are of, in units of `unit`, the first standard errors
+    try:
+        setattr(ctx.coefficients, name, current)
+        while True:
+            if work:
+                data = work_location(survey, alternatives, districts)
+            else:
+                data = school_location(survey, usual, alternatives, districts)
+            spec = Spec(data)
+            specify(spec)
+            result = estimate(data, spec)
+            history.append(result.estimates["value"])
+            # the district constants aren't put into the model, and so move no price
+            moving = result.estimates[~result.estimates.index.str.contains(".district.", regex=False)]
+            if held is None:
+                unit = moving["robust_std_err"].to_numpy()
+                held = moving["value"].to_numpy() / unit
+            else:
+                change = moving["value"].to_numpy() / unit - held
+                if np.abs(change * unit / moving["robust_std_err"]).max() <= tolerance:
+                    break
+                accelerate(held[None], change[None], updates)
+            if len(history) == rounds:
+                logger.warning("%s: the estimates haven't settled after %d rounds", name, rounds)
+                break
+            values = _values(spec, result.biogeme.get_beta_values() | dict(zip(moving.index, held * unit, strict=True)))
+            for place, value in values.items():
+                *keys, last = place.split(".")
+                node = current
+                for key in keys:
+                    node = node[key]
+                # the extrapolation may not take a size weight below 0
+                node[last] = result.values[place] if "size." in place and np.less(value, 0) else value
+            logsums.need(ctx, ctx.settings.usual_location.index("work" if work else "school"))
+            model._step("location", lambda c: choose(c, c.segment))
+            ctx.fixed_long_term = False  # the zones are no longer loaded ones
+    finally:
+        setattr(ctx.coefficients, name, original)
+        if history:
+            ctx.current_shadow_prices = False  # of the estimates, not of the model's coefficients
+    return result, pd.DataFrame(history).reset_index(drop=True).rename_axis("round")
 
 
 def _require_prices(survey: Survey, name: str) -> None:
     if not survey.model._context.current_shadow_prices:
         raise ValueError(
             f"{name}: the shadow prices are not of the model's coefficients: call `long_term_decisions()` first, and "
-            "after each `read_coefficients` or `load_state`; estimate again until the estimates settle"
+            "after each `read_coefficients` or `load_state`; `estimate_usual_location` repeats until they settle"
         )
 
 
@@ -157,6 +263,7 @@ def _data(
     constants: np.ndarray,
     dropped: dict[str, int],
     alternatives: int | None,
+    districts: str | None = None,
 ) -> EstimationData:
     """The data of the grouped destination choice of some choosers
 
@@ -257,6 +364,12 @@ def _data(
     columns = {f"size.{column}": ctx.landuse.column(column) for size in sizes.values() for column in size}
     columns |= {f"zone.{column}": ctx.landuse.column(column) for column in zone_columns}
     terms |= {key: values[zones] for key, values in columns.items()}
+    if districts is not None:
+        ids, district = np.unique(ctx.landuse.column(districts), return_inverse=True)
+        picked = np.bincount(district[chosen], minlength=len(ids))
+        # One constant is held for identification, as are those of the districts that nobody chose
+        free = [d for d in np.flatnonzero(picked) if d != np.argmax(picked)]
+        terms["district"] = district[zones]
     terms["offset"] = constants[kind[:, None], zones] + correction
     terms["open"] = is_open.astype(np.float64)
     table = {"choice": choice.astype(np.int64), "weight": weight / weight.mean(), "kind": kind}
@@ -272,7 +385,7 @@ def _data(
     values |= {f"{place}.{column}": value for place, size in sizes.items() for column, value in size.items()}
 
     def loglike(spec: Spec) -> Any:
-        from biogeme.expressions import Variable, log
+        from biogeme.expressions import Elem, Variable, log
         from biogeme.models import loglogit
 
         shared = {
@@ -284,6 +397,9 @@ def _data(
         shared |= {f"zone.{column}": spec.at(f"{section}.zone_columns.{column}") for column in zone_columns}
         by_kind = [[(column, spec.at(f"{place}.{column}")) for column in size] for place, size in sizes.items()]
         utilities, available = {}, {}
+        if districts is not None:  # betas of the likelihood alone, which no file holds
+            by_district: dict[int, Any] = dict.fromkeys(range(len(ids)), 0.0)
+            by_district |= {int(d): spec.beta(f"{section}.district.{ids[d]:g}") for d in free}
         for a in range(width):
             available[a] = Variable(f"open.{a}")
             size = [sum(c * Variable(f"size.{column}.{a}") for column, c in weights) for weights in by_kind]
@@ -292,6 +408,8 @@ def _data(
             # A closed zone may have no size: 1 keeps the log, and its gradient, finite
             utility_a = log(size[0] + (1 - available[a])) + Variable(f"offset.{a}")
             utilities[a] = utility_a + sum(c * Variable(f"{key}.{a}") for key, c in shared.items())
+            if districts is not None:
+                utilities[a] += Elem(by_district, Variable(f"district.{a}"))
         return loglogit(utilities, available, Variable("choice"))
 
     return EstimationData(

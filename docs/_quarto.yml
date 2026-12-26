@@ -196,6 +196,7 @@ quartodoc:
         - tour_destination
         - work_location
         - school_location
+        - estimate_usual_location
         - car_ownership
         - tour_frequency
         - EstimationData

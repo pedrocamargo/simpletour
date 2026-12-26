@@ -417,7 +417,9 @@ def check(data: EstimationData) -> float:
 
     The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4.
     """
-    simulated = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, data.table).simulate({})
+    estimator = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, data.table)
+    # a likelihood's own betas, such as the district constants, are at their starting values
+    simulated = estimator.simulate(estimator.expressions_registry.free_betas_init_values)
     return float(np.max(np.abs(simulated["log_like"].to_numpy() - data.log_probability)))
 
 
@@ -430,20 +432,9 @@ def biogeme(data: EstimationData, spec: Spec) -> Any:
     return _biogeme_object(data, {"log_like": data.loglike(spec), "weight": Variable("weight")}, table)
 
 
-def estimate(data: EstimationData, spec: Spec) -> Result:
-    """Estimate the free betas with Biogeme, weighted and without writing files
-
-    Runs `check` first, and raises a ValueError above the tolerance.
-    """
-    if not (difference := check(data)) <= TOLERANCE:  # a NaN fails too
-        raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
-
+def _values(spec: Spec, betas: dict[str, float]) -> dict[str, float | list[float]]:
+    """What every place that the spec set holds at these values of the betas"""
     from biogeme.expressions import Expression
-    from biogeme.results_processing import get_pandas_estimated_parameters
-
-    results = biogeme(data, spec).estimate()
-    table = get_pandas_estimated_parameters(estimation_results=results)["Estimated parameters"].set_index("Name")
-    betas = results.get_beta_values()
 
     def number(value: Any) -> float:
         if isinstance(value, Expression):
@@ -455,6 +446,22 @@ def estimate(data: EstimationData, spec: Spec) -> Result:
     for place in spec._places:
         held = spec.at(place)
         values[place] = [number(v) for v in held] if isinstance(held, list) else number(held)
+    return values
+
+
+def estimate(data: EstimationData, spec: Spec) -> Result:
+    """Estimate the free betas with Biogeme, weighted and without writing files
+
+    Runs `check` first, and raises a ValueError above the tolerance.
+    """
+    if not (difference := check(data)) <= TOLERANCE:  # a NaN fails too
+        raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
+
+    from biogeme.results_processing import get_pandas_estimated_parameters
+
+    results = biogeme(data, spec).estimate()
+    table = get_pandas_estimated_parameters(estimation_results=results)["Estimated parameters"].set_index("Name")
+    values = _values(spec, results.get_beta_values())
     if data.finish:
         values |= data.finish(values)
     columns = {"Value": "value", "Robust std err.": "robust_std_err", "Robust t-stat.": "robust_t_stat"}

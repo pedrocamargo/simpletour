@@ -35,7 +35,9 @@ the kernels: `v2` (the default), `v3` (AVX2 and FMA) or `none` for the compiler'
 python -m pytest
 ```
 
-The tests run the model on a generated region, `tests/region.py`, and need no AequilibraE.
+The tests run the model on a generated region, `tests/region.py`, and need no AequilibraE. Those that estimate
+coefficients need [Biogeme](concepts/estimation.qmd#installing-biogeme), and are skipped without it; the `lint` group
+brings it, on Python 3.12 or newer.
 
 ## Lint and type check
 
@@ -57,6 +59,10 @@ scripts\dev.bat python docs/scripts/build.py
 On Linux and macOS, `python docs/scripts/build.py`. The dependencies are in the `docs` group:
 `uv pip install --group docs`. The pages run the example model in its AequilibraE project, so they need AequilibraE,
 which the group brings, and mod_spatialite (`libsqlite3-mod-spatialite` on Ubuntu; on Windows AequilibraE downloads it).
+
+The group also brings Biogeme, for the estimation example, so the site is built with Python 3.12 or newer. Biogeme
+declares `pandas<3`: the `override-dependencies` of `[tool.uv]` in `pyproject.toml` let uv install it with pandas 3, so
+install the group with uv, from the checkout.
 
 The command has three steps, which can be run alone, for example `build.py api`:
 

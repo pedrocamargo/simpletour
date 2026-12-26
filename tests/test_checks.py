@@ -2,6 +2,8 @@ import shutil
 
 import pandas as pd
 import pytest
+import yaml
+from region import price_parking
 from test_settings import TWO_TYPES, edit, medium_city, rename_work
 
 from simpletour import check_model
@@ -90,6 +92,24 @@ def test_checks_follow_the_kinds_of_the_modes(folder):
     assert rows["utility.work.bike_time"] == "0.0: time doesn't affect the choice of bike_and_ride, bike, ebike"
     assert rows["modes.park_and_ride.candidates"].startswith("5: more than the 3 park-and-ride lots")
     assert rows["skims.transit"].startswith("ferry: no mode takes its skims")
+
+
+def test_parking_warnings(folder):
+    price_parking(folder)
+    assert warned(folder / "settings.yml") == REGION
+    path = folder / "landuse.parquet"
+    land = pd.read_parquet(path)
+    land.loc[land.parking_rate.idxmax(), "parking_cap"] = 0.01  # below an hour's rate
+    land.to_parquet(path, index=False)
+    edit(folder / "coefficients" / "departure_mode.yml", ["utility", "work", "parking_share"], 0.5)
+    cap, free = ("settings.yml", "skims.parking_cap_column"), ("settings.yml", "skims.free_parking_column")
+    assert warned(folder / "settings.yml") == REGION | {cap, free}
+    rename_work(folder)
+    edit(folder / "settings.yml", ["purposes", "job", "usual_location"], None)
+    path = folder / "coefficients" / "tour_destination.yml"
+    edit(path, ["job"], yaml.safe_load(path.read_text())["shopping"])
+    warnings = check_model(folder / "settings.yml")
+    assert "nobody parks free" in warnings.set_index("key").message["skims.free_parking_column"]
 
 
 def test_a_station_access_mode_without_stations_is_an_error(folder):

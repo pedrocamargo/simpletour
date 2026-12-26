@@ -38,6 +38,7 @@ PERSON_TYPE_RULES = (
 )
 DEPARTURE_TERMS = ("out_hour", "ret_hour", "duration")
 LOT_PRICING = {"max_iterations": 20, "tolerance": 0.01}  # defaults of shadow_pricing in departure_mode.yml
+PARKING_KEYS = ("parking_rate_column", "parking_cap_column", "free_parking_column")  # optional keys of skims
 CAR_TERMS = (
     "constant",
     "adults",
@@ -126,6 +127,9 @@ class Settings:
     fare_class: np.ndarray  # int8, the fare class of each person type
     fare_tables: tuple[tuple[FareTable | None, ...], ...]  # by fare class and transit group; None: no fare zones
     parking_cost_column: str
+    parking_rate_column: str | None  # per hour parked; None: no hourly charge
+    parking_cap_column: str | None  # the most a tour pays of the hourly charge, 0: no cap
+    free_parking_column: str | None  # the share of a zone's workers who pay no parking there
     hour_period: np.ndarray
     pairs: np.ndarray
     transit_period_of: np.ndarray
@@ -485,7 +489,9 @@ def load_settings(path: str | Path) -> Settings:
     if not all(isinstance(name, str) for name in found) or len(set(found)) < len(found):
         raise ValueError(f"{where}: expected the files' name of each column, no name given twice")
     skim_keys = (*terms.LOS_PARAMS, "reference_period", "parking_cost_column")
-    skims = section(cfg["skims"], "skims", skim_keys, ("fare", "transit", "intrazonal_ratio"))
+    skims = section(cfg["skims"], "skims", skim_keys, ("fare", "transit", "intrazonal_ratio", *PARKING_KEYS))
+    if skims.get("parking_cap_column") and not skims.get("parking_rate_column"):
+        raise ValueError(f"{file}: skims.parking_cap_column: a cap needs skims.parking_rate_column")
     los_params = np.array([number(skims[name], f"skims.{name}") for name in terms.LOS_PARAMS])
     for name in ("walk_speed_kmh", "bike_speed_kmh"):
         if los_params[terms.LOS_PARAMS.index(name)] <= 0:
@@ -631,6 +637,7 @@ def load_settings(path: str | Path) -> Settings:
         fare_class=fare_class,
         fare_tables=fare_tables,
         parking_cost_column=skims["parking_cost_column"],
+        **{key: skims.get(key) for key in PARKING_KEYS},
         hour_period=np.repeat(np.arange(len(periods), dtype=np.int8), lengths),
         pairs=np.column_stack(np.triu_indices(len(periods))).astype(np.int8),
         transit_period_of=np.array([period.transit_period for period in periods], np.int32),
@@ -690,9 +697,18 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     needed = [("skims.parking_cost_column", settings.parking_cost_column)]
     needed += [("population.sectors", f"emp_{sector}") for sector in settings.sectors]
     needed += [("population.school_levels", f"enrol_{level}") for level in settings.school_levels]
+    parking = {key: column for key in PARKING_KEYS if (column := getattr(settings, key))}
+    needed += [(f"skims.{key}", column) for key, column in parking.items()]
     for key, column in needed:
         if column not in landuse.columns:
             raise ValueError(f"{settings.file}: {key}: land use has no numeric column {column!r}")
+    for key, column in parking.items():
+        values = landuse.column(column)
+        most, bounds = (1.0, "from 0 to 1") if key == "free_parking_column" else (np.inf, "0 or more")
+        bad = landuse.zone_ids[(values < 0) | (values > most)]
+        if bad.size:
+            where = f"{settings.landuse_path.name}: column {column!r} (skims.{key})"
+            raise ValueError(f"{where} must be {bounds}, got otherwise at zone_id {bad[0]}")
 
     folder = settings.coefficients_folder
     if not folder.is_dir():

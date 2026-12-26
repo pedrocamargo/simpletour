@@ -339,3 +339,19 @@ class SyntheticSupply:
         """Walk and bike distance between centroids, float64 (2, N, N)"""
         distance = ACTIVE_DETOUR * _distances(self.xy)
         return np.stack([distance, distance])
+
+
+def price_parking(folder: str | Path) -> None:
+    """Price the parking of a region written by :func:`make_region` by the hour in place of by the tour: an hour costs a
+    quarter of what a tour did, a tour at most twice that, and 0.4 of the workers of a priced zone park free"""
+    folder = Path(folder)
+    land = pd.read_parquet(folder / "landuse.parquet")
+    cost = land["parking_cost"]
+    share = np.where(cost > 0, 0.4, 0.0)
+    land = land.assign(parking_rate=cost / 4, parking_cap=2 * cost, free_parking=share, parking_cost=0.0)
+    land.to_parquet(folder / "landuse.parquet", index=False)
+    path = folder / "settings.yml"
+    settings = yaml.safe_load(path.read_text(encoding="utf-8"))
+    names = ("parking_rate", "parking_cap", "free_parking")
+    settings["skims"] |= {f"{name}_column": name for name in names}
+    path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")

@@ -285,9 +285,9 @@ def _parking(settings_file: str, settings: Settings, landuse: LandUse, coefficie
     rate_column, column = settings.parking_rate_column, settings.parking_cap_column
     if rate_column and column:
         rate, cap = landuse.column(rate_column), landuse.column(column)
-        low = landuse.zone_ids[(cap > 0) & (cap < rate)]
+        low = landuse.zone_ids[(cap > 0) & (cap <= rate)]
         if low.size:
-            message = f"the cap is below one hour's rate, so every tour pays it, at {low.size} zones: zone_id {low[0]}"
+            message = f"the cap is at most one hour's rate, so all tours pay it, at {low.size} zones: zone_id {low[0]}"
             yield settings_file, "skims.parking_cap_column", column, message
     if not (column := settings.free_parking_column):
         return

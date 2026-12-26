@@ -48,7 +48,7 @@ def free(ctx: ModelContext) -> np.ndarray:
     """Who pays no parking at work, bool by person
 
     A keyed draw against the share of their work zone, the same in every run, so that a higher share only adds free
-    parkers; a `free_parking` of 0 or 1 in the persons table takes its place.
+    parkers; a `free_parking` of 0 or 1 in the persons table takes its place. A worker with no zone and no answer pays.
     """
     population, column = ctx.population, ctx.settings.free_parking_column
     result = np.zeros(len(population.person_id), bool)
@@ -57,11 +57,10 @@ def free(ctx: ModelContext) -> np.ndarray:
     workers = np.flatnonzero(ctx.work_zone >= 0)
     chooser = _rng.chooser_keys(ctx.settings.seed, keys.FREE_PARKING, population.person_id[workers])
     draw = _rng.uniforms(chooser, _rng.alt_keys(np.zeros(1)))[:, 0]
-    parks_free = draw < ctx.landuse.column(column)[ctx.work_zone[workers]]
-    if (given := population.person_columns.get("free_parking")) is not None:
-        given = given[workers]
-        parks_free = np.where((given == 0) | (given == 1), given == 1, parks_free)
-    result[workers] = parks_free
+    result[workers] = draw < ctx.landuse.column(column)[ctx.work_zone[workers]]
+    if (given := population.person_columns.get("free_parking")) is not None:  # also for a worker without a zone
+        stated = ((given == 0) | (given == 1)) & (population.worker > 0)
+        result = np.where(stated, given == 1, result)
     return result
 
 

@@ -172,14 +172,14 @@ the file's `lot_scale`; a beta of your own that you set there needs that bound.
 
 **Station-access modes.** The legs of [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) are a log-sum
 over candidate stations, which is not linear in the coefficients. Their data holds each term averaged over the stations
-by the shares of the files' coefficients, plus a fixed remainder: exact in value and in slope at those coefficients.
+by the shares of the files' coefficients, plus a fixed remainder: exact in value, and in slope in `cost`, at those coefficients.
 After an estimation moves them, building the data again and estimating again brings the two together, which the order
 of work [below](#from-a-survey-to-coefficient-files) does anyway.
 
 [**Parking.**]{#parking} For a car driver who pays an [hourly charge](departure-time.qmd#parking), `departure_time` has
 the charge of each hour pair as data, so that the hour terms are estimated net of it. In `mode_choice`, the charge is
 inside a log-sum, so it is split as the station legs are: its mean over the hours of each period pair joins the cost
-term, and the rest is a fixed offset, exact in value and in slope at the files' coefficients. Away from them the error
+term, and the rest is a fixed offset, exact in value, and in slope in `cost`, at the files' coefficients. Away from them the error
 is second order in the spread of the charge within a period pair: where the charge is large and `cost` or `time_scale`
 moved far, estimate again from the written files.
 

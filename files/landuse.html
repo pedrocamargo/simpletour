@@ -539,6 +539,7 @@ window.Quarto = {
   <ul>
   <li><a href="#columns" id="toc-columns" class="nav-link active" data-scroll-target="#columns">Columns</a></li>
   <li><a href="#how-the-columns-enter-the-utilities" id="toc-how-the-columns-enter-the-utilities" class="nav-link" data-scroll-target="#how-the-columns-enter-the-utilities">How the columns enter the utilities</a></li>
+  <li><a href="#parking" id="toc-parking" class="nav-link" data-scroll-target="#parking">Parking</a></li>
   <li><a href="#example" id="toc-example" class="nav-link" data-scroll-target="#example">Example</a></li>
   </ul>
 </nav>
@@ -609,12 +610,30 @@ window.Quarto = {
 <td>car driver cost at the tour’s destination</td>
 </tr>
 <tr class="odd">
+<td>parking rate</td>
+<td>number, currency per hour parked, 0 or more</td>
+<td>no: named by <code>skims.parking_rate_column</code></td>
+<td>car driver’s <a href="#parking">charge by the hour</a> there</td>
+</tr>
+<tr class="even">
+<td>parking cap</td>
+<td>number, currency, 0 or more; 0 is no cap</td>
+<td>no: named by <code>skims.parking_cap_column</code>, only with a rate</td>
+<td>the most a tour pays of the hourly charge</td>
+</tr>
+<tr class="odd">
+<td>free parking</td>
+<td>number, 0 to 1</td>
+<td>no: named by <code>skims.free_parking_column</code></td>
+<td>share of the zone’s workers who <a href="#parking">park free</a></td>
+</tr>
+<tr class="even">
 <td><code>fare_zone</code></td>
 <td>integer code</td>
 <td>with <a href="../files/settings.html#fare-zones"><code>skims.fare.zones</code></a></td>
 <td>transit fares between fare zones</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>any other</td>
 <td>number</td>
 <td>when a coefficient file names it</td>
@@ -623,14 +642,15 @@ window.Quarto = {
 </tbody>
 </table>
 <p>Every numeric or boolean column is read and must be complete and finite; text columns are ignored. A duplicated <code>zone_id</code> is an error.</p>
-<p>With zone fares:</p>
+<p>With zone fares, hourly parking and free parking: a suburb with nothing to pay, a centre at 4.50 an hour and 28 a day at most, and its fringe at 2 an hour without a cap:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>landuse.csv (format only)</strong></pre>
 </div>
-<pre class="text" data-filename="landuse.csv (format only)"><code>zone_id,households,emp_retail,parking_cost,fare_zone
-101,520,35,0.0,2
-102,310,410,6.5,1</code></pre>
+<pre class="text" data-filename="landuse.csv (format only)"><code>zone_id,households,emp_retail,parking_cost,parking_rate,parking_cap,free_parking,fare_zone
+101,520,35,0,0,0,0,2
+102,310,410,0,4.5,28,0.35,1
+103,450,120,0,2.0,0,0.6,1</code></pre>
 </div>
 </section>
 <section id="how-the-columns-enter-the-utilities" class="level2">
@@ -639,14 +659,31 @@ window.Quarto = {
 <li><strong>Size terms.</strong> The zone’s utility has <span class="math inline">\(\ln \sum_c \gamma_c x_{cj}\)</span> over the columns <span class="math inline">\(x_c\)</span> that the size term names, with non-negative weights <span class="math inline">\(\gamma_c\)</span>; a zone of size 0 is unavailable (<a href="../concepts/destination-choice.html#utility">destination choice</a>). Work, school, tour destination and stop location have size terms.</li>
 <li><strong>Capacities.</strong> <a href="../concepts/destination-choice.html#shadow-pricing">Shadow prices</a> make the workers of each sector match <code>emp_&lt;sector&gt;</code> and the students of each level <code>enrol_&lt;level&gt;</code>, scaled to the number of choosers. A zone with no jobs of a sector is closed to its workers, and likewise for schools.</li>
 <li><strong>Zone columns.</strong> Linear terms <span class="math inline">\(\beta' z_j\)</span> on any column, at the destination (work location and tour destination) or at home (car ownership and tour frequency).</li>
-<li><strong>Parking.</strong> A car driver pays <code>cost × parking_share × parking_cost</code> of the destination once per tour (<a href="../files/departure-mode.html">departure time and mode</a>).</li>
+<li><strong>Parking.</strong> A car driver pays for parking at the tour’s destination (<a href="#parking">below</a>).</li>
 </ul>
+</section>
+<section id="parking" class="level2">
+<h2 class="anchored" data-anchor-id="parking">Parking</h2>
+<p>A car driver’s tour to zone <span class="math inline">\(j\)</span> that returns <span class="math inline">\(n\)</span> hours after the outbound hour pays</p>
+<p><span class="math display">\[\text{paid} = \text{parking\_share} \times \Big(\text{parking cost}_j
++ \min\big(\text{rate}_j \times \max(n, 1),\ \text{cap}_j\big)\Big)\]</span></p>
+<p>and its utility is <code>cost</code> times that, with <code>parking_share</code> and <code>cost</code> of the purpose (<a href="../files/departure-mode.html#utility">departure time and mode</a>).</p>
+<ul>
+<li><span class="math inline">\(n\)</span> is the return clock hour minus the outbound clock hour, modulo 24. The charge is billed by the started hour, and a tour out and back within the hour pays one. The travel time isn’t taken off the stay.</li>
+<li>A zone can have both a cost per tour and a rate, which add up. The cap limits the hourly part only, and a cap of 0, or no cap column, is no cap.</li>
+<li><code>parking_share</code> scales the whole of it.</li>
+<li>A rate and a cap hold for the whole day and every length of stay, in every purpose.</li>
+</ul>
+<p>Car passengers pay nothing, stops pay nothing, and the station lots of park-and-ride and bike-and-ride keep their <a href="../concepts/park-and-ride.html#lot-capacity">daily cost</a>. How the hourly charge enters the choices is under <a href="../concepts/departure-time.html#parking">departure time</a>.</p>
+<p><strong>Free parking.</strong> <code>free_parking</code> is the share of the workers whose job is in the zone who pay no parking there, neither the cost per tour nor the hourly charge: what an employer pays for, as a survey tells it by district. It applies to the tours of the purpose whose usual location is work; students and the other purposes pay. It works with a cost per tour alone too. As the share and a work <code>parking_share</code> below 1 both stand for the employer’s part, keep that <code>parking_share</code> at 1 with a share.</p>
+<p>Each worker’s free parking is one keyed draw against the share of their work zone, the same in every run of the same seed, so that a higher share only adds free parkers. A <a href="../files/persons.html"><code>free_parking</code> column of the persons</a> takes the draw’s place.</p>
+<p>A model that was <a href="../concepts/parameters.html#calibration-targets">calibrated</a> before its parking was priced is calibrated again, as its constants held the missing cost.</p>
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model has 52 zones, the 2021 Census SA1s, with jobs by sector at the place of work, built from open data. The example’s coefficient files also name <code>households</code> and <code>enrol_*</code> in size terms and <code>density</code> (households per km²) in car ownership.</p>
 <p>A few zones, one per column: the first, those with the most jobs of the first two sectors and the most enrolments of each level, and the first with a parking cost where there is one.</p>
-<div id="50be0077" class="cell" data-execution_count="2">
+<div id="fed7b583" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -785,7 +822,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The columns over all zones:</p>
-<div id="b1e22222" class="cell" data-execution_count="3">
+<div id="939116d4" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>

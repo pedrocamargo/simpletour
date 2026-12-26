@@ -71,6 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
+<link href="../concepts/estimation.html" rel="next">
 <link href="../concepts/performance.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -423,6 +424,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims and memory</span></a>
   </div>
@@ -437,6 +444,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Parameters</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimation</span></a>
   </div>
 </li>
     </ul>
@@ -507,7 +520,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="anchored" data-anchor-id="merging-purpose-entries">Merging purpose entries</h2>
 <p>Sections with an <code>all</code> entry and entries by purpose (<code>tour_frequency.yml</code>, <code>tour_destination.yml</code>, the frequency section of <code>detours.yml</code> and the sections of <code>departure_mode.yml</code>) merge the two: <strong>a purpose’s entry replaces values of <code>all</code> key by key, one level deep</strong>. A mapping such as <code>distance</code> merges by key; numbers and lists replace.</p>
 <p>In the example model’s <a href="../files/departure-mode.html">departure time and mode</a> file, for example, work tours change some of the utility coefficients of <code>all</code>:</p>
-<div id="6fb9d717" class="cell" data-execution_count="2">
+<div id="4df033c2" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -520,7 +533,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<div id="0db37558" class="cell" data-execution_count="3">
+<div id="ddb6556d" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -532,7 +545,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>so work tours are chosen with</p>
-<div id="1e32c5e2" class="cell" data-execution_count="4">
+<div id="ee68c3cd" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -623,7 +636,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="estimation-calibration-and-application" class="level2">
 <h2 class="anchored" data-anchor-id="estimation-calibration-and-application">Estimation, calibration and application</h2>
-<p>Estimating the coefficients, with Biogeme or larch for example, happens outside the package. Each term of a file is a coefficient that standard tools estimate from a household travel survey. Calibration then adjusts a few of them to the base year, and application runs the model.</p>
+<p>Each term of a file is a coefficient, <a href="../concepts/estimation.html">estimated</a> from a household travel survey with Biogeme, or transferred from another model. Calibration then adjusts a few of them to the base year, and application runs the model.</p>
 </section>
 <section id="calibration-targets" class="level2">
 <h2 class="anchored" data-anchor-id="calibration-targets">Calibration targets</h2>
@@ -644,8 +657,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><code>mode_shares</code></td>
-<td>share of a purpose’s tours by mode</td>
-<td>mode constants of the purpose</td>
+<td>share of a purpose’s tours by mode, or of all tours under <code>all</code></td>
+<td>mode constants of the purpose; under <code>all</code>, of every purpose</td>
 </tr>
 <tr class="odd">
 <td><code>tour_distances</code></td>
@@ -658,28 +671,39 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>outbound and return hour terms</td>
 </tr>
 <tr class="odd">
+<td><code>tour_durations</code></td>
+<td>share of a purpose’s tours by hours from the outbound to the return departure</td>
+<td>duration terms</td>
+</tr>
+<tr class="even">
 <td><code>stop_rates</code></td>
 <td>stops per tour on the way out (<code>outbound</code>) and back (<code>return</code>), below 1</td>
 <td>stop frequency constants</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>car_ownership</code></td>
 <td>share of households with 0, 1, 2 and 3 or more cars; not by purpose</td>
 <td>car ownership constants, relative to no car</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>work_from_home</code></td>
-<td>share of workers who work from home full time (<code>home</code>) and in each <a href="../files/work-location.html#hybrid-tiers">hybrid tier</a>; not by purpose</td>
+<td>share of workers who work from home full time (<code>home</code>) and in each <a href="../files/work-location.html#hybrid-tiers">hybrid tier</a>, or who are at home on the day (<code>worked_at_home</code>); not by purpose</td>
 <td>their constants, relative to commuting on every working day</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>zone_arrivals</code></td>
 <td>trips per day arriving at a zone (<a href="../files/calibration-targets.html#special-generators">special generators</a>)</td>
 <td>zone constants of tour destination and stop location</td>
 </tr>
 </tbody>
 </table>
-<p>Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive, and shares add up to at most 1. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave; where none of them is available, as when the targets name every mode of the model, the listed shares are rescaled to add up to 1.</p>
+<p>Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive, and shares add up to at most 1. The modes, hours, durations, numbers of cars or ways of working not listed share what the listed ones leave; where none of them is available, as when the targets name every mode of the model, the listed shares are rescaled to add up to 1.</p>
+<p>Calibration moves constants, the hour and duration terms and the scale of the distance terms. The rest stays as estimated or transferred:</p>
+<ul>
+<li>the differences between a mode’s constants by car sufficiency, which move together;</li>
+<li>the split between linear and log distance, and the intrazonal term: the distance terms are scaled together;</li>
+<li>size weights, logsum coefficients, level-of-service terms, nest scales, <code>commute_probability</code> and, but for their rates, the stop models.</li>
+</ul>
 <p>The skims are those of a run’s <a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>, or any set on the model:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> DemandModel(<span class="st">"demand_model/settings.yml"</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>model.load_state(<span class="st">"state"</span>)  <span class="co"># a folder of save_state; last_run of the run module for those of a project's last run</span></span>
@@ -1223,6 +1247,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>          
   </div>
   <div class="nav-page nav-page-next">
+      <a href="../concepts/estimation.html" class="pagination-link" aria-label="Estimation">
+        <span class="nav-page-text">Estimation</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
   </div>
 </nav>
 </div> <!-- /content -->

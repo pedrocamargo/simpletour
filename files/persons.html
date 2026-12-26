@@ -625,6 +625,11 @@ window.Quarto = {
 <td>person type, in place of rules</td>
 </tr>
 <tr class="odd">
+<td><code>free_parking</code></td>
+<td>0 or 1, optional</td>
+<td>with <code>skims.free_parking_column</code>: whether a worker <a href="../files/landuse.html#parking">parks free</a> at work, in place of the draw from the work zone’s share. Blanks and other values are drawn. The location choices still read the shares, so the column should agree with them</td>
+</tr>
+<tr class="even">
 <td>any other but <code>home_zone_id</code></td>
 <td>number</td>
 <td>when a coefficient file names it (<code>person_columns</code>)</td>
@@ -692,7 +697,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model has 16,488 persons, with their ids and their numbers in the household, from 1 in the order of the ids. <code>student</code> counts primary, secondary and tertiary from 1; <code>industry</code> counts retail, service, office, industrial and other from 0. <code>sex</code> (0 male and 1 female, as in Toowoomba), <code>licence</code> (1 for a licence holder) and <code>no_licence</code> (its complement) are extra columns that the coefficient files name, as Toowoomba’s estimated <a href="../files/tour-frequency.html">tour frequency</a> and <a href="../files/departure-mode.html">departure time and mode</a> coefficients do.</p>
 <p>The persons of the households shown on the <a href="../files/households.html#example">households</a> page:</p>
-<div id="156eca27" class="cell" data-execution_count="2">
+<div id="79c16318" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -847,7 +852,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The columns over all persons:</p>
-<div id="697d4d7c" class="cell" data-execution_count="3">
+<div id="f3f125d5" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>

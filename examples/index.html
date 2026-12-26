@@ -225,6 +225,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       window['quarto-listing-loaded']();
     }
   });
+  
+
+  window.document.addEventListener("DOMContentLoaded", function (_event) {
+    const listingTargetEl = window.document.querySelector('#listing-estimate .list');
+    if (!listingTargetEl) {
+      // No listing discovered, do not attach.
+      return; 
+    }
+
+    const options = {
+      valueNames: ['listing-project','listing-website','listing-bibliography','listing-filters','listing-interlinks','listing-quartodoc','listing-format','listing-engines','listing-language','listing-execute','listing-title','listing-description','listing-categories','listing-order','listing-resources','listing-image','listing-path','listing-outputHref','listing-author','listing-filename','listing-file-modified','listing-reading-time','listing-word-count',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
+      
+      searchColumns: ["listing-project","listing-website","listing-bibliography","listing-filters","listing-interlinks","listing-quartodoc","listing-format","listing-engines","listing-language","listing-execute","listing-title","listing-description","listing-categories","listing-order","listing-resources","listing-image","listing-path","listing-outputHref","listing-author","listing-filename","listing-file-modified","listing-reading-time","listing-word-count"],
+    };
+
+    window['quarto-listings'] = window['quarto-listings'] || {};
+    window['quarto-listings']['listing-estimate'] = new List('listing-estimate', options);
+
+    if (window['quarto-listing-loaded']) {
+      window['quarto-listing-loaded']();
+    }
+  });
   </script>
 <script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
 <script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
@@ -548,6 +570,12 @@ window.Quarto = {
  <span class="menu-text">A scenario with long-term decisions fixed</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/elasticities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Elasticities</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -655,9 +683,15 @@ window.Quarto = {
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation and calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating from a survey</span></a>
+  </div>
+</li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link">
@@ -748,6 +782,14 @@ window.Quarto = {
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/long_term_decisions.html">A scenario with long-term decisions fixed</a></h4>
 <p>Slower roads into the centre in an AequilibraE scenario, with long-term decisions fixed or simulated.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/elasticities.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/elasticities.html">Elasticities</a></h4>
+<p>How the model's trips and car distances respond to road times and car operating costs.</p>
 </div>
 </article>
 
@@ -899,7 +941,8 @@ window.Quarto = {
 <div>
 
 <pre class="mermaid mermaid-js">flowchart LR
-  E["Estimation&lt;br/&gt;(outside simpletour)"] --&gt; F[("Coefficient files")]
+  H[("Household travel&lt;br/&gt;survey")] --&gt; E["Estimation"]
+  E --&gt; F[("Coefficient files")]
   F --&gt; A["Application:&lt;br/&gt;run the model"]
   F --&gt; C["Calibration: run the steps&lt;br/&gt;on fixed skims"]
   S[("Saved skims&lt;br/&gt;of a run")] --&gt; C
@@ -929,7 +972,21 @@ window.Quarto = {
 </section>
 <section id="estimation" class="level2">
 <h2 class="anchored" data-anchor-id="estimation">Estimation</h2>
-<p>The coefficients are estimated outside the package, with Biogeme or larch for example, and simpletour applies the values in its files.</p>
+<p><a href="../api/Survey.html#simpletour.estimation.Survey"><code>simpletour.estimation</code></a> estimates the coefficients from a household travel survey, with Biogeme, on data that the model’s own code computes (<a href="../concepts/estimation.html">estimation</a>).</p>
+<div id="listing-estimate" class="quarto-listing quarto-listing-container-custom">
+<div class="list gallery">
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation.html">Estimating from a survey</a></h4>
+<p>Estimate the departure hours, mode and destination of shopping tours, and recover known coefficients.</p>
+</div>
+</article>
+
+</div>
+<div class="listing-no-matching d-none">No matching items</div>
+</div>
 
 
 

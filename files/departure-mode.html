@@ -580,6 +580,7 @@ window.Quarto = {
   <li><a href="#the-utility-of-a-leaf" id="toc-the-utility-of-a-leaf" class="nav-link" data-scroll-target="#the-utility-of-a-leaf">The utility of a leaf</a>
   <ul class="collapse">
   <li><a href="#leg-utility" id="toc-leg-utility" class="nav-link" data-scroll-target="#leg-utility">Leg utility</a></li>
+  <li><a href="#parking" id="toc-parking" class="nav-link" data-scroll-target="#parking">Parking</a></li>
   </ul></li>
   <li><a href="#nesting" id="toc-nesting" class="nav-link" data-scroll-target="#nesting"><code>nesting</code></a></li>
   <li><a href="#utility" id="toc-utility" class="nav-link" data-scroll-target="#utility"><code>utility</code></a></li>
@@ -629,7 +630,7 @@ window.Quarto = {
 <p><code>departure_mode.yml</code> is read by <a href="../concepts/departure-time.html">steps 5 and 6</a>, where each tour chooses its outbound and return periods and its mode, and by the <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> that every destination choice, car ownership and tour frequency use.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="966cdf08" class="cell" data-execution_count="2">
+<div id="eacf0b72" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -836,7 +837,33 @@ window.Quarto = {
 </table>
 <p>Park-and-ride and bike-and-ride combine their candidate stations, the same one both ways, and kiss-and-ride the candidate stations of each leg, by a logsum of scale <code>lot_scale</code> (<a href="../concepts/park-and-ride.html">park-and-ride, kiss-and-ride and bike-and-ride</a>). The candidates of bike-and-ride are within the mode’s <code>max_km</code> by bike.</p>
 <p>The fare of a leg is <code>base</code> + <code>zones</code>[from, to] + <code>per_extra_boarding</code> × (boardings − 1) + <code>per_km</code> × road distance, with the fare of the mode’s <a href="../files/settings.html#transit-groups">transit group</a> for the person’s type. <code>zones</code>[from, to] is the fare between the <a href="../files/settings.html#fare-zones">fare zones</a> of the leg’s ends, which are zones or stations, and 0 without fare zones.</p>
-<p>The tour terms are the parking of a car driver mode, <code>cost</code> × <code>parking_share</code> × the parking cost of the destination, and the <code>person_columns</code>. Households without a car have no mode of the kinds <code>car_driver</code> and <code>park_and_ride</code>, and neither have persons under the driving age.</p>
+<p>The tour terms are the parking of a car driver mode and the <code>person_columns</code>. Households without a car have no mode of the kinds <code>car_driver</code> and <code>park_and_ride</code>, and neither have persons under the driving age.</p>
+</section>
+<section id="parking" class="level3">
+<h3 class="anchored" data-anchor-id="parking">Parking</h3>
+<p>A car driver pays for <a href="../files/landuse.html#parking">parking</a> at the destination, once a tour:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Utility</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cost per tour</td>
+<td><code>cost</code> × <code>parking_share</code> × the zone’s parking cost, among the tour terms</td>
+<td>always</td>
+</tr>
+<tr class="even">
+<td>Charge by the hours away</td>
+<td><code>cost</code> × <code>parking_share</code> × min(rate × max(hours, 1), cap), in <a href="../concepts/departure-time.html#parking">every hour pair</a></td>
+<td>with <code>skims.parking_rate_column</code></td>
+</tr>
+</tbody>
+</table>
+<p>A tour that <a href="../files/landuse.html#parking">parks free</a> has neither. No coefficient is added: the purpose’s <code>cost</code>, by income band where given so, and <code>parking_share</code> price both parts.</p>
 </section>
 </section>
 <section id="nesting" class="level2">
@@ -864,7 +891,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>All scales are needed, with <span class="math inline">\(0 &lt;\)</span> <code>lot_scale</code> <span class="math inline">\(\le\)</span> <code>time_scale</code> <span class="math inline">\(\le\)</span> the scale of every nest that holds a mode, and every nest’s scale at most that of its parent, and at most 1 (<a href="../files/modes.html#tree">the tree</a>). The kernels work in single precision, so alternatives more than about 87 scaled units below the best legs of their mode drop out. A smaller scale makes the scaled differences larger: below about 0.1, typical utilities start to lose accuracy, and <a href="../files/checks.html"><code>check_model</code></a> warns.</p>
-<div id="c53bdd70" class="cell" data-execution_count="3">
+<div id="9ee8567f" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -965,7 +992,7 @@ window.Quarto = {
 </tr>
 <tr class="odd">
 <td><code>parking_share</code></td>
-<td>multiplier: share of the destination’s parking cost that a tour pays</td>
+<td>multiplier: share of the destination’s <a href="#parking">parking</a>, per tour and by the hour, that a tour pays</td>
 </tr>
 <tr class="even">
 <td><code>passenger_cost_share</code></td>
@@ -1131,7 +1158,7 @@ window.Quarto = {
 <section id="constants" class="level2">
 <h2 class="anchored" data-anchor-id="constants"><code>constants</code></h2>
 <p><code>&lt;mode&gt;: [no car, fewer cars than adults, a car per adult]</code>, three constants by <a href="../files/households.html#columns">car sufficiency</a>, for the modes of the settings; those left out are 0. A purpose’s list replaces that of <code>all</code>. The example’s:</p>
-<div id="3739a096" class="cell" data-execution_count="5">
+<div id="c4f6e6a8" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -1210,7 +1237,7 @@ window.Quarto = {
 <p>An hour pair of outbound hour <span class="math inline">\(h_1\)</span> and return hour <span class="math inline">\(h_2\)</span> has <span class="math inline">\(X = \text{out\_hour}[h_1] + \text{ret\_hour}[h_2]
 + \text{duration}[h_2 - h_1]\)</span>, and a period pair has <span class="math inline">\(D_{pq} = \tau \ln \sum \exp (X / \tau)\)</span> over its hour pairs (<a href="../concepts/departure-time.html">departure time</a>).</p>
 <p>The positions, clock hours and values of the example’s work tours:</p>
-<div id="38d2dee3" class="cell" data-execution_count="6">
+<div id="ae3e264f" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="6">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1480,7 +1507,7 @@ window.Quarto = {
 <section id="departure-and-return-hours" class="level3">
 <h3 class="anchored" data-anchor-id="departure-and-return-hours">Departure and return hours</h3>
 <p>Each cell is the share of a purpose’s tours that would leave home in the hour of its row and start back in the hour of its column if travel times and costs were the same all day (<a href="../api/departure_surface.html#simpletour.departure_surface"><code>departure_surface</code></a> with <code>shares=True</code>). Read the darkest cells as the hours that the departure terms prefer; the colours of each panel run up to its largest share, given in its title.</p>
-<div id="c7e32034" class="cell" data-execution_count="8">
+<div id="ef4ade97" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1493,7 +1520,7 @@ window.Quarto = {
 <section id="values-of-time" class="level3">
 <h3 class="anchored" data-anchor-id="values-of-time">Values of time</h3>
 <p>Each time coefficient over the cost coefficient, in the model’s currency per hour (<a href="../api/values_of_time.html#simpletour.values_of_time"><code>values_of_time</code></a>). They are the same for every purpose in the example. The last row is a boarding beyond the first, in minutes of in-vehicle time.</p>
-<div id="29cf9120" class="cell" data-execution_count="9">
+<div id="b5ff79b3" class="cell" data-execution_count="9">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="9">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1547,7 +1574,7 @@ window.Quarto = {
 <section id="mode-constants" class="level3">
 <h3 class="anchored" data-anchor-id="mode-constants">Mode constants</h3>
 <p>The constant of each mode by purpose and car sufficiency. Car driver, at 0, is the reference: with everything else equal, a blue mode is preferred to it and an orange one is not. Households without a car can’t choose car driver, so compare their other modes with one another.</p>
-<div id="155080d7" class="cell" data-execution_count="10">
+<div id="7f4d7561" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">

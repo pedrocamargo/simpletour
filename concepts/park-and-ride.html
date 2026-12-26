@@ -421,6 +421,12 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims and memory</span></a>
   </div>
@@ -435,6 +441,12 @@ window.Quarto = {
   <div class="sidebar-item-container"> 
   <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Parameters</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimation</span></a>
   </div>
 </li>
     </ul>
@@ -521,6 +533,7 @@ window.Quarto = {
 <p><span class="math display">\[V_{pq} = \lambda \ln \sum_l \exp \frac{\text{out}_{lp} + \text{ret}_{lq} + \beta_{cost}\, c_l + \mu_l}{\lambda}\]</span></p>
 <p>The leg to a park-and-ride lot is a car leg, weighted by <code>access_car_time</code>, with its operating cost and tolls, and needs a car: only persons of driving age in households with a car have park-and-ride. The leg to a bike park is a bike leg at the mode’s speed, weighted by <code>bike_time</code>, the same in every period, and needs no car: everyone has bike-and-ride, persons under the driving age and in households without a car included. The bike parks have their own capacities and daily costs; without them, they have no limit and cost nothing.</p>
 <p><strong>Kiss-and-ride.</strong> No vehicle is left behind, so each leg chooses its station on its own, with no parking cost or capacity. The car legs count their time alone, at <code>access_car_time</code>, with no operating cost or tolls. The logsum of each leg is taken separately and the two are added. The driver is not simulated; with an <code>access_assignment</code>, the driver’s car trips, from home to the station and back on each leg, are added to the matrices of that class. Escort tours are defined without drop-offs at stations, so the two don’t double count.</p>
+<p>A lot’s parking is its daily cost. <a href="../concepts/departure-time.html#parking">Parking by the hour</a> and free parking apply to the destination of a car driver only, not to lots: give an hourly lot what a commuter pays for a day. Pricing the destinations moves tours to park-and-ride by itself.</p>
 </section>
 <section id="lot-capacity" class="level2">
 <h2 class="anchored" data-anchor-id="lot-capacity">Lot capacity</h2>

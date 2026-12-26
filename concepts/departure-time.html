@@ -475,6 +475,12 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims and memory</span></a>
   </div>
@@ -491,6 +497,12 @@ window.Quarto = {
  <span class="menu-text">Parameters</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimation</span></a>
+  </div>
+</li>
     </ul>
     </div>
 </nav>
@@ -504,6 +516,7 @@ window.Quarto = {
   <li><a href="#hourly-elemental-alternatives" id="toc-hourly-elemental-alternatives" class="nav-link active" data-scroll-target="#hourly-elemental-alternatives">Hourly elemental alternatives</a></li>
   <li><a href="#one-nested-logit" id="toc-one-nested-logit" class="nav-link" data-scroll-target="#one-nested-logit">One nested logit</a></li>
   <li><a href="#utility" id="toc-utility" class="nav-link" data-scroll-target="#utility">Utility</a></li>
+  <li><a href="#parking" id="toc-parking" class="nav-link" data-scroll-target="#parking">Parking by the hour</a></li>
   <li><a href="#time-windows" id="toc-time-windows" class="nav-link" data-scroll-target="#time-windows">Time windows</a></li>
   </ul>
 </nav>
@@ -537,7 +550,7 @@ window.Quarto = {
 
 
 <p>Each tour chooses a pair of outbound and return periods, return not earlier than outbound, together with its mode. With <span class="math inline">\(P\)</span> periods there are <span class="math inline">\(P(P+1)/2\)</span> pairs: 36 for the 8 periods of the example model, which split the morning peak into single hours.</p>
-<div id="347863e6" class="cell" data-execution_count="2">
+<div id="a7d4c3c7" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -589,7 +602,7 @@ window.Quarto = {
 </div>
 <p>The example has no public transport. A model’s tree is its own (<a href="../files/modes.html">modes and nests</a>): nests of any depth, with modes under them or under the root. The station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, end in their candidate stations with the scale <code>lot_scale</code> (<a href="../concepts/park-and-ride.html">Park-and-ride</a>).</p>
 <p>The nest scales (<code>nest_scale</code>) and the scale of the period pairs within a mode (<code>time_scale</code>) satisfy <code>time_scale</code> <span class="math inline">\(\le\)</span> the scale of every nest that holds a mode, and every nest’s scale is at most its parent’s and at most 1. Nesting time under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example model’s scales, estimated on Toowoomba, are:</p>
-<div id="61ff3932" class="cell" data-execution_count="4">
+<div id="76e4bd6f" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -645,8 +658,21 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>The fare is that of the mode’s transit group: a base fare plus an amount per extra boarding and per road kilometre, and, where the settings give <a href="../files/settings.html#fare-zones">fare zones</a>, a fare between those of the leg’s ends; fares aren’t skimmed. The car driver also pays a share of the destination’s parking cost. The person and household terms of <code>person_columns</code> apply at tour level.</p>
+<p>The fare is that of the mode’s transit group: a base fare plus an amount per extra boarding and per road kilometre, and, where the settings give <a href="../files/settings.html#fare-zones">fare zones</a>, a fare between those of the leg’s ends; fares aren’t skimmed. The car driver also pays for <a href="../files/landuse.html#parking">parking</a> at the destination. The person and household terms of <code>person_columns</code> apply at tour level.</p>
 <p>Households without a car have no mode of the kinds car driver and park-and-ride, and neither do persons under the driving age.</p>
+</section>
+<section id="parking" class="level2">
+<h2 class="anchored" data-anchor-id="parking">Parking by the hour</h2>
+<p>An <a href="../files/landuse.html#parking">hourly charge</a> depends on how long the car stays, so it is a duration term of the car driver, one that differs by destination. With <span class="math inline">\(\beta\)</span> the purpose’s <code>cost</code>, <span class="math inline">\(\sigma\)</span> its <code>parking_share</code>, and <span class="math inline">\(r_j\)</span> and <span class="math inline">\(C_j\)</span> the rate and cap of zone <span class="math inline">\(j\)</span> (<span class="math inline">\(C_j\)</span> infinite without a cap), an hour pair of a car driver to <span class="math inline">\(j\)</span> has</p>
+<p><span class="math display">\[X_{h_1 h_2} + g_j(h_2 - h_1), \qquad g_j(n) = \beta\,\sigma \min\big(r_j \max(n, 1),\ C_j\big)\]</span></p>
+<p>The hours between the two departures don’t depend on where the day starts, nor on the periods. The car driver’s departure terms are then those of the destination,</p>
+<p><span class="math display">\[D^{car}_{pqj} = \tau \ln \sum_{h_1 \in p} \sum_{\substack{h_2 \in q \\ h_2 \ge h_1}}
+\exp \frac{X_{h_1 h_2} + g_j(h_2 - h_1)}{\tau}\]</span></p>
+<p>over the free hour pairs, while every other mode keeps <span class="math inline">\(D_{pq}\)</span>. A cost per tour stays a term of the mode. So an hourly charge moves car drivers to other modes, to shorter stays, and to other hours as a consequence.</p>
+<p><strong>Long-term choices.</strong> The <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> hold <span class="math inline">\(D^{car}_{pqj}\)</span> for each priced destination. Work from home, work and school location, car ownership, tour frequency, tour destination and the <a href="../concepts/welfare.html">consumer surplus</a> all read those logsums, so each responds to the rates and caps with no term or coefficient of its own.</p>
+<p><strong>Free parking.</strong> A car driver who <a href="../files/landuse.html#parking">parks free</a> has neither the cost per tour nor <span class="math inline">\(g_j\)</span>. Before the worker’s job is chosen, the work purpose’s logsum from <span class="math inline">\(o\)</span> to <span class="math inline">\(j\)</span> is the mix by the zone’s share <span class="math inline">\(\phi_j\)</span>,</p>
+<p><span class="math display">\[L_{oj} = \phi_j\,L^{free}_{oj} + (1 - \phi_j)\,L^{paid}_{oj}\]</span></p>
+<p>and each worker is then drawn with that probability at their work zone. The expected logsum that chose the job is thus the mean of the logsums that the work tours have.</p>
 </section>
 <section id="time-windows" class="level2">
 <h2 class="anchored" data-anchor-id="time-windows">Time windows</h2>

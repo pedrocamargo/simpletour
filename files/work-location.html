@@ -619,7 +619,7 @@ window.Quarto = {
 <p><code>work_location.yml</code> is read by <a href="../concepts/index.html#long-term">step 1</a>, for the workers (<code>worker</code> 1 or 2). It holds whether a worker works from home, full time or on some days a week, the usual work location of those who commute, and the shadow pricing that matches workers to jobs.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="fc31750b" class="cell" data-execution_count="2">
+<div id="596d515f" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -774,6 +774,8 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
+<p>With <a href="../files/landuse.html#parking">free parking</a>, a job in zone <span class="math inline">\(j\)</span> comes with it with probability <span class="math inline">\(\phi_j\)</span>, the zone’s share, so the logsum of the work purpose is the expected one, <span class="math inline">\(LS_{oj} = \phi_j\,LS^{free}_{oj} + (1 -
+\phi_j)\,LS^{paid}_{oj}\)</span>. Work from home reads the same through <span class="math inline">\(L\)</span>. Parking prices are not terms of this file: they reach the choices through these logsums. Shadow pricing still matches the workers of a zone to its jobs, so a price changes who works there rather than how many. Once a worker has a work zone, a keyed draw at its share says whether they park free, and their work tours use that. Car ownership and work tour frequency read the expected logsum at the work zone, not the worker’s own. Where <code>skims.free_parking_column</code> is set, the person choices that <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes give <code>free_parking</code>.</p>
 <p>The shadow price <span class="math inline">\(\mu_{sj}\)</span> is not in the file. A zone without jobs of the sector (<code>emp_&lt;sector&gt;</code> of 0) is closed to its workers, whatever its size term.</p>
 </section>
 <section id="shadow_pricing" class="level3">
@@ -813,7 +815,7 @@ window.Quarto = {
 <section id="distance-decay" class="level3">
 <h3 class="anchored" data-anchor-id="distance-decay">Distance decay</h3>
 <p>The factor by which distance alone multiplies the odds of a zone as a commuter’s work zone, against an equal zone at 0 km: <span class="math inline">\(\exp(\beta_1 d + \beta_2 \ln(1 + d))\)</span> (<a href="../api/distance_decay.html#simpletour.distance_decay"><code>distance_decay</code></a>). The size, logsum and intrazonal terms are not in the curve.</p>
-<div id="30df16ad" class="cell" data-execution_count="3">
+<div id="6c1e8379" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -826,7 +828,7 @@ window.Quarto = {
 <section id="size-terms" class="level3">
 <h3 class="anchored" data-anchor-id="size-terms">Size terms</h3>
 <p>The weight <span class="math inline">\(\gamma_{sc}\)</span> of each land-use column (across) in the size term of each sector (down). Read a row as what draws the commuters of a sector: the darker the cell, the more one unit of the column counts.</p>
-<div id="e5393521" class="cell" data-execution_count="4">
+<div id="1ed2b59b" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">

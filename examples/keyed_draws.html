@@ -404,6 +404,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">A scenario with long-term decisions fixed</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/elasticities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Elasticities</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -511,9 +517,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation and calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating from a survey</span></a>
+  </div>
+</li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link">
@@ -572,7 +584,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Every error term is a hash of the seed, the step, the chooser and the alternative (<a href="../concepts/error-terms.html">explicit error terms</a>): never stored, never redrawn. A scenario therefore moves only the choices that it changes.</p>
-<div id="a9c4f57f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T03:27:47.453241Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T03:27:47.453126Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T03:27:50.107045Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T03:27:50.106542Z&quot;}}" data-execution_count="1">
+<div id="ef1f26ff" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T10:47:26.878765Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T10:47:26.878616Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T10:47:29.532729Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T10:47:29.532082Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -616,7 +628,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="draws-depend-on-nothing-else" class="level2">
 <h2 class="anchored" data-anchor-id="draws-depend-on-nothing-else">Draws depend on nothing else</h2>
 <p>A chooser’s key comes from the seed, the step and the person’s own ids; an alternative’s key from its id. So the same inputs give the same choices with any number of threads:</p>
-<div id="232e231a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T03:27:50.108970Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T03:27:50.108807Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T03:27:50.371062Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T03:27:50.370425Z&quot;}}" data-execution_count="2">
+<div id="0339178e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T10:47:29.534139Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T10:47:29.533983Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T10:47:29.794498Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T10:47:29.793943Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>base <span class="op">=</span> run(<span class="st">"base"</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>one_thread <span class="op">=</span> run(<span class="st">"one_thread"</span>, threads<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(base.tours)<span class="sc">:,}</span><span class="ss"> tours, the same with one thread: </span><span class="sc">{</span>base<span class="sc">.</span>tours<span class="sc">.</span>equals(one_thread.tours)<span class="sc">}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -642,7 +654,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="a-new-shopping-centre" class="level2">
 <h2 class="anchored" data-anchor-id="a-new-shopping-centre">A new shopping centre</h2>
 <p>Add 500 retail jobs to a zone with many households and few shops, and run the model again.</p>
-<div id="302aa2a6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T03:27:50.372315Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T03:27:50.372185Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T03:27:50.502717Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T03:27:50.502125Z&quot;}}" data-execution_count="3">
+<div id="39cae04a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T10:47:29.795917Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T10:47:29.795760Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T10:47:29.925172Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T10:47:29.924573Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>landuse <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"landuse.parquet"</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"households.parquet"</span>).home_zone_id.value_counts()</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>ratio <span class="op">=</span> households.reindex(landuse.zone_id, fill_value<span class="op">=</span><span class="dv">0</span>).to_numpy() <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> landuse.emp_retail.to_numpy())</span>
@@ -677,7 +689,7 @@ of those, 100.0% go to the new centre</code></pre>
 </div>
 </div>
 <p>Better access to shops also adds shopping tours:</p>
-<div id="4daa238e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T03:27:50.504033Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T03:27:50.503894Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T03:27:50.511328Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T03:27:50.511019Z&quot;}}" data-execution_count="4">
+<div id="e55c6a48" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T10:47:29.926513Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T10:47:29.926369Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T10:47:29.934450Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T10:47:29.933927Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>pd.Series({name: <span class="bu">int</span>((m.tours.purpose <span class="op">==</span> shopping).<span class="bu">sum</span>()) <span class="cf">for</span> name, m <span class="kw">in</span> ((<span class="st">"base"</span>, base), (<span class="st">"new centre"</span>, centre))})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="4">
 <pre><code>base          1418
@@ -689,7 +701,7 @@ dtype: int64</code></pre>
 <section id="without-fixed-errors" class="level2">
 <h2 class="anchored" data-anchor-id="without-fixed-errors">Without fixed errors</h2>
 <p>A model that draws new random numbers in every run is like one with another seed. Run the base with another seed: nothing about the city changes, but most destinations do. <code>load_state</code> refuses the state of another seed, as scenarios must share their base’s, so this model takes the base’s skims array by array.</p>
-<div id="cd178750" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T03:27:50.512612Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T03:27:50.512498Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T03:27:50.626362Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T03:27:50.625782Z&quot;}}" data-execution_count="5">
+<div id="927fdaf3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T10:47:29.935606Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T10:47:29.935479Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T10:47:30.048309Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T10:47:30.047750Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>path <span class="op">=</span> files <span class="op">/</span> <span class="st">"settings_seed.yml"</span></span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>path.write_text(yaml.safe_dump(settings <span class="op">|</span> {<span class="st">"seed"</span>: settings[<span class="st">"seed"</span>] <span class="op">+</span> <span class="dv">1</span>}, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>other <span class="op">=</span> DemandModel(path)</span>
@@ -715,7 +727,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="where-tours-move" class="level2">
 <h2 class="anchored" data-anchor-id="where-tours-move">Where tours move</h2>
 <p>Net change of the shopping tours arriving in each zone: lost (red) and gained (blue).</p>
-<div id="b06dac54" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T03:27:50.627618Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T03:27:50.627477Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T03:27:51.101808Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T03:27:51.101129Z&quot;}}" data-execution_count="6">
+<div id="bb41eba5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T10:47:30.049566Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T10:47:30.049435Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T10:47:30.515162Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T10:47:30.514693Z&quot;}}" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> net(tours):</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    changed <span class="op">=</span> tours[tours.destination_id_before <span class="op">!=</span> tours.destination_id_after]</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    gained <span class="op">=</span> changed.destination_id_after.value_counts().reindex(base.zone_ids, fill_value<span class="op">=</span><span class="dv">0</span>)</span>

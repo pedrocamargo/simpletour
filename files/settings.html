@@ -618,7 +618,7 @@ window.Quarto = {
 <p>One YAML file describes the structure of a demand model and names its other files; in a project it is <code>demand_model/settings.yml</code> (<a href="../setup.html">setting up a model</a>). Paths in it are relative to its folder. Every top-level key is required except <code>nests</code>, <code>transit_periods</code>, <code>long_term_decisions</code> and <code>logsum_memory</code>, and unknown keys are errors. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> reads it. The settings of assignment and of the feedback loop are in <a href="../files/assignment.html"><code>assignment.yml</code></a>, which the run module reads.</p>
 <section id="the-examples-settings" class="level2">
 <h2 class="anchored" data-anchor-id="the-examples-settings">The example’s settings</h2>
-<div id="fd086c7d" class="cell" data-execution_count="2">
+<div id="7b48be6c" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -825,7 +825,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p><code>transit_periods</code> is an optional list of the names of the transit service periods. Without it, they are those the periods name; with it, the <code>transit_period</code> of every period must be in it. The example’s periods:</p>
-<div id="28e498a8" class="cell" data-execution_count="3">
+<div id="66d89714" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1077,7 +1077,7 @@ window.Quarto = {
 </section>
 <section id="skims" class="level3">
 <h3 class="anchored" data-anchor-id="skims"><code>skims</code></h3>
-<p>All keys are required except <code>intrazonal_ratio</code>, <code>transit</code>, and <code>fare</code> where no transit group pays it: in a model without a mode with transit legs, or where every <a href="#transit-groups">transit group</a> has a fare of its own. A fare needs <code>base</code>, <code>per_extra_boarding</code> and <code>per_km</code>.</p>
+<p>All keys are required except <code>intrazonal_ratio</code>, <code>transit</code>, the three of <a href="../files/landuse.html#parking">parking</a> by the hour and free parking, and <code>fare</code> where no transit group pays it: in a model without a mode with transit legs, or where every <a href="#transit-groups">transit group</a> has a fare of its own. A fare needs <code>base</code>, <code>per_extra_boarding</code> and <code>per_km</code>.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -1148,6 +1148,21 @@ window.Quarto = {
 <td>parking cost per tour at the destination, before the purpose’s <code>parking_share</code></td>
 </tr>
 <tr class="odd">
+<td><code>parking_rate_column</code></td>
+<td>land-use column</td>
+<td>optional: currency per hour parked at the destination, added to the cost per tour (<a href="../files/landuse.html#parking">parking</a>)</td>
+</tr>
+<tr class="even">
+<td><code>parking_cap_column</code></td>
+<td>land-use column</td>
+<td>optional, needs <code>parking_rate_column</code>: the most a tour pays of the hourly charge; 0 is no cap</td>
+</tr>
+<tr class="odd">
+<td><code>free_parking_column</code></td>
+<td>land-use column</td>
+<td>optional: share, 0 to 1, of the workers whose job is in the zone who pay no parking there</td>
+</tr>
+<tr class="even">
 <td><code>intrazonal_ratio</code></td>
 <td>positive, 0.5</td>
 <td><a href="../files/skims.html#intrazonal">intrazonal</a> road time and distance, and walk and bike distance, as a share of those to the nearest zone</td>

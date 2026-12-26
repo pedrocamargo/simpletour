@@ -90,7 +90,7 @@ div.csl-indent {
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../concepts/skims-memory.html" rel="next">
+<link href="../concepts/scenarios.html" rel="next">
 <link href="../concepts/park-and-ride.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -475,6 +475,12 @@ window.Quarto = {
 </li>
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims and memory</span></a>
   </div>
@@ -489,6 +495,12 @@ window.Quarto = {
   <div class="sidebar-item-container"> 
   <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Parameters</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimation</span></a>
   </div>
 </li>
     </ul>
@@ -576,7 +588,8 @@ window.Quarto = {
 <p>The measure leaves out:</p>
 <ul>
 <li>the <code>person_columns</code> of the mode choice, which are added tour by tour and are not in the destination logsums: the surplus is that of the logsums that the model’s own choices respond to;</li>
-<li>everything but the travellers: fare and parking revenue, the operators’ costs and the externalities. The <a href="../concepts/park-and-ride.html#lot-capacity">prices of the lots</a> of park-and-ride and bike-and-ride count as a cost of the traveller;</li>
+<li>everything but the travellers: fare and parking revenue, the operators’ costs and the externalities. The <a href="../concepts/park-and-ride.html#lot-capacity">prices of the lots</a> of park-and-ride and bike-and-ride count as a cost of the traveller. What travellers pay to park at their destinations, <code>parking_paid</code> of the <a href="../concepts/scenarios.html#summary-of-a-run">summary</a>, is such a transfer;</li>
+<li>who parks free: with <a href="../concepts/departure-time.html#parking">free parking</a>, <span class="math inline">\(W\)</span> of a work tour is that of the expected worker of the zone, not of the worker’s own draw;</li>
 <li>income effects: the value in currency assumes a constant marginal utility of money within an income band <span class="citation" data-cites="small1981">(<a href="#ref-small1981" role="doc-biblioref">Small and Rosen 1981</a>)</span>;</li>
 <li>every day but the simulated one.</li>
 </ul>
@@ -624,7 +637,7 @@ window.Quarto = {
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>Car operating costs 20% lower in the example model of Mount Isa, on the skims and long-term decisions of its base. The base is a full run of its <a href="../setup.html">run module</a>, with income bands added to its settings to report by:</p>
-<div id="c440849a" class="cell" data-execution_count="2">
+<div id="4ad2d3fa" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -649,7 +662,7 @@ window.Quarto = {
 <span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>base.write_outputs(folder <span class="op">/</span> <span class="st">"base"</span>, logsums<span class="op">=</span><span class="va">True</span>)  <span class="co"># its choices and person logsums</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The scenario is the same model with the lower cost, given the base’s skims and long-term decisions, so nothing else differs. Its surplus, in Australian dollars a day:</p>
-<div id="85cc74cc" class="cell" data-execution_count="3">
+<div id="47a95adb" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"skims"</span>][<span class="st">"operating_cost_per_km"</span>] <span class="op">*=</span> <span class="fl">0.8</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>cheaper <span class="op">=</span> settings_path.with_name(<span class="st">"settings_cheaper.yml"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>cheaper.write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
@@ -723,7 +736,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The whole day, with the expected tours of each run, and the base against itself, which gives exactly zero:</p>
-<div id="16758e2e" class="cell" data-execution_count="4">
+<div id="9c260217" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>pd.concat(</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    {</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cheaper car"</span>: consumer_surplus(base, scenario, by<span class="op">=</span>()),</span>
@@ -1318,8 +1331,8 @@ Williams, H. C. W. L. 1977. <span>“On the Formation of Travel Demand Models an
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../concepts/skims-memory.html" class="pagination-link" aria-label="Skims and memory">
-        <span class="nav-page-text">Skims and memory</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../concepts/scenarios.html" class="pagination-link" aria-label="Scenarios and elasticities">
+        <span class="nav-page-text">Scenarios and elasticities</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

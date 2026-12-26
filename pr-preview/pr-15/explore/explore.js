@@ -118,6 +118,18 @@ function openFolder(files) {
     }
     await loadPyarrow(python, fares); // model_files loads the settings, which read the fare tables
     const needed = JSON.parse(python.explore.model_files(settings));
+    const top = settings.split("/").slice(0, 3).join("/"); // the folder opened
+    const outside = [...fares, ...(needed?.tables ?? [])].filter((path) => !path.startsWith(`${top}/`));
+    if (outside.length) {
+      const base = settings.split("/").slice(0, -1);
+      const relative = (parts, i = 0) => {
+        while (base[i] === parts[i]) i++;
+        return [...base.slice(i).map(() => ".."), ...parts.slice(i)].join("/");
+      };
+      const names = outside.map((path) => relative(path.split("/"))).join("\n");
+      const advice = "Open the folder that holds them too: for a model in an AequilibraE project, the project folder.";
+      throw new Error(`The settings read files outside the folder opened:\n${names}\n${advice}`);
+    }
     if (needed) {
       const coefficients = [...files.keys()].filter((path) => path.startsWith(`${needed.folder}/`));
       for (const path of [...needed.tables, ...coefficients]) {

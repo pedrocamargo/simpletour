@@ -84,9 +84,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -589,7 +589,7 @@ Warning
 <section id="time-per-component" class="level2">
 <h2 class="anchored" data-anchor-id="time-per-component">Time per component</h2>
 <p>Seconds of a typical feedback iteration against the number of persons. Zones and stations grow with the persons, so these are not scaling laws in the persons alone. Each panel has its own scale.</p>
-<div id="afc03d1e" class="cell" data-execution_count="6">
+<div id="a2d06273" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -788,7 +788,7 @@ Warning
 <section id="share-of-each-component" class="level2">
 <h2 class="anchored" data-anchor-id="share-of-each-component">Share of each component</h2>
 <p>Where the demand model’s time goes in a typical iteration. Demand matrices are counted with the trips, and car ownership with skim averaging.</p>
-<div id="98571f4a" class="cell" data-execution_count="8">
+<div id="7d78c7de" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -906,7 +906,7 @@ Warning
 </section>
 <section id="memory" class="level2">
 <h2 class="anchored" data-anchor-id="memory">Memory</h2>
-<div id="8795da50" class="cell" data-execution_count="10">
+<div id="e6602276" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1109,7 +1109,7 @@ Warning
 <h3 class="anchored" data-anchor-id="shadow-pricing">Shadow pricing of work and school locations</h3>
 <p><a href="./concepts/destination-choice.html">Shadow prices</a> make the expected choosers of each zone match its employment or enrolment. An iteration computes the expected choosers at the current prices and moves the prices; for work location, it redoes the work-from-home choice too. The first feedback iteration starts from zero prices and later ones from the previous iteration’s. The first also chooses the locations twice, the second time with the cars of the model, so its iterations are those of both. The error is the largest of any zone, |expected - target| / target.</p>
 <p>The trajectories of the first feedback iteration:</p>
-<div id="4d77489f" class="cell" data-execution_count="12">
+<div id="ce0804cb" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1197,7 +1197,7 @@ Warning
 <section id="feedback-loop" class="level3">
 <h3 class="anchored" data-anchor-id="feedback-loop">Feedback loop</h3>
 <p>Each <a href="./concepts/feedback.html">feedback iteration</a> runs the model and the supply and averages the skims. The dashed lines are the thresholds of the runs’ settings, below which a run would have stopped.</p>
-<div id="399d36f1" class="cell" data-execution_count="15">
+<div id="2f54c0e0" class="cell" data-execution_count="15">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1368,7 +1368,7 @@ Warning
 <section id="calibration" class="level3">
 <h3 class="anchored" data-anchor-id="calibration">Calibration</h3>
 <p><a href="./concepts/parameters.html#calibration-targets">Calibration</a> runs the model on fixed skims, here the free-flow ones of the synthetic supply, and adjusts the coefficients towards made-up targets, up to ten times or until every value is within 1% of its target. An iteration is one run of the model, after the first with one adjustment. The targets are the same at every size, so the errors show how calibration behaves, not how well the model fits.</p>
-<div id="ae915bb3" class="cell" data-execution_count="17">
+<div id="30998f5d" class="cell" data-execution_count="17">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1452,7 +1452,7 @@ Warning
 <section id="thread-scaling" class="level2">
 <h2 class="anchored" data-anchor-id="thread-scaling">Thread scaling</h2>
 <p>The model on 2,500,000 persons and 2,000 zones, with the second of two feedback iterations. Threads are set with <code>OMP_NUM_THREADS</code> and <code>settings.threads</code>, and are not pinned to cores. The processor has 8 performance cores (the grey line) and 16 efficiency cores. More threads than performance cores need efficiency cores, which are slower, so the ideal speed-up of alike cores (dashed) is out of reach.</p>
-<div id="4c7dc911" class="cell" data-execution_count="20">
+<div id="7ea0f28b" class="cell" data-execution_count="20">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1787,7 +1787,7 @@ Warning
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> benchmarks/components.py <span class="at">--grid</span> smoke                 <span class="co"># tiny sizes, to test the code</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> docs/scripts/build.py                                 <span class="co"># rebuild these pages from the results</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>tests/region.py</code> generates the regions, from the files in <code>tests/region_files/</code>, and they are written to the temporary folder, once. A run’s outputs go there too and are deleted after it. The results go to <code>docs/benchmarks/results.json</code>, or <code>results_medium_city.json</code> with <code>--medium-city</code>, after every configuration, and <code>--resume</code> carries on an interrupted grid. <code>--max-wait</code> limits the seconds that the script waits for an idle machine before each configuration.</p>
-<div id="55c4a180" class="cell" data-execution_count="23">
+<div id="6d1feeff" class="cell" data-execution_count="23">
 <details class="code-fold">
 <summary>benchmarks/components.py</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Benchmarks of each component of simpletour on generated regions of 250,000 to 20 million persons.</span></span>

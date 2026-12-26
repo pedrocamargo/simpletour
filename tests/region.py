@@ -212,6 +212,23 @@ def make_region(
     return Path(shutil.copy(files / "settings.yml", folder))
 
 
+def write_survey(model: DemandModel, folder: str | Path, n_households: int = 1_500, seed: int = 1) -> list[Path]:
+    """Write a random sample of the households of a model's run as the survey tables of `estimation.Survey`, with the
+    choices of the run as the observed ones, and return the households, persons and tours files"""
+    settings, folder = model.settings, Path(folder)
+    households = pd.read_parquet(settings.households_path).drop(columns="cars")
+    households = households.sample(min(n_households, len(households)), random_state=seed)
+    households = households.merge(model.households[["household_id", "cars"]], on="household_id")
+    persons = pd.read_parquet(settings.persons_path)
+    persons = persons[persons.household_id.isin(households.household_id)].merge(model.persons, on="person_id")
+    columns = ["person_id", "purpose", "instance", "destination_id", "mode", "out_clock_hour", "ret_clock_hour"]
+    tours = model.tours.loc[lambda t: t.person_id.isin(persons.person_id), columns]
+    paths = [folder / f"survey_{name}.parquet" for name in ("households", "persons", "tours")]
+    for path, table in zip(paths, (households, persons, tours), strict=True):
+        table.to_parquet(path, index=False)
+    return paths
+
+
 def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
     """Set the free-flow road skims in every period, the transit skims of every group and the walk and bike distances of
     a supply"""

@@ -407,8 +407,8 @@ class DemandModel:
         pandas.DataFrame
             One row per `purpose`, `mode` and `period`, by name: `tours`, the tours that leave home in the period;
             `trips`, the trips of the tours' purpose and mode that start in it; `person_km`, their distance; and
-            `vehicle_km`, that of the trips in an assignment class that a `car_driver` mode feeds.
-            Kiss-and-ride drivers, whose trips the model doesn't build, are not in it.
+            `vehicle_km`, that of the trips in an assignment class that a `car_driver` mode feeds, with the drive there
+            and back of kiss-and-ride drivers, as `trip_matrices` holds them.
         """
         return _scenarios.summary(self._context)
 

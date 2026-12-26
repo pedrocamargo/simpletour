@@ -52,13 +52,12 @@ def summary(ctx: ModelContext) -> pd.DataFrame:
         return np.bincount(cell, weights, np.prod(shape))
 
     km = _trip_km(ctx)
-    driven = table.assignment[table.kind == terms.KINDS.index("car_driver")]  # the classes of vehicle trips
     by_trip = trips.purpose, trips.mode, trips.period
     frame = pd.MultiIndex.from_product(names, names=KEYS).to_frame(index=False)
     frame["tours"] = total(tours.purpose, tours.mode, tours.out_period)
     frame["trips"] = total(*by_trip)
     frame["person_km"] = total(*by_trip, km)
-    frame["vehicle_km"] = total(*by_trip, np.where(np.isin(trips.assign_class, driven[driven > 0]), km, 0.0))
+    frame["vehicle_km"] = total(*by_trip, _vehicle_km(ctx, km))
     return frame
 
 
@@ -187,24 +186,49 @@ def elasticities(
 
 def _trip_km(ctx: ModelContext) -> np.ndarray:
     """The distance of every trip: by road in its period, or the walk or bike distance for a walk or bike mode"""
-    skims, trips = ctx.skims, ctx.trips
-    origin, destination, period = trips.origin, trips.destination, trips.period
+    trips = ctx.trips
+    origin, destination = trips.origin, trips.destination
+    km = _road_km(ctx, trips.period, origin, destination)
+    kind = ctx.settings.mode_table.kind[trips.mode]
+    for name in ("walk", "bike"):  # whose trips are all between zones
+        at = kind == terms.KINDS.index(name)
+        km[at] = ctx.skims.active[terms.ACTIVE_FIELDS.index(f"{name}_distance"), origin[at], destination[at]]
+    return km
+
+
+def _vehicle_km(ctx: ModelContext, km: np.ndarray) -> np.ndarray:
+    """The vehicle distance of every trip, of its distance `km`, as the trip matrices hold the trips
+
+    That of the trips in an assignment class that a car_driver mode feeds. A kiss-and-ride trip between home and the
+    station has that of its driver instead, there and back, where the mode's access class is such a class.
+    """
+    table, trips = ctx.settings.mode_table, ctx.trips
+    driven = table.assignment[table.kind == terms.KINDS.index("car_driver")]
+    driven = driven[driven > 0]
+    vehicle_km = np.where(np.isin(trips.assign_class, driven), km, 0.0)
+    access = np.where(table.kind == terms.KINDS.index("kiss_and_ride"), table.access_assignment, 0)
+    # Towards the station (a centroid after the zones) on the way out, from it on the way back
+    at_home_end = (trips.leg == 0) == (trips.destination >= len(ctx.landuse.zone_ids))
+    at = np.isin(access[trips.mode], driven) & at_home_end
+    vehicle_km[at] = km[at] + _road_km(ctx, trips.period[at], trips.destination[at], trips.origin[at])
+    return vehicle_km
+
+
+def _road_km(ctx: ModelContext, period: np.ndarray, origin: np.ndarray, destination: np.ndarray) -> np.ndarray:
+    """The road distance between centroids, each zone to zone, zone to station or station to zone"""
+    skims = ctx.skims
     zones = len(ctx.landuse.zone_ids)
     station = np.zeros(len(ctx.centroid_ids), np.int32)  # the station of each centroid that is one
     station[ctx.stations.index] = np.arange(len(ctx.stations.index))
     to_station, from_station = destination >= zones, origin >= zones
     field = terms.ROAD_FIELDS.index("distance")
-    km = np.empty(len(trips))
+    km = np.empty(len(origin))
     at = ~(to_station | from_station)
     km[at] = skims.road[period[at], field, origin[at], destination[at]]
     at = to_station
     km[at] = skims.road_zs[period[at], field, origin[at], station[destination[at]]]
     at = from_station
     km[at] = skims.road_sz[period[at], field, station[origin[at]], destination[at]]
-    kind = ctx.settings.mode_table.kind[trips.mode]
-    for name in ("walk", "bike"):  # whose trips are all between zones
-        at = kind == terms.KINDS.index(name)
-        km[at] = skims.active[terms.ACTIVE_FIELDS.index(f"{name}_distance"), origin[at], destination[at]]
     return km
 
 

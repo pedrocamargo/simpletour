@@ -2,8 +2,17 @@
 
 A simple tour-based travel demand model, designed to be highly performant, easy to estimate and calibrate, and to serve
 the planning needs of most small-to-medium cities. Every person of a synthetic population makes discrete choices with
-explicit error terms. simpletour is the demand model and its calibration: it takes skims and gives trips. The preferred
-tool around it is [AequilibraE](https://www.aequilibrae.com) 2.0, for skims, assignment and the demand and supply loop.
+explicit error terms. simpletour is the demand model, its estimation and its calibration: it takes skims and gives
+trips. The preferred tool around it is [AequilibraE](https://www.aequilibrae.com) 2.0, for skims, assignment and the
+demand and supply loop.
+
+- Coefficients [estimated](https://pedrocamargo.github.io/simpletour/concepts/estimation.html) from a household travel
+  survey with [Biogeme](https://biogeme.epfl.ch), on data that the model's own code computes.
+- [Calibration](https://pedrocamargo.github.io/simpletour/concepts/parameters.html#calibration-targets) to the base
+  year.
+- [Scenarios and elasticities](https://pedrocamargo.github.io/simpletour/concepts/scenarios.html): the differences
+  from a base and the response to costs and times, with the [consumer
+  surplus](https://pedrocamargo.github.io/simpletour/concepts/welfare.html).
 
 The [documentation](https://pedrocamargo.github.io/simpletour/) covers the concepts, every model file, a gallery of
 examples on a small Mount Isa (Queensland) model that ships with the package, and the API reference. The example's

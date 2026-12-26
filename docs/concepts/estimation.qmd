@@ -1,0 +1,259 @@
+---
+title: "Estimation"
+description: "Coefficients estimated from a household travel survey with Biogeme, on data that the model's own code computes."
+---
+
+[`simpletour.estimation`](`~simpletour.estimation.Survey`) estimates the coefficients of a model from a household travel
+survey, with Biogeme [@bierlaire2023]. It builds the data of each likelihood with the engine's own code, so that no
+formula of a utility is written twice:
+
+1. **The survey is a population** with observed choices, read like the synthetic one.
+2. **A data function per step** returns one row per observation and the step's log-likelihood as a Biogeme expression.
+3. **A specification** says which values of a coefficient file are free.
+4. **The estimates go back** into a copy of the coefficient files, which the model loads.
+
+```python
+from simpletour import DemandModel, estimation
+
+model = DemandModel("demand_model/settings.yml")
+model.load_state("state")  # the skims and shadow prices of a run
+survey = estimation.Survey(model, "survey/households.csv", "survey/persons.csv", "survey/tours.csv")
+
+data = estimation.mode_choice(survey)
+spec = estimation.Spec(data)
+spec.free("utility.all.walk_time", "utility.all.bike_time")
+
+result = estimation.estimate(data, spec)
+result.estimates  # value, robust standard error and t-statistic of each free beta
+result.write("estimated")  # a copy of the coefficient files with the new values
+model.read_coefficients("estimated")  # the model now runs, and the next data function reads, these
+```
+
+The package holds no specification: which terms are free, tied or pooled, and the comparisons between specifications,
+are the modeller's script.
+
+## Installing Biogeme
+
+Biogeme is not a dependency. Only [`Spec`](`~simpletour.estimation.Spec`), [`check`](`~simpletour.estimation.check`),
+[`biogeme`](`~simpletour.estimation.biogeme`) and [`estimate`](`~simpletour.estimation.estimate`) need it: the survey
+and the data tables work without it.
+
+Biogeme 3.3.5, the version tested, needs Python 3.12 or newer and declares `pandas<3`, while simpletour needs pandas 3.
+The two work together, but a resolver refuses the pair, so there is no `simpletour[estimation]` extra. With
+[uv](https://docs.astral.sh/uv/), override the pin with a file `overrides.txt` that holds the one line `pandas>=3`:
+
+```bash
+uv pip install biogeme==3.3.5 --override overrides.txt
+```
+
+pip has no such override.
+
+## What is estimated
+
+| Step | Estimated | Data functions |
+| --- | --- | --- |
+| Departure time and mode | Yes | [`departure_time`](`~simpletour.estimation.departure_time`), [`mode_choice`](`~simpletour.estimation.mode_choice`) |
+| Tour destination, usual work and school location | Yes | [`tour_destination`](`~simpletour.estimation.tour_destination`), [`work_location`](`~simpletour.estimation.work_location`), [`school_location`](`~simpletour.estimation.school_location`) |
+| Car ownership | Yes | [`car_ownership`](`~simpletour.estimation.car_ownership`) |
+| Tour frequency | Yes | [`tour_frequency`](`~simpletour.estimation.tour_frequency`) |
+| Work from home | No: transferred, its shares [calibrated](parameters.qmd#calibration-targets). A survey of one day sees few full-time home workers | |
+| Stops: their number, purpose and location | No: transferred, their rates calibrated by `stop_rates` | |
+
+`lot_scale`, `parking_share` and `passenger_cost_share` are imposed values that stay inside the engine's terms, and
+`commute_probability` and shadow prices are not behaviour that a survey shows: none of them is estimated.
+
+## The survey
+
+A [`Survey`](`~simpletour.estimation.Survey`) takes a model with skims and three tables, in Parquet or CSV:
+
+| Table | Columns | Notes |
+| --- | --- | --- |
+| `households` | The [population layout](../files/households.qmd): `household_id`, `home_zone_id`, `income`, `cars`, and any column that a coefficient file names | `cars` is the observed number. `weight` is optional. The `population.columns` of the settings map other names. |
+| `persons` | The [population layout](../files/persons.qmd): `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry`, and any named column | Optional observed choices, as in `person_choices.parquet`: `work_zone_id`, `school_zone_id`, `works_from_home`, -1 or null where unknown. `weight` is optional. |
+| `tours` | `person_id`, `purpose`, `destination_id`, `mode`, `out_clock_hour`, `ret_clock_hour` | As in `tours.parquet`. `purpose` and `mode` are names or the output's codes. -1 or null marks an unknown destination, mode or hour. `instance` and `weight` are optional. |
+
+- The survey holds every person of its households, as car sufficiency and the household terms count them.
+- Zones are the model's. A survey coded to another zoning is converted before it is loaded.
+- Weights default to 1, and each data function scales those of its sample to a mean of 1.
+- The survey keeps the model, not a copy of its coefficients: every data function reads the model's current ones.
+
+A sample of a model's own run is a valid survey, which is what the [estimation
+example](../examples/estimation.ipynb) uses.
+
+## The likelihood is checked
+
+A data function calls the steps' own code on the survey's persons, with the model's skims, lot prices, shadow prices and
+coefficients. Where a utility is linear in its coefficients, it finds what each coefficient multiplies by running that
+code with one coefficient set to 1 and the others to 0. The tree, the scales and the size terms are then written as a
+Biogeme expression.
+
+Evaluated at the files' values, the expression must equal the engine's own log-probability of every observed choice.
+[`check`](`~simpletour.estimation.check`) returns the largest difference, and
+[`estimate`](`~simpletour.estimation.estimate`) runs it first, raising above 1e-4.
+
+Each data function returns an [`EstimationData`](`~simpletour.estimation.EstimationData`): the `table` of
+observations, the engine's `log_probability` of each, the file's `values` at the places that the likelihood reads, and
+`dropped`, the observations left out, counted by reason.
+
+## Specifications
+
+A parameter is a **place** in a coefficient file: its dotted key, such as `utility.all.walk_time` or
+`constants.work.walk`. In a [`Spec`](`~simpletour.estimation.Spec`) every place starts as the file's number.
+
+| Call | Effect |
+| --- | --- |
+| `spec.free(*places, lower=None, upper=None)` | A beta of its own for each place, named after it, starting at the file's value. A place that holds a list gets one per element, `place[i]`. |
+| `spec.beta(name, start=0.0, lower=None, upper=None)` | A beta to build expressions with |
+| `spec.set(place, value)` | A number, an expression of betas, or a list of them |
+| `spec[place]` | What the place holds now |
+| `spec.hours(purpose, out_hour, ret_hour, duration)` | The 72 hour terms of a purpose on three bases, float (24, columns) |
+
+A place under `all` sets every purpose, and a later call for one purpose overrides it, as in the
+[files](parameters.qmd#merging-purpose-entries). Ties and pooling are expressions of betas:
+
+```python
+spec.free("nesting.all.nest_scale.car", lower=0.05, upper=1.0)
+spec.set("nesting.all.time_scale", spec["nesting.all.nest_scale.car"])  # tied
+fewer_cars = spec.beta("walk_fewer_cars")
+for purpose in model.settings.purposes:
+    walk = spec.beta(f"walk_{purpose}")
+    spec.set(f"constants.{purpose}.walk", [walk + fewer_cars, walk + fewer_cars, walk])  # by car sufficiency
+```
+
+[`hats`](`~simpletour.estimation.hats`) gives a piecewise linear basis of the hour terms from its knots, and
+[`steps`](`~simpletour.estimation.steps`) one by blocks of hours. `spec.hours` fixes at 0 the columns that the hour
+pairs don't identify.
+
+[`biogeme`](`~simpletour.estimation.biogeme`) returns the `BIOGEME` object of a specification without running it, for
+Biogeme's own options.
+
+## Departure time and mode
+
+The [nested logit](departure-time.qmd) of mode and hour pair factors exactly into the mode and the hours given the mode.
+With $X_{h_1 h_2}$ the hourly terms, $g_{mpq}$ what the two legs of mode $m$ add in periods $(p, q)$, $c_m$ its
+constant and person terms, and $\tau$ the `time_scale`:
+
+$$P(m, h_1, h_2) = P(m)\, P(h_1, h_2 \mid m), \qquad
+P(h_1, h_2 \mid m) = \frac{\exp \big((X_{h_1 h_2} + g_{mpq}) / \tau\big)}{\sum \exp (\cdot)}$$
+
+with the sum over the free hour pairs that $m$ can make, and $P(m)$ the nested logit of
+
+$$I_m = c_m + \tau \ln \sum_{pq} \exp \frac{D_{pq} + g_{mpq}}{\tau}$$
+
+The two parts are estimated in turn: a joint likelihood is too slow in Biogeme.
+
+**`departure_time(survey, purpose)`** is the hours given the mode, one purpose at a time, over the 300 hour pairs, with
+the legs as data. It estimates the purpose's hour terms. `time_scale` is not estimated here.
+
+**`mode_choice(survey)`** is the mode, all purposes together, with the departure terms $D_{pq} / \tau$ as data. Since
+those are held in units of $\tau$, a result that moves a purpose's `time_scale` also writes that purpose's hour terms,
+multiplied by the new scale over the old one.
+
+| Place in [departure_mode.yml](../files/departure-mode.qmd) | In the likelihoods |
+| --- | --- |
+| `utility.<purpose>.<term>` | The coefficient of the term: times, cost and boardings |
+| `utility.<purpose>.cost[b]` | The cost coefficient of the tours of VoT band `b` |
+| `utility.<purpose>.parking_share`, `.passenger_cost_share` | Fixed: inside the cost term |
+| `constants.<purpose>.<mode>[s]` | The mode's constant for car sufficiency `s` |
+| `person_columns.<mode>.<column>` | The mode's term on a person or household column |
+| `nesting.<purpose>.nest_scale.<nest>` | The nest's scale, in `mode_choice` |
+| `nesting.<purpose>.time_scale` | $\tau$, in `mode_choice` |
+| `nesting.<purpose>.lot_scale` | Fixed |
+| `departure.<purpose>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | $X_{h_1 h_2}$, in `departure_time` |
+| `person_type_departure` | Fixed: data |
+
+The scales must satisfy the [order that the model checks](parameters.qmd#checks-at-load). Biogeme only bounds each one,
+so where a result breaks the order, `write` fails: tie or fix a scale.
+
+**Station-access modes.** The legs of [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) are a log-sum
+over candidate stations, which is not linear in the coefficients. Their data holds each term averaged over the stations
+by the shares of the files' coefficients, plus a fixed remainder: exact in value and in slope at those coefficients.
+After an estimation moves them, building the data again and estimating again brings the two together, which the order
+of work [below](#from-a-survey-to-coefficient-files) does anyway.
+
+## Destinations and usual locations
+
+The three functions estimate the [destination choice](destination-choice.qmd) utility: size weights, logsum
+coefficient, distance and intrazonal terms, and terms on land-use columns.
+
+| Function | Observations | Places |
+| --- | --- | --- |
+| `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.logsum`, `.distance.linear`, `.distance.log`, `.intrazonal`, `.zone_columns.<column>` |
+| `work_location(survey, alternatives=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
+| `school_location(survey, level, alternatives=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.intrazonal` |
+
+Zone constants are [calibration's](parameters.qmd#calibration-targets), and enter as fixed values. Shadow prices belong
+to application and are left out.
+
+`alternatives=None` takes every zone. With an integer `k`, a row's choice set is the chosen zone and `k` draws from the
+model's own probabilities at the files' coefficients, with the correction for that sampling in the utility
+[@mcfadden1978; @benakiva1985; @frejinger2009]. The draws are keyed by the settings' seed, so they are the same every
+time. Above about 500 zones, use 100 to 200, and on a city of thousands of zones compare one purpose with and without
+sampling.
+
+## Car ownership and tour frequency
+
+Both are linear in their coefficients. [`car_ownership`](`~simpletour.estimation.car_ownership`) has a row per
+household, over 0, 1, 2 and 3 or more cars. [`tour_frequency`](`~simpletour.estimation.tour_frequency`) has a row per
+step of a purpose's chain of binary logits: whether a person with $i - 1$ tours makes an $i$-th.
+
+| Function | Places |
+| --- | --- |
+| `car_ownership(survey)` | [car_ownership.yml](../files/car-ownership.qmd): `terms.<name>[c]`, `household_columns.<column>[c]`, `zone_columns.<column>[c]`, for each number of cars `c` |
+| `tour_frequency(survey, purpose)` | [tour_frequency.yml](../files/tour-frequency.qmd): `<purpose>.constant[i]`, `.person_type.<type>`, `.accessibility`, `.tours_so_far`, `.log_income`, `.person_columns.<column>`, `.household_columns.<column>`, `.zone_columns.<column>` |
+
+Both read the logsum at each worker's and student's usual zone. A survey of one day knows that zone only for those who
+went there, so every worker and student takes instead the expected logsum over the location model's probabilities.
+
+## From a survey to coefficient files
+
+```{mermaid}
+flowchart TD
+  survey["Survey tables"] --> run["Run the model with<br/>starting coefficients: skims"]
+  run --> dm["Departure time and mode:<br/>departure_time, mode_choice, twice"]
+  dm --> loc["work_location, school_location,<br/>tour_destination"]
+  loc --> cars["car_ownership,<br/>tour_frequency"]
+  cars --> calib["Run the model with the estimates,<br/>then calibrate"]
+  calib -- "skims changed much" --> dm
+```
+
+1. Prepare the three tables. Where the survey has no income, impute it.
+2. [Run the model](../setup.qmd) with starting coefficients, so that it has skims. Estimation runs on the skims of a run
+   and never runs an assignment.
+3. Estimate `departure_time` for each purpose, then `mode_choice`, each followed by `write` and `read_coefficients`.
+   Do the pair twice: the hour terms of the first pass change the departure terms of the modes, and its mode terms
+   change the offsets of the hours.
+4. Estimate the usual locations, then `tour_destination` for each purpose without one. They read the logsums of step 3.
+5. Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4.
+6. Run the model with the estimated files and [calibrate](parameters.qmd#calibration-targets) on its skims. Where those
+   differ much from the skims of step 2, repeat from step 3 on them.
+
+With `departure_spec` and `mode_spec` the modeller's own functions that fill a `Spec`, step 3 is
+
+```python
+def fit(data, specify, *arguments):
+    spec = estimation.Spec(data)
+    specify(spec, *arguments)
+    result = estimation.estimate(data, spec)
+    result.write("estimated")
+    model.read_coefficients("estimated")
+    return result
+
+
+for _ in range(2):
+    for purpose in model.settings.purposes:
+        fit(estimation.departure_time(survey, purpose), departure_spec, purpose)
+    fit(estimation.mode_choice(survey), mode_spec)
+```
+
+[`Result`](`~simpletour.estimation.Result`) also has the final and initial log-likelihoods, the number of observations,
+whether it converged and Biogeme's own results. `write` rounds to six significant digits, and the files that it edits
+lose their comments. It then loads the folder and compares what it wrote with what the model read.
+
+## Limits
+
+- **Hours and later tours.** The hours of a tour depend on the person's earlier tours, which the survey gives and
+  application simulates. Calibration of the hours absorbs the difference.
+- **Memory.** The table of `mode_choice` grows with the number of tours, the modes and terms in use, and the period
+  pairs, $P(P+1)/2$: tens of MB for a few thousand tours, and gigabytes for tens of thousands of tours in a model of
+  many periods.

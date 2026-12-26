@@ -64,9 +64,8 @@ side_by_side({"all": utility["all"], "work": utility["work"], "applied to work":
 
 ## Estimation, calibration and application
 
-Estimating the coefficients, with Biogeme or larch for example, happens outside the package.
-Each term of a file is a coefficient that standard tools estimate from a household travel survey. Calibration then
-adjusts a few of them to the base year, and application runs the model.
+Each term of a file is a coefficient, [estimated](estimation.qmd) from a household travel survey with Biogeme, or
+transferred from another model. Calibration then adjusts a few of them to the base year, and application runs the model.
 
 ## Calibration targets
 

@@ -61,9 +61,11 @@ website:
         - concepts/departure-time.qmd
         - concepts/park-and-ride.qmd
         - concepts/welfare.qmd
+        - concepts/scenarios.qmd
         - concepts/skims-memory.qmd
         - concepts/performance.qmd
         - concepts/parameters.qmd
+        - concepts/estimation.qmd
     - id: setup
       title: "Model setup"
       style: docked
@@ -119,6 +121,7 @@ website:
           contents:
             - examples/aequilibrae_project.ipynb
             - examples/long_term_decisions.ipynb
+            - examples/elasticities.ipynb
         - section: "Step by step"
           contents:
             - examples/usual_locations.ipynb
@@ -138,8 +141,9 @@ website:
         - section: "Synthetic populations"
           contents:
             - examples/synthetic_population.ipynb
-        - section: "Calibration"
+        - section: "Estimation and calibration"
           contents:
+            - examples/estimation.ipynb
             - examples/calibration.ipynb
   page-footer:
     left: "© 2026 simpletour Developers"
@@ -175,10 +179,32 @@ quartodoc:
       contents:
         - DemandModel
         - SkimStore
-    - title: "Welfare"
-      desc: "The consumer surplus of a scenario against its base, from the expected tours and logsums of every person."
+    - title: "Scenarios and welfare"
+      desc: "The differences between a scenario and its base, the model's elasticities and the consumer surplus."
       contents:
+        - compare
+        - elasticities
         - consumer_surplus
+    - title: "Estimation"
+      desc: "Coefficients estimated from a household travel survey with Biogeme, on the data that the engine computes."
+      package: simpletour.estimation
+      contents:
+        - Survey
+        - departure_time
+        - mode_choice
+        - tour_destination
+        - work_location
+        - school_location
+        - car_ownership
+        - tour_frequency
+        - EstimationData
+        - Spec
+        - hats
+        - steps
+        - check
+        - biogeme
+        - estimate
+        - Result
     - title: "Inspecting a model"
       desc: "Diagrams, tables and checks of a model's parameters, read from its files without the population."
       contents:

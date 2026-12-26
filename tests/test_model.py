@@ -292,6 +292,20 @@ def test_other_centroids_have_no_role(demand_model, region, tmp_path):
         other.trip_matrices("am1", classes=["bike"])
 
 
+def test_read_coefficients(demand_model, region, tmp_path):
+    demand_model.run()
+    before = demand_model.destination_logsums("work")
+    folder = shutil.copytree(region.parent / "coefficients", tmp_path / "coefficients")
+    data = yaml.safe_load((folder / "departure_mode.yml").read_text())
+    data["utility"]["all"]["walk_time"] = -0.2
+    (folder / "departure_mode.yml").write_text(yaml.safe_dump(data, sort_keys=False))
+
+    demand_model.read_coefficients(folder)
+    assert demand_model.settings.coefficients_folder == folder
+    assert demand_model.coefficients["departure_mode"]["utility"]["all"]["walk_time"] == -0.2
+    assert not np.array_equal(demand_model.destination_logsums("work"), before)
+
+
 def test_saved_state_and_warm_start(demand_model, region, tmp_path):
     base = demand_model
     base.run()

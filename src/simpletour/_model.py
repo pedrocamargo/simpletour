@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import time
@@ -571,6 +572,23 @@ class DemandModel:
             Created if missing; not the coefficients folder of the settings.
         """
         _calibration.write_coefficients(self._context, folder)
+
+    def read_coefficients(self, folder: str | Path) -> None:
+        """Take the coefficient files of a folder in place of those of the settings
+
+        They are read and checked as on loading the model, and the settings' `coefficients_folder` follows. The choices
+        of earlier steps stay until a step replaces them.
+
+        Parameters
+        ----------
+        folder : str or Path
+            A folder of every coefficient file, as `write_coefficients` writes it.
+        """
+        ctx = self._context
+        settings = dataclasses.replace(ctx.settings, coefficients_folder=Path(folder))
+        ctx.coefficients = load_coefficients(settings, ctx.landuse)
+        ctx.settings = settings
+        logsums.reset(ctx)
 
     def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
         self._ready()

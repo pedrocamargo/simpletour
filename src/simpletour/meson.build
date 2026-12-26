@@ -8,3 +8,4 @@ py.install_sources(['examples/__init__.py', 'examples/mount_isa.zip'], subdir: '
 subdir('_engine')
 subdir('_data')
 subdir('_steps')
+subdir('estimation')

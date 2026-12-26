@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from simpletour import _calibration
 from simpletour import _terms as terms
 from simpletour._data.settings import Coefficients, Settings, load_coefficients
 
@@ -214,8 +215,17 @@ class Result:
         of the data, with six significant digits; a place under `all` also removes that key from the purposes' own
         entries. The files it edits lose their comments. It then loads the folder and compares every written place with
         the loaded coefficients: a difference raises.
+
+        The likelihood held the model's coefficients, and the files must hold the same: where the two differ, as after
+        `calibrate`, it raises before writing.
         """
         ctx, name, folder = self.data.model._context, self.data.file, Path(folder)
+        if changed := _calibration._current_files(ctx)[1]:
+            raise ValueError(
+                f"the model's coefficients differ from its files in {', '.join(sorted(changed))}: after `calibrate`, "
+                "`write_coefficients` to a new folder and `read_coefficients` it; after an earlier `write` into the "
+                "model's folder, `read_coefficients` it"
+            )
         path = folder / f"{name}.yml"
         if not path.is_file():
             shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
@@ -244,16 +254,18 @@ class Result:
                 if not section:  # without `all`, a section with entries needs one for every purpose
                     section["all"] = {}
                 path_keys = keys[at + 1 :]
-                entry = _child(section, keys[at])
-                _put(entry, path_keys, number, i, loaded, size, _get(section.get("all"), path_keys))
-                if shared:
+                in_all = _get(section.get("all"), path_keys)
+                if shared and i is not None:
+                    # into each purpose's own list: those without one may not start from the same
+                    for purpose, concrete in zip(purposes, expanded, strict=True):
+                        start = _loaded(before, settings, name, concrete)
+                        _put(_child(section, purpose), path_keys, number, i, start, size, in_all)
+                else:
+                    _put(_child(section, keys[at]), path_keys, number, i, loaded, size, in_all)
+                if shared and i is None:
                     for purpose, own in section.items():
-                        if purpose == "all" or _get(own, path_keys) is None:
-                            continue
-                        if i is None:
+                        if purpose != "all" and _get(own, path_keys) is not None:
                             del _get(own, path_keys[:-1])[_key(path_keys[-1])]
-                        else:
-                            _put(own, path_keys, number, i, loaded, size)
             for concrete in expanded:
                 expected = written.setdefault(concrete, {})
                 if i is None:  # the place as a whole, in place of what was written before
@@ -389,7 +401,7 @@ def estimate(data: EstimationData, spec: Spec) -> Result:
 
     Runs `check` first, and raises a ValueError above the tolerance.
     """
-    if (difference := check(data)) > TOLERANCE:
+    if not (difference := check(data)) <= TOLERANCE:  # a NaN fails too
         raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
 
     from biogeme.expressions import Expression

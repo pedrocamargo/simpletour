@@ -75,5 +75,5 @@ def test_estimation_recovers_the_hour_terms(survey):
     spec = estimation.Spec(data)
     spec.hours("work", *bases())
     result = estimation.estimate(data, spec)
-    error = (result.estimates["value"].to_numpy() - TRUTH) / result.estimates["robust standard error"].to_numpy()
+    error = (result.estimates["value"].to_numpy() - TRUTH) / result.estimates["robust_std_err"].to_numpy()
     assert result.converged and np.abs(error).max() < 3

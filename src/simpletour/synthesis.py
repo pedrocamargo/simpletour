@@ -18,11 +18,18 @@ import pandas as pd
 __all__ = ["HOUSEHOLD_TYPES", "RELATIONSHIPS", "SyntheticPopulation", "synthesise_population"]
 
 HOUSEHOLD_TYPES = ("lone", "couple", "couple_children", "one_parent", "other")
-"""Household types: a person alone, a couple without children, a couple with children, a lone parent with children,
-and the other households, such as group households; any type but the first may hold other persons too"""
+"""The five household types, in their order.
+
+`lone`, a person alone; `couple`, a couple without children; `couple_children`, a couple with children; `one_parent`, a
+lone parent with children; `other`, the other households, such as group households. Any type but the first may hold
+other persons too.
+"""
 RELATIONSHIPS = ("lone", "partner", "parent", "child", "other")
-"""Relationships in the household: a person alone, a partner of a couple, a lone parent, a child (of any age) of a
-couple or lone parent, and any other relationship"""
+"""The five relationships in a household, in their order.
+
+`lone`, a person alone; `partner`, a partner of a couple; `parent`, a lone parent; `child`, a child (of any age) of a
+couple or lone parent; `other`, any other relationship.
+"""
 
 ADULT_AGE = 18
 LONE, COUPLE, COUPLE_CHILDREN, ONE_PARENT, OTHER = range(len(HOUSEHOLD_TYPES))
@@ -64,8 +71,10 @@ class SyntheticPopulation:
     fit: pd.DataFrame
 
     def write(self, folder: str | Path) -> None:
-        """Writes synthetic_households.parquet and synthetic_persons.parquet, PopulationSim's names, into `folder`,
-        which it creates"""
+        """Write synthetic_households.parquet and synthetic_persons.parquet, PopulationSim's names, into `folder`
+
+        The folder is created if missing.
+        """
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         self.households.to_parquet(folder / "synthetic_households.parquet", index=False)

@@ -86,9 +86,11 @@ class Survey:
 
     @property
     def tours(self) -> pd.DataFrame:
-        """The observed tours, sorted by person, purpose and instance: `tour_id`, `person_id`, `household_id`,
-        `purpose`, `instance`, `destination_id`, `mode`, `out_hour` and `ret_hour`, by name and clock hour as in
-        `model.tours`; unknown values are null, or -1 for the ids and hours"""
+        """The observed tours, sorted by person, purpose and instance
+
+        `tour_id`, `person_id`, `household_id`, `purpose`, `instance`, `destination_id`, `mode`, `out_hour` and
+        `ret_hour`, by name and clock hour as in `model.tours`; unknown values are null, or -1 for the ids and hours.
+        """
         tours, population, settings = self._tours, self._population, self.model.settings
         modes = settings._mode_table.names
         zone_ids = np.append(self.model.zone_ids, -1)  # -1 for an unknown destination

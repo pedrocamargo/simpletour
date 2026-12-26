@@ -29,23 +29,41 @@ class EstimationData:
     """What every data function returns.
 
     A key is a dotted key of the coefficient file, such as `utility.all.walk_time`.
+
+    Attributes
+    ----------
+    name : str
+        The data function, such as `mode_choice`.
+    file : str
+        The coefficient file, such as `departure_mode`.
+    model : DemandModel
+        The model of the survey.
+    table : pandas.DataFrame
+        One row per observation: its `household_id`, and `person_id` and `tour_id` where it is of one, then `choice`,
+        `weight` and the columns that the expression reads.
+    log_probability : numpy.ndarray
+        float64 (n): the engine's ln P of each row's choice at the model's coefficients.
+    dropped : dict
+        The observations left out, by reason.
+    values : dict
+        The file's value at every key that the likelihood reads; keys by purpose for every purpose of the data.
+    loglike : callable
+        The row's log-likelihood as a Biogeme expression of a `Spec`, which reads values only through `spec[key]`.
+    finish : callable or None
+        More keys to write, from the estimated values, such as the hour terms when `time_scale` moves.
+    floors : dict
+        The lowest value of a key that the loader accepts, which `Spec.free` gives its betas as a bound.
     """
 
-    name: str  # such as "mode_choice"
-    file: str  # the coefficient file, such as "departure_mode"
+    name: str
+    file: str
     model: DemandModel
-    # One row per observation: its `household_id`, and `person_id` and `tour_id` where it is of one, then `choice`,
-    # `weight` and the columns that the expression reads
     table: pd.DataFrame
-    log_probability: np.ndarray  # float64 (n): the engine's ln P of each row's choice at the model's coefficients
-    dropped: dict[str, int]  # the observations left out, by reason
-    # The file's value at every key that the likelihood reads; keys by purpose for every purpose of the data
+    log_probability: np.ndarray
+    dropped: dict[str, int]
     values: dict[str, float | list[float]]
-    # The row's log-likelihood as a Biogeme expression, which reads values only through `spec[key]`
     loglike: Callable[[Spec], Any]
-    # More keys to write, from the estimated values, such as the hour terms when `time_scale` moves
     finish: Callable[[dict], dict] | None = None
-    # The lowest value of a key that the loader accepts, which `Spec.free` gives its betas as a bound
     floors: dict[str, float] = field(default_factory=dict)
     # Of `work_location` and `school_location`: the survey and "work" or the school level, for estimate_usual_location
     _usual: tuple[Any, str] | None = field(default=None, repr=False)
@@ -229,16 +247,34 @@ class Spec:
 
 @dataclass
 class Result:
-    """An estimated specification"""
+    """An estimated specification
 
-    estimates: pd.DataFrame  # of the free betas, by name: `value`, `robust_std_err` and `robust_t_stat`
-    values: dict[str, float | list[float]]  # every key that the spec set, at the estimates, and those of `finish`
+    Attributes
+    ----------
+    estimates : pandas.DataFrame
+        The free betas, by name: `value`, `robust_std_err` and `robust_t_stat`.
+    values : dict
+        Every key that the spec set, at the estimates, and those of the data's `finish`.
+    loglike, initial_loglike : float
+        The log-likelihood at the estimates and at the starting values.
+    observations : int
+        The rows of the data.
+    converged : bool
+        Whether the optimiser converged.
+    raw : object
+        Biogeme's own results object, or SciPy's `OptimizeResult` of `estimate_usual_location`.
+    data : EstimationData
+        The data, whose model and file `write` takes.
+    """
+
+    estimates: pd.DataFrame
+    values: dict[str, float | list[float]]
     loglike: float
     initial_loglike: float
     observations: int
     converged: bool
-    raw: Any  # Biogeme's own results object, or SciPy's OptimizeResult of estimate_usual_location
-    data: EstimationData  # whose model and file `write` takes
+    raw: Any
+    data: EstimationData
 
     def write(self, folder: str | Path) -> None:
         """Write the estimates into the coefficient files of `folder`, and give the model that folder

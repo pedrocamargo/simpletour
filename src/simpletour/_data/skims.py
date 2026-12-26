@@ -206,8 +206,9 @@ class SkimStore:
         return self._matrix(ROAD_FIELDS, (self._road[p], self._road_zs[p], self._road_sz[p]), np.inf)
 
     def get_transit(self, transit_period: str, group: str | None = None) -> AequilibraeMatrix:
-        """The transit skims of a transit period and group, as `set_transit` takes them: a copy, which the model doesn't
-        read
+        """The transit skims of a transit period and group, as `set_transit` takes them
+
+        A copy, which the model doesn't read.
 
         Parameters
         ----------

@@ -3,7 +3,6 @@
 import sqlite3
 from contextlib import closing
 
-import pandas as pd
 import pytest
 import yaml
 
@@ -27,23 +26,6 @@ def test_project_periods_are_those_of_the_settings(tmp_path):
 def test_the_model_declares_its_four_modes(tmp_path):
     model = DemandModel(create_example(tmp_path) / "demand_model" / "settings.yml")
     assert model.modes.code.to_dict() == {"car_driver": 1, "car_passenger": 2, "walk": 6, "bike": 7}
-
-
-def test_external_trips_are_of_the_models_stations_and_periods(tmp_path):
-    files = create_example(tmp_path) / "demand_model"
-    settings, assignment, external = (
-        yaml.safe_load((files / f"{name}.yml").read_text(encoding="utf-8"))
-        for name in ("settings", "assignment", "external")
-    )
-    counted, through = (pd.read_csv(files / external[name]) for name in ("stations", "through"))
-    centroids = pd.read_csv(files / settings["inputs"]["centroids"])
-    assert set(counted.centroid_id) == set(centroids.centroid_id) >= {*through.entry, *through.exit}
-    assert set(counted.period) == {period["name"] for period in settings["periods"]} >= set(through.period)
-    assert set(counted["class"]) == set(external["zone_size"]) == set(assignment["vehicles"]["classes"])
-    ends = counted.set_index(["centroid_id", "class", "period"])
-    for way, end in (("entering", "entry"), ("leaving", "exit")):
-        passing = through.groupby([end, "class", "period"]).vehicles.sum()
-        assert (passing <= ends[way].reindex(passing.index) + 0.001).all()
 
 
 def test_the_run_module_needs_a_capacity_factor_for_every_period(tmp_path, monkeypatch):

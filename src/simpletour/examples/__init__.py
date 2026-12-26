@@ -5,7 +5,7 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path
 
-__all__ = ["create_example"]
+__all__ = ["create_example", "create_medium_city"]
 
 
 def create_example(folder: str | Path) -> Path:
@@ -33,3 +33,28 @@ def create_example(folder: str | Path) -> Path:
     with zipfile.ZipFile(Path(__file__).with_name("mount_isa.zip")) as archive:
         archive.extractall(folder)
     return folder
+
+
+def create_medium_city(folder: str | Path) -> Path:
+    """Unpack the medium city, a generated model with public transport and its skims, into a folder
+
+    A region of 120 zones and 24,000 persons, synthetic and transferred, with what the Mount Isa example lacks: bus,
+    light rail and rail, park-and-ride, kiss-and-ride and bike-and-ride, an e-bike, a cordon toll and paid parking. It
+    needs no AequilibraE project: its skims come with it.
+
+    Parameters
+    ----------
+    folder : str or Path
+        Created if missing. It gets `settings.yml`, `coefficients/`, `inputs/`, the skims in `skims/` as
+        `SkimStore.save` writes them, calibration targets in `development/` and `README.md`. Files of the same names are
+        overwritten.
+
+    Returns
+    -------
+    Path
+        The settings file. `DemandModel(path)`, then `model.skims.load(path.parent / "skims")`, makes it ready to run.
+    """
+    folder = Path(folder)
+    with zipfile.ZipFile(Path(__file__).with_name("medium_city.zip")) as archive:
+        archive.extractall(folder)
+    return folder / "settings.yml"

@@ -16,7 +16,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from simpletour import _calibration, _checks, _welfare
+from simpletour import _calibration, _checks, _scenarios, _welfare
 from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
@@ -396,7 +396,23 @@ class DemandModel:
         self._ready()
         return _welfare.accessibility(self._context)
 
-    def write_outputs(self, folder: str | Path, suffix: str = "", logsums: bool = False) -> None:
+    def summary(self) -> pd.DataFrame:
+        """Tours, trips and distances by purpose, mode and period, which [](`~simpletour.compare`) compares
+
+        A trip's distance is the road distance of its period between its ends, and for a trip of a walk or bike mode
+        the walk or bike distance, both on the current skims.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per `purpose`, `mode` and `period`, by name: `tours`, the tours that leave home in the period;
+            `trips`, the trips of the tours' purpose and mode that start in it; `person_km`, their distance; and
+            `vehicle_km`, that of the trips in an assignment class that a `car_driver` mode feeds.
+            Kiss-and-ride drivers, whose trips the model doesn't build, are not in it.
+        """
+        return _scenarios.summary(self._context)
+
+    def write_outputs(self, folder: str | Path, suffix: str = "", logsums: bool = False, summary: bool = False) -> None:
         """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
 
         `run()` fills what they hold. The tours and trips carry the names of the modes by code (`modes`), the household
@@ -412,6 +428,8 @@ class DemandModel:
             Also write person_logsums.parquet and zone_accessibility.parquet, the tables of `person_logsums` and
             `accessibility`, from one pass of the logsums. The person logsums carry the digests of the long-term
             decisions and of the destination utilities that `consumer_surplus` compares.
+        summary : bool
+            Also write summary.parquet, the table of `summary`.
         """
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
@@ -422,6 +440,8 @@ class DemandModel:
         if logsums:
             self._ready()
             frames["person_logsums"], frames["zone_accessibility"] = _welfare.tables(self._context)
+        if summary:
+            frames["summary"] = self.summary()
         seed = {b"seed": str(self.settings.seed).encode()}
         for name, frame in frames.items():
             table = pa.Table.from_pandas(frame, preserve_index=False)

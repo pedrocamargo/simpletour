@@ -69,7 +69,7 @@ Without the three parking keys, a model of 0.5 gives the same results in 0.6, bi
 person choices, trip matrices, destination logsums, saved state and skims. This is verified on Windows x86-64, on Mount
 Isa, a copy of Toowoomba and two generated regions.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-26)
 
 A model's modes and the tree of nests above them are its own. `modes` in the settings is a mapping of named modes, each
 an instance of one of eight kinds, `car_driver`, `car_passenger`, `transit`, `park_and_ride`, `kiss_and_ride`, `walk`,

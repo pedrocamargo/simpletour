@@ -61,9 +61,12 @@ def tour_destination(survey: Survey, purpose: str, alternatives: int | None = No
 def work_location(survey: Survey, alternatives: int | None = None) -> EstimationData:
     """The usual work zones of the workers with a `work_zone_id`, with the places of `work_location.yml`
 
-    The shadow prices of the model's run enter as an offset, as in application. `alternatives` as in
-    `tour_destination`.
+    The shadow prices of the model enter as an offset, as in application, and must be those of its current
+    coefficients: call `long_term_decisions` before the first estimate and after each `read_coefficients` or
+    `load_state`, or this raises. One pass is not an estimate, as the estimates move the prices: repeat until they
+    settle (see the documentation of estimation). `alternatives` as in `tour_destination`.
     """
+    _require_prices(survey, "work_location")
     ctx = survey.context()
     choice = location.work_choice(ctx)
     prices = np.broadcast_to(ctx.shadow_prices.get("work", 0.0), choice.base.shape)
@@ -99,6 +102,7 @@ def school_location(survey: Survey, level: str, alternatives: int | None = None)
 
     Shadow prices and `alternatives` as in `work_location`.
     """
+    _require_prices(survey, "school_location")
     ctx = survey.context()
     row = ctx.settings.school_levels.index(level)
     choice = location.school_choice(ctx)
@@ -126,6 +130,14 @@ def school_location(survey: Survey, level: str, alternatives: int | None = None)
         dropped={"no school zone": int(np.count_nonzero(~known))},
         alternatives=alternatives,
     )
+
+
+def _require_prices(survey: Survey, name: str) -> None:
+    if not survey.model._context.current_shadow_prices:
+        raise ValueError(
+            f"{name}: the shadow prices are not of the model's coefficients: call `long_term_decisions()` first, and "
+            "after each `read_coefficients` or `load_state`; estimate again until the estimates settle"
+        )
 
 
 def _data(

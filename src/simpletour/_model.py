@@ -524,6 +524,7 @@ class DemandModel:
                 if f"lot_price_{name}" in state:
                     price[known] = state[f"lot_price_{name}"][position[known]]
             ctx.shadow_prices = {name: state[name] for name in ("work", "school") if name in state}
+            ctx.current_shadow_prices = False
 
     def calibrate(self, targets_path: str | Path, max_iterations: int = 10, tolerance: float = 0.01) -> pd.DataFrame:
         """Adjust the coefficients until the model reproduces the targets on the current skims
@@ -612,6 +613,7 @@ class DemandModel:
         settings = dataclasses.replace(ctx.settings, coefficients_folder=Path(folder))
         ctx.coefficients = load_coefficients(settings, ctx.landuse)
         ctx.settings = settings
+        ctx.current_shadow_prices = False
         logsums.reset(ctx)
 
     def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:

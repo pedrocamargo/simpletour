@@ -67,6 +67,8 @@ class ModelContext:
     expected_departure: dict[str, np.ndarray] = field(default_factory=dict)
     # Carried between runs as warm starts: "work" (sectors, zones), "school" (levels, zones)
     shadow_prices: dict[str, np.ndarray] = field(default_factory=dict)
+    # Step 1 has shadow priced the zones with these coefficients, as the estimation of the usual locations needs
+    current_shadow_prices: bool = False
     fixed_long_term: bool = False  # steps 1 and 2 were loaded: `DemandModel.run` and calibration leave them
 
     @property

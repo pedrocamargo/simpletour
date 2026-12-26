@@ -45,8 +45,8 @@ pd.read_csv(root / "demand_results" / "convergence.csv").set_index("iteration").
 # %% [markdown]
 # ## Free flow
 #
-# `set_initial_skims` fills the model's skims with free-flow road times, the transit skims if the model has transit
-# modes, and the walk and bike distances. `OtherVehicles` makes the external trips on the free-flow times.
+# `set_initial_skims` fills the model's skims with free-flow road times and the walk and bike distances. `OtherVehicles`
+# makes the external trips on the free-flow times.
 
 # %%
 model = DemandModel(files / "settings.yml")
@@ -54,7 +54,7 @@ assignment = read_assignment(files / "assignment.yml")
 project = Project.open(root)
 vehicles = assignment["vehicles"]
 road = RoadNetwork(project, assignment["road"], model.centroid_ids, vehicles["classes"])
-skims = set_initial_skims(model, road, None, assignment, files)
+skims = set_initial_skims(model, road, assignment)
 others = OtherVehicles(model, vehicles, files, skims["time"])
 periods = [period.name for period in model.settings.periods]
 n_zones = len(model.zone_ids)
@@ -82,7 +82,7 @@ for iteration in range(1, 5):
     change, times = {}, []
     for i, period in enumerate(periods):
         demand = model.trip_matrices(period, classes=["car"])
-        new = road.assign(model.settings.periods[i], {"car": demand["car"], **others.trips(i)})
+        new = road.assign(model.settings.periods[i], {"car": demand["car"], **others.trips[i]})
         change[period] = model.skims.set_road(period, matrix(model, new), weight=1 / iteration, demand=demand)
         times.append(new["time"][:n_zones, :n_zones].astype(np.float32))
     changes.append(change)

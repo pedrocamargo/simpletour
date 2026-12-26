@@ -48,7 +48,7 @@ the trip matrices are zero.
   first uses its skims, so set the free-flow road skims, and the walk and bike distances, before the first run.
 - The [road network](network.qmd#centroids) needs each station of park-and-ride and kiss-and-ride as a centroid with car
   connectors, and bike-and-ride needs the bike distances from the zones to its stations and back.
-- The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every station
+- The [transit skims](skims.qmd#transit-omx-files) must cover the zones and every station
   ([`DemandModel.station_ids`](`~simpletour.DemandModel.station_ids`)). Other centroids may be missing and get no transit.
 - The candidate stations of a mode, and the (outbound, return) pairs of those of kiss-and-ride, are [alternatives of the
   departure time and mode choice](../concepts/error-terms.qmd#lots), with the scale `lot_scale` of

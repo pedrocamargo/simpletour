@@ -7,9 +7,7 @@ execute:
 ---
 
 ```{python}
-from IPython.display import display
-
-from _model import input_table, load, transit_files, transit_samples
+from _model import input_table, load
 
 settings, zones = load(), len(input_table("landuse"))
 periods = len(settings["periods"])
@@ -33,7 +31,7 @@ model.skims.get_road("am")["time"]  # over model.centroid_ids
 | Setter | Cores | Units | In the example's run module, from |
 | --- | --- | --- | --- |
 | [`set_road`](`~simpletour.SkimStore.set_road`), per period | `time`, `distance`, `toll` (optional) | minutes, km, currency | assignment on the [road network](network.qmd) |
-| [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period and group | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | the timetable of the project, or OMX files |
+| [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period and group | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | none: skims made by other means ([below](#transit-omx-files)) |
 | [`set_active`](`~simpletour.SkimStore.set_active`), once | `walk_distance`, `bike_distance` | km | the walk and bike graphs of the project |
 
 Demand periods map to transit periods by `transit_period` of the [periods](settings.qmd#periods). Walking time is the
@@ -65,65 +63,34 @@ skims:
   intrazonal_ratio: 0.6 # beside the required keys
 ```
 
-## Transit OMX files
+## Transit OMX files {#transit-omx-files}
 
-The example's run module can make the transit skims from a [timetable](assignment.qmd#transit), or read them from OMX
-files, one per transit period, named by `transit.skims` of [`assignment.yml`](assignment.qmd):
+The example's run module sets no transit skims. A model with transit modes sets those of each transit period and group
+with `set_transit`, from skims made by other means, such as an OMX file of each that AequilibraE reads:
 
-```{.yaml filename="assignment.yml (excerpt, format only)"}
-transit:
-  skims:
-    am: ../matrices/transit_am.omx
-    midday: ../matrices/transit_midday.omx
-    pm: ../matrices/transit_pm.omx
-    offpeak: ../matrices/transit_offpeak.omx
+```python
+for transit_period in model.settings.transit_periods:
+    skims = AequilibraeMatrix.from_omx(f"matrices/transit_{transit_period}.omx")
+    model.skims.set_transit(transit_period, skims)  # group="bus" with several transit groups
 ```
 
-With several transit groups, `skims` has the files of each group by its name, and a timetable serves a model with one
-group only:
-
-```{.yaml filename="assignment.yml (excerpt, format only)"}
-transit:
-  skims:
-    bus: {am: ../matrices/bus_am.omx, midday: ../matrices/bus_midday.omx}
-    rail: {am: ../matrices/rail_am.omx, midday: ../matrices/rail_midday.omx}
-```
-
-Each file has
+Each matrix has
 
 - the cores `ivt`, `wait` and `walk` in minutes, and `boardings`;
-- a mapping `main_index` of centroid ids that holds every zone and every station of a station-access mode
+- an `index` of centroid ids that holds every zone and every station of a station-access mode
   ([`station_ids`](`~simpletour.DemandModel.station_ids`)). The model's other centroids may be missing and get no transit;
   ids that aren't the model's are left out.
 
-A pair is available where `boardings` is positive and every core finite; a transit period without a file has no
+A pair is available where `boardings` is positive and every core finite; a transit period that isn't set has no
 transit. Without transit, declare no mode with transit legs, of the kind `transit` or a station-access kind, in
-[`modes`](modes.qmd): the run module stops where one is declared without a timetable or skim files.
-
-Toowoomba's skims come from Translink's bus timetable, in every run.
-
-```{python}
-#| output: asis
-if transit_files():
-    reference = settings["skims"]["reference_period"]
-    period = next(p["transit_period"] for p in settings["periods"] if p["name"] == reference)
-    rows, summary = transit_samples(period)
-    print(f"Rows of the example model's {period} skims to a central zone: origins with "
-          "a direct service, with transfers among their routes (boardings are expected values over the routes of an "
-          "optimal strategy), without transit, and the zone itself.\n")
-    display(rows)
-    print("\nShare of the zone pairs with transit in each file, and the mean of each core over them:\n")
-    display(summary)
-else:
-    print("The example model has no public transport, so none of its pairs has transit.")
-```
+[`modes`](modes.qmd).
 
 ## Saved skims
 
 [`skims.save`](`~simpletour.SkimStore.save`) writes the skims to a folder as OMX files over `centroid_ids`, the
 matrices of the getters: `road_<period>.omx`, with the cores `time`, `distance` and `toll`, `<group>_<transit
 period>.omx` of each transit group, `transit_<transit period>.omx` with one group, with those of the [transit
-files](#transit-omx-files), and `active.omx`, with `walk_distance` and `bike_distance` between the zones and, for
+matrices](#transit-omx-files), and `active.omx`, with `walk_distance` and `bike_distance` between the zones and, for
 bike-and-ride, the bike distances from the zones to the stations and back. [`skims.load`](`~simpletour.SkimStore.load`)
 gives them back to a model, as they were stored, for calibration and warm starts ([saved
 state](../concepts/feedback.qmd#saved-state-and-warm-starts)). The example's run module saves those of a run in

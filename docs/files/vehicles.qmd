@@ -1,6 +1,6 @@
 ---
 title: "Other vehicles"
-description: "The vehicles that residents don't drive, such as external trips and commercial vehicles, assigned together with their cars."
+description: "The vehicles that residents don't drive, external trips and given matrices, assigned together with their cars."
 aliases:
   - background.html
 jupyter: python3
@@ -16,8 +16,8 @@ from _model import code, external_samples, get, load, subsection
 vehicles = get(load("assignment.yml"), "vehicles")
 ```
 
-The run module can make vehicle trips that the demand model doesn't, such as external and commercial ones, and assigns
-them with the car trips of each period. They are set in `vehicles` of [`assignment.yml`](assignment.qmd), which is
+The run module can make vehicle trips that the demand model doesn't, external ones, or read them, and assigns them with
+the car trips of each period. They are set in `vehicles` of [`assignment.yml`](assignment.qmd), which is
 optional, and the code is in `run/vehicles.py`.
 
 ## Settings
@@ -25,14 +25,13 @@ optional, and the code is in `run/vehicles.py`.
 | Key | Meaning |
 | --- | --- |
 | `external` | file of the [external trips](#external), made once in a run, on free-flow times |
-| `commercial` | file of the [commercial vehicles](#commercial), distributed in every iteration on the times so far |
 | `matrices` | [OMX file](#matrices) of each period, with `{period}` for its name, of vehicles that are taken as they are |
 | `classes` | the classes of all of them, none named as a class of the residents' vehicle trips, such as `car`, each with a passenger-car equivalent or a mapping |
 | `classes.<class>.pce` | passenger-car equivalent, positive |
 | `classes.<class>.toll_field` | its own toll field; by default the road's |
 | `classes.<class>.value_of_time` | its own value of time, currency per hour; by default the road's |
 
-At least one of `external`, `commercial` and `matrices` is needed, with paths relative to `assignment.yml`. A class given
+At least one of `external` and `matrices` is needed, with paths relative to `assignment.yml`. A class given
 as a number, such as `light: 1.0`, takes it as its passenger-car equivalent and the car's toll and value of time. A class
 with a `toll_field` needs a value of time, its own or the road's.
 
@@ -74,29 +73,6 @@ if get(vehicles, "external"):
     print("\nVehicles of each period, and those passing through (station to station):\n")
     display(totals)
 ```
-
-## Commercial vehicles {#commercial}
-
-Trips between zones, from the land use. In each period, as many vehicles go to a zone as leave it, and AequilibraE's
-doubly constrained synthetic gravity model distributes them with the friction $e^{-\beta t}$ of the road time $t$. The
-example model has none. Toowoomba's, with the trip rates, hourly shares and friction factors of the US Quick Response
-Freight Manual:
-
-```{.yaml filename="Toowoomba's commercial.yml (excerpt)"}
-scale: 0.94 # on every trip rate, or one for each class
-trip_rates: # daily trips from a zone, and as many to it, per job and per household
-  jobs_agriculture_mining_construction: {lcv: 1.110, mcv: 0.289, hcv: 0.174}
-  jobs_manufacturing_transport_wholesale: {lcv: 0.938, mcv: 0.242, hcv: 0.104}
-  emp_retail: {lcv: 0.888, mcv: 0.253, hcv: 0.065}
-  emp_office: {lcv: 0.437, mcv: 0.068, hcv: 0.009}
-  emp_service: {lcv: 0.437, mcv: 0.068, hcv: 0.009}
-  households: {lcv: 0.251, mcv: 0.099, hcv: 0.038}
-hourly: # share of the daily trips in each hour of the day, 0 to 23
-  hcv: [0.1, 0.1, 0.3, 0.2, 1.2, 1.9, 2.3, 3.4, 4.7, 4.7, 4.3, 4.2, 3.6, 3.3, 3.3, 2.6, 1.7, 0.8, 0.8, 0.5, 0.4, 0.1, 0.1, 0.0]
-beta: {lcv: 0.08, mcv: 0.1, hcv: 0.03} # friction, per minute
-```
-
-`trip_rates` are by column of the land use. Jobs of `emp_other` take the mean rate of the others.
 
 ## Matrices {#matrices}
 

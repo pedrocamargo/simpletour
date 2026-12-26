@@ -99,7 +99,7 @@ bike-and-ride mode without `capacity` are, has no price. Kiss-and-ride ignores c
 - **Road:** each station of park-and-ride or kiss-and-ride is a centroid of the network, with car connectors.
 - **Bike:** the bike distances to a bike-and-ride station are those of its centroid, so whatever builds them connects
   each station to the bike network.
-- **Transit:** the [OMX skims](../files/skims.qmd#transit-omx-files) cover the stations too, so whatever builds them
+- **Transit:** the [transit skims](../files/skims.qmd#transit-omx-files) cover the stations too, so whatever builds them
   connects each one to its stops.
 
 Tours of the station-access modes make no stops. A model without stations, such as Toowoomba's, which has no rail,

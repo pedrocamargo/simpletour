@@ -1,8 +1,9 @@
 """Estimation of the model's coefficients from a survey, on the data that the engine itself computes.
 
 A `Survey` is a population with observed choices. A data function per step returns its `EstimationData`, a `Spec`
-says which places of the coefficient file are free, and `estimate` runs Biogeme. Only `estimate`, `check`, `biogeme`
-and the betas of `Spec` (`free`, `beta` and `hours`) need Biogeme: the survey and the data functions run without it.
+says which places of the coefficient file are free, and `estimate` runs Biogeme. Only `estimate`,
+`estimate_usual_location`, `check`, `biogeme` and the betas of `Spec` (`free`, `beta` and `hours`) need Biogeme: the
+survey and the data functions run without it.
 """
 
 from simpletour.estimation._car_ownership import car_ownership

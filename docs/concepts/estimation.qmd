@@ -53,7 +53,7 @@ pip has no such override.
 | Step | Estimated | Data functions |
 | --- | --- | --- |
 | Departure time and mode | Yes | [`departure_time`](`~simpletour.estimation.departure_time`), [`mode_choice`](`~simpletour.estimation.mode_choice`) |
-| Tour destination, usual work and school location | Yes | [`tour_destination`](`~simpletour.estimation.tour_destination`), [`work_location`](`~simpletour.estimation.work_location`), [`school_location`](`~simpletour.estimation.school_location`) |
+| Tour destination, usual work and school location | Yes | [`tour_destination`](`~simpletour.estimation.tour_destination`), [`work_location`](`~simpletour.estimation.work_location`), [`school_location`](`~simpletour.estimation.school_location`), [`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) |
 | Car ownership | Yes | [`car_ownership`](`~simpletour.estimation.car_ownership`) |
 | Tour frequency | Yes | [`tour_frequency`](`~simpletour.estimation.tour_frequency`) |
 | Work from home | No: transferred, its shares [calibrated](parameters.qmd#calibration-targets). A survey of one day sees few full-time home workers | |
@@ -194,8 +194,8 @@ coefficient, distance and intrazonal terms, and terms on land-use columns.
 | Function | Observations | Places |
 | --- | --- | --- |
 | `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.logsum`, `.distance.linear`, `.distance.log`, `.intrazonal`, `.zone_columns.<column>` |
-| `work_location(survey, alternatives=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
-| `school_location(survey, level, alternatives=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.intrazonal` |
+| `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
+| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.intrazonal` |
 
 Zone constants are [calibration's](parameters.qmd#calibration-targets), and enter as fixed values. So do the shadow
 prices of the usual locations, as an offset to each zone, as in application.
@@ -203,19 +203,57 @@ prices of the usual locations, as an offset to each zone, as in application.
 The prices depend on the coefficients that are being estimated, so they must be those of the model's current ones.
 Call [`long_term_decisions`](`~simpletour.DemandModel.long_term_decisions`) before the first estimate, and after every
 `read_coefficients` or `load_state`: `work_location` and `school_location` raise otherwise. One pass is not an
-estimate. Estimate, `write`, `read_coefficients`, `long_term_decisions()` and estimate again, until the estimates
-settle:
+estimate, as new coefficients call for new prices.
 
-- The log-likelihood at prices that agree with the coefficients is the next round's `result.initial_loglike`, where the
-  betas start at the files' values, as `free` starts them. Stop when it gains less than about 0.1 from one round to the
-  next.
-- The loop converges slowly, and can take tens of rounds. In a test on a synthetic region the first two rounds did
-  much of the work, each later one closed only about a tenth of the remaining gap, and the logsum and distance terms
-  settled last, so that the rule above stops a little short of where they end.
-- With sampled `alternatives`, the choice sets are drawn again in each round and the log-likelihood varies with them:
-  compare the estimates of successive rounds instead.
-- The standard errors take the prices as known, so they are too small, above all for the logsum coefficient and the
-  distance terms, which the prices can stand in for.
+[`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) repeats until the two agree. **It assumes
+well-converged skims**, those of a demand-supply feedback loop that has settled: it holds the skims, logsums and cars
+fixed, and each round
+
+1. builds the data with the current shadow prices;
+2. estimates the specification, which a function of yours fills;
+3. puts the estimates into the model's coefficients, from the second round on extrapolated from those of the last
+   rounds, without which they settle slowly;
+4. makes the location choice again, shadow priced with the `tolerance` and `max_iterations` of the model's
+   `shadow_pricing`.
+
+It stops once no estimate moves by more than `tolerance` (0.1) of its robust standard error from one round to the next,
+and warns if that takes more than `rounds` (20).
+
+```python
+def work_spec(spec):
+    spec.free("commute.logsum", "commute.distance.log", "commute.intrazonal")
+
+
+model.long_term_decisions()  # the cars, and the shadow prices of the current coefficients
+result, rounds = estimation.estimate_usual_location(survey, "work", work_spec, districts="district")
+rounds  # the estimates of each round
+result.write("estimated")
+model.read_coefficients("estimated")
+```
+
+The second argument is `"work"` or a school level. The model keeps its own coefficients, and the zones and shadow prices
+of the last round: write the result, and call `long_term_decisions` again before what reads the prices.
+
+**District constants.** With `districts`, the name of a land-use column of district ids, each district gets a constant
+of its own, the beta `commute.district.<id>` or `levels.<level>.district.<id>`. The most chosen district, and any that
+nobody chose, are held at 0. The constants stand in for the zone effects that shadow prices capture in application:
+`result.estimates` reports them and `write` writes none of them, and application keeps calibrating shadow prices. The
+shadow prices stay in the likelihood as the offset. `work_location` and `school_location` take `districts` too.
+
+**How well it recovers.** In tests on synthetic regions, generated with a commute logsum coefficient of 0.70:
+
+- At 60,000 persons one pass gave 0.47 and the loop 0.67, in 5 rounds; with district constants, 0.56.
+- District constants without the prices in the likelihood were strongly biased, at 0.29: they don't replace the prices.
+- District constants did not bring the estimates closer to the generating values than the prices alone, in regions
+  that have no district effects to find.
+- Over four samples of 12,000 persons the loop's logsum coefficient ran from 0.69 to 1.14, while the estimates with the
+  generating prices, which no survey has, ran from 0.70 to 0.75.
+
+The standard errors take the prices as known, so they are far too small, above all for the logsum coefficient and the
+distance terms: about 0.05 on the logsum coefficient of those four samples. The observed zones differ from employment by
+chance, and the prices, which match employment, pass much of that on to the terms that they can stand in for. With
+sampled `alternatives`, the choice sets are drawn again in each round and the estimates vary with them, so that they may
+not settle within a small `tolerance`.
 
 `alternatives=None` takes every zone. With an integer `k`, a row's choice set is the chosen zone and `k` draws from the
 model's own probabilities at the files' coefficients, with the correction for that sampling in the utility
@@ -243,7 +281,7 @@ went there, so every worker and student takes instead the expected logsum over t
 flowchart TD
   survey["Survey tables"] --> run["Run the model with<br/>starting coefficients: skims"]
   run --> dm["Departure time and mode:<br/>departure_time, mode_choice, twice"]
-  dm --> loc["work_location, school_location,<br/>tour_destination"]
+  dm --> loc["estimate_usual_location,<br/>tour_destination"]
   loc --> cars["car_ownership,<br/>tour_frequency"]
   cars --> calib["Run the model with the estimates,<br/>then calibrate"]
   calib -- "skims changed much" --> dm
@@ -255,9 +293,8 @@ flowchart TD
 3. Estimate `departure_time` for each purpose, then `mode_choice`, each followed by `write` and `read_coefficients`.
    Do the pair twice: the hour terms of the first pass change the departure terms of the modes, and its mode terms
    change the offsets of the hours.
-4. Estimate the usual locations, repeating with new shadow prices until the estimates
-   [settle](#destinations-and-usual-locations), then `tour_destination` for each purpose without one. They read the
-   logsums of step 3.
+4. Estimate the usual locations with [`estimate_usual_location`](#destinations-and-usual-locations), then
+   `tour_destination` for each purpose without one. They read the logsums of step 3.
 5. Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4. The hour
    terms aren't normalised, so estimating the departure time again changes the departure logsums that they read, and
    both then need estimating again.
@@ -288,16 +325,16 @@ for _ in range(2):
 and, with `work_spec` and `school_spec`, the usual locations of step 4 are
 
 ```python
-previous = float("-inf")
-for _ in range(50):
+def fit_usual(usual, specify):
     model.long_term_decisions()  # the shadow prices of the current coefficients
-    results = [fit(estimation.work_location(survey), work_spec)]
-    for level in model.settings.school_levels:
-        results.append(fit(estimation.school_location(survey, level), school_spec, level))
-    loglike = sum(result.initial_loglike for result in results)  # of the estimates of the round before
-    if loglike - previous < 0.1:
-        break
-    previous = loglike
+    result, _ = estimation.estimate_usual_location(survey, usual, specify, districts="district")
+    result.write("estimated")
+    model.read_coefficients("estimated")
+
+
+fit_usual("work", work_spec)
+for level in model.settings.school_levels:
+    fit_usual(level, functools.partial(school_spec, level=level))
 model.long_term_decisions()  # car ownership and tour frequency read the prices too
 ```
 

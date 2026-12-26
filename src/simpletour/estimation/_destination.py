@@ -10,7 +10,8 @@ import numpy as np
 import pandas as pd
 
 from simpletour._steps import destination, location, logsums
-from simpletour.estimation._spec import EstimationData, Result, Spec, _unshared, estimate
+from simpletour._steps.common import accelerate
+from simpletour.estimation._spec import EstimationData, Result, Spec, _unshared, _values, estimate
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -157,7 +158,8 @@ def estimate_usual_location(
 
     Each round builds the data with the current shadow prices, estimates, puts the estimates into the model's
     coefficients and makes the location choice again, shadow priced with the model's settings of it, on the same skims,
-    logsums and cars. The skims must be those of a converged run.
+    logsums and cars. The coefficients put in are extrapolated from the estimates of the last rounds, as they would
+    otherwise settle slowly. The skims must be those of a converged run.
 
     The model keeps the zones and shadow prices of the last of these choices, but its own coefficients: `write` the
     result and `read_coefficients` it, and call `long_term_decisions` before what reads the shadow prices.
@@ -173,7 +175,8 @@ def estimate_usual_location(
     alternatives, districts : optional
         As in `work_location`.
     tolerance : float, default 0.1
-        Stops once no estimate moves by more than this share of its robust standard error from one round to the next.
+        Stops once no estimate differs from the value that the round's shadow prices are of by more than this share of
+        its robust standard error.
     rounds : int, default 20
         The largest number of estimations.
 
@@ -187,10 +190,12 @@ def estimate_usual_location(
     model, ctx = survey.model, survey.model._context
     work = usual == "work"
     name = "work_location" if work else "school_location"
-    step = location.work if work else location.school
+    choose = location.work if work else location.school
     original = getattr(ctx.coefficients, name)
     current = _unshared(original)  # so that a place is set without those that share it in the file
     history: list[pd.Series] = []
+    updates: list = []  # of the betas, to extrapolate from
+    held = None  # the betas that the shadow prices are of, in units of `unit`, the first standard errors
     try:
         setattr(ctx.coefficients, name, current)
         while True:
@@ -202,34 +207,42 @@ def estimate_usual_location(
             specify(spec)
             result = estimate(data, spec)
             history.append(result.estimates["value"])
-            if len(history) > 1:
-                moved = (history[-1] - history[-2]).abs() / result.estimates["robust_std_err"]
-                if moved.max() <= tolerance:
+            # the district constants aren't put into the model, and so move no price
+            moving = result.estimates[~result.estimates.index.str.contains(".district.", regex=False)]
+            if held is None:
+                unit = moving["robust_std_err"].to_numpy()
+                held = moving["value"].to_numpy() / unit
+            else:
+                change = moving["value"].to_numpy() / unit - held
+                if np.abs(change * unit / moving["robust_std_err"]).max() <= tolerance:
                     break
+                accelerate(held[None], change[None], updates)
             if len(history) == rounds:
                 logger.warning("%s: the estimates haven't settled after %d rounds", name, rounds)
                 break
-            for place, value in result.values.items():
+            values = _values(spec, result.biogeme.get_beta_values() | dict(zip(moving.index, held * unit, strict=True)))
+            for place, value in values.items():
                 *keys, last = place.split(".")
                 node = current
                 for key in keys:
                     node = node[key]
-                node[last] = value
+                # the extrapolation may not take a size weight below 0
+                node[last] = result.values[place] if "size." in place and np.less(value, 0) else value
             logsums.need(ctx, ctx.settings.usual_location.index("work" if work else "school"))
-            model._step("location", lambda c: step(c, c.segment))
+            model._step("location", lambda c: choose(c, c.segment))
             ctx.fixed_long_term = False  # the zones are no longer loaded ones
     finally:
         setattr(ctx.coefficients, name, original)
         if history:
             ctx.current_shadow_prices = False  # of the estimates, not of the model's coefficients
-    return result, pd.DataFrame(history).rename_axis("round").reset_index(drop=True)
+    return result, pd.DataFrame(history).reset_index(drop=True).rename_axis("round")
 
 
 def _require_prices(survey: Survey, name: str) -> None:
     if not survey.model._context.current_shadow_prices:
         raise ValueError(
             f"{name}: the shadow prices are not of the model's coefficients: call `long_term_decisions()` first, and "
-            "after each `read_coefficients` or `load_state`; estimate again until the estimates settle"
+            "after each `read_coefficients` or `load_state`; `estimate_usual_location` repeats until they settle"
         )
 
 
@@ -355,7 +368,7 @@ def _data(
         ids, district = np.unique(ctx.landuse.column(districts), return_inverse=True)
         picked = np.bincount(district[chosen], minlength=len(ids))
         # One constant is held for identification, as are those of the districts that nobody chose
-        free = [d for d in np.flatnonzero(picked) if d != picked.argmax()]
+        free = [d for d in np.flatnonzero(picked) if d != np.argmax(picked)]
         terms["district"] = district[zones]
     terms["offset"] = constants[kind[:, None], zones] + correction
     terms["open"] = is_open.astype(np.float64)

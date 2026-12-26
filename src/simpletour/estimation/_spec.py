@@ -6,7 +6,7 @@ import dataclasses
 import re
 import shutil
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -43,6 +43,8 @@ class EstimationData:
     loglike: Callable[[Spec], Any]
     # More places to write, from the estimated values, such as the hour terms when `time_scale` moves
     finish: Callable[[dict], dict] | None = None
+    # The lowest value of a place that the loader accepts, which `Spec.free` gives its betas as a bound
+    floors: dict[str, float] = field(default_factory=dict)
 
 
 def _element(place: str) -> tuple[str, int | None]:
@@ -71,7 +73,8 @@ def _with_purpose(file: str, place: str, purpose: str) -> str | None:
 class Spec:
     """What each place of a likelihood holds: the file's number until it is freed or set.
 
-    A place under `all` sets every purpose, and a later call for one purpose overrides it for that purpose.
+    A place under `all` sets every purpose, and a later call for one purpose overrides it for that purpose. The places
+    are those of the data: a purpose that it doesn't hold raises a KeyError, and so does `all` in data of one purpose.
 
     Parameters
     ----------
@@ -81,6 +84,7 @@ class Spec:
 
     def __init__(self, data: EstimationData) -> None:
         self._name = data.file
+        self._floors = data.floors
         # Both by element, so that a list and its elements `place[i]` are the same places
         self._file: dict[str, float] = {}
         self._set: dict[str, Any] = {}
@@ -95,6 +99,12 @@ class Spec:
                 self._file[place] = value
                 if i is not None:
                     self._size[name] = max(i + 1, self._size.get(name, 0))
+        # The places that may be named: another purpose's would be written without having been in the likelihood, as
+        # would those of the other purposes by `all` in data of one
+        stems = {_element(place)[0] for place in data.values}
+        purposes = {s.split(".")[at] for s in stems if (at := _purpose_key(self._name, s)) is not None}
+        shared = [_with_purpose(self._name, s, "all") for s in stems] if len(purposes) > 1 else []
+        self._known = stems.union(s for s in shared if s)
         # A place under `all` that the data lists by purpose only starts at the first purpose's
         self._add_shared(self._file)
         self._add_shared(self._size)
@@ -108,11 +118,14 @@ class Spec:
     def free(self, *places: str, lower: float | None = None, upper: float | None = None) -> None:
         """A Beta of its own for each place, named after it, starting at the file's value
 
-        A place that holds a list gets one per element, named `place[i]`.
+        A place that holds a list gets one per element, named `place[i]`. A `time_scale` is also bounded below by the
+        file's `lot_scale`.
         """
         for place in places:
             elements = self._elements(place)
-            betas = [self.beta(e, self._lookup(self._file, e), lower, upper) for e in elements]
+            floor = self._floors.get(place)
+            low = lower if floor is None else max(floor, lower or floor)
+            betas = [self.beta(e, self._lookup(self._file, e), low, upper) for e in elements]
             self.set(place, betas if place in self._size else betas[0])
 
     def beta(self, name: str, start: float = 0.0, lower: float | None = None, upper: float | None = None) -> Any:
@@ -161,7 +174,7 @@ class Spec:
         Parameters
         ----------
         purpose : str
-            A purpose of the settings, or `all`.
+            The purpose of the data; `all` only where the data holds more than one.
         out_hour, ret_hour, duration : np.ndarray
             float (24, columns), such as those of `hats` and `steps`.
         """
@@ -183,6 +196,8 @@ class Spec:
             self.set(f"departure.{purpose}.{term}", values)
 
     def _elements(self, place: str) -> list[str]:
+        if _element(place)[0] not in self._known:
+            raise KeyError(place)
         size = self._size.get(place) or self._size.get(_with_purpose(self._name, place, "all") or "")
         return [f"{place}[{i}]" for i in range(size)] if size else [place]
 
@@ -214,7 +229,7 @@ class Result:
         Copies the model's coefficient files into `folder` if it has none, then sets each place of `values` in the file
         of the data, with six significant digits; a place under `all` also removes that key from the purposes' own
         entries. The files it edits lose their comments. It then loads the folder and compares every written place with
-        the loaded coefficients: a difference raises.
+        the loaded coefficients: a difference raises. A write that raises leaves the file as it was.
 
         The likelihood held the model's coefficients, and the files must hold the same. It raises before writing where
         the two differ in what `calibrate` moves. No other difference is checked: after changing the files, such as
@@ -275,13 +290,18 @@ class Result:
                     if None in expected:  # one number for a list, such as the cost of every income band
                         expected.update(dict.fromkeys(range(len(loaded)), expected.pop(None)))
                     expected[i] = number
+        original = path.read_bytes()
         path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
-        after = load_coefficients(settings, ctx.landuse)
-        for place, expected in written.items():
-            loaded = np.asarray(_loaded(after, settings, name, place))
-            for i, number in expected.items():
-                if not np.all((loaded if i is None else loaded[i]) == number):
-                    raise ValueError(f"{path.name}: {place} loads as {loaded}, not as written: {expected}")
+        try:
+            after = load_coefficients(settings, ctx.landuse)
+            for place, expected in written.items():
+                loaded = np.asarray(_loaded(after, settings, name, place))
+                for i, number in expected.items():
+                    if not np.all((loaded if i is None else loaded[i]) == number):
+                        raise ValueError(f"{path.name}: {place} loads as {loaded}, not as written: {expected}")
+        except Exception:
+            path.write_bytes(original)  # the folder loads again
+            raise
 
 
 def _six(value: Any) -> Any:
@@ -355,13 +375,20 @@ def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: st
     return value.tolist()
 
 
+def _increasing(hours: Sequence[int]) -> None:
+    if not (np.all(np.diff(hours) > 0) and hours[0] >= 0 and hours[-1] < terms.HOURS):
+        raise ValueError(f"the hours of a basis must increase within 0 to 23, got {hours}")
+
+
 def hats(knots: Sequence[int]) -> np.ndarray:
     """A piecewise linear basis of the hour terms with these knots, float64 (24, columns)"""
+    _increasing(knots)
     return np.column_stack([np.interp(np.arange(terms.HOURS), knots, row) for row in np.eye(len(knots))])
 
 
 def steps(starts: Sequence[int]) -> np.ndarray:
     """A basis of the hour terms by blocks of hours that begin at `starts`, float64 (24, columns)"""
+    _increasing(starts)
     # hours before the first start are of the last block, which goes around the day
     return np.eye(len(starts))[np.searchsorted(starts, np.arange(terms.HOURS), side="right") - 1]
 

@@ -35,6 +35,7 @@ CHOICES = (
     "cars",
     "segment",
     "fixed_long_term",
+    "current_shadow_prices",
     "tours",
     "trips",
     "expected_departure",

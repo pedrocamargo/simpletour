@@ -109,7 +109,9 @@ A parameter is a **place** in a coefficient file: its dotted key, such as `utili
 | `spec.hours(purpose, out_hour, ret_hour, duration)` | The 72 hour terms of a purpose on three bases, float (24, columns) |
 
 A place under `all` sets every purpose, and a later call for one purpose overrides it, as in the
-[files](parameters.qmd#merging-purpose-entries). Ties and pooling are expressions of betas:
+[files](parameters.qmd#merging-purpose-entries). The places are those of the data: a purpose that it doesn't hold
+raises a `KeyError`, and so does `all` in data of one purpose, as `write` would give the other purposes values that the
+likelihood never read. Ties and pooling are expressions of betas:
 
 ```python
 spec.free("nesting.all.nest_scale.car", lower=0.05, upper=1.0)
@@ -165,7 +167,8 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 | `person_type_departure` | Fixed: data |
 
 The scales must satisfy the [order that the model checks](parameters.qmd#checks-at-load). Biogeme only bounds each one,
-so where a result breaks the order, `write` fails: tie or fix a scale.
+so where a result breaks the order, `write` fails: tie or fix a scale. `spec.free` also bounds a `time_scale` below by
+the file's `lot_scale`; a beta of your own that you set there needs that bound.
 
 **Station-access modes.** The legs of [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) are a log-sum
 over candidate stations, which is not linear in the coefficients. Their data holds each term averaged over the stations
@@ -185,8 +188,24 @@ coefficient, distance and intrazonal terms, and terms on land-use columns.
 | `school_location(survey, level, alternatives=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.intrazonal` |
 
 Zone constants are [calibration's](parameters.qmd#calibration-targets), and enter as fixed values. So do the shadow
-prices of the usual locations, as an offset to each zone, as in application: they are those of the model's run, and
-the run after estimating lets them follow the new coefficients.
+prices of the usual locations, as an offset to each zone, as in application.
+
+The prices depend on the coefficients that are being estimated, so they must be those of the model's current ones.
+Call [`long_term_decisions`](`~simpletour.DemandModel.long_term_decisions`) before the first estimate, and after every
+`read_coefficients` or `load_state`: `work_location` and `school_location` raise otherwise. One pass is not an
+estimate. Estimate, `write`, `read_coefficients`, `long_term_decisions()` and estimate again, until the estimates
+settle:
+
+- The log-likelihood at prices that agree with the coefficients is the next round's `result.initial_loglike`, where the
+  betas start at the files' values, as `free` starts them. Stop when it gains less than about 0.1 from one round to the
+  next.
+- The loop converges slowly, and can take tens of rounds. In a test on a synthetic region the first two rounds did
+  much of the work, each later one closed only about a tenth of the remaining gap, and the logsum and distance terms
+  settled last, so that the rule above stops a little short of where they end.
+- With sampled `alternatives`, the choice sets are drawn again in each round and the log-likelihood varies with them:
+  compare the estimates of successive rounds instead.
+- The standard errors take the prices as known, so they are too small, above all for the logsum coefficient and the
+  distance terms, which the prices can stand in for.
 
 `alternatives=None` takes every zone. With an integer `k`, a row's choice set is the chosen zone and `k` draws from the
 model's own probabilities at the files' coefficients, with the correction for that sampling in the utility
@@ -226,8 +245,12 @@ flowchart TD
 3. Estimate `departure_time` for each purpose, then `mode_choice`, each followed by `write` and `read_coefficients`.
    Do the pair twice: the hour terms of the first pass change the departure terms of the modes, and its mode terms
    change the offsets of the hours.
-4. Estimate the usual locations, then `tour_destination` for each purpose without one. They read the logsums of step 3.
-5. Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4.
+4. Estimate the usual locations, repeating with new shadow prices until the estimates
+   [settle](#destinations-and-usual-locations), then `tour_destination` for each purpose without one. They read the
+   logsums of step 3.
+5. Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4. The hour
+   terms aren't normalised, so estimating the departure time again changes the departure logsums that they read, and
+   both then need estimating again.
 6. Run the model with the estimated files and [calibrate](parameters.qmd#calibration-targets) on its skims. Where those
    differ much from the skims of step 2, repeat from step 3 on them. `calibrate` changes the coefficients of the model
    but not its files, so before estimating again, write them to a new folder with
@@ -250,6 +273,22 @@ for _ in range(2):
     for purpose in model.settings.purposes:
         fit(estimation.departure_time(survey, purpose), departure_spec, purpose)
     fit(estimation.mode_choice(survey), mode_spec)
+```
+
+and, with `work_spec` and `school_spec`, the usual locations of step 4 are
+
+```python
+previous = float("-inf")
+for _ in range(50):
+    model.long_term_decisions()  # the shadow prices of the current coefficients
+    results = [fit(estimation.work_location(survey), work_spec)]
+    for level in model.settings.school_levels:
+        results.append(fit(estimation.school_location(survey, level), school_spec, level))
+    loglike = sum(result.initial_loglike for result in results)  # of the estimates of the round before
+    if loglike - previous < 0.1:
+        break
+    previous = loglike
+model.long_term_decisions()  # car ownership and tour frequency read the prices too
 ```
 
 [`Result`](`~simpletour.estimation.Result`) also has the final and initial log-likelihoods, the number of observations,

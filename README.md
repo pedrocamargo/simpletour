@@ -10,6 +10,8 @@ demand and supply loop.
   survey with [Biogeme](https://biogeme.epfl.ch), on data that the model's own code computes.
 - [Calibration](https://pedrocamargo.github.io/simpletour/concepts/parameters.html#calibration-targets) to the base
   year.
+- [Parking priced by the hour](https://pedrocamargo.github.io/simpletour/concepts/departure-time.html#parking), with a
+  daily cap and free parking at work, which the long-term choices respond to too.
 - [Scenarios and elasticities](https://pedrocamargo.github.io/simpletour/concepts/scenarios.html): the differences
   from a base and the response to costs and times, with the [consumer
   surplus](https://pedrocamargo.github.io/simpletour/concepts/welfare.html).

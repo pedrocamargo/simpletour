@@ -378,7 +378,13 @@ ul.task-list li input[type="checkbox"] {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Park-and-ride and kiss-and-ride</span></a>
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -442,7 +448,7 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>The target is 4,000 zones, 8 periods and 5 million persons through the whole chain in under a minute per feedback iteration on a 24-thread workstation, so that the loop’s time is the assignment’s. Measured on such a workstation, an iteration of the demand model takes 14 s at 5 million persons and 3,000 zones, and 31 s at 10 million persons and 4,000 zones. The <a href="../benchmarks.html">Benchmarks</a> page measures the time and memory of each component.</p>
+<p>The target is 4,000 zones, 8 periods and 5 million persons through the whole chain in under a minute per feedback iteration on a 24-thread workstation, so that the loop’s time is the assignment’s. Measured on such a workstation, while other processes used a quarter to a third of its CPU, an iteration of the demand model takes 18 s at 5 million persons and 3,000 zones, and 37 s at 10 million persons and 4,000 zones. The <a href="../benchmarks.html">Benchmarks</a> page measures the time and memory of each component.</p>
 <section id="techniques" class="level2">
 <h2 class="anchored" data-anchor-id="techniques">Techniques</h2>
 <ul>
@@ -451,8 +457,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong><a href="../concepts/error-terms.html#bound-test">Bound test</a>.</strong> One multiplication and one comparison rule out a zone; the exact Gumbel error is computed for few, and the choices are those of drawing it for every zone. The nested draws of departure time and mode, and the stop draws, skip the logarithms of alternatives that cannot win in the same way.</li>
 <li><strong>Detour factorisation.</strong> Two multiplications per stop and zone, without exponentials, one period at a time. The factors are float32 but the products are taken in double precision, so long tours don’t underflow.</li>
 <li><strong>Destination logsums by decomposition.</strong> Per mode, the sum over period pairs is built from per-period leg exponentials, in single precision over blocks of destinations, in loops the compiler vectorises.</li>
-<li><strong>Tour by tour.</strong> Departure time and mode gathers each skim once per period and leg, then draws over 252 alternatives (7 modes by 36 pairs) with one utility maximisation. Persons are simulated by home zone, so that consecutive ones read the same skim rows.</li>
-<li><strong>Iterate on expectations.</strong> Shadow prices are adjusted on expected values, which change smoothly with the price. The usual locations are drawn once, after their prices. Where park-and-ride lots fill up, the passes that price them draw again only the tours that can park.</li>
+<li><strong>Tour by tour.</strong> Departure time and mode gathers each skim once per period and leg, then draws over all its alternatives with one utility maximisation, 252 with 7 modes and 36 period pairs. Persons are simulated by home zone, so that consecutive ones read the same skim rows.</li>
+<li><strong>Iterate on expectations.</strong> Shadow prices are adjusted on expected values, which change smoothly with the price. The usual locations are drawn once, after their prices. Where lots fill up, the passes that price them draw again only the tours that can park.</li>
 <li><strong>Columnar data.</strong> Persons, tours and trips are column arrays; pandas appears only at the edges. Skims are shared with the kernels without copies, and trips are built over chunks of tours in threads.</li>
 </ul>
 </section>

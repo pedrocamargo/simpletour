@@ -27,7 +27,26 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
-</style>
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
@@ -421,6 +440,12 @@ ul.task-list li input[type="checkbox"] {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
@@ -611,7 +636,7 @@ ul.task-list li input[type="checkbox"] {
 ├── external.yml            external trips
 ├── coefficients/           the values that the model applies
 └── inputs/                 land use, households, persons, centroids and external vehicles</code></pre>
-<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s and say so.</p>
+<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s and say so.</p>
 </section>
 <section id="data-and-licences" class="level2">
 <h2 class="anchored" data-anchor-id="data-and-licences">Data and licences</h2>
@@ -640,8 +665,8 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><a href="../files/centroids.html">Centroids</a>, optional</td>
-<td>centroids beyond the zones (P&amp;R stations, traffic generators, etc.)</td>
-<td>skims and trip matrices; park-and-ride and kiss-and-ride</td>
+<td>centroids beyond the zones (stations, traffic generators, etc.)</td>
+<td>skims and trip matrices; the station-access modes</td>
 </tr>
 <tr class="even">
 <td><a href="../files/network.html">Road network</a></td>
@@ -665,7 +690,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td><a href="../files/settings.html"><code>settings.yml</code></a></td>
-<td>structure of the model, constants and file locations</td>
+<td>structure of the model, its <a href="../files/modes.html">modes and nests</a>, constants and file locations</td>
 <td>everything</td>
 </tr>
 <tr class="odd">
@@ -735,9 +760,14 @@ ul.task-list li input[type="checkbox"] {
 <p><a href="../files/checks.html">Checking a model</a> lists what else is an error and which implausible values are warned of.</p>
 
 
+
 </section>
 
-</main> <!-- /main -->
+<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-qhts2020" class="csl-entry" role="listitem">
+Department of Transport and Main Roads. n.d. <span>“Queensland Household Travel Survey Series: Toowoomba 2019–20.”</span> <a href="https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series">https://www.data.qld.gov.au/dataset/queensland-household-travel-survey-series</a>.
+</div>
+</div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right

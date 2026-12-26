@@ -417,11 +417,11 @@ div.csl-indent {
 </header>
 
 
-<p>The SimpleTour framework simulates travel for every person in a modelling region, so it requires the population to be enumerated.</p>
+<p>simpletour simulates travel for every person in a modelling region, so it requires the population to be enumerated.</p>
 <p>As it is not possible to obtain a true enumerated population, transportation models have long relied on synthetic populations, which consist basically of a list of <a href="../files/households.html">households</a> (and <a href="../files/persons.html">persons</a>) distributed across the region of interest.</p>
-<p>To generate your synthetic population, we recommend the tried-and-tested <span class="citation" data-cites="populationsim">(<a href="#ref-populationsim" role="doc-biblioref">ActivitySim, n.d.</a>)</span>, the de facto industry standard as of January/2027.</p>
-<p>To use PopulationSim, however, you will need both control totals from the census and a micro-sample of households.</p>
-<p>If you don’t have a suitable microsample (for your own region or a similar one), you can use our <a href="../synthesis/generator.html">simplified population synthesiser</a></p>
+<p>To generate your synthetic population, we recommend the tried-and-tested <span class="citation" data-cites="populationsim">(<a href="#ref-populationsim" role="doc-biblioref">ActivitySim, n.d.</a>)</span>, the de facto industry standard as of 2026.</p>
+<p>To use PopulationSim, however, you will need both control totals from the census and a micro-sample of households. The model reads its two files, <code>synthetic_households.csv</code> and <code>synthetic_persons.csv</code>, as PopulationSim writes them, and forms the person ids that they lack from the household and the person’s number in it, <code>PNUM</code> (<a href="../files/households.html#populationsim">reading PopulationSim’s output</a>).</p>
+<p>If you don’t have a suitable microsample (for your own region or a similar one), you can use our <a href="../synthesis/generator.html">simplified population synthesiser</a>. It writes the same two tables, in Parquet: <code>synthetic_households.parquet</code> and <code>synthetic_persons.parquet</code>, with <code>household_id</code>, <code>home_zone_id</code>, <code>person_id</code> and <code>PNUM</code> under the names that ActivitySim reads. Any tool that shows the populations of PopulationSim and ActivitySim shows them too.</p>
 
 
 

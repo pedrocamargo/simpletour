@@ -463,7 +463,13 @@ window.Quarto = {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Park-and-ride and kiss-and-ride</span></a>
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -553,11 +559,13 @@ window.Quarto = {
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, max_iterations <span class="op">+</span> <span class="dv">1</span>):</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    model.run()</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, period <span class="kw">in</span> <span class="bu">enumerate</span>(model.settings.periods):</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        demand <span class="op">=</span> model.trip_matrices(period.name, transit<span class="op">=</span><span class="va">False</span>)[<span class="st">"car"</span>]</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        classes <span class="op">=</span> {<span class="st">"car"</span>: demand, <span class="op">**</span>others.trips(i)}  <span class="co"># with the external trips and commercial vehicles</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        skims <span class="op">=</span> road.assign(period, classes)  <span class="co"># time, distance and toll over model.centroid_ids</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        change <span class="op">=</span> model.skims.set_road(period.name, <span class="op">**</span>skims, weight<span class="op">=</span><span class="dv">1</span> <span class="op">/</span> k, demand<span class="op">=</span>demand)</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    model.write_outputs(<span class="st">"demand_results"</span>, suffix<span class="op">=</span><span class="ss">f"_iter_</span><span class="sc">{</span>k<span class="sc">:02d}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        residents <span class="op">=</span> vehicle_trips(model, period.name)  <span class="co"># by class of the residents' vehicle trips, such as car</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        demand <span class="op">=</span> <span class="bu">sum</span>(residents.values())</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        classes <span class="op">=</span> {<span class="op">**</span>residents, <span class="op">**</span>others.trips(i)}  <span class="co"># with the external trips and commercial vehicles</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>        skims <span class="op">=</span> road.assign(period, classes)  <span class="co"># time, distance and toll over model.centroid_ids</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>        change <span class="op">=</span> model.skims.set_road(period.name, <span class="op">**</span>skims, weight<span class="op">=</span><span class="dv">1</span> <span class="op">/</span> k, demand<span class="op">=</span>demand)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    model.write_outputs(<span class="st">"demand_results"</span>, suffix<span class="op">=</span><span class="ss">f"_iter_</span><span class="sc">{</span>k<span class="sc">:02d}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>vehicle_trips</code> takes the <a href="../files/modes.html#assignment-classes">classes</a> of the vehicle trips from the modes. In a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, <code>trip_matrices(period, classes=["car"])</code> gives <code>car_vot1</code> to <code>car_vot3</code>, which an assignment takes as classes of their own, each with its band’s value of time; the run module, whose road has one <code>value_of_time</code>, assigns their sum.</p>
 <p><a href="../api/SkimStore.html#simpletour.SkimStore.set_road"><code>set_road</code></a> with weight <span class="math inline">\(1/k\)</span> updates each stored skim <span class="math inline">\(S\)</span> with the new one <span class="math inline">\(S^{new}\)</span> in place:</p>
 <p><span class="math display">\[S_k = S_{k-1} + \frac{S^{new} - S_{k-1}}{k}\]</span></p>
 <p>so the first iteration replaces the free-flow skims and later ones count for less and less. One period is assigned, skimmed and blended at a time, which keeps <a href="../concepts/skims-memory.html#memory">memory</a> down.</p>
@@ -588,11 +596,11 @@ window.Quarto = {
 </section>
 <section id="saved-state-and-warm-starts" class="level2">
 <h2 class="anchored" data-anchor-id="saved-state-and-warm-starts">Saved state and warm starts</h2>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims (<code>skims/</code>, one <code>.npy</code> file per array) and <code>state.npz</code>: the seed, the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and candidates, and the shadow prices of the usual locations. The run module keeps the state of its last run in the project instead: <code>state.npz</code> in <code>demand_results/</code>, and the <a href="../files/skims.html#saved-skims">skims as OMX files</a> in <code>matrices/</code>.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims (<code>skims/</code>, one <code>.npy</code> file per array, with the bike distances to the stations in a model with bike-and-ride) and <code>state.npz</code>: the seed, the zone and station ids, the lot prices of each mode that parks and has a capacity (<code>lot_price_&lt;mode&gt;</code>), the candidates of each station-access mode (<code>candidates_&lt;mode&gt;</code>) and the shadow prices of the usual locations. The run module keeps the state of its last run in the project instead: <code>state.npz</code> in <code>demand_results/</code>, and the <a href="../files/skims.html#saved-skims">skims as OMX files</a> in <code>matrices/</code>.</p>
 <p><a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads it back: all the skims, to <a href="../concepts/parameters.html#calibration-targets">calibrate</a> on, or with <code>warm_start=True</code> only the road skims and shadow prices, as a scenario starts from its base. The run module does the same with a project’s files, in <code>last_run</code> and with <code>warm_start</code>. For a scenario’s settings file:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>project.run[<span class="st">"demand_model"</span>](settings_path<span class="op">=</span><span class="st">"demand_model/settings_2031.yml"</span>, warm_start<span class="op">=</span><span class="st">"."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>warm_start</code> is the folder of a project or scenario, relative to that of the project or of its active scenario: from an AequilibraE scenario, in <code>scenarios/&lt;name&gt;/</code>, the base is <code>../..</code>. A run replaces the results of the last one in the same folder, so a scenario that keeps those of its base runs in <a href="../setup.html#running-the-model">a scenario of its own</a>. The <a href="../examples/long_term_decisions.html">scenario example</a> does that, with the long-term decisions of the base fixed and simulated.</p>
-<p>The seed, zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new ones keep their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base’s prices, so that their differences don’t include the non-convergence of the pricing.</p>
+<p>The seed, zones and periods must be the same. Stations are matched by id, and new ones keep their free-flow skims, as the lots of a mode that the saved state doesn’t have keep their prices. A warm start reads the road skims only, so a scenario can add bike-and-ride or a transit group to its base. The first iteration chooses on the warm skims, and its assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base’s prices, so that their differences don’t include the non-convergence of the pricing.</p>
 </section>
 <section id="outputs" class="level2">
 <h2 class="anchored" data-anchor-id="outputs">Outputs</h2>
@@ -608,12 +616,12 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><code>tours_iter_&lt;nn&gt;.parquet</code></td>
-<td>One row per tour, with person, household, zone and centroid ids and clock hours next to the indices; -1 where a tour has no stop, lot or station</td>
+<td>One row per tour, with person, household, zone and centroid ids and clock hours next to the indices, and the <a href="../files/modes.html#outputs">code of its mode</a>, whose names the file’s metadata gives as <a href="../api/DemandModel.html#simpletour.DemandModel.modes"><code>DemandModel.modes</code></a> does; -1 where a tour has no stop or station</td>
 <td><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a></td>
 </tr>
 <tr class="even">
 <td><code>trips_iter_&lt;nn&gt;.parquet</code></td>
-<td>One row per trip, with person, household and centroid ids and the clock hour</td>
+<td>One row per trip, with person, household and centroid ids and the clock hour, the code of its mode and its <a href="../files/modes.html#assignment-classes">assignment class</a></td>
 <td><code>write_outputs</code></td>
 </tr>
 <tr class="odd">
@@ -623,7 +631,7 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td><code>person_choices_iter_&lt;nn&gt;.parquet</code></td>
-<td><code>person_id</code>, the usual <code>work_zone_id</code> and <code>school_zone_id</code> (-1 none) and <code>works_from_home</code></td>
+<td><code>person_id</code>, the usual <code>work_zone_id</code> and <code>school_zone_id</code> (-1 none) and <code>works_from_home</code> (full time); with <a href="../files/work-location.html#hybrid-tiers">hybrid tiers</a>, <code>wfh_tier</code> and <code>commutes_today</code> too</td>
 <td><code>write_outputs</code></td>
 </tr>
 <tr class="odd">
@@ -649,10 +657,10 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><code>demand_&lt;period&gt;_iter_&lt;nn&gt;.omx</code></td>
-<td>Vehicle trips over the centroids, of <code>car</code> and each class of the <a href="../files/vehicles.html">other vehicles</a>, and person trips by <code>car_passenger</code>, <code>walk</code>, <code>bike</code> and <code>transit</code></td>
+<td>Vehicle trips over the centroids, of each class of the residents’ vehicle trips (<code>car</code> in the example), the sum of its VoT bands, and of each class of the <a href="../files/vehicles.html">other vehicles</a>, and person trips of the modes <code>car_passenger</code>, <code>walk</code> and <code>bike</code> and of the class <code>transit</code>, those that the model has</td>
 </tr>
 <tr class="even">
-<td><code>skims_road_&lt;period&gt;.omx</code>, <code>skims_transit_&lt;transit period&gt;.omx</code>, <code>skims_walk_bike.omx</code></td>
+<td><code>skims_road_&lt;period&gt;.omx</code>, <code>skims_transit_&lt;transit period&gt;.omx</code> (by group with several, <code>skims_transit_&lt;group&gt;_&lt;transit period&gt;.omx</code>), <code>skims_walk_bike.omx</code></td>
 <td><a href="../files/skims.html#saved-skims">Averaged skims</a> of the last iteration</td>
 </tr>
 </tbody>

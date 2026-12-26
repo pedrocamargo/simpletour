@@ -464,7 +464,13 @@ window.Quarto = {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Park-and-ride and kiss-and-ride</span></a>
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -580,7 +586,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>The keys of these terms are in the files of <a href="../files/work-location.html">work location</a>, <a href="../files/school-location.html">school location</a> and <a href="../files/tour-destination.html">tour destination</a>. The entry of shopping tours in the example model, for example, gives the size term and the distance terms:</p>
-<div id="6c362c01" class="cell" data-execution_count="2">
+<div id="26f92ffe" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -606,7 +612,7 @@ window.Quarto = {
 <th>Segment</th>
 <th>Households</th>
 <th>Persons</th>
-<th>Car driver and park-and-ride</th>
+<th>Car driver and park-and-ride modes</th>
 </tr>
 </thead>
 <tbody>
@@ -643,7 +649,8 @@ window.Quarto = {
 </tbody>
 </table>
 <p>Segments 3 and 4 have the mode constants of segments 1 and 2. Persons under <code>population.driving_age</code> in households with cars take their logsums wherever a logsum of theirs enters: usual locations, the commute term of car ownership, tour frequency and tour destinations. The shopping accessibility of car ownership is a household’s, so it takes segments 0 to 2. The five segments share each mode’s sum over period pairs; only the sums over modes and nests are repeated.</p>
-<p>Where the settings give some <a href="../files/settings.html#skims">person types their own transit fare</a>, the five segments are repeated for every distinct fare, and a person takes those of the type’s fare. Only the transit modes, and the sums over modes and nests, are computed again.</p>
+<p>Where the settings give some <a href="../files/settings.html#skims">person types their own transit fare</a>, the five segments are repeated for every <a href="../files/settings.html#fare-classes">fare class</a>, and a person takes those of the type’s class. Only the modes with transit legs, and the sums over modes and nests, are computed again.</p>
+<p>Where <code>cost</code> differs between <a href="../files/departure-mode.html#utility">VoT bands</a>, the segments of the fare classes are repeated for every band, segment ((band − 1) × fare classes + fare class) × 5 + <span class="math inline">\(s\)</span> with the bands from 1 and the classes from 0, and a person takes those of the household’s band, as the shopping accessibility of car ownership does. The walk and bike modes are computed once; the car modes, the modes with transit legs and the sums over modes and nests again for every band.</p>
 </section>
 <section id="grouped-enumeration" class="level2">
 <h2 class="anchored" data-anchor-id="grouped-enumeration">Grouped enumeration</h2>
@@ -669,7 +676,7 @@ window.Quarto = {
 </section>
 <section id="usual-locations" class="level2">
 <h2 class="anchored" data-anchor-id="usual-locations">Usual locations</h2>
-<p>Workers choose first whether to work from home full time, a binary logit against commuting with the logsum of their commute destination choice as one of its terms. Commuters then choose a zone with size terms by their employment sector; students with size terms by their school level.</p>
+<p>Workers choose first whether to work from home full time, a binary logit against commuting with the logsum of their commute destination choice as one of its terms. A model can add <a href="../files/work-location.html#hybrid-tiers">hybrid tiers</a>, of some days a week at home, which make the choice a multinomial logit. Commuters, and the workers of hybrid tiers, then choose a zone with size terms by their employment sector; students with size terms by their school level.</p>
 <section id="shadow-pricing" class="level3">
 <h3 class="anchored" data-anchor-id="shadow-pricing">Shadow pricing</h3>
 <p>The size terms alone don’t reproduce zonal employment and enrolment, so a shadow price <span class="math inline">\(\mu_j\)</span> is added and adjusted until they match, as in activity-based models <span class="citation" data-cites="davidson2010">(<a href="#ref-davidson2010" role="doc-biblioref">Davidson et al. 2010</a>)</span>. A zone without capacity, the employment of the worker’s sector or the enrolment of the student’s level, is closed. The adjustment runs on expected values, a groups by zones computation without simulation, and the choices are simulated once at the end.</p>
@@ -692,7 +699,7 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p>For work, the targets are the employment of each sector scaled to the workers who don’t work from home, so shadow prices and telework are solved together. The prices are kept between feedback iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked from home full time, and students make no education tours.</p>
+<p>For work, the targets are the employment of each sector scaled to the workers who don’t work from home full time, those of the hybrid tiers included, so shadow prices and telework are solved together. The prices are kept between feedback iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked from home full time, and students make no education tours.</p>
 </section>
 </section>
 <section id="tour-destinations" class="level2">
@@ -703,8 +710,8 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="stop-locations">Stop locations</h2>
 <p>A detour’s zone depends on the added impedance <span class="math inline">\(O \to S + S \to D\)</span> of the tour’s mode, and origin-destination pairs are too many to group. Because the utility is linear in one impedance per mode, the weights factorise:</p>
 <p><span class="math display">\[w_j = S_j\, X_{Oj}\, X_{jD}, \qquad X = \exp(\beta \cdot \text{impedance})\]</span></p>
-<p>with <span class="math inline">\(S_j\)</span> the size of the stop’s purpose. <span class="math inline">\(X\)</span> is built once per mode and period and kept with its transpose, so a zone costs two multiplications and no exponential. The same bound test picks the stop.</p>
-<p>The walk and bike limits (<code>max_walk_km</code>, <code>max_bike_km</code>) apply to each of the two legs, as to a tour. There is no intrazonal transit, so a transit tour reaches a stop in its own origin or destination zone on foot, with the walk impedance.</p>
+<p>with <span class="math inline">\(S_j\)</span> the size of the stop’s purpose. <span class="math inline">\(X\)</span> is built once per impedance and period, for the car, each transit group, and walking and cycling within each range that the modes have, and kept with its transpose, so a zone costs two multiplications and no exponential. The same bound test picks the stop.</p>
+<p>The range of a walk or bike mode applies to each of the two legs, as to a tour. There is no intrazonal transit, so a transit tour reaches a stop in its own origin or destination zone on foot, with the walk impedance.</p>
 
 
 

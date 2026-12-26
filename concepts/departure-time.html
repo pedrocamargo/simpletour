@@ -464,7 +464,13 @@ window.Quarto = {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Park-and-ride and kiss-and-ride</span></a>
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -531,7 +537,7 @@ window.Quarto = {
 
 
 <p>Each tour chooses a pair of outbound and return periods, return not earlier than outbound, together with its mode. With <span class="math inline">\(P\)</span> periods there are <span class="math inline">\(P(P+1)/2\)</span> pairs: 36 for the 8 periods of the example model, which split the morning peak into single hours.</p>
-<div id="867b7c6f" class="cell" data-execution_count="2">
+<div id="f34988bc" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -569,21 +575,21 @@ window.Quarto = {
 
 <pre class="mermaid mermaid-js">flowchart TD
   root(("work tours"))
-  root --&gt; car["car nest&lt;br/&gt;scale 0.4213"]
-  car --&gt; car_driver["car_driver"] --&gt; car_driver_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  car --&gt; car_passenger["car_passenger"] --&gt; car_passenger_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  root --&gt; active["active nest&lt;br/&gt;scale 1"]
-  active --&gt; walk["walk"] --&gt; walk_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  active --&gt; bike["bike"] --&gt; bike_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n0["car nest&lt;br/&gt;scale 0.4213"]
+  n0 --&gt; m0["car_driver"] --&gt; m0_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n0 --&gt; m1["car_passenger"] --&gt; m1_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n1["active nest&lt;br/&gt;scale 1"]
+  n1 --&gt; m2["walk"] --&gt; m2_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n1 --&gt; m3["bike"] --&gt; m3_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
 </pre>
 </div>
 <p></p></figure><p></p>
 </div>
 </div>
 </div>
-<p>The example has no public transport. Where a model has it, the transit nest holds walk-transit, park-and-ride and kiss-and-ride, and the last two end in their candidate lots or drop-off points with the scale <code>lot_scale</code> (<a href="../concepts/park-and-ride.html">Park-and-ride</a>).</p>
-<p>The nest scales (<code>nest_scale</code>) and the scale of the period pairs within a mode (<code>time_scale</code>) satisfy <code>time_scale &lt;= nest_scale &lt;= 1</code>. Nesting time under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example model’s scales, estimated on Toowoomba, are:</p>
-<div id="7171d655" class="cell" data-execution_count="4">
+<p>The example has no public transport. A model’s tree is its own (<a href="../files/modes.html">modes and nests</a>): nests of any depth, with modes under them or under the root. The station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, end in their candidate stations with the scale <code>lot_scale</code> (<a href="../concepts/park-and-ride.html">Park-and-ride</a>).</p>
+<p>The nest scales (<code>nest_scale</code>) and the scale of the period pairs within a mode (<code>time_scale</code>) satisfy <code>time_scale</code> <span class="math inline">\(\le\)</span> the scale of every nest that holds a mode, and every nest’s scale is at most its parent’s and at most 1. Nesting time under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example model’s scales, estimated on Toowoomba, are:</p>
+<div id="7f2218dd" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -591,7 +597,7 @@ window.Quarto = {
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="coefficients/departure_mode.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nesting</span><span class="kw">:</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">all</span><span class="kw">:</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">nest_scale</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4213</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">nest_scale</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4213</span><span class="kw">,</span><span class="at"> </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.421</span></span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lot_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.421</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -606,7 +612,7 @@ window.Quarto = {
 <table class="caption-top table">
 <thead>
 <tr class="header">
-<th>Mode</th>
+<th>Mode, by kind</th>
 <th>Leg utility in one period</th>
 <th>Unavailable when</th>
 </tr>
@@ -623,24 +629,24 @@ window.Quarto = {
 <td>no road path on a leg</td>
 </tr>
 <tr class="odd">
-<td>Walk-transit</td>
-<td>in-vehicle, waiting and walking time, boardings beyond the first, and <code>cost</code> on the fare</td>
+<td>Transit</td>
+<td>in-vehicle, waiting and walking time on the skims of the mode’s transit group, boardings beyond the first, and <code>cost</code> on the fare</td>
 <td>no boardings</td>
 </tr>
 <tr class="even">
 <td>Walk, bike</td>
-<td>time at the settings’ speed</td>
-<td>distance beyond the maximum</td>
+<td>time at the mode’s speed</td>
+<td>distance beyond the mode’s maximum</td>
 </tr>
 <tr class="odd">
-<td>Park-and-ride, kiss-and-ride</td>
-<td>see <a href="../concepts/park-and-ride.html">park-and-ride and kiss-and-ride</a></td>
+<td>Park-and-ride, kiss-and-ride, bike-and-ride</td>
+<td>see <a href="../concepts/park-and-ride.html">park-and-ride, kiss-and-ride and bike-and-ride</a></td>
 <td>no candidate station</td>
 </tr>
 </tbody>
 </table>
-<p>The fare is a base fare plus an amount per extra boarding and per road kilometre, and, where the settings give <a href="../files/settings.html#fare-zones">fare zones</a>, a fare between those of the leg’s ends; fares aren’t skimmed. The car driver also pays a share of the destination’s parking cost. The person and household terms of <code>person_columns</code> apply at tour level.</p>
-<p>Households without a car have no car driver or park-and-ride, and neither do persons under the driving age.</p>
+<p>The fare is that of the mode’s transit group: a base fare plus an amount per extra boarding and per road kilometre, and, where the settings give <a href="../files/settings.html#fare-zones">fare zones</a>, a fare between those of the leg’s ends; fares aren’t skimmed. The car driver also pays a share of the destination’s parking cost. The person and household terms of <code>person_columns</code> apply at tour level.</p>
+<p>Households without a car have no mode of the kinds car driver and park-and-ride, and neither do persons under the driving age.</p>
 </section>
 <section id="time-windows" class="level2">
 <h2 class="anchored" data-anchor-id="time-windows">Time windows</h2>
@@ -1187,8 +1193,8 @@ Ben-Akiva, Moshe, and Steven R. Lerman. 1985. <em>Discrete Choice Analysis: Theo
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../concepts/park-and-ride.html" class="pagination-link" aria-label="Park-and-ride and kiss-and-ride">
-        <span class="nav-page-text">Park-and-ride and kiss-and-ride</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../concepts/park-and-ride.html" class="pagination-link" aria-label="Park-and-ride, kiss-and-ride and bike-and-ride">
+        <span class="nav-page-text">Park-and-ride, kiss-and-ride and bike-and-ride</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

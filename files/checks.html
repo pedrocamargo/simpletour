@@ -474,6 +474,12 @@ div.csl-indent {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
@@ -597,8 +603,8 @@ div.csl-indent {
 <h2 class="anchored" data-anchor-id="errors">Errors</h2>
 <p><a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a>, <a href="../api/check_model.html#simpletour.check_model"><code>check_model</code></a> and the parameter views raise a <code>ValueError</code> that names the file and the key, for example</p>
 <pre class="text"><code>departure_mode.yml: utility.all: unknown key 'cots'; expected one of car_time, car_passenger_time, cost, ...</code></pre>
-<p>Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, person types and columns; a key given twice; values of the wrong type or length; a purpose without values in a section that has entries but no <code>all</code> (the mode constants aside); and duplicate and unknown ids. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> also refuses files of <a href="../files/settings.html#long-term-decisions">fixed long-term decisions</a> whose households, persons or zones aren’t the model’s, or whose seed isn’t that of the settings.</p>
-<p>The scales of the <a href="../concepts/departure-time.html">nested logit</a> are errors too. They must satisfy <code>0 &lt; lot_scale &lt;= time_scale &lt;= nest_scale &lt;= 1</code> for every nest: with each scale in (0, 1] and none larger than the one of the level above, the model is consistent with utility maximisation at all values of its variables <span class="citation" data-cites="mcfadden1978 benakiva1985 train2009">(<a href="#ref-mcfadden1978" role="doc-biblioref">McFadden 1978</a>; <a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span>.</p>
+<p>Errors are, among others, missing files; unknown or misspelt sections, keys, purposes, modes, nests, person types and columns; a key given twice; values of the wrong type or length; a purpose without values in a section that has entries but no <code>all</code> (the mode constants aside); duplicate and unknown ids; and a station-access mode without a station among the centroids. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> also refuses files of <a href="../files/settings.html#long-term-decisions">fixed long-term decisions</a> whose households, persons or zones aren’t the model’s, or whose seed isn’t that of the settings.</p>
+<p>The scales of the <a href="../concepts/departure-time.html">nested logit</a> are errors too. They must satisfy <code>0 &lt; lot_scale &lt;= time_scale &lt;=</code> the <code>nest_scale</code> of every nest that holds a mode, and every <code>nest_scale</code> must be at most its parent’s, and at most 1: with each scale in (0, 1] and none larger than the one of the level above, the model is consistent with utility maximisation at all values of its variables <span class="citation" data-cites="mcfadden1978 benakiva1985 train2009">(<a href="#ref-mcfadden1978" role="doc-biblioref">McFadden 1978</a>; <a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span>.</p>
 </section>
 <section id="warnings" class="level2">
 <h2 class="anchored" data-anchor-id="warnings">Warnings</h2>
@@ -608,7 +614,7 @@ div.csl-indent {
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>warnings <span class="op">=</span> check_model(<span class="st">"demand_model/settings.yml"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>key</code> is the key path in the file and <code>value</code> the value as a purpose applies it, so a value of <code>all</code> purposes has a row for every purpose. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> logs each warning when it loads a model, to the <code>simpletour</code> logger. <a href="../explore/index.html">Explore your model</a> runs the same checks in the browser, without the population.</p>
 <p>The example model has these. Its coefficients were estimated for Toowoomba and are not calibrated for Mount Isa, so these are values to look at first:</p>
-<div id="f1185f9a" class="cell" data-execution_count="1">
+<div id="33c0f28c" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
 
@@ -676,6 +682,11 @@ div.csl-indent {
 <section id="the-rules" class="level2">
 <h2 class="anchored" data-anchor-id="the-rules">The rules</h2>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 19%">
+<col style="width: 55%">
+</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: left;">Parameter</th>
@@ -685,7 +696,7 @@ div.csl-indent {
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;">time terms of <code>utility</code>, of enabled modes</td>
+<td style="text-align: left;">time terms of <code>utility</code> that enter a mode of the model, by its kind (<code>bike_time</code> also the bike leg of bike-and-ride)</td>
 <td style="text-align: left;">zero or positive</td>
 <td style="text-align: left;">time should make a mode less attractive</td>
 </tr>
@@ -720,7 +731,7 @@ div.csl-indent {
 <td style="text-align: left;">it multiplies the odds of a mode by over 22,000, which all but forces or removes it</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;"><code>time_scale</code>, and <code>lot_scale</code> where <code>pnr</code> or <code>knr</code> is enabled</td>
+<td style="text-align: left;"><code>time_scale</code>, and <code>lot_scale</code> in a model with station access</td>
 <td style="text-align: left;">below 0.1</td>
 <td style="text-align: left;">the kernels work in single precision, so alternatives more than about 87 scaled units below a mode’s best legs drop out</td>
 </tr>
@@ -735,39 +746,44 @@ div.csl-indent {
 <td style="text-align: left;">it is the scale of the choice of mode and time under the destination: at 0 their times and costs don’t matter, and outside [0, 1] the nested logit is not consistent with utility maximisation <span class="citation" data-cites="benakiva1985 train2009">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span></td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;"><code>commute_logsum</code> of work from home and its hybrid tiers, where work is a purpose</td>
+<td style="text-align: left;">positive</td>
+<td style="text-align: left;">the easier the commute, the more workers would work from home</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;">size terms</td>
 <td style="text-align: left;">no zone can be chosen</td>
 <td style="text-align: left;">their land-use columns total 0, or the zones that have them have no jobs or enrolments</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>person_type</code> shifts of tour frequency</td>
 <td style="text-align: left;">4 or more either way</td>
 <td style="text-align: left;">it multiplies or divides the odds of a tour by 55 or more</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>tours_so_far</code></td>
 <td style="text-align: left;">positive</td>
 <td style="text-align: left;">a tour takes time from the next one</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>accessibility</code> of tour frequency</td>
 <td style="text-align: left;">negative</td>
 <td style="text-align: left;">easier travel should not mean fewer tours</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>location.impedance</code> of stops</td>
-<td style="text-align: left;">zero, for an enabled mode</td>
+<td style="text-align: left;">zero, for the stops of a kind of mode of the model (station access makes none)</td>
 <td style="text-align: left;">stops would ignore how far out of the way they are (positive values are errors)</td>
 </tr>
-<tr class="even">
-<td style="text-align: left;"><code>pnr</code> or <code>knr</code> enabled</td>
-<td style="text-align: left;">no centroid serves it</td>
-<td style="text-align: left;"><a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> won’t load the model</td>
-</tr>
 <tr class="odd">
-<td style="text-align: left;"><code>pnr_candidates</code>, <code>knr_candidates</code></td>
-<td style="text-align: left;">above the lots or stations</td>
+<td style="text-align: left;"><code>candidates</code> of a station-access mode</td>
+<td style="text-align: left;">above its lots or stations</td>
 <td style="text-align: left;">every zone has them all, so the number limits nothing</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">a transit group of <code>skims.transit</code></td>
+<td style="text-align: left;">no mode takes its skims</td>
+<td style="text-align: left;">a mode may name the wrong group, and the model holds the group’s skims all the same</td>
 </tr>
 </tbody>
 </table>

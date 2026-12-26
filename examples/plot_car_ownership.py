@@ -89,7 +89,7 @@ fig.tight_layout()
 # ## Households without a car
 
 # %%
-share = (households.cars == 0).groupby(households.home_zone).mean().reindex(model.zone_ids)
+share = (households.cars == 0).groupby(households.home_zone_id).mean().reindex(model.zone_ids)
 fig, ax = plt.subplots(figsize=(7, 6), layout="constrained")
 maps.zone_map(ax, root, model.zone_ids, share.to_numpy(), "Share of households without a car", cmap="magma_r")
 

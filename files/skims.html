@@ -482,6 +482,12 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
@@ -618,7 +624,7 @@ window.Quarto = {
 <td>assignment on the <a href="../files/network.html">road network</a></td>
 </tr>
 <tr class="even">
-<td><a href="../api/SkimStore.html#simpletour.SkimStore.set_transit"><code>set_transit</code></a>, per transit period</td>
+<td><a href="../api/SkimStore.html#simpletour.SkimStore.set_transit"><code>set_transit</code></a>, per transit period and group</td>
 <td><code>ivt</code>, <code>wait</code>, <code>walk</code>, <code>boardings</code></td>
 <td>minutes, minutes, minutes, count</td>
 <td>the timetable of the project, or OMX files</td>
@@ -632,7 +638,8 @@ window.Quarto = {
 </tbody>
 </table>
 <p>Demand periods map to transit periods by <code>transit_period</code> of the <a href="../files/settings.html#periods">periods</a>. Walking time is the sum of access, egress and transfer walking. <a href="#intrazonal">Intrazonal values</a> and unavailable pairs follow <a href="../concepts/skims-memory.html#the-store">the store’s rules</a>.</p>
-<p>In the utilities, road skims give car time, operating cost (<code>distance</code> times <code>operating_cost_per_km</code>) and tolls of each leg; transit skims in-vehicle, waiting and walking time, boardings and the fare; walk and bike distances the time at the settings’ speeds. <a href="../files/departure-mode.html#leg-utility">Departure time and mode</a> has the formulas. The road distance of the reference period is the distance of the <a href="../concepts/destination-choice.html#utility">destination choices</a>, and <a href="../files/detours.html">detours</a> use road time, transit time and walk and bike distance.</p>
+<p>Transit skims come in groups, each with skims of its own in every transit period: one group, unless the model’s transit modes use different skims (bus and rail, say), the groups of <a href="../files/settings.html#transit-groups"><code>skims.transit</code></a> in the settings. <code>set_transit</code> takes a group’s name in <code>group</code>, which a model with one group leaves out. <code>set_active</code> keeps the walk and bike distances between zones and, in a model with bike-and-ride, the bike distances from zones to stations and back.</p>
+<p>In the utilities, road skims give car time, operating cost (<code>distance</code> times <code>operating_cost_per_km</code>) and tolls of each leg; transit skims in-vehicle, waiting and walking time, boardings and the fare; walk and bike distances the time at the speeds of the modes. <a href="../files/departure-mode.html#leg-utility">Departure time and mode</a> has the formulas. The road distance of the reference period is the distance of the <a href="../concepts/destination-choice.html#utility">destination choices</a>, and <a href="../files/detours.html">detours</a> use road time, transit time and walk and bike distance.</p>
 <p>A model needs road skims in every period before it runs. Road skims that change with demand can be averaged over iterations, with <code>set_road</code>’s <code>weight</code> (<a href="../concepts/feedback.html#the-loop">feedback</a>).</p>
 <section id="intrazonal" class="level2">
 <h2 class="anchored" data-anchor-id="intrazonal">Intrazonal values</h2>
@@ -659,18 +666,28 @@ window.Quarto = {
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">pm</span><span class="kw">:</span><span class="at"> ../matrices/transit_pm.omx</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">offpeak</span><span class="kw">:</span><span class="at"> ../matrices/transit_offpeak.omx</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<p>With several transit groups, <code>skims</code> has the files of each group by its name, and a timetable serves a model with one group only:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>assignment.yml (excerpt, format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="assignment.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">transit</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">bus</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">am</span><span class="kw">:</span><span class="at"> ../matrices/bus_am.omx</span><span class="kw">,</span><span class="at"> </span><span class="fu">midday</span><span class="kw">:</span><span class="at"> ../matrices/bus_midday.omx</span><span class="kw">}</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">am</span><span class="kw">:</span><span class="at"> ../matrices/rail_am.omx</span><span class="kw">,</span><span class="at"> </span><span class="fu">midday</span><span class="kw">:</span><span class="at"> ../matrices/rail_midday.omx</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 <p>Each file has</p>
 <ul>
 <li>the cores <code>ivt</code>, <code>wait</code> and <code>walk</code> in minutes, and <code>boardings</code>;</li>
-<li>a mapping <code>main_index</code> of centroid ids that holds every zone and every centroid with <code>pnr</code> or <code>knr</code> = 1 (<a href="../api/DemandModel.html#simpletour.DemandModel"><code>transit_access_ids</code></a>). The model’s other centroids may be missing and get no transit; ids that aren’t the model’s are left out.</li>
+<li>a mapping <code>main_index</code> of centroid ids that holds every zone and every station of a station-access mode (<a href="../api/DemandModel.html#simpletour.DemandModel"><code>transit_access_ids</code></a>). The model’s other centroids may be missing and get no transit; ids that aren’t the model’s are left out.</li>
 </ul>
-<p>A pair is available where <code>boardings</code> is positive and every core finite; a transit period without a file has no transit. Without transit, leave <code>walk_transit</code>, <code>pnr</code> and <code>knr</code> out of the <a href="../files/settings.html#purposes"><code>modes</code></a>: the run module stops where one of them is enabled without a timetable or skim files.</p>
+<p>A pair is available where <code>boardings</code> is positive and every core finite; a transit period without a file has no transit. Without transit, declare no mode with transit legs, of the kind <code>transit</code> or a station-access kind, in <a href="../files/modes.html"><code>modes</code></a>: the run module stops where one is declared without a timetable or skim files.</p>
 <p>Toowoomba’s skims come from Translink’s bus timetable, in every run.</p>
 <p>The example model has no public transport, so none of its pairs has transit.</p>
 </section>
 <section id="saved-skims" class="level2">
 <h2 class="anchored" data-anchor-id="saved-skims">Saved skims</h2>
-<p>The example’s run module saves the skims of a run in the project’s <code>matrices/</code>, as OMX files over the zones and then the park-and-ride and kiss-and-ride centroids: <code>skims_road_&lt;period&gt;.omx</code>, with the cores <code>time</code>, <code>distance</code> and <code>toll</code>, <code>skims_transit_&lt;transit period&gt;.omx</code>, with those of the <a href="#transit-omx-files">transit files</a>, and <code>skims_walk_bike.omx</code>, with <code>walk_distance</code> and <code>bike_distance</code>, over the zones. Its <code>last_run</code> and <code>load_run</code> give them back to a model.</p>
+<p>The example’s run module saves the skims of a run in the project’s <code>matrices/</code>, as OMX files over the zones and then the stations: <code>skims_road_&lt;period&gt;.omx</code>, with the cores <code>time</code>, <code>distance</code> and <code>toll</code>, <code>skims_transit_&lt;transit period&gt;.omx</code>, or <code>skims_transit_&lt;group&gt;_&lt;transit period&gt;.omx</code> with several transit groups, with those of the <a href="#transit-omx-files">transit files</a>, and <code>skims_walk_bike.omx</code>, with <code>walk_distance</code> and <code>bike_distance</code> between the zones and, for bike-and-ride, the bike distances from the zones to the stations and back. Its <code>last_run</code> and <code>load_run</code> give them back to a model.</p>
 <p>They keep the <a href="../files/assignment.html#link-types">link types</a> and intrazonal ratio of that run, so run the model again after changing either before calibrating on them.</p>
 <p>Without the run module, <a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims to <code>skims/</code>, and <a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads them back for calibration and warm starts (<a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>).</p>
 <table class="caption-top table">
@@ -681,7 +698,7 @@ window.Quarto = {
 <thead>
 <tr class="header">
 <th>File</th>
-<th>float32 array, with <span class="math inline">\(P\)</span> periods, <span class="math inline">\(T\)</span> transit periods, <span class="math inline">\(Z\)</span> zones and <span class="math inline">\(S\)</span> park-and-ride and kiss-and-ride centroids</th>
+<th>float32 array, with <span class="math inline">\(P\)</span> periods, <span class="math inline">\(T\)</span> transit periods, <span class="math inline">\(G\)</span> transit groups, <span class="math inline">\(Z\)</span> zones and <span class="math inline">\(S\)</span> stations</th>
 </tr>
 </thead>
 <tbody>
@@ -691,7 +708,7 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td><code>transit.npy</code></td>
-<td><span class="math inline">\((T, 4, Z, Z)\)</span>: ivt, wait, walk, boardings</td>
+<td><span class="math inline">\((G \cdot T, 4, Z, Z)\)</span>: ivt, wait, walk, boardings, the transit periods of each group in turn</td>
 </tr>
 <tr class="odd">
 <td><code>active.npy</code></td>
@@ -699,11 +716,15 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td><code>road_zs.npy</code>, <code>road_sz.npy</code></td>
-<td>from zones to lots and stations and back, as <code>road.npy</code></td>
+<td>from zones to stations and back, as <code>road.npy</code></td>
 </tr>
 <tr class="odd">
 <td><code>transit_zs.npy</code>, <code>transit_sz.npy</code></td>
 <td>as <code>transit.npy</code></td>
+</tr>
+<tr class="even">
+<td><code>bike_zs.npy</code>, <code>bike_sz.npy</code></td>
+<td><span class="math inline">\((Z, S)\)</span> and <span class="math inline">\((S, Z)\)</span>: bike distance from zones to stations and back, in a model with bike-and-ride only</td>
 </tr>
 </tbody>
 </table>

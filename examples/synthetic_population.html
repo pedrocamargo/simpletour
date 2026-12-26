@@ -452,7 +452,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Without a travel survey or a census sample to expand, <a href="../api/synthesise_population.html#simpletour.synthesis.synthesise_population"><code>synthesise_population</code></a> draws the population from each zone’s households and persons and a few tables, per zone or for the whole region (<a href="../synthesis/generator.html">the generator</a>). Here most tables are counts of the example model’s own population, as a census would publish them: households by size, cars and income band and persons by age and sex for each zone, and for the whole region the rates of work, study and driving licences by age and sex and the workers by industry. How households are made up comes from published tables for the whole of Mount Isa: households by type and size and persons by relationship in the household from the 2021 Census, and births by the mother’s age in Queensland.</p>
-<div id="9060d785" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:07.253273Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:07.253117Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:07.892454Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:07.891620Z&quot;}}" data-execution_count="1">
+<div id="c3e2e15d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:57.187909Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:57.187780Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:57.652913Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:57.652168Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> io</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -466,12 +466,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>inputs <span class="op">=</span> create_example(temporary.name) <span class="op">/</span> <span class="st">"demand_model"</span> <span class="op">/</span> <span class="st">"inputs"</span></span>
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> pd.read_parquet(inputs <span class="op">/</span> <span class="st">"households.parquet"</span>)</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>persons <span class="op">=</span> pd.read_parquet(inputs <span class="op">/</span> <span class="st">"persons.parquet"</span>).merge(households[[<span class="st">"household_id"</span>, <span class="st">"home_zone"</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>persons <span class="op">=</span> pd.read_parquet(inputs <span class="op">/</span> <span class="st">"persons.parquet"</span>).merge(households[[<span class="st">"household_id"</span>, <span class="st">"home_zone_id"</span>]])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <section id="the-censuss-households-and-families" class="level2">
 <h2 class="anchored" data-anchor-id="the-censuss-households-and-families">The Census’s households and families</h2>
 <p>The Census counts households by size (table G35), and families by type (G29). Split between the types as G29 counts families, the households of the SA2 of Mount Isa are:</p>
-<div id="886506ee" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:07.894028Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:07.893809Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:07.902536Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:07.901774Z&quot;}}" data-execution_count="2">
+<div id="17e0b3de" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:57.654312Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:57.654109Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:57.660858Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:57.660392Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>TYPES <span class="op">=</span> <span class="st">"""type,1,2,3,4,5,6</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="st">lone,1779,0,0,0,0,0</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="st">couple,0,1340,116,12,1,0</span></span>
@@ -558,7 +558,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>Table G27 counts persons by relationship in the household, age band and sex (0 men, 1 women), and the Queensland Government Statistician’s Office the births of 2021 by the mother’s age: its fertility rates times the women of each age at the Census.</p>
-<div id="90bdcb1e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:07.903963Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:07.903777Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:07.908637Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:07.907947Z&quot;}}" data-execution_count="3">
+<div id="e3640978" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:57.662279Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:57.662158Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:57.666026Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:57.665424Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>RELATIONSHIP <span class="op">=</span> <span class="st">"""age,sex,lone,partner,parent,child,other</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="st">0,0,0,0,0,2069,0</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="st">0,1,0,0,0,1898,0</span></span>
@@ -585,33 +585,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="the-tables" class="level2">
 <h2 class="anchored" data-anchor-id="the-tables">The tables</h2>
 <p>Each zone’s households by size are split between the types as Mount Isa’s are. Households of 6 or more persons are one size, the last; the generator gives them the persons left over. Ages come in 5-year bands, and the rates of study and licences by single year of age, as school levels follow age closely.</p>
-<div id="423940f4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:07.910053Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:07.909831Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:07.988423Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:07.987582Z&quot;}}" data-execution_count="4">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>zones <span class="op">=</span> pd.DataFrame({<span class="st">"households"</span>: households.home_zone.value_counts(), <span class="st">"persons"</span>: persons.home_zone.value_counts()})</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>size <span class="op">=</span> households.household_id.<span class="bu">map</span>(persons.household_id.value_counts()).clip(upper<span class="op">=</span><span class="dv">6</span>).rename(<span class="st">"size"</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>by_size <span class="op">=</span> pd.crosstab(households.home_zone, size)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>split <span class="op">=</span> types <span class="op">/</span> types.<span class="bu">sum</span>()  <span class="co"># the share of each type in the households of each size</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>weekly <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">400</span>, <span class="dv">800</span>, <span class="dv">1250</span>, <span class="dv">2000</span>, <span class="dv">3000</span>, <span class="dv">4000</span>])  <span class="co"># lower bounds of Census weekly income bands, in AUD</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>band <span class="op">=</span> weekly[np.searchsorted(weekly <span class="op">*</span> <span class="dv">52</span>, households.income, <span class="st">"right"</span>) <span class="op">-</span> <span class="dv">1</span>] <span class="op">*</span> <span class="dv">52</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rates(column: <span class="bu">str</span>, age: pd.Series) <span class="op">-&gt;</span> pd.DataFrame:</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The share of each code of a person column, but 0, by age and sex"""</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.crosstab([age.rename(<span class="st">"age"</span>), persons.sex], persons[column], normalize<span class="op">=</span><span class="st">"index"</span>).drop(columns<span class="op">=</span><span class="dv">0</span>)</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>tables: <span class="bu">dict</span> <span class="op">=</span> {</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="st">"households"</span>: pd.concat({kind: by_size <span class="op">*</span> split.loc[kind] <span class="cf">for</span> kind <span class="kw">in</span> split.index}, axis<span class="op">=</span><span class="dv">1</span>, names<span class="op">=</span>[<span class="st">"type"</span>]),</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age_sex"</span>: pd.crosstab(persons.home_zone, [(persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>) <span class="op">//</span> <span class="dv">5</span> <span class="op">*</span> <span class="dv">5</span>).rename(<span class="st">"age"</span>), persons.sex]),</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"relationship"</span>: relationship,</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"birth_age"</span>: birth_age,</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="st">"worker"</span>: rates(<span class="st">"worker"</span>, persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>) <span class="op">//</span> <span class="dv">5</span> <span class="op">*</span> <span class="dv">5</span>),</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    <span class="st">"student"</span>: rates(<span class="st">"student"</span>, persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>)),</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"industry"</span>: persons.industry[persons.worker <span class="op">&gt;</span> <span class="dv">0</span>].value_counts().sort_index(),</span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"cars"</span>: pd.crosstab(households.home_zone, households.cars.clip(upper<span class="op">=</span><span class="dv">3</span>)),</span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"income"</span>: pd.crosstab(households.home_zone, band),</span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    <span class="st">"person_attributes"</span>: {<span class="st">"licence"</span>: rates(<span class="st">"licence"</span>, persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>))},</span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>tables[<span class="st">"households"</span>].head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="c78584c5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:57.666952Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:57.666850Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:57.720214Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:57.719574Z&quot;}}" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>zones <span class="op">=</span> pd.DataFrame(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"households"</span>: households.home_zone_id.value_counts(), <span class="st">"persons"</span>: persons.home_zone_id.value_counts()}</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>size <span class="op">=</span> households.household_id.<span class="bu">map</span>(persons.household_id.value_counts()).clip(upper<span class="op">=</span><span class="dv">6</span>).rename(<span class="st">"size"</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>by_size <span class="op">=</span> pd.crosstab(households.home_zone_id, size)</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>split <span class="op">=</span> types <span class="op">/</span> types.<span class="bu">sum</span>()  <span class="co"># the share of each type in the households of each size</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>weekly <span class="op">=</span> np.array([<span class="dv">0</span>, <span class="dv">400</span>, <span class="dv">800</span>, <span class="dv">1250</span>, <span class="dv">2000</span>, <span class="dv">3000</span>, <span class="dv">4000</span>])  <span class="co"># lower bounds of Census weekly income bands, in AUD</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>band <span class="op">=</span> weekly[np.searchsorted(weekly <span class="op">*</span> <span class="dv">52</span>, households.income, <span class="st">"right"</span>) <span class="op">-</span> <span class="dv">1</span>] <span class="op">*</span> <span class="dv">52</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> rates(column: <span class="bu">str</span>, age: pd.Series) <span class="op">-&gt;</span> pd.DataFrame:</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The share of each code of a person column, but 0, by age and sex"""</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.crosstab([age.rename(<span class="st">"age"</span>), persons.sex], persons[column], normalize<span class="op">=</span><span class="st">"index"</span>).drop(columns<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>tables: <span class="bu">dict</span> <span class="op">=</span> {</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="st">"households"</span>: pd.concat({kind: by_size <span class="op">*</span> split.loc[kind] <span class="cf">for</span> kind <span class="kw">in</span> split.index}, axis<span class="op">=</span><span class="dv">1</span>, names<span class="op">=</span>[<span class="st">"type"</span>]),</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    <span class="st">"age_sex"</span>: pd.crosstab(persons.home_zone_id, [(persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>) <span class="op">//</span> <span class="dv">5</span> <span class="op">*</span> <span class="dv">5</span>).rename(<span class="st">"age"</span>), persons.sex]),</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="st">"relationship"</span>: relationship,</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>    <span class="st">"birth_age"</span>: birth_age,</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>    <span class="st">"worker"</span>: rates(<span class="st">"worker"</span>, persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>) <span class="op">//</span> <span class="dv">5</span> <span class="op">*</span> <span class="dv">5</span>),</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>    <span class="st">"student"</span>: rates(<span class="st">"student"</span>, persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>)),</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    <span class="st">"industry"</span>: persons.industry[persons.worker <span class="op">&gt;</span> <span class="dv">0</span>].value_counts().sort_index(),</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    <span class="st">"cars"</span>: pd.crosstab(households.home_zone_id, households.cars.clip(upper<span class="op">=</span><span class="dv">3</span>)),</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="st">"income"</span>: pd.crosstab(households.home_zone_id, band),</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    <span class="st">"person_attributes"</span>: {<span class="st">"licence"</span>: rates(<span class="st">"licence"</span>, persons.age.clip(upper<span class="op">=</span><span class="dv">85</span>))},</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>tables[<span class="st">"households"</span>].head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="4">
 <div>
 
@@ -651,7 +653,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">6</th>
 </tr>
 <tr class="header">
-<th data-quarto-table-cell-role="th">home_zone</th>
+<th data-quarto-table-cell-role="th">home_zone_id</th>
 <th data-quarto-table-cell-role="th"></th>
 <th data-quarto-table-cell-role="th"></th>
 <th data-quarto-table-cell-role="th"></th>
@@ -806,7 +808,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="the-population" class="level2">
 <h2 class="anchored" data-anchor-id="the-population">The population</h2>
-<div id="73f848b1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:07.989939Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:07.989788Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:08.348216Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:08.347474Z&quot;}}" data-execution_count="5">
+<div id="73a3f1b7" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:57.721176Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:57.721053Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:57.911767Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:57.911152Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>population <span class="op">=</span> synthesise_population(zones, <span class="op">**</span>tables, seed<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(population.households)<span class="sc">:,}</span><span class="ss"> households, </span><span class="sc">{</span><span class="bu">len</span>(population.persons)<span class="sc">:,}</span><span class="ss"> persons"</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>population.persons.head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -823,6 +825,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th"></th>
 <th data-quarto-table-cell-role="th">person_id</th>
 <th data-quarto-table-cell-role="th">household_id</th>
+<th data-quarto-table-cell-role="th">PNUM</th>
 <th data-quarto-table-cell-role="th">age</th>
 <th data-quarto-table-cell-role="th">sex</th>
 <th data-quarto-table-cell-role="th">relationship</th>
@@ -837,6 +840,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">0</th>
 <td>10000001</td>
 <td>10000001</td>
+<td>1</td>
 <td>40</td>
 <td>1</td>
 <td>lone</td>
@@ -849,6 +853,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">1</th>
 <td>10000002</td>
 <td>10000002</td>
+<td>1</td>
 <td>78</td>
 <td>1</td>
 <td>lone</td>
@@ -861,6 +866,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">2</th>
 <td>10000003</td>
 <td>10000003</td>
+<td>1</td>
 <td>67</td>
 <td>0</td>
 <td>lone</td>
@@ -873,6 +879,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">3</th>
 <td>10000004</td>
 <td>10000004</td>
+<td>1</td>
 <td>47</td>
 <td>0</td>
 <td>lone</td>
@@ -885,6 +892,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <th data-quarto-table-cell-role="th">4</th>
 <td>10000005</td>
 <td>10000005</td>
+<td>1</td>
 <td>72</td>
 <td>0</td>
 <td>lone</td>
@@ -903,7 +911,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="fit-to-the-tables" class="level2">
 <h2 class="anchored" data-anchor-id="fit-to-the-tables">Fit to the tables</h2>
 <p>Households and persons match in every zone. <code>fit</code> has, for each table and category, the totals over the zones and the root mean square error of the zones’ counts. The targets of relationships and rates are the counts that they give the synthetic persons, and those of industry the counts that its shares give the synthetic workers. The households’ types set how many persons live alone, in couples and as lone parents, so the relationships give way where the two tables disagree.</p>
-<div id="b786c838" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:08.349584Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:08.349431Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:08.356486Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:08.355849Z&quot;}}" data-execution_count="6">
+<div id="2f36038e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:57.912778Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:57.912667Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:57.917972Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:57.917466Z&quot;}}" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>population.fit.loc[[<span class="st">"relationship"</span>, <span class="st">"cars"</span>, <span class="st">"worker"</span>, <span class="st">"licence"</span>]].<span class="bu">round</span>(<span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="6">
 <div>
@@ -1013,7 +1021,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="how-households-are-made-up" class="level2">
 <h2 class="anchored" data-anchor-id="how-households-are-made-up">How households are made up</h2>
 <p>In the example’s population, which expands a travel survey of Toowoomba, nearly every household of two persons is adults only. Mount Isa’s one-parent families are often a parent and one child, so more of them have a child in the synthetic population. Children go to parents by their mother’s age at their birth, which follows Queensland’s births.</p>
-<div id="a76eeff0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:08.358022Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:08.357862Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:08.735979Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:08.735117Z&quot;}}" data-execution_count="7">
+<div id="49a13dc0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:57.919045Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:57.918939Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:58.175860Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:58.175261Z&quot;}}" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>synthetic <span class="op">=</span> population.persons</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>woman <span class="op">=</span> synthetic.sex <span class="op">==</span> <span class="dv">1</span></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>mother <span class="op">=</span> synthetic[(synthetic.relationship <span class="op">==</span> <span class="st">"parent"</span>) <span class="op">|</span> ((synthetic.relationship <span class="op">==</span> <span class="st">"partner"</span>) <span class="op">&amp;</span> woman)]</span>
@@ -1055,7 +1063,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="keyed-draws" class="level2">
 <h2 class="anchored" data-anchor-id="keyed-draws">Keyed draws</h2>
 <p>A zone’s draws depend on the seed, the zone and the table only, and its households and persons are numbered within it. A new development of 200 households and 500 persons in one zone leaves the households and persons of every other zone as they were, with the same ids.</p>
-<div id="529cd652" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:08.737461Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:08.737283Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:09.108027Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:09.107207Z&quot;}}" data-execution_count="8">
+<div id="a2a980e8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:58.177665Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:58.177541Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:58.376055Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:58.375325Z&quot;}}" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>zone <span class="op">=</span> zones.index[<span class="dv">0</span>]</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>grown <span class="op">=</span> zones.copy()</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>grown.loc[zone] <span class="op">+=</span> [<span class="dv">200</span>, <span class="dv">500</span>]</span>
@@ -1065,7 +1073,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> elsewhere(result) <span class="op">-&gt;</span> pd.DataFrame:</span>
 <span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The persons outside the zone, with their households' attributes"""</span></span>
 <span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    people <span class="op">=</span> result.persons.merge(result.households, on<span class="op">=</span><span class="st">"household_id"</span>)</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> people[people.home_zone <span class="op">!=</span> zone].reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> people[people.home_zone_id <span class="op">!=</span> zone].reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"other zones unchanged: </span><span class="sc">{</span>elsewhere(population)<span class="sc">.</span>equals(elsewhere(again))<span class="sc">}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1073,8 +1081,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre><code>other zones unchanged: True</code></pre>
 </div>
 </div>
-<p><code>write</code> saves <code>households.parquet</code> and <code>persons.parquet</code>, the files that the settings’ <code>inputs</code> name.</p>
-<div id="1e1e49f2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:44:09.109478Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:44:09.109289Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:44:09.121446Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:44:09.120611Z&quot;}}" data-execution_count="9">
+<p><code>write</code> saves <code>synthetic_households.parquet</code> and <code>synthetic_persons.parquet</code>, in the layout that PopulationSim writes and ActivitySim reads, which is the model’s: <code>household_id</code>, <code>home_zone_id</code>, <code>person_id</code> and <code>PNUM</code>, the person’s number in the household. The settings’ <code>inputs</code> name the files that a model reads.</p>
+<div id="8a0dc57c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:58.377413Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:58.377216Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:58.389307Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:58.388735Z&quot;}}" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>population.write(inputs)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>

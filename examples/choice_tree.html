@@ -570,8 +570,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p><a href="../api/choice_tree.html#simpletour.choice_tree"><code>choice_tree</code></a> reads a model’s settings file and its coefficient files, without the population, and draws the nested logit of departure time and mode of one purpose: the nests with their scales, the enabled modes, and under each mode its period pairs and hour pairs with the time scale. A nest with scale 1 adds no correlation between its modes.</p>
-<div id="68d626d0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:43:21.364345Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:43:21.364172Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:43:21.788732Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:43:21.787813Z&quot;}}" data-execution_count="1">
+<p><a href="../api/choice_tree.html#simpletour.choice_tree"><code>choice_tree</code></a> reads a model’s settings file and its coefficient files, without the population, and draws the nested logit of departure time and mode of one purpose: the nests with their scales, the declared modes, and under each mode its period pairs and hour pairs with the time scale. A nest with scale 1 adds no correlation between its modes.</p>
+<div id="3bb4d70f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:24.386075Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:24.385954Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:24.699719Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:24.699139Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> copy</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -591,12 +591,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <pre class="mermaid mermaid-js">flowchart TD
   root(("work tours"))
-  root --&gt; car["car nest&lt;br/&gt;scale 0.4213"]
-  car --&gt; car_driver["car_driver"] --&gt; car_driver_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  car --&gt; car_passenger["car_passenger"] --&gt; car_passenger_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  root --&gt; active["active nest&lt;br/&gt;scale 1"]
-  active --&gt; walk["walk"] --&gt; walk_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  active --&gt; bike["bike"] --&gt; bike_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n0["car nest&lt;br/&gt;scale 0.4213"]
+  n0 --&gt; m0["car_driver"] --&gt; m0_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n0 --&gt; m1["car_passenger"] --&gt; m1_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n1["active nest&lt;br/&gt;scale 1"]
+  n1 --&gt; m2["walk"] --&gt; m2_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n1 --&gt; m3["bike"] --&gt; m3_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
 </pre>
 </div>
 <p></p></figure><p></p>
@@ -606,7 +606,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>The tree follows the files. Give work tours their own nesting, with walk and bike in a nest of scale 0.6, and the two substitute for each other more than for the car modes:</p>
-<div id="2a7b83fb" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:43:21.790245Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:43:21.790032Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:43:21.870211Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:43:21.869430Z&quot;}}" data-execution_count="2">
+<div id="64b8f496" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:24.700902Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:24.700724Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:24.752031Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:24.751637Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">file</span> <span class="op">=</span> settings.parent <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"departure_mode.yml"</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>coefficients <span class="op">=</span> yaml.safe_load(<span class="bu">file</span>.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>work <span class="op">=</span> copy.deepcopy(coefficients[<span class="st">"nesting"</span>][<span class="st">"all"</span>])</span>
@@ -623,12 +623,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <pre class="mermaid mermaid-js">flowchart TD
   root(("work tours"))
-  root --&gt; car["car nest&lt;br/&gt;scale 0.4213"]
-  car --&gt; car_driver["car_driver"] --&gt; car_driver_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  car --&gt; car_passenger["car_passenger"] --&gt; car_passenger_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  root --&gt; active["active nest&lt;br/&gt;scale 0.6"]
-  active --&gt; walk["walk"] --&gt; walk_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  active --&gt; bike["bike"] --&gt; bike_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n0["car nest&lt;br/&gt;scale 0.4213"]
+  n0 --&gt; m0["car_driver"] --&gt; m0_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n0 --&gt; m1["car_passenger"] --&gt; m1_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n1["active nest&lt;br/&gt;scale 0.6"]
+  n1 --&gt; m2["walk"] --&gt; m2_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n1 --&gt; m3["bike"] --&gt; m3_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
 </pre>
 </div>
 <p></p></figure><p></p>
@@ -638,17 +638,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>The diagram is Mermaid text, which Jupyter, Quarto, GitHub and many editors draw:</p>
-<div id="d9169830" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:43:21.871663Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:43:21.871502Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:43:21.922760Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:43:21.921810Z&quot;}}" data-execution_count="3">
+<div id="356b72d1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T02:58:24.753393Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T02:58:24.753269Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T02:58:24.785871Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T02:58:24.785455Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(choice_tree(settings, <span class="st">"shopping"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>flowchart TD
   root(("shopping tours"))
-  root --&gt; car["car nest&lt;br/&gt;scale 0.4213"]
-  car --&gt; car_driver["car_driver"] --&gt; car_driver_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  car --&gt; car_passenger["car_passenger"] --&gt; car_passenger_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  root --&gt; active["active nest&lt;br/&gt;scale 1"]
-  active --&gt; walk["walk"] --&gt; walk_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
-  active --&gt; bike["bike"] --&gt; bike_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]</code></pre>
+  root --&gt; n0["car nest&lt;br/&gt;scale 0.4213"]
+  n0 --&gt; m0["car_driver"] --&gt; m0_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n0 --&gt; m1["car_passenger"] --&gt; m1_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n1["active nest&lt;br/&gt;scale 1"]
+  n1 --&gt; m2["walk"] --&gt; m2_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n1 --&gt; m3["bike"] --&gt; m3_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]</code></pre>
 </div>
 </div>
 <section id="download" class="level2">

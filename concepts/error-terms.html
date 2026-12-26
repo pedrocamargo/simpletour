@@ -429,7 +429,13 @@ window.Quarto = {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Park-and-ride and kiss-and-ride</span></a>
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -546,13 +552,8 @@ u &amp;= \mathrm{uniform}(\mathrm{mix}(K \oplus A)), \qquad \varepsilon = -\ln(-
 <p>A draw depends on nothing else: chunking, thread count, processing order, running a subset of the population and adding zones all leave it unchanged.</p>
 <section id="keys" class="level3">
 <h3 class="anchored" data-anchor-id="keys">Keys</h3>
-<p>Step ids are fixed integers that are never renumbered. Chooser keys come from the population’s own ids, and alternative keys are zone and centroid ids (not indices) or fixed codes.</p>
+<p>Step ids are fixed integers that are never renumbered. Chooser keys come from the population’s own ids, and alternative keys are zone and centroid ids (not indices) or codes: fixed ones, or those that the settings give the purposes, <a href="../files/modes.html#codes">modes and nests</a>.</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 33%">
-<col style="width: 33%">
-<col style="width: 33%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Step</th>
@@ -564,39 +565,44 @@ u &amp;= \mathrm{uniform}(\mathrm{mix}(K \oplus A)), \qquad \varepsilon = -\ln(-
 <tr class="odd">
 <td>Work from home, work location, school location</td>
 <td>person</td>
-<td>0/1; zone id</td>
+<td>the code of commuting, home or a <a href="../files/work-location.html#hybrid-tiers">hybrid tier</a>; zone id</td>
 </tr>
 <tr class="even">
+<td>Commuting on the day, for a hybrid tier</td>
+<td>person</td>
+<td>0</td>
+</tr>
+<tr class="odd">
 <td>Car ownership</td>
 <td>household</td>
 <td>0 to 3 cars</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Tour frequency</td>
 <td>person, purpose, instance</td>
 <td>0/1</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Tour destination</td>
 <td>person, purpose, instance</td>
 <td>zone id</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Departure time and mode, hours</td>
 <td>person, purpose, instance</td>
-<td>leaf of (mode, period pair); hour pair</td>
-</tr>
-<tr class="even">
-<td>Lot, stations</td>
-<td>person, purpose, instance, leaf</td>
-<td>lot’s centroid id; centroid ids of the outbound and return station</td>
+<td>leaf of (mode code, period pair), node of a mode or nest by its code; hour pair</td>
 </tr>
 <tr class="odd">
+<td>Stations</td>
+<td>person, purpose, instance, leaf</td>
+<td>the station’s centroid id, of park-and-ride and bike-and-ride; those of the outbound and return station, of kiss-and-ride</td>
+</tr>
+<tr class="even">
 <td>Stop frequency</td>
 <td>person, purpose, instance</td>
 <td>0 to 3</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Stop purpose and location</td>
 <td>person, purpose, instance, leg</td>
 <td>purpose code; zone id</td>
@@ -646,7 +652,7 @@ u &amp;= \mathrm{uniform}(\mathrm{mix}(K \oplus A)), \qquad \varepsilon = -\ln(-
 <p>Nest keys and alternative keys don’t collide, so every draw in a tree is independent.</p>
 <section id="lots" class="level3">
 <h3 class="anchored" data-anchor-id="lots">Lots and stations</h3>
-<p>Lots and stations are leaves of the same maximisation. Each period pair <span class="math inline">\(j\)</span> of park-and-ride is a nest of scale <span class="math inline">\(\lambda\)</span> = <code>lot_scale</code> whose leaves are the candidate lots <span class="math inline">\(l\)</span>, and each one of kiss-and-ride a nest whose leaves are the (outbound, return) pairs of candidate stations:</p>
+<p>Lots and stations are leaves of the same maximisation. Each period pair <span class="math inline">\(j\)</span> of park-and-ride and bike-and-ride is a nest of scale <span class="math inline">\(\lambda\)</span> = <code>lot_scale</code> whose leaves are the candidate stations <span class="math inline">\(l\)</span>, and each one of kiss-and-ride a nest whose leaves are the (outbound, return) pairs of candidate stations:</p>
 <p><span class="math display">\[U_{jl} = V_{jl} + \lambda\,(\varepsilon_{jl} + \ln S_j) + \sum_{m \in \text{ancestors}(j)} \lambda_m \ln S_m,\]</span></p>
 <p>with <span class="math inline">\(S_j\)</span> positive stable of index <span class="math inline">\(\lambda / \lambda_{p(j)}\)</span>. The largest over <span class="math inline">\(l\)</span> has the distribution of the period pair’s leaf with <span class="math inline">\(V_j = \lambda \ln \sum_l e^{V_{jl} / \lambda}\)</span>, so the shares are those of the nested logit, and improving one lot or station only attracts choosers to it: a lot that closes or gets dearer loses its own users only.</p>
 

@@ -6,8 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="The consumer surplus of a scenario against its base, from the expected tours and logsums of every person.">
 
-<title>MODES – simpletour</title>
+<title>Welfare and accessibility – simpletour</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -26,17 +27,71 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
-</style>
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
 
 
-<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../api/PERSON_TYPES.html" rel="next">
-<link href="../api/distance_decay.html" rel="prev">
+<link href="../concepts/skims-memory.html" rel="next">
+<link href="../concepts/park-and-ride.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -78,7 +133,39 @@ ul.task-list li input[type="checkbox"] {
     "search-label": "Search"
   }
 }</script>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
 
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
@@ -281,7 +368,7 @@ ul.task-list li input[type="checkbox"] {
           <div class="collapse navbar-collapse" id="navbarCollapse">
             <ul class="navbar-nav navbar-nav-scroll me-auto">
   <li class="nav-item">
-    <a class="nav-link" href="../concepts/index.html"> 
+    <a class="nav-link active" href="../concepts/index.html" aria-current="page"> 
 <span class="menu-text">Concepts</span></a>
   </li>  
   <li class="nav-item">
@@ -301,7 +388,7 @@ ul.task-list li input[type="checkbox"] {
 <span class="menu-text">Examples</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link active" href="../api/index.html" aria-current="page"> 
+    <a class="nav-link" href="../api/index.html"> 
 <span class="menu-text">API reference</span></a>
   </li>  
   <li class="nav-item">
@@ -333,7 +420,7 @@ ul.task-list li input[type="checkbox"] {
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
         <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-          <h1 class="quarto-secondary-nav-title"></h1>
+          <h1 class="quarto-secondary-nav-title">Welfare and accessibility</h1>
         </a>     
     </div>
   </nav>
@@ -346,146 +433,64 @@ ul.task-list li input[type="checkbox"] {
     <ul class="list-unstyled mt-1">
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">API reference</span></a>
+  <a href="../concepts/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model structure</span></a>
   </div>
 </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">The demand model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/DemandModel.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">DemandModel</span></a>
+  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand and supply feedback</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">SkimStore</span></a>
+  <a href="../concepts/error-terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Explicit error terms</span></a>
   </div>
 </li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/check_model.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">check_model</span></a>
+  <a href="../concepts/destination-choice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Destination choice</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/choice_tree.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">choice_tree</span></a>
+  <a href="../concepts/departure-time.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure time and mode</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/model_diagram.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">model_diagram</span></a>
+  <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/departure_surface.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_surface</span></a>
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/values_of_time.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">values_of_time</span></a>
+  <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Skims and memory</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/distance_decay.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">distance_decay</span></a>
+  <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Performance</span></a>
   </div>
 </li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/MODES.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">MODES</span></a>
+  <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Parameters</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/PERSON_TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">PERSON_TYPES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/read_person_types.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">read_person_types</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-4-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/synthesise_population.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">synthesise_population</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/SyntheticPopulation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">SyntheticPopulation</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TYPES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">ROLES</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/create_example.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">create_example</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
     </ul>
     </div>
 </nav>
@@ -496,26 +501,292 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#simpletour.MODES" id="toc-simpletour.MODES" class="nav-link active" data-scroll-target="#simpletour.MODES">MODES</a></li>
+  <li><a href="#definitions" id="toc-definitions" class="nav-link active" data-scroll-target="#definitions">Definitions</a></li>
+  <li><a href="#outputs" id="toc-outputs" class="nav-link" data-scroll-target="#outputs">Outputs</a></li>
+  <li><a href="#results-without-noise" id="toc-results-without-noise" class="nav-link" data-scroll-target="#results-without-noise">Results without noise</a></li>
+  <li><a href="#example" id="toc-example" class="nav-link" data-scroll-target="#example">Example</a></li>
   </ul>
 </nav>
     </div>
 <!-- main -->
-<main class="content" id="quarto-document-content" tabindex="-1"><header id="title-block-header" class="quarto-title-block"></header>
+<main class="content" id="quarto-document-content" tabindex="-1">
 
 
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title d-none d-lg-block">Welfare and accessibility</h1>
+</div>
+
+<div>
+  <div class="description">
+    The consumer surplus of a scenario against its base, from the expected tours and logsums of every person.
+  </div>
+</div>
 
 
+<div class="quarto-title-meta">
 
-<section id="simpletour.MODES" class="level1">
-<h1>MODES</h1>
-<p><code>MODES</code></p>
-<p>The modes: the <code>mode</code> of a tour or trip is its position here</p>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A scenario changes what travellers face, and the model’s choices respond. Its benefit to them is the change of their consumer surplus, which a logit model gives in closed form: the change of its logsums <span class="citation" data-cites="small1981 dejong2007">(<a href="#ref-small1981" role="doc-biblioref">Small and Rosen 1981</a>; <a href="#ref-dejong2007" role="doc-biblioref"><span class="nocase">de Jong et al.</span> 2007</a>)</span>. simpletour computes it from the expected tours and logsums of every person, analytically, so that two runs compare without simulation noise. The same quantities by home zone measure accessibility.</p>
+<p>The <a href="../concepts/error-terms.html">keyed draws</a> keep a tour’s choices the same in two runs unless its utilities change, but tour frequency responds to accessibility even where the long-term decisions are fixed, so the two runs don’t make the same tours. A surplus summed over the simulated tours would carry the noise of the tours that only one run makes; the expectations below have none.</p>
+<section id="definitions" class="level2">
+<h2 class="anchored" data-anchor-id="definitions">Definitions</h2>
+<p>Everything is an expectation on the model’s current skims, lot prices and long-term decisions, and nothing is drawn. For a person with home zone <span class="math inline">\(o\)</span> and <a href="../concepts/destination-choice.html#destination-logsums">logsum segment</a> <span class="math inline">\(s\)</span>, and a purpose:</p>
+<ul>
+<li><p><span class="math inline">\(L_{osd}\)</span> is the purpose’s destination logsum: the expected maximum utility of the departure times and modes of a tour from <span class="math inline">\(o\)</span> to <span class="math inline">\(d\)</span>, in the utility units of the <a href="../concepts/departure-time.html">departure time and mode choice</a>.</p></li>
+<li><p><span class="math inline">\(W\)</span> is the utility of one tour, in the same units:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Purpose</th>
+<th><span class="math inline">\(W\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>With a usual location</td>
+<td><span class="math inline">\(L_{osu}\)</span>, at the person’s usual zone <span class="math inline">\(u\)</span></td>
+</tr>
+<tr class="even">
+<td>Without, <code>logsum</code> <span class="math inline">\(\theta\)</span> above 0 in <a href="../files/tour-destination.html">tour_destination.yml</a></td>
+<td><span class="math inline">\(A_{os} / \theta\)</span>: the logsum <span class="math inline">\(A\)</span> of the destination choice over its logsum coefficient</td>
+</tr>
+<tr class="odd">
+<td>Without, <code>logsum: 0</code></td>
+<td><span class="math inline">\(E_{os} = \sum_d P_{osd}\, L_{osd}\)</span>: the mean destination logsum over the destination probabilities <span class="math inline">\(P\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The third row is for purposes whose destinations don’t respond to the logsum, as escort and social tours in the example model: what such a tour gains is what it gains at its destinations.</p></li>
+<li><p><span class="math inline">\(N\)</span> is the expected number of tours: the chain of binary logits of <a href="../files/tour-frequency.html">tour frequency</a>, evaluated exactly. The probability of a <span class="math inline">\(k\)</span>-th tour is the product of the first <span class="math inline">\(k\)</span> binary logits, and the distribution of the tours so far is carried from purpose to purpose in the order of the settings. A worker of a <a href="../files/work-location.html#hybrid-tiers">hybrid tier</a> makes work tours on the days with a commute, with the tier’s <code>commute_probability</code>, and the distribution carried on mixes those days and the others.</p></li>
+</ul>
+<p>The consumer surplus of a scenario (1) against its base (0) adds, over persons <span class="math inline">\(n\)</span> and purposes <span class="math inline">\(p\)</span>,</p>
+<p><span class="math display">\[\Delta CS = \sum_n \sum_p \tfrac{1}{2} \left(N^0_{np} + N^1_{np}\right) \left(W^1_{np} - W^0_{np}\right)\]</span></p>
+<p><span class="math inline">\(W^1 - W^0\)</span> is the exact change of the logsums of the logit steps below tour frequency, destination, departure time and mode: the surplus of a tour that both runs make <span class="citation" data-cites="small1981 dejong2007">(<a href="#ref-small1981" role="doc-biblioref">Small and Rosen 1981</a>; <a href="#ref-dejong2007" role="doc-biblioref"><span class="nocase">de Jong et al.</span> 2007</a>)</span>. The tours that frequency adds or removes get half of it, by the rule of half <span class="citation" data-cites="neuburger1971 williams1977">(<a href="#ref-neuburger1971" role="doc-biblioref">Neuburger 1971</a>; <a href="#ref-williams1977" role="doc-biblioref">Williams 1977</a>)</span>.</p>
+<p><span class="math inline">\(W\)</span> is converted to <strong>minutes</strong> of car time over the purpose’s <code>|car_time|</code> in <a href="../files/departure-mode.html">departure_mode.yml</a>, and to <strong>currency</strong> over its <code>|cost|</code> in the person’s <a href="../files/departure-mode.html#utility">income band</a>, where <code>cost</code> is given by band. A purpose whose <code>cost</code> is 0, in the band of any of its persons, has no value in currency.</p>
+<p>The measure leaves out:</p>
+<ul>
+<li>the <code>person_columns</code> of the mode choice, which are added tour by tour and are not in the destination logsums: the surplus is that of the logsums that the model’s own choices respond to;</li>
+<li>everything but the travellers: fare and parking revenue, the operators’ costs and the externalities. The <a href="../concepts/park-and-ride.html#lot-capacity">prices of the lots</a> of park-and-ride and bike-and-ride count as a cost of the traveller;</li>
+<li>income effects: the value in currency assumes a constant marginal utility of money within an income band <span class="citation" data-cites="small1981">(<a href="#ref-small1981" role="doc-biblioref">Small and Rosen 1981</a>)</span>;</li>
+<li>every day but the simulated one.</li>
+</ul>
+</section>
+<section id="outputs" class="level2">
+<h2 class="anchored" data-anchor-id="outputs">Outputs</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>model.person_logsums()  <span class="co"># one row per person</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>model.accessibility()  <span class="co"># by home zone, purpose and logsum segment</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>model.write_outputs(folder, suffix, logsums<span class="op">=</span><span class="va">True</span>)  <span class="co"># also writes both tables</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>simpletour.consumer_surplus(base, scenario, by<span class="op">=</span>(<span class="st">"income_band"</span>, <span class="st">"purpose"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.person_logsums"><code>person_logsums</code></a> needs the long-term decisions: after <a href="../api/DemandModel.html#simpletour.DemandModel.run"><code>run</code></a>, <code>long_term_decisions</code> or <code>load_long_term_decisions</code>. It computes each purpose’s logsums as the steps do, so it costs a pass of the logsums and the chain of tour frequency in NumPy, and nothing when it isn’t called. A model saved with <code>save_state</code> gives it without simulating: <code>load_state</code>, <code>load_long_term_decisions</code>, then <code>person_logsums</code>. <a href="../api/DemandModel.html#simpletour.DemandModel.accessibility"><code>accessibility</code></a> needs only the skims.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>Columns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>person_logsums</code> (<code>person_logsums&lt;suffix&gt;.parquet</code>)</td>
+<td><code>person_id</code>, <code>home_zone_id</code>, <code>income_band</code> (from 1; 1 without <a href="../files/settings.html#population"><code>population.income_bands</code></a>) and, per purpose, <code>&lt;purpose&gt;_tours</code>, the expected tours, and <span class="math inline">\(W\)</span> in <code>&lt;purpose&gt;_minutes</code> and <code>&lt;purpose&gt;_currency</code>, float32. <span class="math inline">\(W\)</span> is NaN for a person who can’t make such a tour, without a usual zone or a destination within reach, who makes none.</td>
+</tr>
+<tr class="even">
+<td><code>zone_accessibility</code> (<code>zone_accessibility&lt;suffix&gt;.parquet</code>)</td>
+<td><code>zone_id</code>, <code>purpose</code>, <code>segment</code> and <code>minutes</code>: <span class="math inline">\(W\)</span> by home zone and logsum segment, for the purposes without a usual location</td>
+</tr>
+<tr class="odd">
+<td><a href="../api/consumer_surplus.html#simpletour.consumer_surplus"><code>consumer_surplus</code></a></td>
+<td>One row per group of <code>by</code>, any of <code>income_band</code>, <code>purpose</code> and <code>home_zone_id</code>: <code>tours_base</code> and <code>tours_scenario</code>, the expected tours; <code>minutes</code> and <code>currency</code>, the surplus of the day, positive for a gain; and <code>excluded</code>, the persons left out because their <span class="math inline">\(W\)</span> is finite in one run only: they gain or lose all access to the purpose, which the measure can’t value</td>
+</tr>
+</tbody>
+</table>
+<p>Levels of <span class="math inline">\(W\)</span> mean nothing, as they hold every constant of the mode and destination choices. Only its differences between runs with the same coefficients do.</p>
+</section>
+<section id="results-without-noise" class="level2">
+<h2 class="anchored" data-anchor-id="results-without-noise">Results without noise</h2>
+<ol type="1">
+<li><strong>The same persons and long-term decisions.</strong> The scenario loads the base’s, with <code>load_long_term_decisions</code> or the <a href="../files/settings.html#long-term-decisions"><code>long_term_decisions</code></a> of its settings. The person logsums carry a digest of the long-term decisions (usual zones, tiers of work from home and cars), and <code>consumer_surplus</code> raises when the persons or the digests differ.</li>
+<li><strong>The same coefficients,</strong> except those that the scenario is about. This is not checked.</li>
+<li><strong>Nothing is drawn.</strong> <span class="math inline">\(W\)</span> and <span class="math inline">\(N\)</span> are the same with any seed and any number of threads. What a run takes from its simulation is its skims and lot prices: a comparison on given skims has no noise at all, and one with <a href="../concepts/feedback.html">feedback</a> has the difference of two assignments, which the keyed draws keep to the tours whose utilities changed.</li>
+<li><strong>Purposes with <code>logsum: 0</code></strong> are exact when their destination utilities and the zones within reach are the same in both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance terms and zone terms), and <code>consumer_surplus</code> warns when it differs, as when a scenario changes the road distances or the land use: the surplus of those purposes then includes the moves between destinations.</li>
+</ol>
+</section>
+<section id="example" class="level2">
+<h2 class="anchored" data-anchor-id="example">Example</h2>
+<p>Car operating costs 20% lower in the example model of Mount Isa, on the skims and long-term decisions of its base. The base is a full run of its <a href="../setup.html">run module</a>, with income bands added to its settings to report by:</p>
+<div id="c090c7f4" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> DemandModel, consumer_surplus</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>folder <span class="op">=</span> Path(temporary.name)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(folder <span class="op">/</span> <span class="st">"mount_isa"</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>settings_path <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span> <span class="op">/</span> <span class="st">"settings.yml"</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> yaml.safe_load(settings_path.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"population"</span>][<span class="st">"income_bands"</span>] <span class="op">=</span> [<span class="dv">52_000</span>, <span class="dv">104_000</span>]</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>settings_path.write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    base <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>base.save_state(folder <span class="op">/</span> <span class="st">"base"</span>)  <span class="co"># its skims and shadow prices</span></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>base.write_outputs(folder <span class="op">/</span> <span class="st">"base"</span>, logsums<span class="op">=</span><span class="va">True</span>)  <span class="co"># its choices and person logsums</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The scenario is the same model with the lower cost, given the base’s skims and long-term decisions, so nothing else differs. Its surplus, in Australian dollars a day:</p>
+<div id="8d8435ec" class="cell" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"skims"</span>][<span class="st">"operating_cost_per_km"</span>] <span class="op">*=</span> <span class="fl">0.8</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>cheaper <span class="op">=</span> settings_path.with_name(<span class="st">"settings_cheaper.yml"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>cheaper.write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>scenario <span class="op">=</span> DemandModel(cheaper)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>scenario.load_state(folder <span class="op">/</span> <span class="st">"base"</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>scenario.load_long_term_decisions(</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    folder <span class="op">/</span> <span class="st">"base"</span> <span class="op">/</span> <span class="st">"household_choices.parquet"</span>, folder <span class="op">/</span> <span class="st">"base"</span> <span class="op">/</span> <span class="st">"person_choices.parquet"</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>surplus <span class="op">=</span> consumer_surplus(folder <span class="op">/</span> <span class="st">"base"</span> <span class="op">/</span> <span class="st">"person_logsums.parquet"</span>, scenario)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>surplus.pivot(index<span class="op">=</span><span class="st">"purpose"</span>, columns<span class="op">=</span><span class="st">"income_band"</span>, values<span class="op">=</span><span class="st">"currency"</span>).<span class="bu">round</span>(<span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="3">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th">income_band</th>
+<th data-quarto-table-cell-role="th">1</th>
+<th data-quarto-table-cell-role="th">2</th>
+<th data-quarto-table-cell-role="th">3</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">purpose</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">work</th>
+<td>56.0</td>
+<td>170.9</td>
+<td>808.8</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">education</th>
+<td>1.6</td>
+<td>2.8</td>
+<td>12.5</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">escort</th>
+<td>20.6</td>
+<td>36.7</td>
+<td>125.0</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">shopping</th>
+<td>19.0</td>
+<td>24.7</td>
+<td>71.2</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">personal_business</th>
+<td>23.4</td>
+<td>33.7</td>
+<td>104.1</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">social</th>
+<td>19.3</td>
+<td>30.7</td>
+<td>102.5</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The whole day, with the expected tours of each run, and the base against itself, which gives exactly zero:</p>
+<div id="1340fcb1" class="cell" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>pd.concat(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cheaper car"</span>: consumer_surplus(base, scenario, by<span class="op">=</span>()),</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        <span class="st">"the base"</span>: consumer_surplus(base, folder <span class="op">/</span> <span class="st">"base"</span> <span class="op">/</span> <span class="st">"person_logsums.parquet"</span>, by<span class="op">=</span>()),</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>).droplevel(<span class="dv">1</span>).<span class="bu">round</span>(<span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="4">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">tours_base</th>
+<th data-quarto-table-cell-role="th">tours_scenario</th>
+<th data-quarto-table-cell-role="th">minutes</th>
+<th data-quarto-table-cell-role="th">currency</th>
+<th data-quarto-table-cell-role="th">excluded</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">cheaper car</th>
+<td>17892.38</td>
+<td>17899.47</td>
+<td>5643.14</td>
+<td>1663.66</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">the base</th>
+<td>17892.38</td>
+<td>17892.38</td>
+<td>0.00</td>
+<td>0.00</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+
 
 
 </section>
 
-</main> <!-- /main -->
+<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-dejong2007" class="csl-entry" role="listitem">
+<span class="nocase">de Jong, Gerard, Andrew Daly, Marits Pieters, and Toon van der Hoorn</span>. 2007. <span>“The Logsum as an Evaluation Measure: Review of the Literature and New Results.”</span> <em>Transportation Research Part A: Policy and Practice</em> 41 (9): 874–89.
+</div>
+<div id="ref-neuburger1971" class="csl-entry" role="listitem">
+Neuburger, H. 1971. <span>“User Benefit in the Evaluation of Transport and Land Use Plans.”</span> <em>Journal of Transport Economics and Policy</em> 5 (1): 52–75.
+</div>
+<div id="ref-small1981" class="csl-entry" role="listitem">
+Small, Kenneth A., and Harvey S. Rosen. 1981. <span>“Applied Welfare Economics with Discrete Choice Models.”</span> <em>Econometrica</em> 49 (1): 105–30.
+</div>
+<div id="ref-williams1977" class="csl-entry" role="listitem">
+Williams, H. C. W. L. 1977. <span>“On the Formation of Travel Demand Models and Economic Evaluation Measures of User Benefit.”</span> <em>Environment and Planning A</em> 9 (3): 285–344.
+</div>
+</div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right
@@ -1042,13 +1313,13 @@ ul.task-list li input[type="checkbox"] {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../api/distance_decay.html" class="pagination-link" aria-label="distance_decay">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">distance_decay</span>
+      <a href="../concepts/park-and-ride.html" class="pagination-link" aria-label="Park-and-ride, kiss-and-ride and bike-and-ride">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Park-and-ride, kiss-and-ride and bike-and-ride</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../api/PERSON_TYPES.html" class="pagination-link" aria-label="PERSON_TYPES">
-        <span class="nav-page-text">PERSON_TYPES</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../concepts/skims-memory.html" class="pagination-link" aria-label="Skims and memory">
+        <span class="nav-page-text">Skims and memory</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

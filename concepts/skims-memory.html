@@ -37,7 +37,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../concepts/performance.html" rel="next">
-<link href="../concepts/park-and-ride.html" rel="prev">
+<link href="../concepts/welfare.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -410,7 +410,13 @@ window.Quarto = {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Park-and-ride and kiss-and-ride</span></a>
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -497,9 +503,9 @@ window.Quarto = {
 <td>24</td>
 </tr>
 <tr class="even">
-<td>Transit, per transit period</td>
+<td>Transit, per transit group and period</td>
 <td>in-vehicle, waiting and walking time, boardings</td>
-<td>32</td>
+<td>32 per group</td>
 </tr>
 <tr class="odd">
 <td>Walk and bike graphs, once</td>
@@ -509,7 +515,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>The sources are those of the example’s run module. Its road skims come from <code>TrafficAssignment.skim_congested</code>, which skims the converged network once. Skimming through <code>TrafficClass(skimming=...)</code> would instead keep an array per assignment state at every iteration.</p>
-<p>Transit skims can map to fewer service periods than demand periods. The fields, units and files are on the <a href="../files/skims.html">skims</a> page.</p>
+<p>Transit skims can map to fewer service periods than demand periods, and come in groups, each with skims of its own: one group, unless the model’s transit modes use different skims. A model with bike-and-ride also keeps the bike distances from the zones to the stations and back. The fields, units and files are on the <a href="../files/skims.html">skims</a> page.</p>
 </section>
 <section id="the-store" class="level2">
 <h2 class="anchored" data-anchor-id="the-store">The store</h2>
@@ -522,7 +528,7 @@ window.Quarto = {
 <pre class="mermaid mermaid-js">flowchart LR
   A["float64 arrays&lt;br/&gt;over the centroids"] --&gt; B["Convert to float32 and&lt;br/&gt;split into blocks"]
   B --&gt; C["Blend in place&lt;br/&gt;(MSA)"]
-  C --&gt; D[("SkimStore:&lt;br/&gt;zone x zone,&lt;br/&gt;zone x P&amp;R and K&amp;R,&lt;br/&gt;P&amp;R and K&amp;R x zone")]
+  C --&gt; D[("SkimStore:&lt;br/&gt;zone x zone,&lt;br/&gt;zone x station,&lt;br/&gt;station x zone")]
   D --&gt;|"no copies"| E["Kernels"]
 </pre>
 </div>
@@ -530,7 +536,7 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p><a href="../api/SkimStore.html#simpletour.SkimStore"><code>SkimStore</code></a>, a model’s <code>skims</code>, keeps one float32 array per group, shared with the kernels without copies. The rest is dropped: what is between park-and-ride and kiss-and-ride centroids, and to or from the other centroids.</p>
+<p><a href="../api/SkimStore.html#simpletour.SkimStore"><code>SkimStore</code></a>, a model’s <code>skims</code>, keeps one float32 array per kind of skim and block, shared with the kernels without copies. The rest is dropped: what is between the stations of the station-access modes, and to or from the other centroids.</p>
 <ul>
 <li>A road or walk and bike value is infinite where unavailable. Intrazonal values, which AequilibraE leaves at zero, are <a href="../files/skims.html#intrazonal"><code>skims.intrazonal_ratio</code></a> (half unless set) times the smallest value to another zone, per field.</li>
 <li>A transit pair is available when boardings are positive and every field is finite, never within a zone. An unavailable pair is stored as zeros.</li>
@@ -539,8 +545,12 @@ window.Quarto = {
 </section>
 <section id="memory" class="level2">
 <h2 class="anchored" data-anchor-id="memory">Memory</h2>
-<p>The design budget for 4,000 zones, 8 periods and 5 million persons, where one float32 zone matrix is 64 MB:</p>
+<p>The design budget for 4,000 zones, 8 periods, one transit group and 5 million persons, where one float32 zone matrix is 64 MB:</p>
 <table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
 <thead>
 <tr class="header">
 <th>Item</th>
@@ -553,7 +563,7 @@ window.Quarto = {
 <td>3.7 GB</td>
 </tr>
 <tr class="even">
-<td>Detour factor matrices, one period at a time</td>
+<td>Detour factor matrices, one period at a time: car, transit, walk and bike</td>
 <td>0.5 GB</td>
 </tr>
 <tr class="odd">
@@ -577,7 +587,7 @@ window.Quarto = {
 <td>1.4 GB</td>
 </tr>
 <tr class="even">
-<td>Destination logsums of the iteration (6 purposes, <a href="../concepts/destination-choice.html#destination-logsums">5 logsum segments</a>)</td>
+<td>Destination logsums, all 6 purposes within the default <code>logsum_memory</code></td>
 <td>1.9 GB</td>
 </tr>
 <tr class="odd">
@@ -594,16 +604,18 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>The logsums take as much again for every other transit fare that <a href="../files/settings.html#skims">person types</a> pay. While they are computed, the transit legs between the stations and the zones take 0.3 GB more for each fare.</p>
+<p>Each further transit group adds 32 matrices at 8 transit periods, 2.0 GB here, and its blocks to and from the stations. The detour factors have a row of <span class="math inline">\(2 Z^2\)</span> × 4 bytes, 0.13 GB here, for the car modes, for each transit group and for each range of the walk and bike modes, so a further transit group, or an e-bike with a range of its own, adds one; a model without transit has three. The bike distances of bike-and-ride, <span class="math inline">\((Z, S)\)</span> and <span class="math inline">\((S, Z)\)</span>, take 6 MB.</p>
+<p>A purpose’s destination logsums take <span class="math inline">\(Z^2\)</span> × 5 <a href="../concepts/destination-choice.html#destination-logsums">logsum segments</a> × 4 bytes for each <a href="../files/settings.html#fare-classes">fare class</a> of the person types and each <a href="../files/departure-mode.html#utility">VoT band</a>: 0.32 GB here with one class and one band, 2.88 GB with three of each. The steps compute those of as many purposes at a time as fit in <a href="../files/settings.html#top-level"><code>logsum_memory</code></a>, 2 GiB unless set, and of one purpose at least (<a href="../concepts/index.html">model structure</a>). Up to about 4,230 zones with six purposes and one fare, all of them fit, and are computed together; with three fare classes and three bands, one purpose at a time. The memory stays allocated between runs, at the size of the largest group. While they are computed, the transit legs between the stations and the zones take <span class="math inline">\(2 P S Z\)</span> × 4 bytes more for each purpose held, fare class, VoT band and transit group that a station-access mode rides: 0.05 GB here, 6.4 MB a period, and 0.46 GB with three fare classes and three bands. Neither depends on the number of persons, and only the station legs on the number of periods.</p>
+<p>Holding fewer costs time in the logsum step. Each group is a call of the kernel, which reads the skims again. When the purposes without a usual location that come before <code>shopping</code> don’t fit with it, as with one purpose at a time, the logsums of <code>shopping</code> are computed twice in a run: for car ownership, and again for its tours. And the logsums at the usual work and school zones are kept for car ownership and tour frequency when their purpose’s logsums go first. On the benchmark regions, with one fare and 8 periods, <code>logsum_memory: 0.05</code> made the logsum step a third longer at 1,000 zones, where two purposes fit at a time, and half as long again at 2,000 zones, with one at a time, while the peak memory fell by 0.08 and 0.39 GB and the whole run took about as long as before. With the default, a model of up to about 4,230 zones holds all six purposes at once and loses no time; <code>logsum_memory: 1</code> holds three of them at 4,000 zones, 0.96 GB less, for about 6% more in the logsum step.</p>
 <p>The run module’s loop also keeps each period’s car demand of the previous iteration, in float32, for its demand change: about 0.6 GB more.</p>
 <p>This is the design budget. Toowoomba, with 350 zones, needs 12 MB for its road skims and 8 MB for its transit skims.</p>
-<p>The <a href="../benchmarks.html#memory">benchmarks</a> measure the peak working set of whole runs of the demand model, with 8 periods and a closed-form stand-in for assignment that returns each period’s skims as AequilibraE does:</p>
+<p>The <a href="../benchmarks.html#memory">benchmarks</a> measure the peak working set of whole runs of the demand model, with 8 periods, a closed-form stand-in for assignment that returns each period’s skims as AequilibraE does, and the default <code>logsum_memory</code>, which holds every purpose’s logsums at once up to 4,000 zones and four of the six at 5,000:</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
 <th>Persons</th>
 <th>Zones</th>
-<th>P&amp;R and K&amp;R</th>
+<th>Stations</th>
 <th>Tours</th>
 <th>Trips</th>
 <th>Peak</th>
@@ -616,7 +628,7 @@ window.Quarto = {
 <td>100</td>
 <td>6.0 million</td>
 <td>13.8 million</td>
-<td>3.1 GB</td>
+<td>3.2 GB</td>
 </tr>
 <tr class="even">
 <td>5 million</td>
@@ -624,7 +636,7 @@ window.Quarto = {
 <td>150</td>
 <td>12.2 million</td>
 <td>28.1 million</td>
-<td>6.4 GB</td>
+<td>6.6 GB</td>
 </tr>
 <tr class="odd">
 <td>10 million</td>
@@ -632,7 +644,7 @@ window.Quarto = {
 <td>200</td>
 <td>25.1 million</td>
 <td>57.8 million</td>
-<td>11.9 GB</td>
+<td>12.4 GB</td>
 </tr>
 <tr class="even">
 <td>20 million</td>
@@ -640,18 +652,19 @@ window.Quarto = {
 <td>250</td>
 <td>51.9 million</td>
 <td>119.4 million</td>
-<td>21.4 GB</td>
+<td>21.2 GB</td>
 </tr>
 </tbody>
 </table>
-<p>The generated regions make 2.2 to 2.6 tours a person, about twice Toowoomba’s 1.16, so at 4,000 zones the measured run has four times the budget’s tours and still peaks at 11.9 GB. AequilibraE’s assignment is not in these figures: with the budget’s 2 to 4 GB for it, still to be measured, a 4,000-zone model needs about 14 to 16 GB.</p>
+<p>The generated regions make 2.2 to 2.6 tours a person, about twice Toowoomba’s 1.16, so at 4,000 zones the measured run has four times the budget’s tours and still peaks at 12.4 GB. At 5,000 zones the logsums held take 1.0 GB less than all six purposes would. AequilibraE’s assignment is not in these figures: with the budget’s 2 to 4 GB for it, still to be measured, a 4,000-zone model needs about 14 to 16 GB.</p>
 <p>What keeps it small:</p>
 <ul>
 <li>the utilities of a tour’s departure time and mode are never stored: each tour’s are built inside the kernel;</li>
+<li>the destination logsums of a purpose are held only while the steps that read them run, as many purposes at a time as <code>logsum_memory</code> allows;</li>
 <li>each period’s new skims are averaged into the stored ones as they arrive, so averaging needs no second copy;</li>
 <li>one period’s demand and assignment are held at a time.</li>
 </ul>
-<p>If needed, transit skims on 4 service periods save 1.0 GB and float16 skims 1.9 GB.</p>
+<p>If needed, transit skims on 4 service periods save 1.0 GB, float16 skims 1.9 GB, and a <code>logsum_memory</code> below one purpose’s logsums 1.6 GB more.</p>
 
 
 </section>
@@ -1183,8 +1196,8 @@ window.Quarto = {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../concepts/park-and-ride.html" class="pagination-link" aria-label="Park-and-ride and kiss-and-ride">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Park-and-ride and kiss-and-ride</span>
+      <a href="../concepts/welfare.html" class="pagination-link" aria-label="Welfare and accessibility">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Welfare and accessibility</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

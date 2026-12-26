@@ -62,7 +62,26 @@ div.sourceCode
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
-</style>
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
@@ -72,7 +91,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../files/work-location.html" rel="next">
-<link href="../files/settings.html" rel="prev">
+<link href="../files/modes.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -453,6 +472,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Assignment settings</span></a>
   </div>
@@ -538,6 +563,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
    
   <ul>
   <li><a href="#example" id="toc-example" class="nav-link active" data-scroll-target="#example">Example</a></li>
+  <li><a href="#what-the-run-module-assigns" id="toc-what-the-run-module-assigns" class="nav-link" data-scroll-target="#what-the-run-module-assigns">What the run module assigns</a></li>
   <li><a href="#keys" id="toc-keys" class="nav-link" data-scroll-target="#keys">Keys</a>
   <ul class="collapse">
   <li><a href="#road" id="toc-road" class="nav-link" data-scroll-target="#road"><code>road</code></a></li>
@@ -580,7 +606,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>assignment.yml</code>, next to the settings file, holds what the <a href="../setup.html#run-module">run module</a> needs beyond the demand model: the road assignment, the vehicles that residents don’t drive, the skims and assignment of the other modes, and the stopping rules of the <a href="../concepts/feedback.html">feedback loop</a>. The run module reads and checks it, and unknown keys are errors. simpletour itself doesn’t read it. Paths in it are relative to its folder.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="589d4bba" class="cell" data-execution_count="2">
+<div id="b8ed0d0f" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -675,6 +701,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_wait_min</span><span class="kw">:</span><span class="at"> </span><span class="dv">30</span></span>
 <span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">projected_crs</span><span class="kw">:</span><span class="at"> EPSG:7856</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+</section>
+<section id="what-the-run-module-assigns" class="level2">
+<h2 class="anchored" data-anchor-id="what-the-run-module-assigns">What the run module assigns</h2>
+<p>In every iteration of the feedback loop, the road takes the residents’ vehicle trips by <a href="../files/modes.html#assignment-classes">class</a>: the classes that the <code>car_driver</code> modes give in <code>assignment</code>, and park-and-ride and kiss-and-ride in <code>access_assignment</code>. Each is a traffic class of its name, with the road’s <code>toll_field</code> and <code>value_of_time</code>, beside the <a href="../files/vehicles.html">other vehicles</a>; in a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, it is the sum of the class’s bands. The road skims are those of the residents’ paths.</p>
+<p>After the loop, the trips of the last iteration in the class <code>transit</code> take a transit <a href="#transit"><code>service</code></a>, and those of the modes named <code>walk</code> and <code>bike</code>, between zones and whatever their classes, the graphs of <code>walk_mode</code> and <code>bike_mode</code>. Nothing else is assigned: not car passengers, the trips of other walk and bike modes, such as an e-bike, or the bike legs of bike-and-ride.</p>
 </section>
 <section id="keys" class="level2">
 <h2 class="anchored" data-anchor-id="keys">Keys</h2>
@@ -885,11 +916,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Alternatively, <code>skims</code> has the <a href="../files/skims.html#transit-omx-files">transit skim OMX file</a> of each transit period, made by other means. Passengers are not assigned then.</p>
+<p>Alternatively, <code>skims</code> has the <a href="../files/skims.html#transit-omx-files">transit skim OMX file</a> of each transit period, made by other means. Passengers are not assigned then. A <code>service</code> skims one transit group: a model with several <a href="../files/settings.html#transit-groups">groups</a> gives the files of each in <code>skims</code>, by the group’s name.</p>
 </section>
 <section id="bike-routes" class="level3">
 <h3 class="anchored" data-anchor-id="bike-routes"><code>bike_routes</code></h3>
-<p>A file of parameters, relative to <code>assignment.yml</code>, for <code>run/cycling.py</code>: a path-size logit of the route, after Broach, Dill and Gliebe (2012), on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares of each link’s length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields <code>slope_2_4_ab</code>, <code>slope_4_6_ab</code> and <code>slope_6up_ab</code>, and the same with <code>_ba</code>. The <a href="../files/skims.html">bike skims</a> stay the shortest distances.</p>
+<p>A file of parameters, relative to <code>assignment.yml</code>, for <code>run/cycling.py</code>: a path-size logit of the route, after <span class="citation" data-cites="broach2012">Broach et al. (<a href="#ref-broach2012" role="doc-biblioref">2012</a>)</span>, on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares of each link’s length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields <code>slope_2_4_ab</code>, <code>slope_4_6_ab</code> and <code>slope_6up_ab</code>, and the same with <code>_ba</code>. The <a href="../files/skims.html">bike skims</a> stay the shortest distances.</p>
 </section>
 <section id="feedback" class="level3">
 <h3 class="anchored" data-anchor-id="feedback"><code>feedback</code></h3>
@@ -927,10 +958,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The <a href="../concepts/feedback.html#convergence">measures</a> are compared from the second iteration on.</p>
 
 
+
 </section>
 </section>
 
-</main> <!-- /main -->
+<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-broach2012" class="csl-entry" role="listitem">
+Broach, Joseph, Jennifer Dill, and John Gliebe. 2012. <span>“Where Do Cyclists Ride? <span>A</span> Route Choice Model Developed with Revealed Preference <span>GPS</span> Data.”</span> <em>Transportation Research Part A: Policy and Practice</em> 46 (10): 1730–40. <a href="https://doi.org/10.1016/j.tra.2012.07.005">https://doi.org/10.1016/j.tra.2012.07.005</a>.
+</div>
+</div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right
@@ -1457,8 +1493,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../files/settings.html" class="pagination-link" aria-label="Settings">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Settings</span>
+      <a href="../files/modes.html" class="pagination-link" aria-label="Modes and nests">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Modes and nests</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

@@ -514,7 +514,7 @@ window.Quarto = {
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    person_attributes<span class="op">=</span>{<span class="st">"licence"</span>: licence},  <span class="co"># any other person column, by age and sex</span></span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    seed<span class="op">=</span><span class="dv">1</span>,</span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>population.write(<span class="st">"inputs"</span>)  <span class="co"># households.parquet and persons.parquet</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>population.write(<span class="st">"inputs"</span>)  <span class="co"># synthetic_households.parquet and synthetic_persons.parquet</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The <a href="../examples/synthetic_population.html">example</a> draws one from the example model’s tables and the Census’, and the API reference gives the form of each table.</p>
 <section id="the-tables" class="level2">
 <h2 class="anchored" data-anchor-id="the-tables">The tables</h2>
@@ -583,6 +583,7 @@ window.Quarto = {
 <p>The household types are a person alone (<code>lone</code>), a couple without children (<code>couple</code>), a couple with children of any age (<code>couple_children</code>), a lone parent with children (<code>one_parent</code>) and the rest (<code>other</code>), such as group households. Any but the first may hold other persons too.</p>
 <p>The relationships are a person alone (<code>lone</code>), a partner of a couple (<code>partner</code>), a lone parent (<code>parent</code>), a child of either (<code>child</code>) and any other (<code>other</code>): other relatives, boarders and members of group households.</p>
 <p>Households take the type, and persons the relationship, in the <code>type</code> and <code>relationship</code> columns of the result.</p>
+<p>The result has the model’s <a href="../files/households.html">households</a> and <a href="../files/persons.html">persons</a>, with <code>PNUM</code>, the person’s number in the household from 1. <code>write</code> saves them with PopulationSim’s file names, in Parquet, and the settings’ <code>inputs</code> name them for the model.</p>
 </section>
 <section id="other-censuses" class="level2">
 <h2 class="anchored" data-anchor-id="other-censuses">Other censuses</h2>
@@ -621,7 +622,7 @@ window.Quarto = {
 <section id="the-persons-and-households-attributes" class="level3">
 <h3 class="anchored" data-anchor-id="the-persons-and-households-attributes">The persons’ and households’ attributes</h3>
 <p>Work, study and any other person attribute, such as a licence, come from rates by age and sex, industry from the workers by industry, and cars and income from the households by cars and by income band. Within a zone, counts are drawn by systematic sampling, so each comes within one of its expected value. Incomes are uniform within their band, and those of the open top band follow a Pareto tail fitted to the two highest bands <span class="citation" data-cites="parker1983">(<a href="#ref-parker1983" role="doc-biblioref">Parker and Fenwick 1983</a>)</span>.</p>
-<p>Each zone’s draws are keyed by the seed, the zone and the table. The same inputs give the same population, and a change to one zone’s households or persons leaves the other zones as they were. The result has a report of the fit to every table.</p>
+<p>Each zone’s draws are keyed by the seed, the zone and the table. The same inputs give the same population, and a change to one zone’s numbers of households and persons leaves the other zones as they were. A change to its rows of the tables may not: the fall-off of households beyond the last size and the shape of the top income band come from the <code>households</code> and <code>income</code> tables of all zones, and a zone with an empty row in a table takes the shares of all zones. The result has a report of the fit to every table.</p>
 <p>Households and persons are numbered within their zone, <code>household_id</code> and <code>person_id</code> both <code>zone_id * 10**7 + n</code> with n from 1, so the other zones also keep their ids, and with them their error terms in the demand model. For the model’s tour and trip ids to fit in 64 bits, zone ids go up to 922,337,202, and a zone has fewer than 10 million persons. Longer census codes, such as 11-digit ones, go in a column of their own, next to shorter zone ids.</p>
 </section>
 </section>

@@ -19,7 +19,6 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour import MODES
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -29,8 +28,8 @@ files = root / "demand_model"  # the demand model's files
 # %% [markdown]
 # ## The base run
 #
-# A run saves its averaged skims in `matrices/`, and its shadow prices and park-and-ride and kiss-and-ride candidates in
-# `demand_results/`.
+# A run saves its averaged skims in `matrices/`, and its shadow prices and the candidate stations of its station-access
+# modes in `demand_results/`.
 
 # %%
 with Project.open(root) as project:
@@ -165,8 +164,8 @@ with Project.open(root) as project:
 goals = yaml.safe_load(targets.read_text(encoding="utf-8"))["mode_shares"]
 tours = model.tours
 purpose = pd.Series(model.settings.purposes).to_numpy()[tours.purpose]
-shares = pd.crosstab(purpose, pd.Series(MODES).to_numpy()[tours["mode"]], normalize="index")
-shares = shares.reindex(columns=list(MODES), fill_value=0)
+shares = pd.crosstab(purpose, tours["mode"].map(model.modes), normalize="index")
+shares = shares.reindex(columns=list(model.modes.values()), fill_value=0)
 both = pd.DataFrame({"run": shares.stack(), "target": pd.DataFrame(goals).T.stack()}).dropna()
 both.index = both.index.map(": ".join)
 both.round(3)

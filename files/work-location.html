@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="work_location.yml: working from home full time, and the usual work location.">
+<meta name="description" content="work_location.yml: working from home, full time or on some days a week, and the usual work location.">
 
 <title>Work location – simpletour</title>
 <style>
@@ -482,6 +482,12 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
@@ -593,7 +599,7 @@ window.Quarto = {
 
 <div>
   <div class="description">
-    work_location.yml: working from home full time, and the usual work location.
+    work_location.yml: working from home, full time or on some days a week, and the usual work location.
   </div>
 </div>
 
@@ -610,10 +616,10 @@ window.Quarto = {
 </header>
 
 
-<p><code>work_location.yml</code> is read by <a href="../concepts/index.html#long-term">step 1</a>, for the workers (<code>worker</code> 1 or 2). It holds whether a worker works from home full time, the usual work location of those who commute, and the shadow pricing that matches workers to jobs.</p>
+<p><code>work_location.yml</code> is read by <a href="../concepts/index.html#long-term">step 1</a>, for the workers (<code>worker</code> 1 or 2). It holds whether a worker works from home, full time or on some days a week, the usual work location of those who commute, and the shadow pricing that matches workers to jobs.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="574ab1f5" class="cell" data-execution_count="2">
+<div id="00e359db" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -648,9 +654,10 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="keys">Keys</h2>
 <section id="work_from_home" class="level3">
 <h3 class="anchored" data-anchor-id="work_from_home"><code>work_from_home</code></h3>
-<p>A binary logit: commuting has utility 0, and working from home</p>
+<p>A multinomial logit of each worker: commuting on every working day has utility 0, and working from home full time and each <a href="#hybrid-tiers">hybrid tier</a> have</p>
 <p><span class="math display">\[V = \text{constant} + \text{part\_time}\,[\text{part time}] + \text{income\_100k}\,\frac{\text{income}}{100{,}000}
 + \text{sector}_s + \sum_k \beta_k x_k + \text{commute\_logsum}\;L\]</span></p>
+<p>with terms of their own. The keys of <code>work_from_home</code> are those of working from home full time:</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -687,9 +694,39 @@ window.Quarto = {
 <td><code>person_columns.&lt;column&gt;</code></td>
 <td>per unit of a column of the persons, or else of the households</td>
 </tr>
+<tr class="odd">
+<td><code>hybrid.&lt;tier&gt;</code></td>
+<td>optional: a tier of some days a week at home, with the keys above and <code>commute_probability</code></td>
+</tr>
 </tbody>
 </table>
-<p>A worker who reaches no zone with jobs of their sector works from home.</p>
+<p>Without <code>hybrid</code>, the choice is a binary logit between commuting and working from home full time. A worker who works from home full time, as one who reaches no zone with jobs of their sector does, has no work zone and makes no work tours.</p>
+<section id="hybrid-tiers" class="level4">
+<h4 class="anchored" data-anchor-id="hybrid-tiers">Hybrid tiers</h4>
+<p>A worker of a hybrid tier works from home on some days of the week and commutes on the others. They choose a work zone, which counts against the jobs of their sector in the <a href="#shadow_pricing">shadow pricing</a> as a commuter’s does, and go there on the simulated day with the tier’s <code>commute_probability</code>, above 0 and below 1. On a day at home they make no work tour, and their other tours are chosen as anyone’s.</p>
+<p>A keyed draw of each worker decides the day, so a worker keeps the same day in every feedback iteration and in every scenario of the same seed, and a higher probability only adds commuters. The probability is written, not derived from a number of days, so that part-time workers and four-day weeks need no rule of their own: for one or two days a week at home in a five-day week, for example, (5 - 1.5) / 5 = 0.7 at the middle of the range.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>work_location.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="work_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">work_from_home</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-2.8</span><span class="co"> # full time at home, against commuting on every working day</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">part_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">commute_logsum</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.15</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">hybrid</span><span class="kw">:</span><span class="co"> # their order gives their codes: add new tiers at the end</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">one_or_two_days</span><span class="kw">:</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">commute_probability</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="co"> # (5 - 1.5) / 5</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-1.6</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">income_100k</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.35</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">sector</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">office</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="kw">}</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">three_or_four_days</span><span class="kw">:</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">commute_probability</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span><span class="co"> # (5 - 3.5) / 5</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-2.4</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">income_100k</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.45</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">sector</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">office</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.9</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A tier’s terms that are not given are 0, and <code>home</code> can’t name a tier. Each alternative has a code: 0 commuting on every working day, 1 full time at home, then 2 onwards the hybrid tiers in the order of the file. Where the model has hybrid tiers, the person choices that <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes give each person’s code as <code>wfh_tier</code>, 0 for those who don’t work, and <code>commutes_today</code>, whether they go to their work zone on the simulated day. The codes key the error terms of the choice too: a tier added at the end moves only the workers who take it, while reordering the tiers changes the choices. <a href="../files/calibration-targets.html#work-from-home">Calibration</a> adjusts the constants to the shares of workers in each tier.</p>
+</section>
 </section>
 <section id="commute" class="level3">
 <h3 class="anchored" data-anchor-id="commute"><code>commute</code></h3>
@@ -768,7 +805,7 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>The targets are <code>emp_&lt;sector&gt;</code>, scaled to the commuters.</p>
+<p>The targets are <code>emp_&lt;sector&gt;</code>, scaled to the workers with a work zone: those who commute on every working day and those of the hybrid tiers.</p>
 </section>
 </section>
 <section id="parameter-views" class="level2">
@@ -776,7 +813,7 @@ window.Quarto = {
 <section id="distance-decay" class="level3">
 <h3 class="anchored" data-anchor-id="distance-decay">Distance decay</h3>
 <p>The factor by which distance alone multiplies the odds of a zone as a commuter’s work zone, against an equal zone at 0 km: <span class="math inline">\(\exp(\beta_1 d + \beta_2 \ln(1 + d))\)</span> (<a href="../api/distance_decay.html#simpletour.distance_decay"><code>distance_decay</code></a>). The size, logsum and intrazonal terms are not in the curve.</p>
-<div id="78aa0942" class="cell" data-execution_count="3">
+<div id="fd694675" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -789,7 +826,7 @@ window.Quarto = {
 <section id="size-terms" class="level3">
 <h3 class="anchored" data-anchor-id="size-terms">Size terms</h3>
 <p>The weight <span class="math inline">\(\gamma_{sc}\)</span> of each land-use column (across) in the size term of each sector (down). Read a row as what draws the commuters of a sector: the darker the cell, the more one unit of the column counts.</p>
-<div id="3561fb36" class="cell" data-execution_count="4">
+<div id="b3df6b31" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">

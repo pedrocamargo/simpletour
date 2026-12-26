@@ -447,6 +447,12 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
@@ -532,6 +538,7 @@ window.Quarto = {
    
   <ul>
   <li><a href="#columns" id="toc-columns" class="nav-link active" data-scroll-target="#columns">Columns</a></li>
+  <li><a href="#person-ids" id="toc-person-ids" class="nav-link" data-scroll-target="#person-ids">Person ids</a></li>
   <li><a href="#person-types" id="toc-person-types" class="nav-link" data-scroll-target="#person-types">Person types</a></li>
   <li><a href="#example" id="toc-example" class="nav-link" data-scroll-target="#example">Example</a></li>
   </ul>
@@ -579,8 +586,8 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><code>person_id</code></td>
-<td>integer, unique</td>
-<td>keys every person, tour and stop error term; written to the outputs</td>
+<td>integer, unique; may be left out</td>
+<td>keys every person, tour and stop error term; written to the outputs. Without it, <code>household_id</code> × 100 + <code>PNUM</code> (<a href="#person-ids">person ids</a>)</td>
 </tr>
 <tr class="even">
 <td><code>household_id</code></td>
@@ -588,14 +595,14 @@ window.Quarto = {
 <td></td>
 </tr>
 <tr class="odd">
+<td><code>PNUM</code></td>
+<td>the person’s number in the household, 1 to 99</td>
+<td>forms <code>person_id</code> where the table has none, and is read only then</td>
+</tr>
+<tr class="even">
 <td><code>age</code></td>
 <td>integer, years, 0 or more</td>
 <td>person type; adults and children; the <a href="../files/settings.html#population">driving age</a></td>
-</tr>
-<tr class="even">
-<td><code>sex</code></td>
-<td>integer code</td>
-<td>not interpreted by the code; available to coefficient files</td>
 </tr>
 <tr class="odd">
 <td><code>worker</code></td>
@@ -613,16 +620,27 @@ window.Quarto = {
 <td>the worker’s size term and capacity, and working from home; every worker needs one</td>
 </tr>
 <tr class="even">
-<td>any other</td>
+<td><code>population.person_types.column</code>, where given</td>
+<td>one of <code>population.person_types.names</code>, or its number in them from 1</td>
+<td>person type, in place of rules</td>
+</tr>
+<tr class="odd">
+<td>any other but <code>home_zone_id</code></td>
 <td>number</td>
 <td>when a coefficient file names it (<code>person_columns</code>)</td>
 </tr>
 </tbody>
 </table>
+<p>The codes of <code>worker</code>, <code>student</code> and <code>industry</code> are the model’s, and no setting maps others: they are made where the population or its seed is prepared. An ActivitySim population needs them added, as its <code>pemploy</code> and <code>pstudent</code> don’t carry a sector or a school level; its <code>ptype</code> gives the default <a href="#person-types">person types</a> as it is.</p>
+</section>
+<section id="person-ids" class="level2">
+<h2 class="anchored" data-anchor-id="person-ids">Person ids</h2>
+<p>A table without <code>person_id</code>, as PopulationSim writes them (<a href="../files/households.html#populationsim">households</a>), gives each person <code>household_id</code> × 100 + <code>PNUM</code>. The ids don’t depend on the order of the rows, so a file can be sorted or filtered and keep every error term, and the outputs give back the household and the number as <code>person_id // 100</code> and <code>person_id % 100</code>. Household ids then go up to 92,233,720,368,546, for the ids of the tours and trips to fit in 64 bits. A table with neither column is refused: numbering the rows would tie every error term to the order of the file.</p>
 </section>
 <section id="person-types" class="level2">
 <h2 class="anchored" data-anchor-id="person-types">Person types</h2>
-<p>The first rule that applies. Tour frequency has terms by person type, and so can the departure time shifts. A type can also have its own transit <a href="../files/settings.html#skims">fare</a>. <a href="../api/read_person_types.html#simpletour.read_person_types"><code>read_person_types</code></a> gives the types of a population before there is a model.</p>
+<p>Tour frequency has terms by person type, and so can the departure time shifts. A type can also have its own transit <a href="../files/settings.html#skims">fare</a>. <a href="../api/read_person_types.html#simpletour.read_person_types"><code>read_person_types</code></a> gives the types of a population before there is a model.</p>
+<p>A model can name its own types, given by rules on these columns or by a column of this table (<a href="../files/settings.html#person-types"><code>population.person_types</code></a>). Without them, a person’s type is the first of these rules that applies:</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -672,26 +690,28 @@ window.Quarto = {
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<p>The example model has 16,488 persons. As in Toowoomba, <code>sex</code> is 0 male and 1 female; <code>student</code> counts primary, secondary and tertiary from 1; <code>industry</code> counts retail, service, office, industrial and other from 0. <code>licence</code> (1 for a licence holder) and <code>no_licence</code> (its complement) are extra columns that the coefficient files can name, as Toowoomba’s estimated <a href="../files/departure-mode.html">departure time and mode</a> coefficients do.</p>
+<p>The example model has 16,488 persons, with their ids and their numbers in the household, from 1 in the order of the ids. <code>student</code> counts primary, secondary and tertiary from 1; <code>industry</code> counts retail, service, office, industrial and other from 0. <code>sex</code> (0 male and 1 female, as in Toowoomba), <code>licence</code> (1 for a licence holder) and <code>no_licence</code> (its complement) are extra columns that the coefficient files name, as Toowoomba’s estimated <a href="../files/tour-frequency.html">tour frequency</a> and <a href="../files/departure-mode.html">departure time and mode</a> coefficients do.</p>
 <p>The persons of the households shown on the <a href="../files/households.html#example">households</a> page:</p>
-<div id="d03510b8" class="cell" data-execution_count="2">
+<div id="7a028485" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
 </colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: right;">person_id</th>
 <th style="text-align: right;">household_id</th>
+<th style="text-align: right;">PNUM</th>
 <th style="text-align: right;">age</th>
 <th style="text-align: right;">sex</th>
 <th style="text-align: right;">worker</th>
@@ -705,6 +725,7 @@ window.Quarto = {
 <tr class="odd">
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
 <td style="text-align: right;">32</td>
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">1</td>
@@ -716,6 +737,7 @@ window.Quarto = {
 <tr class="even">
 <td style="text-align: right;">2</td>
 <td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
 <td style="text-align: right;">5</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
@@ -727,6 +749,7 @@ window.Quarto = {
 <tr class="odd">
 <td style="text-align: right;">3</td>
 <td style="text-align: right;">1</td>
+<td style="text-align: right;">3</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">0</td>
@@ -738,6 +761,7 @@ window.Quarto = {
 <tr class="even">
 <td style="text-align: right;">4</td>
 <td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
 <td style="text-align: right;">55</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
@@ -748,6 +772,7 @@ window.Quarto = {
 </tr>
 <tr class="odd">
 <td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
 <td style="text-align: right;">2</td>
 <td style="text-align: right;">57</td>
 <td style="text-align: right;">1</td>
@@ -760,6 +785,7 @@ window.Quarto = {
 <tr class="even">
 <td style="text-align: right;">19</td>
 <td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
 <td style="text-align: right;">36</td>
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">0</td>
@@ -771,6 +797,7 @@ window.Quarto = {
 <tr class="odd">
 <td style="text-align: right;">20</td>
 <td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
 <td style="text-align: right;">11</td>
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">0</td>
@@ -782,6 +809,7 @@ window.Quarto = {
 <tr class="even">
 <td style="text-align: right;">21</td>
 <td style="text-align: right;">8</td>
+<td style="text-align: right;">3</td>
 <td style="text-align: right;">9</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
@@ -793,6 +821,7 @@ window.Quarto = {
 <tr class="odd">
 <td style="text-align: right;">22</td>
 <td style="text-align: right;">8</td>
+<td style="text-align: right;">4</td>
 <td style="text-align: right;">7</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
@@ -804,6 +833,7 @@ window.Quarto = {
 <tr class="even">
 <td style="text-align: right;">168</td>
 <td style="text-align: right;">55</td>
+<td style="text-align: right;">1</td>
 <td style="text-align: right;">21</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">1</td>
@@ -817,7 +847,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The columns over all persons:</p>
-<div id="94a9626e" class="cell" data-execution_count="3">
+<div id="e7c520d9" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -844,36 +874,41 @@ window.Quarto = {
 <td>1 to 6328, 6328 distinct</td>
 </tr>
 <tr class="odd">
+<td><code>PNUM</code></td>
+<td>int8</td>
+<td>1 to 8, mean 2.282</td>
+</tr>
+<tr class="even">
 <td><code>age</code></td>
 <td>int16</td>
 <td>0 to 94, mean 32.56</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>sex</code></td>
 <td>int8</td>
 <td>0 (50.8%), 1 (49.2%)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>worker</code></td>
 <td>int8</td>
 <td>0 (44.8%), 1 (43.6%), 2 (11.7%)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>student</code></td>
 <td>int8</td>
 <td>0 (76.6%), 1 (11.2%), 2 (7.7%), 3 (4.5%)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>industry</code></td>
 <td>int8</td>
 <td>-1 (44.8%), 0 (7.9%), 1 (14.7%), 2 (6.6%), 3 (24.1%), 4 (1.8%)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>licence</code></td>
 <td>int8</td>
 <td>0 (32.0%), 1 (68.0%)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>no_licence</code></td>
 <td>int8</td>
 <td>0 (68.0%), 1 (32.0%)</td>

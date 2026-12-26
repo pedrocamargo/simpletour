@@ -434,7 +434,13 @@ div.csl-indent {
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Park-and-ride and kiss-and-ride</span></a>
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
   </div>
 </li>
         <li class="sidebar-item">
@@ -565,7 +571,7 @@ div.csl-indent {
 </div>
 </div>
 </div>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.run"><code>run</code></a> of <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> computes the destination logsums, makes the <a href="#long-and-short-term">long-term decisions</a>, unless they are fixed, and then the short-term ones. It runs in every <a href="../concepts/feedback.html">feedback iteration</a>, on the skims of the assignment, averaged with those of the iterations before. The <a href="../concepts/error-terms.html">error terms</a> are fixed, so a choice only moves when its utilities move. The <a href="../files/index.html">Model files</a> section documents each input.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.run"><code>run</code></a> of <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> makes the <a href="#long-and-short-term">long-term decisions</a>, unless they are fixed, and then the short-term ones. It runs in every <a href="../concepts/feedback.html">feedback iteration</a>, on the skims of the assignment, averaged with those of the iterations before. The <a href="../concepts/error-terms.html">error terms</a> are fixed, so a choice only moves when its utilities move. The <a href="../files/index.html">Model files</a> section documents each input.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -578,55 +584,48 @@ div.csl-indent {
 </thead>
 <tbody>
 <tr class="odd">
-<td>Destination logsums</td>
-<td>Root logsum of departure time and mode; the shopping accessibility</td>
-<td><a href="../files/departure-mode.html"><code>departure_mode</code></a></td>
-<td><code>compute_logsums</code></td>
-<td>choice-specific logsums</td>
-</tr>
-<tr class="even">
 <td>1 Usual location</td>
-<td>Work from home: binary logit. Work and school zone: MNL over all zones</td>
+<td>Work from home: binary logit, or MNL with hybrid tiers. Work and school zone: MNL over all zones</td>
 <td><a href="../files/work-location.html"><code>work_location</code></a>, <a href="../files/school-location.html"><code>school_location</code></a></td>
 <td><code>long_term_decisions</code></td>
 <td><code>persons</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>2 Car ownership</td>
 <td>MNL over 0, 1, 2 and 3+ cars</td>
 <td><a href="../files/car-ownership.html"><code>car_ownership</code></a></td>
 <td><code>long_term_decisions</code></td>
 <td><code>households</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>3 Tour frequency</td>
 <td>A chain of binary logits per purpose</td>
 <td><a href="../files/tour-frequency.html"><code>tour_frequency</code></a></td>
-<td><code>choose_tour_frequency</code></td>
+<td><code>choose_tours</code></td>
 <td><code>tours</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>4 Tour destination</td>
 <td>MNL over all zones</td>
 <td><a href="../files/tour-destination.html"><code>tour_destination</code></a></td>
-<td><code>choose_tour_destinations</code></td>
+<td><code>choose_tours</code></td>
 <td>destinations of <code>tours</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>5, 6 Departure time and mode</td>
 <td>One nested logit over mode and period pair</td>
 <td><a href="../files/departure-mode.html"><code>departure_mode</code></a></td>
 <td><code>choose_departure_and_mode</code></td>
-<td>mode, periods, hours, lots and stations of <code>tours</code></td>
+<td>mode, periods, hours and stations of <code>tours</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>7 Detours</td>
 <td>MNL: number of stops, their purpose and zone</td>
 <td><a href="../files/detours.html"><code>detours</code></a></td>
 <td><code>choose_stops</code></td>
 <td>stops of <code>tours</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Trips</td>
 <td>None: trips follow from the tours</td>
 <td>none</td>
@@ -635,6 +634,34 @@ div.csl-indent {
 </tr>
 </tbody>
 </table>
+<p>The <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a>, the root logsums of departure time and mode (<a href="../files/departure-mode.html"><code>departure_mode</code></a>), carry congestion, tolls and transit service into steps 1 to 4. A step asks for a purpose’s logsums when it reaches them, and the model holds those of as many purposes at a time as fit in <a href="../files/settings.html#top-level"><code>logsum_memory</code></a>, in the order that the steps need them:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Logsums</th>
+<th>Read by</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>first, of the purposes with a usual location: <code>work</code>, then <code>education</code></td>
+<td>work and school location, then car ownership and tour frequency at the workers’ and students’ zones, whose values are kept if the logsums go before these read them</td>
+</tr>
+<tr class="even">
+<td>then of <code>shopping</code></td>
+<td>its accessibility, kept for car ownership</td>
+</tr>
+<tr class="odd">
+<td>last, of the purposes without a usual location, in the order of the settings</td>
+<td>their accessibility, for tour frequency, and their tours’ destinations, chosen before the next purposes’ logsums replace theirs</td>
+</tr>
+</tbody>
+</table>
+<p>The results don’t depend on how many are held, and each purpose’s logsums are computed once in a run, but for two cases that cost time only. Where the long-term decisions are simulated, <code>shopping</code> and the purposes without a usual location before it are held together; when they don’t fit, those of <code>shopping</code> are computed again for its tours. And the first run of a model with no cars yet starts with <code>shopping</code>: unless its logsums fit with those of the usual purposes, it computes them by themselves first, and again for its tours. <a href="../concepts/skims-memory.html#memory">Memory</a> has the sizes. <a href="../api/DemandModel.html#simpletour.DemandModel.destination_logsums"><code>destination_logsums</code></a> gives a purpose’s logsums on the current skims and lot prices.</p>
 </section>
 <section id="long-and-short-term" class="level2">
 <h2 class="anchored" data-anchor-id="long-and-short-term">Long-term and short-term decisions</h2>
@@ -646,7 +673,7 @@ div.csl-indent {
 <div>
 
 <pre class="mermaid mermaid-js">flowchart TD
-  logsums["Destination logsums and&lt;br/&gt;shopping accessibility"] --&gt; fixed{"Long-term decisions&lt;br/&gt;fixed?"}
+  fixed{"Long-term decisions&lt;br/&gt;fixed?"}
   fixed -- "no" --&gt; simulate["Long term: work from home,&lt;br/&gt;work and school zones,&lt;br/&gt;car ownership"]
   fixed -- "yes" --&gt; loaded[("Long term: household and&lt;br/&gt;person choices&lt;br/&gt;of another run")]
   simulate --&gt; daily["Short term: tour frequency and destinations,&lt;br/&gt;departure time and mode, stops, trips"]
@@ -663,28 +690,28 @@ div.csl-indent {
 <p><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes a run’s long-term decisions as <code>household_choices.parquet</code> and <code>person_choices.parquet</code>, with its suffix, such as <code>_iter_05</code>, before <code>.parquet</code>. <a href="../api/DemandModel.html#simpletour.DemandModel.load_long_term_decisions"><code>load_long_term_decisions</code></a> loads them into a model of the scenario:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> DemandModel(<span class="st">"demand_model/settings_scenario.yml"</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>model.load_long_term_decisions(<span class="st">"base/household_choices.parquet"</span>, <span class="st">"base/person_choices.parquet"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Or name them in the scenario’s settings file, with the <a href="../files/settings.html#long-term-decisions"><code>long_term_decisions</code></a> key, and the model loads them itself. The files must hold the model’s households and persons, and no zone it doesn’t have, and Parquet files must be of a run with the same seed. From then on <code>run</code> keeps them, in every feedback iteration, and <a href="../concepts/parameters.html#calibration-targets">calibration</a> takes no target of car ownership or of the distance to work or school.</p>
+<p>Or name them in the scenario’s settings file, with the <a href="../files/settings.html#long-term-decisions"><code>long_term_decisions</code></a> key, and the model loads them itself. The files must hold the model’s households and persons, and no zone it doesn’t have, and Parquet files must be of a run with the same seed. From then on <code>run</code> keeps them, in every feedback iteration, and <a href="../concepts/parameters.html#calibration-targets">calibration</a> takes no target of car ownership, of work from home or of the distance to work or school.</p>
 </section>
 <section id="the-same-draws" class="level3">
 <h3 class="anchored" data-anchor-id="the-same-draws">The same draws</h3>
-<p>Every <a href="../concepts/error-terms.html">error term</a> is keyed by the seed, the step and the person or household, so a short-term choice draws the same error whether the long-term decisions were simulated or loaded. Loading a run’s own long-term decisions, on the same skims and from the same park-and-ride lot prices, gives its tours and trips again, and between scenarios a short-term choice moves only where the scenario moves its utilities.</p>
+<p>Every <a href="../concepts/error-terms.html">error term</a> is keyed by the seed, the step and the person or household, so a short-term choice draws the same error whether the long-term decisions were simulated or loaded. Loading a run’s own long-term decisions, on the same skims and from the same lot prices, gives its tours and trips again, and between scenarios a short-term choice moves only where the scenario moves its utilities.</p>
 </section>
 </section>
 <section id="long-term" class="level2">
 <h2 class="anchored" data-anchor-id="long-term">Long term</h2>
-<p><strong>Usual work and school location.</strong> Workers first choose whether they work from home full time, given their personal terms and the logsum of their commute destination choice. Commuters then choose a work zone, by employment sector. Students choose a school zone by level. Both are <a href="../concepts/destination-choice.html">destination choices</a> over all zones, with shadow prices that match zonal employment and enrolment.</p>
+<p><strong>Usual work and school location.</strong> Workers first choose whether they work from home full time, or on some days a week in a model with hybrid tiers, given their personal terms and the logsum of their commute destination choice. Everyone else who works then chooses a work zone, by employment sector. Students choose a school zone by level. Both are <a href="../concepts/destination-choice.html">destination choices</a> over all zones, with shadow prices that match zonal employment and enrolment.</p>
 <p><strong>Car ownership.</strong> Households choose 0, 1, 2 or 3 or more cars from their composition, income, density, their workers’ logsums to the usual work locations and the home zone’s shopping accessibility.</p>
 </section>
 <section id="daily-per-person" class="level2">
 <h2 class="anchored" data-anchor-id="daily-per-person">Short term: daily, per person</h2>
-<p><strong>Tour frequency.</strong> For each purpose, in the order of the settings file: at least one tour or none, then another, up to the purpose’s maximum. Tours already chosen enter later models, and so does the accessibility of the purpose, so that tour-making responds to congestion. Only commuters make work tours and only students with a school zone make education tours.</p>
-<p><strong>Tour destination.</strong> Work and education tours go to the usual location. Other purposes choose among all zones. Tours that find no available zone are dropped.</p>
-<p><strong>Departure time and mode.</strong> A pair of outbound and return periods and one of seven modes, as <a href="../concepts/departure-time.html">one nested logit</a>. The tours of a person don’t overlap in hours. Tours with no available mode are dropped.</p>
-<p><strong>Detours.</strong> No stop, a stop on the outbound leg, on the return leg or on both. The stop’s purpose is drawn from a table by tour purpose and leg, and its zone from all zones on the added impedance of the tour’s mode. Park-and-ride and kiss-and-ride tours make no stops.</p>
+<p><strong>Tour frequency.</strong> For each purpose, in the order of the settings file: at least one tour or none, then another, up to the purpose’s maximum. Tours already chosen enter later models, and so does the accessibility of the purpose, so that tour-making responds to congestion. Only commuters make work tours, workers of a hybrid tier only on the days they commute, and only students with a school zone make education tours.</p>
+<p><strong>Tour destination.</strong> Tours of a purpose with a usual location, as work and education have, go to it. The other purposes choose among all zones, as tour frequency reaches them, while their destination logsums are held. <a href="../api/DemandModel.html#simpletour.DemandModel.choose_tours"><code>choose_tours</code></a> makes both steps. Tours that find no available zone are dropped.</p>
+<p><strong>Departure time and mode.</strong> A pair of outbound and return periods and one of the model’s <a href="../files/modes.html">modes</a>, as <a href="../concepts/departure-time.html">one nested logit</a>. The tours of a person don’t overlap in hours. Tours with no available mode are dropped.</p>
+<p><strong>Detours.</strong> No stop, a stop on the outbound leg, on the return leg or on both. The stop’s purpose is drawn from a table by tour purpose and leg, and its zone from all zones on the added impedance of the tour’s mode. The tours of the station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, make no stops.</p>
 </section>
 <section id="trips-and-demand" class="level2">
 <h2 class="anchored" data-anchor-id="trips-and-demand">Trips and demand</h2>
-<p>A leg is one trip, or two through its stop, park-and-ride lot or kiss-and-ride station. Car driver trips are vehicle trips, so there are no occupancy factors; the other modes are person trips. Each period’s demand has a car matrix for road assignment and a transit matrix.</p>
+<p>A leg is one trip, or two through its stop or station. Car driver trips are vehicle trips, so there are no occupancy factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other trips are person trips. Each period’s demand has a matrix for each <a href="../files/modes.html#assignment-classes">assignment class</a> that the modes name, such as <code>car</code> for road assignment and <code>transit</code>.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">
@@ -692,30 +719,22 @@ div.csl-indent {
 </colgroup>
 <thead>
 <tr class="header">
-<th>Tour mode</th>
+<th>Tour mode, by kind</th>
 <th>Assigned as</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Car driver</td>
-<td>car</td>
+<td>Car driver, car passenger, transit, walk, bike</td>
+<td>the mode’s <code>assignment</code>, or not assigned</td>
 </tr>
 <tr class="even">
-<td>Car passenger, walk, bike</td>
-<td>not assigned</td>
-</tr>
-<tr class="odd">
-<td>Walk-transit</td>
-<td>transit</td>
-</tr>
-<tr class="even">
-<td>Park-and-ride</td>
-<td>car to and from the lot, transit beyond it</td>
+<td>Park-and-ride, bike-and-ride</td>
+<td><code>access_assignment</code> to and from the station, <code>assignment</code> beyond it</td>
 </tr>
 <tr class="odd">
 <td>Kiss-and-ride</td>
-<td>transit beyond the station, plus the car trips of the driver, who is not simulated</td>
+<td><code>assignment</code> beyond the station, plus the car trips of the driver, who is not simulated, in <code>access_assignment</code></td>
 </tr>
 </tbody>
 </table>
@@ -725,15 +744,15 @@ div.csl-indent {
 <dl>
 <dt>Centroids</dt>
 <dd>
-The zones, then the other centroids (P&amp;R stations, traffic generators, external stations, etc.), in the order of the <a href="../files/centroids.html">centroids table</a>. Skims and trip matrices are over them.
+The zones, then the other centroids (stations, traffic generators, external stations, etc.), in the order of the <a href="../files/centroids.html">centroids table</a>. Skims and trip matrices are over them.
 </dd>
 <dt>Purposes</dt>
 <dd>
-Any of <code>work</code>, <code>education</code>, <code>escort</code>, <code>shopping</code>, <code>personal_business</code> and <code>social</code>, in the order the settings list them, which is the order of tour frequency and of scheduling.
+Those of the <a href="../files/settings.html#purposes">settings</a>, in their order, which is the order of tour frequency and of scheduling: <code>work</code>, <code>education</code>, <code>escort</code>, <code>shopping</code>, <code>personal_business</code> and <code>social</code>, or others with a code of their own, nine at most. A purpose with a usual location sends its tours to the zone of work or school location, as <code>work</code> and <code>education</code> do, and the accessibility of <code>shopping</code> enters car ownership.
 </dd>
 <dt>Modes and nests</dt>
 <dd>
-Fixed: car (<code>car_driver</code>, <code>car_passenger</code>), transit (<code>walk_transit</code>, <code>pnr</code>, <code>knr</code>) and active (<code>walk</code>, <code>bike</code>). Settings can disable modes.
+The model’s own, declared in the settings (<a href="../files/modes.html">modes and nests</a>): each mode an instance of one of eight kinds, <code>car_driver</code>, <code>car_passenger</code>, <code>transit</code>, <code>park_and_ride</code>, <code>kiss_and_ride</code>, <code>walk</code>, <code>bike</code> and <code>bike_and_ride</code>, under a tree of nests of any depth.
 </dd>
 <dt>Car sufficiency</dt>
 <dd>
@@ -741,11 +760,11 @@ A household’s: no car; fewer cars than adults; at least one car per adult.
 </dd>
 <dt>Logsum segment</dt>
 <dd>
-A person’s segment of the destination logsums: the car sufficiency, with two further segments without car driver and park-and-ride for persons under the driving age in households with a car, <a href="../concepts/destination-choice.html#destination-logsums">five in all</a> for each distinct transit fare.
+A person’s segment of the destination logsums: the car sufficiency, with two further segments without the modes of the kinds <code>car_driver</code> and <code>park_and_ride</code> for persons under the driving age in households with a car, <a href="../concepts/destination-choice.html#destination-logsums">five in all</a> for each <a href="../files/settings.html#fare-classes">fare class</a> and each <a href="../files/departure-mode.html#utility">VoT band</a>.
 </dd>
 <dt>Person types</dt>
 <dd>
-The first rule that applies: preschool (under 6), school child (under 16), driving age student (under 18), full time worker, university student, part time worker, retired (65 or over), non worker.
+The model’s, from rules or a persons column of the <a href="../files/settings.html#person-types">settings</a>. Without them, the first rule that applies: preschool (under 6), school child (under 16), driving age student (under 18), full time worker, university student, part time worker, retired (65 or over), non worker.
 </dd>
 <dt>Periods</dt>
 <dd>

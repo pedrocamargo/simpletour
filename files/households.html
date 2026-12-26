@@ -27,6 +27,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -447,6 +482,12 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
@@ -532,6 +573,7 @@ window.Quarto = {
    
   <ul>
   <li><a href="#columns" id="toc-columns" class="nav-link active" data-scroll-target="#columns">Columns</a></li>
+  <li><a href="#populationsim" id="toc-populationsim" class="nav-link" data-scroll-target="#populationsim">From PopulationSim</a></li>
   <li><a href="#example" id="toc-example" class="nav-link" data-scroll-target="#example">Example</a></li>
   </ul>
 </nav>
@@ -564,7 +606,7 @@ window.Quarto = {
 </header>
 
 
-<p>The household table, <code>inputs.households</code> in the <a href="../files/settings.html">settings</a>, is one half of the synthetic population; the <a href="../files/persons.html">persons</a> are the other. Every person of it is simulated. Any synthesiser can write it, such as PopulationSim.</p>
+<p>The household table, <code>inputs.households</code> in the <a href="../files/settings.html">settings</a>, is one half of the synthetic population; the <a href="../files/persons.html">persons</a> are the other. Every person of it is simulated. The two tables are those that PopulationSim writes and ActivitySim reads, with ActivitySim’s names for the keys and the home zone, so a tool that shows those populations shows the model’s too. Each is a Parquet or CSV file, by its extension.</p>
 <section id="columns" class="level2">
 <h2 class="anchored" data-anchor-id="columns">Columns</h2>
 <table class="caption-top table">
@@ -582,7 +624,7 @@ window.Quarto = {
 <td>joins the persons; keys the car ownership error terms</td>
 </tr>
 <tr class="even">
-<td><code>home_zone</code></td>
+<td><code>home_zone_id</code></td>
 <td>a <code>zone_id</code> of the <a href="../files/landuse.html">land use</a></td>
 <td>origin of every choice</td>
 </tr>
@@ -627,13 +669,38 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p>The <a href="../concepts/destination-choice.html#destination-logsums">segments of the destination logsums</a> are these three, and two more for persons under the driving age in households with a car, who have no car driver or park-and-ride.</p>
+<p>The <a href="../concepts/destination-choice.html#destination-logsums">segments of the destination logsums</a> are these three, and two more for persons under the driving age in households with a car, who have no car driver or park-and-ride mode.</p>
+</section>
+<section id="populationsim" class="level2">
+<h2 class="anchored" data-anchor-id="populationsim">From PopulationSim</h2>
+<p>PopulationSim writes the households and the persons as two CSV files, <code>synthetic_households.csv</code> and <code>synthetic_persons.csv</code> in its examples, which the model reads as they are. The zone of a household has the name of PopulationSim’s zone geography, such as <code>TAZ</code>, and the other columns are those of its seed that its settings list, copied as they are. The seed is prepared with the model’s codes, such as those of <code>worker</code>, <code>student</code> and <code>industry</code>. <a href="../files/settings.html#population-columns"><code>population.columns</code></a> in the settings gives the files’ names of the columns that the model names otherwise:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>settings.yml (excerpt, format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">inputs</span><span class="kw">:</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">households</span><span class="kw">:</span><span class="at"> populationsim/output/synthetic_households.csv</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">persons</span><span class="kw">:</span><span class="at"> populationsim/output/synthetic_persons.csv</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">population</span><span class="kw">:</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">columns</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">home_zone_id</span><span class="kw">:</span><span class="at"> TAZ</span><span class="kw">,</span><span class="at"> </span><span class="fu">PNUM</span><span class="kw">:</span><span class="at"> per_num</span><span class="kw">,</span><span class="at"> </span><span class="fu">age</span><span class="kw">:</span><span class="at"> AGEP</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>PopulationSim’s settings list the columns that it copies from the seed:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>populationsim/configs/settings.yaml (excerpt, format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="populationsim/configs/settings.yaml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">output_synthetic_population</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">household_id</span><span class="kw">:</span><span class="at"> household_id</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">households</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">filename</span><span class="kw">:</span><span class="at"> synthetic_households.csv</span><span class="kw">,</span><span class="at"> </span><span class="fu">columns</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">income</span><span class="kw">,</span><span class="at"> cars</span><span class="kw">]}</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">persons</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">filename</span><span class="kw">:</span><span class="at"> synthetic_persons.csv</span><span class="kw">,</span><span class="at"> </span><span class="fu">columns</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">per_num</span><span class="kw">,</span><span class="at"> AGEP</span><span class="kw">,</span><span class="at"> worker</span><span class="kw">,</span><span class="at"> student</span><span class="kw">,</span><span class="at"> industry</span><span class="kw">]}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>PopulationSim writes no person id: the model forms it from the household and the person’s number in it, here the seed’s <code>per_num</code> (<a href="../files/persons.html#person-ids">persons</a>).</p>
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model has 6,328 households, synthesised with PopulationSim for each zone to the Census controls from the households of Toowoomba’s travel survey. Columns that no file names, such as <code>sa1_code</code> and <code>hts_household_id</code> (the zone’s ABS code and the surveyed household that seeded the row), are ignored.</p>
 <p>The first household of one, two, three and four persons:</p>
-<div id="2fd9aa4f" class="cell" data-execution_count="2">
+<div id="792ad5d6" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -647,7 +714,7 @@ window.Quarto = {
 <thead>
 <tr class="header">
 <th style="text-align: right;">household_id</th>
-<th style="text-align: right;">home_zone</th>
+<th style="text-align: right;">home_zone_id</th>
 <th style="text-align: right;">income</th>
 <th style="text-align: right;">cars</th>
 <th style="text-align: right;">sa1_code</th>
@@ -692,7 +759,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The columns over all households:</p>
-<div id="3212a6f8" class="cell" data-execution_count="3">
+<div id="78ac9c99" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -709,7 +776,7 @@ window.Quarto = {
 <td>1 to 6328, unique</td>
 </tr>
 <tr class="even">
-<td><code>home_zone</code></td>
+<td><code>home_zone_id</code></td>
 <td>int32</td>
 <td>1 to 52, 51 distinct</td>
 </tr>

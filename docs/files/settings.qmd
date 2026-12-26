@@ -13,11 +13,10 @@ settings = load()
 ```
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
-`demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder.
-Every top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions` and
-`logsum_memory`, and unknown keys are errors.
-[](`~simpletour.DemandModel`) reads it. The settings of assignment and of the feedback loop are in
-[`assignment.yml`](assignment.qmd), which the run module reads.
+`demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder. Every
+top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions` and
+`logsum_memory`, and unknown keys are errors. [](`~simpletour.DemandModel`) reads it. The settings of assignment and of
+the feedback loop are in the [run module's](../setup.qmd#example-run-module) `assignment.yml`.
 
 ## The example's settings
 

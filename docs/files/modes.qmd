@@ -141,11 +141,10 @@ per band, as `<class>_vot1`, `<class>_vot2` and, with three bands, `<class>_vot3
 each band its own value of time. Each holds the trips of the travellers of its band, with their trips to and from the
 park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole.
 
-The example's [run module](../setup.qmd#run-module) assigns by class only in part, as
-[`assignment.yml`](assignment.qmd#what-the-run-module-assigns) says: the classes of the vehicle trips, those of the
-`car_driver` modes and the `access_assignment` of park-and-ride and kiss-and-ride, to the road, each as the sum of its
-bands; the class `transit` to a transit service; and, by mode and whatever their classes, the trips of the modes named
-`walk` and `bike` to the walk and bike networks.
+The example's [run module](../setup.qmd#example-run-module) assigns by class only in part: the classes of the vehicle
+trips, those of the `car_driver` modes and the `access_assignment` of park-and-ride and kiss-and-ride, to the road,
+each as the sum of its bands; and, by mode and whatever their classes, the trips of the modes named `walk` and `bike`
+to the walk and bike networks. It assigns no transit.
 
 ## Outputs {#outputs}
 

@@ -15,8 +15,8 @@ where there is none, and zone, centroid and station ids are -1 where there is no
 
 The example's [run module](../setup.qmd#run-module) writes in the project folder or in that of its active scenario.
 `<nn>` is the [feedback](../concepts/feedback.qmd) iteration, from 01. A run first deletes the files and results of the
-iterations of earlier runs there, and with [`last_iteration_only`](assignment.qmd#feedback) keeps only those of the
-last iteration.
+iterations of earlier runs there, and with `feedback.last_iteration_only` of its `assignment.yml` keeps only those of
+the last iteration.
 
 | File | Content | Written by |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ last iteration.
 | `demand_results/elasticities.csv` | The [elasticities](../concepts/scenarios.qmd#elasticities) on the skims of the last run | the run module's `elasticities` |
 | `demand_results/state.npz` | The [state](#state) of the last iteration | [`save_state`](`~simpletour.DemandModel.save_state`) |
 | `demand_results/skims/` | The [averaged skims](skims.qmd#saved-skims) of the last iteration | [`skims.save`](`~simpletour.SkimStore.save`) |
-| `matrices/demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of each class of the residents' vehicle trips (`car` in the example), the sum of its VoT bands, and of each class of the [other vehicles](vehicles.qmd), and person trips of the modes `car_passenger`, `walk` and `bike`, those that the model has | the run module |
+| `matrices/demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of each class of the residents' vehicle trips (`car` in the example), the sum of its VoT bands, and person trips of the modes `car_passenger`, `walk` and `bike`, those that the model has | the run module |
 | `traffic_<period>_iter_<nn>` in `results_database.sqlite` | Link flows by class, congested times and volume over capacity | the run module |
 | `walk_<period>_iter_<nn>`, `bike_<period>_iter_<nn>` in `results_database.sqlite` | Pedestrians and cyclists on each link, of the last iteration | the run module |
 

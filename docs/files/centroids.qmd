@@ -7,13 +7,14 @@ execute:
 ---
 
 ```{python}
-from _model import frame_table, input_table, summary
+import pandas as pd
+from _model import frame_table, medium_city, summary
 
-table = input_table("centroids")
+table = pd.read_csv(medium_city().parent / "inputs" / "centroids.csv")
 ```
 
 The model works over centroids: the zones, then the other centroids of the network (stations, traffic generators,
-external stations, etc.), in the order of their table. [`DemandModel.centroid_ids`](`~simpletour.DemandModel`) holds
+etc.), in the order of their table. [`DemandModel.centroid_ids`](`~simpletour.DemandModel`) holds
 their ids, and skim arrays and trip matrices are over them.
 
 The centroids table, `inputs.centroids` in the [settings](settings.qmd), is Parquet or CSV, with one row per centroid
@@ -33,7 +34,7 @@ Other columns are ignored. The [modes](modes.qmd) name the columns of each stati
 centroid with 1 in the column of one or more of them. Two modes can name the same column, and then share their
 stations, such as a rail station with a car park and a drop-off point.
 
-Centroids that aren't stations, such as traffic generators and external stations, have no role in the demand model.
+Centroids that aren't stations, such as traffic generators, have no role in the demand model.
 They are listed so that skims and trip matrices share one index with the network's centroids; their rows and columns of
 the trip matrices are zero.
 
@@ -46,8 +47,9 @@ the trip matrices are zero.
 - Each home zone considers the nearest `candidates` stations of a mode: by free-flow car time for park-and-ride and
   kiss-and-ride, and by bike distance, within the mode's `max_km`, for bike-and-ride. They are fixed when the model
   first uses its skims, so set the free-flow road skims, and the walk and bike distances, before the first run.
-- The [road network](network.qmd#centroids) needs each station of park-and-ride and kiss-and-ride as a centroid with car
-  connectors, and bike-and-ride needs the bike distances from the zones to its stations and back.
+- The road skims need each station of park-and-ride and kiss-and-ride as a centroid, and bike-and-ride needs the bike
+  distances from the zones to its stations and back: in the example's [run module](../setup.qmd#example-run-module),
+  centroids of the project with car connectors, and bike connectors for bike-and-ride.
 - The [transit skims](skims.qmd#transit-omx-files) must cover the zones and every station
   ([`DemandModel.station_ids`](`~simpletour.DemandModel.station_ids`)). Other centroids may be missing and get no transit.
 - The candidate stations of a mode, and the (outbound, return) pairs of those of kiss-and-ride, are [alternatives of the
@@ -77,13 +79,13 @@ modes:
 centroid_id,park_and_ride,kiss_and_ride,bike_and_ride,capacity,daily_cost,bike_spaces,kind
 2001,1,1,1,200,4.0,40,station
 2002,0,1,1,,,20,station
-3001,0,0,0,,,,external station
+3001,0,0,0,,,,traffic generator
 ```
 
 ## Example
 
-The example model's centroids beyond its zones are the external stations of its [external
-trips](vehicles.qmd#external), with no station-access mode:
+The example model of Mount Isa has no centroids beyond its zones, and no centroids table. Those of the medium city,
+which [](`~simpletour.examples.create_medium_city`) unpacks, are its stations:
 
 ```{python}
 frame_table(table.head())

@@ -20,23 +20,21 @@ flowchart TD
   G -- "yes" --> H["Write the convergence measures,<br/>skims and shadow prices"]
 ```
 
-The heart of the run module's loop, where `road` is its AequilibraE road network and `others` makes the [other
-vehicles](../files/vehicles.qmd):
+The heart of the run module's loop, where `road` is its AequilibraE road network:
 
 ```python
 for k in range(1, max_iterations + 1):
     model.run()
     for i, period in enumerate(model.settings.periods):
         residents = model.trip_matrices(period.name, classes=road_classes(model))  # such as car
-        classes = {**{name: residents[name] for name in residents}, **others.trips[i]}  # with the other vehicles
-        skims = road.assign(period, classes)  # time, distance and toll over model.centroid_ids
+        skims = road.assign(period, {name: residents[name] for name in residents})  # over model.centroid_ids
         change = model.skims.set_road(period.name, matrix(model, skims), weight=1 / k, demand=residents)
     model.write_outputs("demand_results", iteration=k)
 ```
 
 `road_classes` takes the [classes](../files/modes.qmd#assignment-classes) of the vehicle trips from the modes, and
 `matrix` puts the skims in an AequilibraE matrix over `model.centroid_ids`. In a
-model with [VoT bands](../files/departure-mode.qmd#utility), `trip_matrices(period, classes=["car"])` gives `car_vot1`
+model with [VoT bands](../files/departure-mode.qmd#utility), `trip_matrices(period, by_vot_band=True)` gives `car_vot1`
 to `car_vot3`, which an assignment takes as classes of their own, each with its band's value of time; the run module,
 whose road has one `value_of_time`, assigns their sum.
 
@@ -58,11 +56,10 @@ The run module records two measures in every iteration:
 - **Demand change:** $\sum \lvert D_k - D_{k-1} \rvert \big/ \sum D_{k-1}$ over the OD pairs of the period car
   matrices $D$. Trips that move between OD pairs or periods count, even where the total stays the same.
 
-The loop stops, from the second iteration on, when both are below the thresholds of
-[`feedback`](../files/assignment.qmd#feedback) in `assignment.yml`, or after its `max_iterations`. Fixed [error
-terms](error-terms.qmd) mean that there is no Monte Carlo noise for the loop to chase. The [AequilibraE project
-example](../examples/aequilibrae_project.ipynb) shows both over the iterations of a run, and the [skim averaging
-example](../examples/skim_averaging.ipynb) writes the loop out.
+The loop stops, from the second iteration on, when both are below the thresholds of `feedback` in the run module's
+`assignment.yml`, or after its `max_iterations`. Fixed [error terms](error-terms.qmd) mean that there is no Monte Carlo
+noise for the loop to chase. The [AequilibraE project example](../examples/aequilibrae_project.ipynb) shows both over
+the iterations of a run, and the [skim averaging example](../examples/skim_averaging.ipynb) writes the loop out.
 
 ## Carried state
 
@@ -81,16 +78,10 @@ choices respond to the new skims.
 
 ## Assignment and skims
 
-The run module builds the road network once, with the model's centroids. Each assignment scales the link capacities by
-the period's `capacity_factor`, which turns hourly capacity into period capacity, and runs a `TrafficAssignment` with the
-algorithm, volume-delay function and convergence criteria of [`assignment.yml`](../files/assignment.qmd). The skims come
-from `skim_congested`, in memory, with no file in between. With a `toll_field`, route choice and the free-flow paths
-minimise time plus toll, at `value_of_time`.
-
-Transit skims, which a model with transit modes sets once, don't change between iterations, as there is no crowding.
-Pedestrians and cyclists don't slow each other either, so the run module assigns those of the last iteration only, after
-the loop. What a project must provide is on the
-[road network](../files/network.qmd) page.
+The assignment and the skims are the run module's: the example's runs AequilibraE's assignment of the road, with the
+settings of its `assignment.yml`, and the skims come back in memory ([the example's run
+module](../setup.qmd#example-run-module)). Transit skims, which a model with transit modes sets once, don't change
+between iterations, as there is no crowding.
 
 ## Saved state and warm starts
 

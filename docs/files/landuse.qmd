@@ -13,9 +13,9 @@ zones = input_table("landuse")
 ```
 
 The land-use table, `inputs.landuse` in the [settings](settings.qmd), defines the zones of the model: one row per zone,
-in a Parquet or CSV file, in a table of a SQLite database, or spread over several of them ([below](#sources)). The zones are those of the AequilibraE project: each `zone_id` is the node id of a
-[centroid](network.qmd#centroids). The model numbers the zones in ascending order of `zone_id`, and writes ids in its
-outputs.
+in a Parquet or CSV file, in a table of a SQLite database, or spread over several of them ([below](#sources)). The zones
+are those of the AequilibraE project: each `zone_id` is the node id of a centroid of the network. The model numbers the
+zones in ascending order of `zone_id`, and writes ids in its outputs.
 
 ## Columns
 

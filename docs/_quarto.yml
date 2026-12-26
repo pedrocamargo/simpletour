@@ -84,12 +84,9 @@ website:
             - files/households.qmd
             - files/persons.qmd
             - files/centroids.qmd
-            - files/network.qmd
             - files/skims.qmd
-            - files/vehicles.qmd
         - files/settings.qmd
         - files/modes.qmd
-        - files/assignment.qmd
         - section: "Coefficient files"
           contents:
             - files/work-location.qmd

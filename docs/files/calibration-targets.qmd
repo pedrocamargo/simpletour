@@ -10,12 +10,12 @@ execute:
 from _model import code, example
 ```
 
-The targets file is read by calibration, [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`), only, never
-by a model run. It gives the values of the base year that the model should reproduce, from a travel survey or counts
-such as the Census. Calibration runs the application steps on the current skims, without changing them and without
+The targets file is read by calibration, [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`), only, never by
+a model run. It gives the values of the base year that the model should reproduce, from a travel survey or counts such
+as the Census. Calibration runs the application steps on the current skims, without changing them and without
 assignment, and adjusts coefficient values until the model matches the targets. It leaves the road supply alone: adjust
-that by hand, against counts and travel times, with the [settings by link type](assignment.qmd#link-types) and the
-[intrazonal ratio](skims.qmd#intrazonal).
+that by hand, against counts and travel times, with the settings by link type of the [run
+module](../setup.qmd#example-run-module) and the [intrazonal ratio](skims.qmd#intrazonal).
 
 ## Sections
 

@@ -42,10 +42,10 @@ listing:
 ---
 
 The examples run on a small model of Mount Isa, Queensland, that comes with simpletour: an AequilibraE project whose
-`demand_model/` holds land use and a synthetic population by Census SA1, external traffic, and the model's settings and
-coefficients. It has no public transport. Its coefficients are transferred from a model of Toowoomba, Queensland,
-and are not calibrated, so read its numbers as illustrations. Each example unpacks it,
-opens the project and runs the model from its [run module](../setup.qmd):
+`demand_model/` holds land use and a synthetic population by Census SA1, and the model's settings and coefficients. It
+has no public transport. Its coefficients are transferred from a model of Toowoomba, Queensland, and are not calibrated,
+so read its numbers as illustrations. Each example unpacks it, opens the project and runs the model from its [run
+module](../setup.qmd):
 
 ```python
 from aequilibrae.project.project import Project

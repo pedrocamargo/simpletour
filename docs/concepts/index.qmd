@@ -20,7 +20,7 @@ read about it.
 import sys
 
 sys.path.insert(0, "../files")
-from _model import PAGES, settings_file
+from _model import PAGES, load, settings_file
 
 from simpletour import model_diagram
 
@@ -33,6 +33,8 @@ links |= {
     "assignment": "feedback.html",
     "trips": "#trips-and-demand",
 }
+if "centroids" not in load()["inputs"]:  # the example has no centroids beyond its zones
+    del links["centroids"]
 print(f"```{{mermaid}}\n{model_diagram(settings_file(), links=links)}\n```")
 ```
 
@@ -152,7 +154,7 @@ name, such as `car` for road assignment and `transit`.
 ## Vocabulary
 
 Centroids
-: The zones, then the other centroids (stations, traffic generators, external stations, etc.), in the order of the
+: The zones, then the other centroids (stations, traffic generators, etc.), in the order of the
   [centroids table](../files/centroids.qmd). Skims and trip matrices are over them.
 
 Purposes

@@ -5,6 +5,7 @@ from importlib.metadata import version as _version
 from simpletour._checks import check_model
 from simpletour._data.skims import SkimStore
 from simpletour._model import DemandModel, read_person_types
+from simpletour._scenarios import compare, elasticities
 from simpletour._terms import PERSON_TYPES
 from simpletour._views import choice_tree, departure_surface, distance_decay, model_diagram, values_of_time
 from simpletour._welfare import consumer_surplus
@@ -15,9 +16,11 @@ __all__ = [
     "SkimStore",
     "check_model",
     "choice_tree",
+    "compare",
     "consumer_surplus",
     "departure_surface",
     "distance_decay",
+    "elasticities",
     "model_diagram",
     "read_person_types",
     "values_of_time",

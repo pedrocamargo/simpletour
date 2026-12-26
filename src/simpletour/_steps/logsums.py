@@ -16,7 +16,7 @@ import numpy as np
 
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
-from simpletour._steps import destination
+from simpletour._steps import destination, parking
 from simpletour._steps.departure_mode import station_candidates
 
 if TYPE_CHECKING:
@@ -92,6 +92,8 @@ def need(ctx: ModelContext, purpose: int) -> int:
             ctx.landuse.column(ctx.settings.parking_cost_column),
             ctx.logsums,
             ctx.zone_fares,
+            parking=parking.zones(ctx),
+            free_share=parking.free_share(ctx, group),
         )
         ctx.logsum_purposes = group
     return ctx.logsum_purposes.index(purpose)

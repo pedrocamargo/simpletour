@@ -212,6 +212,23 @@ def make_region(
     return Path(shutil.copy(files / "settings.yml", folder))
 
 
+def write_survey(model: DemandModel, folder: str | Path, n_households: int = 1_500, seed: int = 1) -> list[Path]:
+    """Write a random sample of the households of a model's run as the survey tables of `estimation.Survey`, with the
+    choices of the run as the observed ones, and return the households, persons and tours files"""
+    settings, folder = model.settings, Path(folder)
+    households = pd.read_parquet(settings.households_path).drop(columns="cars")
+    households = households.sample(min(n_households, len(households)), random_state=seed)
+    households = households.merge(model.households[["household_id", "cars"]], on="household_id")
+    persons = pd.read_parquet(settings.persons_path)
+    persons = persons[persons.household_id.isin(households.household_id)].merge(model.persons, on="person_id")
+    columns = ["person_id", "purpose", "instance", "destination_id", "mode", "out_clock_hour", "ret_clock_hour"]
+    tours = model.tours.loc[lambda t: t.person_id.isin(persons.person_id), columns]
+    paths = [folder / f"survey_{name}.parquet" for name in ("households", "persons", "tours")]
+    for path, table in zip(paths, (households, persons, tours), strict=True):
+        table.to_parquet(path, index=False)
+    return paths
+
+
 def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
     """Set the free-flow road skims in every period, the transit skims of every group and the walk and bike distances of
     a supply"""
@@ -322,3 +339,19 @@ class SyntheticSupply:
         """Walk and bike distance between centroids, float64 (2, N, N)"""
         distance = ACTIVE_DETOUR * _distances(self.xy)
         return np.stack([distance, distance])
+
+
+def price_parking(folder: str | Path) -> None:
+    """Price the parking of a region written by :func:`make_region` by the hour in place of by the tour: an hour costs a
+    quarter of what a tour did, a tour at most twice that, and 0.4 of the workers of a priced zone park free"""
+    folder = Path(folder)
+    land = pd.read_parquet(folder / "landuse.parquet")
+    cost = land["parking_cost"]
+    share = np.where(cost > 0, 0.4, 0.0)
+    land = land.assign(parking_rate=cost / 4, parking_cap=2 * cost, free_parking=share, parking_cost=0.0)
+    land.to_parquet(folder / "landuse.parquet", index=False)
+    path = folder / "settings.yml"
+    settings = yaml.safe_load(path.read_text(encoding="utf-8"))
+    names = ("parking_rate", "parking_cap", "free_parking")
+    settings["skims"] |= {f"{name}_column": name for name in names}
+    path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")

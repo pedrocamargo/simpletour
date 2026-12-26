@@ -101,6 +101,15 @@ $$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
 | `sector_size.<sector>.<column>` | $\gamma_{sc}$ | weight of land-use column $c$ in the size term of the sector; required for every sector, non-negative, at least one positive |
 | `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
 
+With [free parking](landuse.qmd#parking), a job in zone $j$ comes with it with probability $\phi_j$, the zone's share,
+so the logsum of the work purpose is the expected one, $LS_{oj} = \phi_j\,LS^{free}_{oj} + (1 -
+\phi_j)\,LS^{paid}_{oj}$. Work from home reads the same through $L$. Parking prices are not terms of this file: they
+reach the choices through these logsums. Shadow pricing still matches the workers of a zone to its jobs, so a price
+changes who works there rather than how many. Once a worker has a work zone, a keyed draw at its share says whether they
+park free, and their work tours use that. Car ownership and work tour frequency read the expected logsum at the work
+zone, not the worker's own. Where `skims.free_parking_column` is set, the person choices that
+[`write_outputs`](`~simpletour.DemandModel.write_outputs`) writes give `free_parking`.
+
 The shadow price $\mu_{sj}$ is not in the file. A zone without jobs of the sector (`emp_<sector>` of 0) is closed to its
 workers, whatever its size term.
 

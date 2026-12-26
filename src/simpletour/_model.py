@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import time
@@ -15,7 +16,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from simpletour import _calibration, _checks, _welfare
+from simpletour import _calibration, _checks, _scenarios, _welfare
 from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
@@ -27,7 +28,7 @@ from simpletour._data.population import Population
 from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
-from simpletour._steps import cars, departure_mode, detours, location, logsums, long_term, tours
+from simpletour._steps import cars, departure_mode, detours, location, logsums, long_term, parking, tours
 
 logger = logging.getLogger("simpletour")
 
@@ -314,7 +315,8 @@ class DemandModel:
 
         Where the model has hybrid tiers of work from home, also `wfh_tier`, 1 for full time, 2 onwards the hybrid tiers
         in the order of `work_location.yml` and 0 for everyone else, and `commutes_today`, who goes to their work zone
-        on the simulated day. Filled by `run()` or `load_long_term_decisions`.
+        on the simulated day. Where `skims.free_parking_column` is set, also `free_parking`, who pays no parking at
+        work. Filled by `run()` or `load_long_term_decisions`.
         """
         ctx, zone_ids = self._context, self.zone_ids
         columns = {
@@ -325,6 +327,8 @@ class DemandModel:
         }
         if ctx.coefficients.work_location["work_from_home"]["hybrid"]:
             columns |= {"wfh_tier": ctx.wfh_tier, "commutes_today": location.commutes_today(ctx)}
+        if ctx.settings.free_parking_column:
+            columns["free_parking"] = parking.free(ctx)
         return pd.DataFrame(columns)
 
     def trip_matrices(self, period: str, classes: Sequence[str] | None = None) -> dict[str, np.ndarray]:
@@ -395,7 +399,25 @@ class DemandModel:
         self._ready()
         return _welfare.accessibility(self._context)
 
-    def write_outputs(self, folder: str | Path, suffix: str = "", logsums: bool = False) -> None:
+    def summary(self) -> pd.DataFrame:
+        """Tours, trips, distances and parking payments by purpose, mode and period, which [](`~simpletour.compare`)
+        compares
+
+        A trip's distance is the road distance of its period between its ends, and for a trip of a walk or bike mode
+        the walk or bike distance, both on the current skims.
+
+        Returns
+        -------
+        pandas.DataFrame
+            One row per `purpose`, `mode` and `period`, by name: `tours`, the tours that leave home in the period;
+            `trips`, the trips of the tours' purpose and mode that start in it; `person_km`, their distance; and
+            `vehicle_km`, that of the trips in an assignment class that a `car_driver` mode feeds, with the drive there
+            and back of kiss-and-ride drivers, as `trip_matrices` holds them; and `parking_paid`, what the tours that
+            leave home in the period pay for parking, in currency, after `parking_share` and free parking.
+        """
+        return _scenarios.summary(self._context)
+
+    def write_outputs(self, folder: str | Path, suffix: str = "", logsums: bool = False, summary: bool = False) -> None:
         """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
 
         `run()` fills what they hold. The tours and trips carry the names of the modes by code (`modes`), the household
@@ -411,6 +433,8 @@ class DemandModel:
             Also write person_logsums.parquet and zone_accessibility.parquet, the tables of `person_logsums` and
             `accessibility`, from one pass of the logsums. The person logsums carry the digests of the long-term
             decisions and of the destination utilities that `consumer_surplus` compares.
+        summary : bool
+            Also write summary.parquet, the table of `summary`.
         """
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
@@ -421,6 +445,8 @@ class DemandModel:
         if logsums:
             self._ready()
             frames["person_logsums"], frames["zone_accessibility"] = _welfare.tables(self._context)
+        if summary:
+            frames["summary"] = self.summary()
         seed = {b"seed": str(self.settings.seed).encode()}
         for name, frame in frames.items():
             table = pa.Table.from_pandas(frame, preserve_index=False)
@@ -503,6 +529,7 @@ class DemandModel:
                 if f"lot_price_{name}" in state:
                     price[known] = state[f"lot_price_{name}"][position[known]]
             ctx.shadow_prices = {name: state[name] for name in ("work", "school") if name in state}
+            ctx.current_shadow_prices = False
 
     def calibrate(self, targets_path: str | Path, max_iterations: int = 10, tolerance: float = 0.01) -> pd.DataFrame:
         """Adjust the coefficients until the model reproduces the targets on the current skims
@@ -511,8 +538,12 @@ class DemandModel:
 
         - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
         - mode constants by the scale of the mode's nest (1 under the root) times ln(target / model), less the same for
-          the modes without a target;
-        - outbound and return hour terms likewise, with the time scale in place of the nest scale;
+          the modes without a target; a share of all tours together (`mode_shares` under `all`) moves the mode's
+          constants of every purpose;
+        - outbound and return hour terms, and the duration terms of `tour_durations`, likewise, with the time scale in
+          place of the nest scale;
+        - the constants of working from home and of every hybrid tier alike, by the change of the log-odds of the share
+          of workers at home on the day (`work_from_home: {worked_at_home: ...}`);
         - car ownership constants by the same logit update, relative to no car, whose constant stays;
         - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day;
         - stop frequency constants of a leg by the change of the log-odds of a stop on it;
@@ -571,6 +602,24 @@ class DemandModel:
             Created if missing; not the coefficients folder of the settings.
         """
         _calibration.write_coefficients(self._context, folder)
+
+    def read_coefficients(self, folder: str | Path) -> None:
+        """Take the coefficient files of a folder in place of those of the settings
+
+        They are read and checked as on loading the model, and the settings' `coefficients_folder` follows. The choices
+        of earlier steps stay until a step replaces them.
+
+        Parameters
+        ----------
+        folder : str or Path
+            A folder of every coefficient file, as `write_coefficients` writes it.
+        """
+        ctx = self._context
+        settings = dataclasses.replace(ctx.settings, coefficients_folder=Path(folder))
+        ctx.coefficients = load_coefficients(settings, ctx.landuse)
+        ctx.settings = settings
+        ctx.current_shadow_prices = False
+        logsums.reset(ctx)
 
     def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
         self._ready()

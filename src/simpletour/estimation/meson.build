@@ -1,0 +1,7 @@
+py.install_sources(
+    [
+        '__init__.py', '_car_ownership.py', '_departure_time.py', '_destination.py', '_linear.py', '_mode_choice.py',
+        '_spec.py', '_survey.py', '_tour_frequency.py',
+    ],
+    subdir: 'simpletour/estimation',
+)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import logging
 from collections.abc import Callable
@@ -11,6 +12,7 @@ import numpy as np
 
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
+from simpletour._steps import parking
 from simpletour._steps.common import update_shadow_prices
 
 if TYPE_CHECKING:
@@ -18,11 +20,13 @@ if TYPE_CHECKING:
     from simpletour._data.centroids import Stations
     from simpletour._data.containers import Tours
     from simpletour._data.modes import ModeTable
+    from simpletour._data.settings import DepartureModeCoefficients
 
 logger = logging.getLogger(__name__)
 
 _PARK_AND_RIDE = terms.KINDS.index("park_and_ride")
 _PARKED = (_PARK_AND_RIDE, terms.KINDS.index("bike_and_ride"))  # the kinds that leave a vehicle at the station
+_ESTIMATED = terms.MODE_TERMS.index("parking_share")  # the estimated terms are those before it
 
 
 def run(ctx: ModelContext, expected: bool = False) -> None:
@@ -39,8 +43,74 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
     expected : bool, optional
         Also set `ctx.expected_departure`, which calibration compares with its targets.
     """
+    settings, tours = ctx.settings, ctx.tours
+    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
+
+    def simulate(rows: np.ndarray | slice) -> dict[str, np.ndarray]:
+        return _departure_mode.simulate_tours(
+            ctx.skims,
+            ctx.coefficients.departure_mode,
+            ctx.stations,
+            candidates,
+            settings,
+            parking_cost,
+            *(None if values is None else values[rows] for values in of_tours),
+            expected,
+            ctx.zone_fares,
+            parking=hourly_parking,
+            free_parking=None if parks_free is None else parks_free[rows],
+        )
+
+    choices = _price_lots(ctx, simulate, expected, candidates)
+    ctx.expected_departure = {}
+    if expected:
+        del choices["expected_pair"]
+        names = ("mode", "out_hour", "ret_hour", "duration")
+        ctx.expected_departure = {name: choices.pop(f"expected_{name}") for name in names}
+    for name, values in choices.items():
+        setattr(tours, name, values)
+    found = tours.mode >= 0
+    ctx.tours = tours if found.all() else tours.take(found)
+    logger.info("Dropped %d of %d tours without an available mode", len(tours) - len(ctx.tours), len(tours))
+
+
+def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None)) -> dict[str, np.ndarray]:
+    """The estimation data of observed tours, as `_departure_mode.observed_tours` returns it.
+
+    Parameters
+    ----------
+    ctx : ModelContext
+    tours : Tours
+        Sorted as `run` takes them, with the observed `destination`, `mode` (a row of the mode table), `out_hour` and
+        `ret_hour`, each -1 where unknown.
+    rows : numpy.ndarray or slice, optional
+        The tours to return, whole persons: a person's earlier tours take hours from the later ones.
+    """
+    tours = tours.take(rows)
+    coefficients = ctx.coefficients.departure_mode
+    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
+    return _departure_mode.observed_tours(
+        ctx.skims,
+        coefficients,
+        _probes(coefficients),
+        ctx.stations,
+        candidates,
+        ctx.settings,
+        parking_cost,
+        *of_tours,
+        tours.mode,
+        tours.out_hour,
+        tours.ret_hour,
+        ctx.zone_fares,
+        parking=hourly_parking,
+        free_parking=parks_free,
+    )
+
+
+# What the tour kernels take about the tours: the candidate stations, the zones' parking cost, the arrays by tour, from
+# person_id to person_terms, the zones' hourly parking and the tours that pay no parking
+def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None]:
     settings, population = ctx.settings, ctx.population
-    tours = ctx.tours
     person = tours.person_index
     of_tours = (
         population.person_id[person],
@@ -56,30 +126,19 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
     )
     parking_cost = ctx.landuse.column(settings.parking_cost_column)
     candidates = station_candidates(ctx.stations, settings.mode_table)
+    return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours)
 
-    def simulate(rows: np.ndarray | slice) -> dict[str, np.ndarray]:
-        return _departure_mode.simulate_tours(
-            ctx.skims,
-            ctx.coefficients.departure_mode,
-            ctx.stations,
-            candidates,
-            settings,
-            parking_cost,
-            *(None if values is None else values[rows] for values in of_tours),
-            expected,
-            ctx.zone_fares,
-        )
 
-    choices = _price_lots(ctx, simulate, expected, candidates)
-    ctx.expected_departure = {}
-    if expected:
-        del choices["expected_pair"]
-        ctx.expected_departure = {name: choices.pop(f"expected_{name}") for name in ("mode", "out_hour", "ret_hour")}
-    for name, values in choices.items():
-        setattr(tours, name, values)
-    found = tours.mode >= 0
-    ctx.tours = tours if found.all() else tours.take(found)
-    logger.info("Dropped %d of %d tours without an available mode", len(tours) - len(ctx.tours), len(tours))
+# The coefficients that probe the legs (observed_tours): a purpose for every (purpose, estimated term), whose utility
+# has that term alone, with the purpose's parking and passenger cost shares
+def _probes(coefficients: DepartureModeCoefficients) -> DepartureModeCoefficients:
+    n_purposes = len(coefficients.mode_terms)
+    of = np.repeat(np.arange(n_purposes), _ESTIMATED)  # the purpose of every row
+    values = {f.name: getattr(coefficients, f.name) for f in dataclasses.fields(coefficients)}
+    arrays = {name: value[of] for name, value in values.items() if isinstance(value, np.ndarray)}
+    arrays["mode_terms"][:, :_ESTIMATED] = np.tile(np.eye(_ESTIMATED), (n_purposes, 1))
+    arrays["cost_by_band"] = arrays["mode_terms"][:, [terms.MODE_TERMS.index("cost")]]
+    return dataclasses.replace(coefficients, **arrays)
 
 
 def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray | None]:

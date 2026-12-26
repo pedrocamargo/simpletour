@@ -1,0 +1,95 @@
+import shutil
+
+import numpy as np
+import pytest
+import yaml
+from region import SyntheticSupply, set_skims, write_survey
+
+from simpletour import DemandModel, estimation
+
+pytest.importorskip("biogeme")
+
+# The generating values of the freed places; the constants of car passenger and walk are shifted from their own
+TRUTH = {
+    "utility.all.car_time": -0.030,
+    "utility.all.walk_time": -0.065,
+    "utility.all.bike_time": -0.050,
+    "utility.all.transit_wait": -0.050,
+    "nesting.all.nest_scale.car": 0.8,
+    "nesting.all.time_scale": 0.5,
+}
+SHIFTED = {"car_passenger": 0.5, "walk": -0.5}  # in the files that the estimation starts from
+
+
+def edit_coefficients(folder, change) -> None:
+    path = folder / "coefficients" / "departure_mode.yml"
+    entries = yaml.safe_load(path.read_text())
+    change(entries)
+    path.write_text(yaml.safe_dump(entries, sort_keys=False))
+
+
+# Files that start away from the truth. The hour terms move with time_scale, which leaves the hours as they were
+def perturb(entries) -> None:
+    entries["utility"]["all"] |= {"car_time": -0.02, "walk_time": -0.045, "bike_time": -0.07, "transit_wait": -0.03}
+    entries["nesting"]["all"]["nest_scale"]["car"] = 0.95
+    entries["nesting"]["all"]["time_scale"] = 0.6
+    for by_mode in entries["constants"].values():
+        for mode, shift in SHIFTED.items():
+            if mode in by_mode:
+                by_mode[mode] = [value + shift for value in by_mode[mode]]
+    for by_term in entries["departure"].values():
+        for term, values in by_term.items():
+            by_term[term] = [value * 0.6 / 0.5 for value in values]
+
+
+@pytest.fixture(scope="module")
+def survey(region, tmp_path_factory):
+    """A survey of a run of the region with transit fare classes, VoT bands and a person term, whose files have since
+    moved away from the generating values"""
+    folder = shutil.copytree(region.parent, tmp_path_factory.mktemp("mode") / "region")
+    settings = yaml.safe_load((folder / region.name).read_text())
+    settings["population"]["income_bands"] = [30_000, 60_000]
+    settings["skims"]["fare"]["person_type"] = {"part_time_worker": {"base": 1.0}, "school_child": {"base": 0.5}}
+    (folder / region.name).write_text(yaml.safe_dump(settings, sort_keys=False))
+
+    def bands_and_person_term(entries):
+        entries["utility"]["all"]["cost"] = [-0.35, -0.25, -0.15]
+        entries["utility"]["work"]["cost"] = [-0.25, -0.18, -0.1]
+        entries["person_columns"] = {"walk": {"age": -0.01}}
+
+    edit_coefficients(folder, bands_and_person_term)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    model.run()
+    survey = estimation.Survey(model, *write_survey(model, folder))
+    edit_coefficients(folder, perturb)
+    model.read_coefficients(folder / "coefficients")
+    return survey
+
+
+def test_the_data_has_the_engines_likelihood(survey):
+    data = estimation.mode_choice(survey)
+    assert estimation.check(data) < 1e-4
+
+
+def test_estimation_recovers_the_mode_choice(survey):
+    data = estimation.mode_choice(survey)
+    spec = estimation.Spec(data)
+    spec.free(*(place for place in TRUTH if "nesting" not in place))
+    spec.free("nesting.all.nest_scale.car", "nesting.all.time_scale", lower=0.05, upper=1.0)
+    shifts = {mode: spec.beta(f"{mode}_shift") for mode in SHIFTED}
+    for purpose in survey.model.settings.purposes:
+        for mode, shift in shifts.items():
+            place = f"constants.{purpose}.{mode}"
+            spec.set(place, [value + shift for value in spec[place]])
+    result = estimation.estimate(data, spec)
+
+    truth = TRUTH | {f"{mode}_shift": -shift for mode, shift in SHIFTED.items()}
+    estimates = result.estimates.loc[list(truth)]
+    error = (estimates.value - np.array(list(truth.values()))) / estimates.robust_std_err
+    assert result.converged and np.abs(error).max() < 3, error
+    # The hour terms follow time_scale
+    scale = estimates.value["nesting.all.time_scale"]
+    work = survey.model.settings.purposes.index("work")
+    hours = survey.model._context.coefficients.departure_mode.out_hour[work]
+    np.testing.assert_allclose(result.values["departure.work.out_hour"], hours * scale / 0.6)

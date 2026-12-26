@@ -1,0 +1,1 @@
+Sitemap: https://pedrocamargo.github.io/simpletour/sitemap.xml

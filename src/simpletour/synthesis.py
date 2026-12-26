@@ -411,7 +411,7 @@ def _shares(
     if isinstance(table, pd.Series):
         table = pd.DataFrame(np.tile(table.to_numpy(float), (len(index), 1)), index, table.index)
     elif len(missing := index.difference(table.index)):
-        raise ValueError(f"{name}: missing zones {', '.join(map(str, missing))}")
+        raise ValueError(f"{name}: {len(missing)} missing zones, such as {', '.join(map(str, missing[:5]))}")
     if categories is not None:
         table = table.reindex(columns=categories, fill_value=0)
     values = table.loc[index].to_numpy(float)
@@ -479,7 +479,7 @@ def _rates(
     if table.index.nlevels == 2:
         table, index = pd.concat({0: table}), pd.Index([0])
     elif len(missing := index.difference(table.index.get_level_values(0))):
-        raise ValueError(f"{name}: missing zones {', '.join(map(str, missing))}")
+        raise ValueError(f"{name}: {len(missing)} missing zones, such as {', '.join(map(str, missing[:5]))}")
     bands = np.unique(table.index.get_level_values(1))
     sexes = np.unique(table.index.get_level_values(2))
     if not np.array_equal(sexes, age_sexes):

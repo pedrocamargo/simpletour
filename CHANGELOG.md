@@ -55,8 +55,8 @@ On the same skims and seed, a model of 0.3 written in the new layout, with its m
 3, 4 and 5 for walk to transit, park-and-ride and kiss-and-ride, gives the results of 0.3 bit for bit: tours, trips,
 household and person choices, trip matrices, destination logsums and saved state. This is verified on Windows x86-64, on
 Mount Isa, a copy of Toowoomba and two generated regions with park-and-ride, kiss-and-ride, lots that fill, fares by
-person type and fare zones. The x86-64 Linux wheels are built for the same instruction set, x86-64-v2, which has no
-fused multiply-add. The aarch64 Linux and macOS arm64 wheels are not verified: their compilers may fuse a multiplication
+person type and fare zones. Neither the Windows nor the x86-64 Linux wheels are built with fused
+multiply-add. The aarch64 Linux and macOS arm64 wheels are not verified: their compilers may fuse a multiplication
 and an addition into one instruction, so the formulas that 0.5 rearranged may give results that differ in the last bits.
 
 The destination logsums are computed as the steps reach them, for as many purposes at a time as fit in the new
@@ -159,8 +159,9 @@ from home as columns and the fare tables of every transit group.
 Calibration targets the shares of the model's own modes, by name, in `mode_shares` and in the `mode` of a zone target. A
 constant's step is scaled by the scale of its mode's nest, or by 1 for a mode under the root, so that any tree
 calibrates, and the calibrated constants are written under the modes' names. A mode that parks takes no step up while
-every open lot of it has a price: its lots hold its share, and a higher constant only lowered their prices by as much,
-so the constant grew with `max_iterations`.
+every open lot of it that some zone has as a candidate has a price: its lots hold the mode's tours, and a higher
+constant only lowered their prices by as much, so the constant grew with `max_iterations`. A purpose's share may then
+stay below its target, as other purposes keep their spaces.
 
 The kernels read the thread count once, and size their buffers and parallel regions from it: on Windows, another thread
 of the process, such as one running a second model, could change the count in between and give a parallel region more

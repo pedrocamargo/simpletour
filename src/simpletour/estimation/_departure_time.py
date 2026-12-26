@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+import pandas as pd
+
+from simpletour import _terms as terms
+from simpletour._data.settings import DEPARTURE_TERMS
+from simpletour._steps import departure_mode
+from simpletour.estimation._spec import EstimationData
 
 if TYPE_CHECKING:
-    from simpletour.estimation._spec import EstimationData
+    from simpletour.estimation._spec import Spec
     from simpletour.estimation._survey import Survey
 
 
@@ -15,4 +23,90 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     The hour terms of `departure_mode.yml` are its places, `departure.<purpose>.out_hour`, `.ret_hour` and `.duration`;
     `Spec.hours` puts them on bases.
     """
-    raise NotImplementedError
+    ctx, tours = survey.context(), survey.tours
+    coefficients, settings = ctx.coefficients.departure_mode, ctx.settings
+    r = settings.purposes.index(purpose)
+    of_purpose = tours.purpose == r
+    # Every tour of those persons: the earlier ones take hours from the later ones
+    rows = np.flatnonzero(np.isin(tours.person_index, tours.person_index[of_purpose]))
+    observed = departure_mode.observed(ctx, tours, rows)
+
+    own = np.flatnonzero(of_purpose[rows])  # the purpose's tours among the rows of `observed`
+    sample = tours.take(rows[own])
+    mode, out_hour, ret_hour = (values.astype(np.intp) for values in (sample.mode, sample.out_hour, sample.ret_hour))
+    # The period pair of every hour pair (h1, h2), in the order of h1 * 24 + h2
+    h1, h2 = np.triu_indices(terms.HOURS)
+    pair_of = np.zeros((len(settings.periods), len(settings.periods)), np.intp)
+    pair_of[tuple(settings.pairs.T)] = np.arange(len(settings.pairs))
+    pair = pair_of[settings.hour_period[h1], settings.hour_period[h2]]
+    hour_pair = np.zeros((terms.HOURS, terms.HOURS), np.intp)
+    hour_pair[h1, h2] = np.arange(len(h1))
+
+    offset = observed["offset"][own, mode]  # (n, pairs) of the observed mode; -inf where it can't make the pair
+    free = observed["window"][own][:, h1, h2]
+    reasons = {
+        "no mode": mode < 0,
+        "no destination": sample.destination < 0,
+        "no return on the survey day": (out_hour < 0) | (ret_hour < out_hour),
+    }
+    n = np.arange(len(own))
+    reasons["a mode that the model doesn't offer"] = np.isneginf(offset[n, pair[hour_pair[out_hour, ret_hour]]])
+    reasons["hours that an earlier tour takes"] = ~free[n, hour_pair[out_hour, ret_hour]]
+    keep, dropped = np.ones(len(own), bool), {}
+    for reason, out in reasons.items():
+        dropped[reason] = int((keep & out).sum())
+        keep &= ~out
+
+    own, sample, mode, out_hour, ret_hour = own[keep], sample.take(keep), mode[keep], out_hour[keep], ret_hour[keep]
+    offset, free = offset[keep], free[keep]
+    # The legs of the observed mode: the tour's utility terms, with the cost of its VoT band, and what they leave
+    band = ctx.band(sample.household_index)
+    beta = np.tile(coefficients.mode_terms[r, : observed["terms"].shape[-1]], (len(own), 1))
+    beta[:, terms.MODE_TERMS.index("cost")] = coefficients.cost_by_band[r, 0 if band is None else band]
+    legs = np.einsum("npk,nk->np", observed["terms"][own, mode], beta) + offset
+    # And the shifts of the person type's hour terms, which the engine adds to the purpose's
+    person_type = ctx.population.person_type[sample.person_index]
+    out_shift, ret_shift, duration_shift = (
+        getattr(coefficients, f"{term}_pt")[r, person_type] - getattr(coefficients, term)[r] for term in DEPARTURE_TERMS
+    )
+    shift = out_shift[:, h1] + ret_shift[:, h2] + duration_shift[:, h2 - h1]
+    open_pairs = free & np.isfinite(legs[:, pair])
+    data = np.where(open_pairs, (legs[:, pair] + shift) / coefficients.time_scale[r], 0.0)
+
+    weight = survey.weights["tours"][rows][own]
+    table = pd.DataFrame(
+        {"choice": hour_pair[out_hour, ret_hour], "weight": weight / weight.mean()}
+        | {f"open{j}": open_pairs[:, j].astype(np.int8) for j in range(len(h1))}
+        | {f"offset{j}": data[:, j] for j in range(len(h1))}
+    )
+
+    places = [f"departure.{purpose}.{term}" for term in DEPARTURE_TERMS]
+    scale_place = f"nesting.{purpose}.time_scale"
+    values: dict[str, float | list[float]] = {
+        place: getattr(coefficients, term)[r].tolist() for place, term in zip(places, DEPARTURE_TERMS, strict=True)
+    }
+    values[scale_place] = float(coefficients.time_scale[r])
+
+    def loglike(spec: Spec) -> Any:
+        from biogeme import models
+        from biogeme.expressions import Variable
+
+        scale = spec.at(scale_place)
+        out, ret, duration = ([value / scale for value in spec.at(place)] for place in places)
+        utility = {
+            j: out[a] + ret[b] + duration[b - a] + Variable(f"offset{j}")
+            for j, (a, b) in enumerate(zip(h1.tolist(), h2.tolist(), strict=True))
+        }
+        available: dict[int, Any] = {j: Variable(f"open{j}") for j in utility}
+        return models.loglogit(utility, available, Variable("choice"))
+
+    return EstimationData(
+        name="departure_time",
+        file="departure_mode",
+        model=survey.model,
+        table=table,
+        log_probability=observed["log_probability"][own, 1],
+        dropped=dropped,
+        values=values,
+        loglike=loglike,
+    )

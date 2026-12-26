@@ -29,10 +29,10 @@ SHIFTS = "purpose,person_type,term,hour,value\n" + "".join(
 def set_hour_terms(folder, values: np.ndarray) -> None:
     path = folder / "coefficients" / "departure_mode.yml"
     entries = yaml.safe_load(path.read_text())
-    start = 0
+    scale, start = entries["nesting"]["all"]["time_scale"], 0
     for term, basis in zip(("out_hour", "ret_hour", "duration"), bases(), strict=True):
         stop = start + basis.shape[1]
-        entries["departure"]["work"][term] = (entries["nesting"]["all"]["time_scale"] * basis @ values[start:stop]).tolist()
+        entries["departure"]["work"][term] = (scale * basis @ values[start:stop]).tolist()
         start = stop
     path.write_text(yaml.safe_dump(entries, sort_keys=False))
 

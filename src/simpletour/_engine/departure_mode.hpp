@@ -13,6 +13,9 @@
 //
 // simulate_tours: every leaf of one tour's tree, its draws and, where a lot can be used or on request, its
 // probabilities.
+//
+// observed_tours: the same leaves of observed tours, split into what each utility term multiplies and the rest, for
+// estimation.
 #pragma once
 
 #include <omp.h>
@@ -917,6 +920,19 @@ struct Tours {
     const double* person_terms;  // n, Modes::n; may be null
 };
 
+// The observed choices of the tours, -1 where unknown, and what observed_tours writes for each. K: the estimated terms,
+// those before PARKING_SHARE. The outputs come filled: terms with 0, offset with -inf, log_probability with NaN
+struct Observed {
+    const int8_t* mode;       // n, the mode's row
+    const int8_t* out_hour;   // n
+    const int8_t* ret_hour;   // n
+    double* terms;            // n, Modes::n, pairs, K
+    double* offset;           // n, Modes::n, pairs
+    double* departure;        // n, pairs
+    uint8_t* window;          // n, 24, 24
+    double* log_probability;  // n, 2: of the mode, and of the hours given the mode
+};
+
 struct DrawKeys {
     uint64_t seed, step_mode, step_lot, step_knr, step_hours;  // step_lot, step_knr: of a parked and a dropped mode
     const int64_t* purpose_code;  // NP
@@ -970,7 +986,7 @@ struct TourSetup {
 
     TourSetup(const Model& model, const DrawKeys& keys)
         : P(model.skims.P), M(model.modes.n), N(model.modes.n_nests), n_pairs(P * (P + 1) / 2),
-          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(M + n_pairs + 2 * HOURS),
+          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(M + n_pairs + 3 * HOURS),
           zone_fares(zone_fare_utilities(model)), groups(model.modes), children(model.modes) {
         const Modes& modes = model.modes;
         for (int p = 0; p < P; ++p) {
@@ -1058,6 +1074,53 @@ public:
         Window window;
         bool busy = false;
         for (int64_t i = first; i < last; ++i) busy = tour(i, window, busy, lot_use, expected) || busy;
+    }
+
+    // The observed tours of one person, rows first .. last - 1; each blocks its observed hours for the ones after it.
+    // probe: a worker on the probe model. lot_use: parked modes * S, not read
+    void observe(int64_t first, int64_t last, TourWorker& probe, const Observed& seen, double* lot_use) {
+        const int n_pairs = setup_.n_pairs;
+        Window window;
+        bool busy = false;
+        for (int64_t i = first; i < last; ++i) {
+            const int r = tours_.purpose[i];
+            const HourPairs& hours = setup_.hours[r * model_.n_person_types + tours_.person_type[i]];
+            const bool placed = tours_.destination[i] >= 0;  // without a destination the tour has no legs
+            const double* D = D_.data();
+            if (placed) {
+                D = utilities(i, window, busy);
+            } else {
+                departure_terms(hours, window, model_.hour_period, P_, D_.data());
+            }
+            for (int k = 0; k < n_pairs; ++k) {
+                seen.departure[i * n_pairs + k] = D[setup_.pair_p[k] * P_ + setup_.pair_q[k]];
+            }
+            for (int h1 = 0; h1 < HOURS; ++h1) {
+                for (int h2 = 0; h2 < HOURS; ++h2) seen.window[(i * HOURS + h1) * HOURS + h2] = window.has(h1, h2);
+            }
+            const int m = seen.mode[i], h1 = seen.out_hour[i], h2 = seen.ret_hour[i];
+            const bool timed = h1 >= 0 && h2 >= 0;
+            if (placed) {
+                split_legs(i, probe, seen.terms + i * M_ * n_pairs * PARKING_SHARE, seen.offset + i * M_ * n_pairs);
+            }
+            if (placed && m >= 0) {
+                probabilities(r, hours, window, D, lot_use, nullptr);
+                double* lp = seen.log_probability + 2 * i;
+                lp[0] = std::log(p_mode_[m]);
+                if (timed && window.has(h1, h2)) {
+                    const int p = model_.hour_period[h1], q = model_.hour_period[h2];
+                    const int k = p * (2 * P_ - p - 1) / 2 + q;  // of the pair (p, q)
+                    lp[1] = std::log(share_[m * n_pairs + k]) + hours.X[h1 * HOURS + h2] -
+                            D[p * P_ + q] / model_.time_scale[r];
+                } else if (timed) {
+                    lp[1] = NEG_INF;
+                }
+            }
+            if (timed) {
+                window.block(h1, h2);
+                busy = true;
+            }
+        }
     }
 
 private:
@@ -1166,8 +1229,9 @@ private:
         }
     }
 
-    // Returns whether a tour was placed in the person's day
-    bool tour(int64_t i, Window& window, bool busy, double* lot_use, double* expected) {
+    // The legs of a tour and the utilities of its leaves, in V_; returns its departure terms D, those of the whole day
+    // unless earlier tours have made the person busy
+    const double* utilities(int64_t i, const Window& window, bool busy) {
         const Modes& modes = model_.modes;
         const int r = tours_.purpose[i], type = tours_.person_type[i], segment = tours_.segment[i];
         const int band = tours_.band ? tours_.band[i] : 0;
@@ -1232,6 +1296,17 @@ private:
                 V[k] = constant + D[p * P_ + q] + legs_pq;
             }
         }
+        return D;
+    }
+
+    // Returns whether a tour was placed in the person's day
+    bool tour(int64_t i, Window& window, bool busy, double* lot_use, double* expected) {
+        const Modes& modes = model_.modes;
+        const int r = tours_.purpose[i];
+        const HourPairs& hours = setup_.hours[r * model_.n_person_types + tours_.person_type[i]];
+        const double* D = utilities(i, window, busy);
+        const int n_pairs = setup_.n_pairs;
+        const double lot_scale = model_.lot_scale[r];
 
         const uint64_t pid = tours_.person_id[i];
         const uint64_t code = keys_.purpose_code[r], instance = tours_.instance[i];
@@ -1337,8 +1412,97 @@ private:
         return leaf >= 0;
     }
 
+    // What each estimated term multiplies in the legs of every mode and period pair of an observed tour (terms: M,
+    // pairs, K) and what the legs hold beyond the terms (offset: M, pairs), after utilities() on the tour. probe's legs
+    // have one term each; a station-access mode takes them at the shares of its lots or stations, which by the envelope
+    // theorem gives the slope of its log-sum, and the rest of the log-sum goes to the offset
+    void split_legs(int64_t i, TourWorker& probe, double* terms, double* offset) {
+        const Modes& modes = model_.modes;
+        const int r = tours_.purpose[i], type = tours_.person_type[i], n_pairs = setup_.n_pairs, K = PARKING_SHARE;
+        const int band = tours_.band ? tours_.band[i] : 0;
+        const int64_t o = tours_.origin[i], d = tours_.destination[i];
+        const double lot_scale = model_.lot_scale[r];
+        // Kiss-and-ride: each leg's shares over its stations, in the mode's share by (leg, period, station)
+        for (size_t s = 0; s < stations_.size(); ++s) {
+            probe.stations_[s].at = stations_[s].at;
+            if (modes.parks(setup_.groups.stations[s])) continue;
+            Station& station = stations_[s];
+            const int n = static_cast<int>(station.at.size());
+            station.share.resize(2 * P_ * n);
+            for (int back = 0; back < 2; ++back) {
+                const std::vector<double>& leg = back ? station.ret : station.out;
+                for (int p = 0; p < P_; ++p) {
+                    for (int l = 0; l < n; ++l) station_[l] = leg[l * P_ + p] / lot_scale;
+                    log_sum_exp(station_.data(), n, station.share.data() + (back * P_ + p) * n);
+                }
+            }
+        }
+        // The true legs first, in offset: -inf where the mode can't make the pair or the person can't use the mode
+        for (int m = 0; m < M_; ++m) {
+            const int slot = setup_.groups.slot[m];
+            for (int k = 0; k < n_pairs; ++k) {
+                const int p = setup_.pair_p[k], q = setup_.pair_q[k];
+                double legs_pq = out_[m * P_ + p] + ret_[m * P_ + q];
+                if (slot >= 0 && modes.parks(m)) {
+                    const Station& lots = stations_[slot];
+                    const int n = static_cast<int>(lots.at.size());
+                    for (int l = 0; l < n; ++l) {
+                        station_[l] = (lots.out[l * P_ + p] + lots.ret[l * P_ + q] + lots.cost[l]) / lot_scale;
+                    }
+                    legs_pq = lot_scale * log_sum_exp(station_.data(), n);
+                }
+                offset[m * n_pairs + k] = constant_[m] == NEG_INF ? NEG_INF : legs_pq;
+            }
+        }
+        for (int t = 0; t < K; ++t) {
+            probe.legs(r * K + t, 0, type, o, d);
+            for (int m = 0; m < M_; ++m) {
+                const int slot = setup_.groups.slot[m];
+                for (int k = 0; k < n_pairs; ++k) {
+                    if (offset[m * n_pairs + k] == NEG_INF) continue;
+                    const int p = setup_.pair_p[k], q = setup_.pair_q[k];
+                    double x = 0.0;
+                    if (slot < 0) {
+                        x = probe.out_[m * P_ + p] + probe.ret_[m * P_ + q];
+                    } else {
+                        const Station& station = stations_[slot];
+                        const Station& legs = probe.stations_[slot];
+                        const int n = static_cast<int>(station.at.size());
+                        const double* share = station.share.data();
+                        for (int l = 0; l < n; ++l) {  // a lot or station without a share may be out of reach
+                            if (modes.parks(m)) {
+                                const double w = share[k * n + l];
+                                if (w > 0.0) x += w * (legs.out[l * P_ + p] + legs.ret[l * P_ + q] + legs.cost[l]);
+                            } else {
+                                const double w_out = share[p * n + l], w_ret = share[(P_ + q) * n + l];
+                                if (w_out > 0.0) x += w_out * legs.out[l * P_ + p];
+                                if (w_ret > 0.0) x += w_ret * legs.ret[l * P_ + q];
+                            }
+                        }
+                    }
+                    if (t == COST && modes.kind[m] == CAR_DRIVER) {
+                        x += probe.model_.terms(r * K + t, 0)[PARKING_SHARE] * model_.parking_cost[d];
+                    }
+                    terms[(m * n_pairs + k) * K + t] = x;
+                }
+            }
+        }
+        const double* beta = model_.terms(r, band);
+        for (int m = 0; m < M_; ++m) {
+            for (int k = 0; k < n_pairs; ++k) {
+                double& rest = offset[m * n_pairs + k];
+                if (rest == NEG_INF) continue;
+                if (setup_.groups.slot[m] < 0) {
+                    rest = 0.0;  // the probes are the legs themselves
+                    continue;
+                }
+                for (int t = 0; t < K; ++t) rest -= beta[t] * terms[(m * n_pairs + k) * K + t];
+            }
+        }
+    }
+
     // The tour's nested logit probabilities: those of its lots are added to lot_use, by parked mode, and, unless sums is
-    // null, those of its modes, period pairs, outbound hours and return hours to sums
+    // null, those of its modes, period pairs, outbound hours, return hours and hours between the two to sums
     void probabilities(int r, const HourPairs& hours, const Window& window, const double* D, double* lot_use,
                        double* sums) {
         const Modes& modes = model_.modes;
@@ -1401,6 +1565,7 @@ private:
         }
         double* out_sums = pair_sums + n_pairs;
         double* ret_sums = out_sums + HOURS;
+        double* duration_sums = ret_sums + HOURS;
         for (int h1 = 0; h1 < HOURS; ++h1) {
             for (int h2 = h1; h2 < HOURS; ++h2) {
                 if (!window.has(h1, h2)) continue;
@@ -1408,13 +1573,15 @@ private:
                 const double p_hours = per_E_[pq] * hours.E[h1 * HOURS + h2];
                 out_sums[h1] += p_hours;
                 ret_sums[h2] += p_hours;
+                duration_sums[h2 - h1] += p_hours;
             }
         }
     }
 };
 
 // lot_use: parked modes, S: the sums of the tours' probabilities of parking at each station, by each parked mode
-// expected: NP rows of Modes::n mode sums, the period pair sums, 24 outbound and 24 return hour sums, or null
+// expected: NP rows of Modes::n mode sums, the period pair sums, then 24 sums each by outbound hour, return hour and
+// hours between the two; or null
 inline void simulate_tours(const Model& model, const Tours& tours, const DrawKeys& keys, const Choices& choices,
                            double* lot_use, double* expected) {
     const TourSetup setup(model, keys);
@@ -1452,6 +1619,20 @@ inline void simulate_tours(const Model& model, const Tours& tours, const DrawKey
     if (expected) std::fill_n(expected, width - lots, 0.0);
     for (int64_t b = 0; b < n_blocks; ++b) {
         for (int64_t i = 0; i < width; ++i) (i < lots ? lot_use[i] : expected[i - lots]) += partial[b * width + i];
+    }
+}
+
+// The leaves of observed tours, for estimation (Observed): one thread, and nothing is drawn. probes: model with a
+// purpose for every (purpose, estimated term), whose utility has that term alone, one VoT band and no lot prices
+inline void observed_tours(const Model& model, const Model& probes, const Tours& tours, const Observed& observed) {
+    const DrawKeys keys{};
+    const Choices choices{};
+    const TourSetup setup(model, keys), probe_setup(probes, keys);
+    TourWorker worker(model, tours, keys, setup, choices), probe(probes, tours, keys, probe_setup, choices);
+    std::vector<double> lot_use(setup.groups.parked * model.skims.S);
+    for (int64_t first = 0, last = 0; first < tours.n; first = last) {
+        while (last < tours.n && tours.person_id[last] == tours.person_id[first]) ++last;
+        worker.observe(first, last, probe, observed, lot_use.data());
     }
 }
 

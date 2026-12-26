@@ -41,7 +41,7 @@ code("settings.yml")
 
 | Key | Required | File |
 | --- | --- | --- |
-| `landuse` | yes | [land use](landuse.qmd) |
+| `landuse` | yes | [land use](landuse.qmd): a file, a `database` and `table` of SQLite, or a list of them ([sources](landuse.qmd#sources)) |
 | `households` | yes | [households](households.qmd) |
 | `persons` | yes | [persons](persons.qmd) |
 | `centroids` | no | [centroids](centroids.qmd) |

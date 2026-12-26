@@ -59,13 +59,18 @@ CHARTS = {
 
 
 def model_files(settings_path: str) -> str:
-    """The tables and the coefficients folder that the views read, as JSON; null where the settings are wrong"""
+    """The tables, the databases and the coefficients folder that the views read, as JSON; null where the settings are
+    wrong"""
     try:
         settings = load_settings(settings_path)
     except Exception:  # open_model reports it
         return "null"
-    tables = [os.path.normpath(path) for path in (settings.landuse_path, settings.centroids_path) if path]
-    return json.dumps({"tables": tables, "folder": os.path.normpath(settings.coefficients_folder)})
+    sources = settings.landuse_sources
+    files = [source.path for source in sources if source.table is None]
+    tables = [os.path.normpath(path) for path in (*files, settings.centroids_path) if path]
+    databases = sorted({os.path.normpath(source.path) for source in sources if source.table is not None})
+    folder = os.path.normpath(settings.coefficients_folder)
+    return json.dumps({"tables": tables, "databases": databases, "folder": folder})
 
 
 def fare_tables(settings_path: str) -> str:
@@ -150,7 +155,7 @@ def panel(node: str) -> str:
 def _node(file: str, settings) -> str | None:
     """The diagram node of a file that a warning names"""
     name = Path(file).name
-    nodes = {"settings.yml": "settings", settings.landuse_path.name: "landuse"}
+    nodes = {"settings.yml": "settings", **{source.path.name: "landuse" for source in settings.landuse_sources}}
     if settings.centroids_path is not None:
         nodes[settings.centroids_path.name] = "centroids"
     if name in nodes:
@@ -328,7 +333,7 @@ def _person_types(settings) -> str:
 
 
 def _landuse() -> str:
-    landuse = LandUse.read(model["settings"].landuse_path)
+    landuse = LandUse.read(model["settings"].landuse_sources)
     totals = [(name, float(values.sum())) for name, values in landuse.columns.items()]
     return f"<p>{len(landuse.zone_ids)} zones.</p>" + _table(["column", "total"], totals, code=True)
 
@@ -338,7 +343,7 @@ def _centroids() -> str:
     table = read_table(settings.centroids_path, ("centroid_id",), "inputs.centroids")
     if len(table) <= 20:
         return _table(list(table.columns), list(table.itertuples(index=False, name=None)))
-    zones = LandUse.read(settings.landuse_path).zone_ids
+    zones = LandUse.read(settings.landuse_sources).zone_ids
     stations = read_centroids(settings.centroids_path, zones, settings.mode_table, settings.file)[1]
     counts = ", ".join(f"{serves.sum()} {mode.replace('_', ' ')}" for mode, serves in stations.serves.items())
     return f"<p>{len(table)} centroids besides the zones{f': {counts}' if counts else ''}.</p>"

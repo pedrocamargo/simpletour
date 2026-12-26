@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import sqlite3
+from collections.abc import Sequence
+from contextlib import closing
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -10,25 +13,50 @@ import pandas as pd
 from pandas.api.types import is_numeric_dtype
 
 
-def read_table(path: Path, required: tuple[str, ...], key: str, names: dict[str, str] | None = None) -> pd.DataFrame:
-    """Read a Parquet or CSV table, by extension, whose `required` columns are numeric and complete
+@dataclass(frozen=True)
+class Source:
+    """A table of the land use: a Parquet or CSV file, or the `table` of a SQLite database"""
+
+    path: Path
+    table: str | None = None
+
+    @property
+    def name(self) -> str:
+        return f"{self.path.name}:{self.table}" if self.table else self.path.name
+
+
+def read_table(
+    path: Path, required: tuple[str, ...], key: str, names: dict[str, str] | None = None, table: str | None = None
+) -> pd.DataFrame:
+    """Read a Parquet or CSV table, by extension, or the `table` of a SQLite database, whose `required` columns are
+    numeric and complete
 
     `key` is the entry of the settings that names the file. `names` gives the file's name of a column by simpletour's
     name of it: such a column of the file takes simpletour's name, and no other is read under it, even where the file
     lacks it.
     """
+    where = Source(path, table).name
     readers = {".parquet": pd.read_parquet, ".csv": pd.read_csv}
-    if path.suffix.lower() not in readers:
+    if table is None and path.suffix.lower() not in readers:
         raise ValueError(f"{path.name}: expected a .parquet or .csv file")
     if not path.is_file():
-        raise ValueError(f"{path.name}: no file {path} ({key})")
-    table = readers[path.suffix.lower()](path)
+        raise ValueError(f"{where}: no file {path} ({key})")
+    frame = readers[path.suffix.lower()](path) if table is None else _read_database(path, table, where)
     names = names or {}
-    renamed = {file: own for own, file in names.items() if file in table}
-    table = table.drop(columns=[own for own in names if own in table and own not in renamed])
-    table = table.rename(columns=renamed)
-    check_numeric(table, required, path.name, names)
-    return table
+    renamed = {file: own for own, file in names.items() if file in frame}
+    frame = frame.drop(columns=[own for own in names if own in frame and own not in renamed])
+    frame = frame.rename(columns=renamed)
+    check_numeric(frame, required, where, names)
+    return frame
+
+
+def _read_database(path: Path, table: str, where: str) -> pd.DataFrame:
+    """A table of a SQLite database, read only: plain SQLite reads the zones layer of an AequilibraE project"""
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as connection:
+        found = "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?"
+        if connection.execute(found, (table,)).fetchone() is None:
+            raise ValueError(f"{where}: no table {table!r} in {path}")
+        return pd.read_sql_query(f'SELECT * FROM "{table.replace(chr(34), chr(34) * 2)}"', connection)
 
 
 def check_numeric(table: pd.DataFrame, columns: tuple[str, ...], where: str, names: dict[str, str]) -> None:
@@ -46,21 +74,36 @@ class LandUse:
 
     zone_ids: np.ndarray
     columns: dict[str, np.ndarray]
+    origin: dict[str, str] = field(default_factory=dict)  # the name of the source of each column, which errors give
 
     @classmethod
-    def read(cls, path: Path) -> LandUse:
-        """Read `zone_id` and the numeric columns of a Parquet or CSV table"""
-        table = read_table(path, ("zone_id",), "inputs.landuse").sort_values("zone_id")
-        zone_ids = table.pop("zone_id").to_numpy(np.int64)
-        if len(np.unique(zone_ids)) != len(zone_ids):
-            raise ValueError(f"{path.name}: duplicated zone_id")
+    def read(cls, sources: Sequence[Source]) -> LandUse:
+        """Read `zone_id` and the numeric columns of each source, which must have the same zones and no column in
+        common besides `zone_id`"""
+        frames, origin = [], {}
+        for source in sources:
+            table = read_table(source.path, ("zone_id",), "inputs.landuse", table=source.table)
+            table.index = pd.Index(table.pop("zone_id").to_numpy(np.int64), name="zone_id")
+            if table.index.has_duplicates:
+                raise ValueError(f"{source.name}: duplicated zone_id")
+            if frames and not table.index.sort_values().equals(frames[0].index.sort_values()):
+                raise ValueError(f"{source.name}: its zone_id differ from those of {sources[0].name}")
+            table = table.select_dtypes(["number", "bool"])
+            for name in table:
+                if name in origin:
+                    raise ValueError(f"{source.name}: column {name!r} is also in {origin[name]}")
+                origin[str(name)] = source.name
+            frames.append(table)
+        table = pd.concat(frames, axis=1).sort_index()
+        zone_ids = table.index.to_numpy(np.int64)
         columns = {}
-        for name, values in table.select_dtypes(["number", "bool"]).items():
+        for name, values in table.items():
             columns[str(name)] = values.to_numpy(np.float64, na_value=np.nan)
             bad = zone_ids[~np.isfinite(columns[str(name)])]
             if bad.size:
-                raise ValueError(f"{path.name}: column {name!r} has missing or infinite values at zone_id {bad[0]}")
-        return cls(zone_ids, columns)
+                where = f"{origin[name]}: column {name!r}"
+                raise ValueError(f"{where} has missing or infinite values at zone_id {bad[0]}")
+        return cls(zone_ids, columns, origin)
 
     def column(self, name: str) -> np.ndarray:
         """Values of one column, float64 per zone"""

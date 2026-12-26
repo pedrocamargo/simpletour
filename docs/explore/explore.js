@@ -58,6 +58,13 @@ async function loadPyarrow(python, paths) {
   python.explore.find_pyarrow();
 }
 
+// Pyodide leaves Python's sqlite3 out until asked for, which the land use of a database needs
+async function loadSqlite(python, needed) {
+  if (!needed?.databases.length) return;
+  status.textContent = "Downloading sqlite3, for the land use in a database…";
+  await python.pyodide.loadPackage("sqlite3");
+}
+
 // Opens the model that `provide` writes into the file system, returning the path of its settings
 async function openModel(provide) {
   explore = undefined;
@@ -72,6 +79,7 @@ async function openModel(provide) {
     const settings = await provide(python);
     const needed = JSON.parse(python.explore.model_files(settings));
     await loadPyarrow(python, needed?.tables ?? []);
+    await loadSqlite(python, needed);
     status.textContent = "Checking the model…";
     await paint();
     const result = JSON.parse(python.explore.open_model(settings));
@@ -119,7 +127,7 @@ function openFolder(files) {
     await loadPyarrow(python, fares); // model_files loads the settings, which read the fare tables
     const needed = JSON.parse(python.explore.model_files(settings));
     const top = settings.split("/").slice(0, 3).join("/"); // the folder opened
-    const outside = [...fares, ...(needed?.tables ?? [])].filter((path) => !path.startsWith(`${top}/`));
+    const outside = [...fares, ...(needed?.tables ?? []), ...(needed?.databases ?? [])].filter((path) => !path.startsWith(`${top}/`));
     if (outside.length) {
       const base = settings.split("/").slice(0, -1);
       const relative = (parts, i = 0) => {
@@ -132,7 +140,7 @@ function openFolder(files) {
     }
     if (needed) {
       const coefficients = [...files.keys()].filter((path) => path.startsWith(`${needed.folder}/`));
-      for (const path of [...needed.tables, ...coefficients]) {
+      for (const path of [...needed.tables, ...needed.databases, ...coefficients]) {
         if (files.has(path)) await write(python.pyodide, path, files.get(path));
       }
     }

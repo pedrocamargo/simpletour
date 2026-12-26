@@ -19,7 +19,7 @@ import yaml
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
-from simpletour._data.landuse import LandUse, read_table
+from simpletour._data.landuse import LandUse, Source, read_table
 from simpletour._data.modes import ModeTable, load_modes
 from simpletour._data.population import LAYOUT_COLUMNS, check_columns
 
@@ -97,7 +97,7 @@ class Settings:
     seed: int
     threads: int
     logsum_memory: float  # GiB of destination logsums held at once; one purpose is always held
-    landuse_path: Path
+    landuse_sources: tuple[Source, ...]
     households_path: Path
     persons_path: Path
     centroids_path: Path | None
@@ -472,6 +472,20 @@ def load_settings(path: str | Path) -> Settings:
             raise ValueError(f"{file}: {where}: expected a path, got {value!r}")  # noqa: TRY004
         return folder / value.replace("\\", "/")  # a path written on Windows reads everywhere
 
+    def landuse_sources(value: Any) -> tuple[Source, ...]:
+        sources = []
+        for item in value if isinstance(value, list) else [value]:
+            if isinstance(item, dict):
+                entry = section(item, "inputs.landuse", ("database", "table"))
+                if not isinstance(entry["table"], str):
+                    raise ValueError(f"{file}: inputs.landuse: table: expected a name, got {entry['table']!r}")
+                sources.append(Source(file_path(entry["database"], "inputs.landuse: database"), entry["table"]))
+            else:
+                sources.append(Source(file_path(item, "inputs.landuse")))
+        if not sources:
+            raise ValueError(f"{file}: inputs.landuse: expected a file, a database table or a list of them")
+        return tuple(sources)
+
     inputs = section(cfg["inputs"], "inputs", ("landuse", "households", "persons"), ("centroids",))
     required = ("driving_age", "sectors", "school_levels")
     population = section(cfg["population"], "population", required, ("person_types", "income_bands", "columns"))
@@ -607,7 +621,7 @@ def load_settings(path: str | Path) -> Settings:
         seed=seed,
         threads=number(cfg["threads"], "threads", int),
         logsum_memory=logsum_memory,
-        landuse_path=file_path(inputs["landuse"], "inputs.landuse"),
+        landuse_sources=landuse_sources(inputs["landuse"]),
         households_path=file_path(inputs["households"], "inputs.households"),
         persons_path=file_path(inputs["persons"], "inputs.persons"),
         centroids_path=file_path(inputs["centroids"], "inputs.centroids") if inputs.get("centroids") else None,
@@ -653,14 +667,14 @@ def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) ->
     if all(table is None for of_class in tables for table in of_class):
         return None
     found = []
-    for path, key, ids, values in (
-        (settings.landuse_path, "zone_id", landuse.zone_ids, landuse.columns.get("fare_zone")),
-        (settings.centroids_path, "centroid_id", stations.centroid_id, stations.fare_zone),
+    centroids = settings.centroids_path.name if settings.centroids_path else "centroids"
+    for name, key, ids, values in (
+        (landuse.origin.get("fare_zone", "land use"), "zone_id", landuse.zone_ids, landuse.columns.get("fare_zone")),
+        (centroids, "centroid_id", stations.centroid_id, stations.fare_zone),
     ):
         values = np.full(len(ids), np.nan) if values is None else values
         bad = ids[~np.isfinite(values) | (values != np.round(values))]
         if bad.size:
-            name = path.name if path else "centroids"
             raise ValueError(f"{name}: zone fares need a whole number fare_zone for {key} {bad[0]}")
         found.append(values.astype(np.int64))
     used, index = np.unique(np.concatenate(found), return_inverse=True)
@@ -707,7 +721,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         most, bounds = (1.0, "from 0 to 1") if key == "free_parking_column" else (np.inf, "0 or more")
         bad = landuse.zone_ids[(values < 0) | (values > most)]
         if bad.size:
-            where = f"{settings.landuse_path.name}: column {column!r} (skims.{key})"
+            where = f"{landuse.origin.get(column, 'land use')}: column {column!r} (skims.{key})"
             raise ValueError(f"{where} must be {bounds}, got otherwise at zone_id {bad[0]}")
 
     folder = settings.coefficients_folder

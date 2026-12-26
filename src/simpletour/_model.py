@@ -532,8 +532,12 @@ class DemandModel:
 
         - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
         - mode constants by the scale of the mode's nest (1 under the root) times ln(target / model), less the same for
-          the modes without a target;
-        - outbound and return hour terms likewise, with the time scale in place of the nest scale;
+          the modes without a target; a share of all tours together (`mode_shares` under `all`) moves the mode's
+          constants of every purpose;
+        - outbound and return hour terms, and the duration terms of `tour_durations`, likewise, with the time scale in
+          place of the nest scale;
+        - the constants of working from home and of every hybrid tier alike, by the change of the log-odds of the share
+          of workers at home on the day (`work_from_home: {worked_at_home: ...}`);
         - car ownership constants by the same logit update, relative to no car, whose constant stays;
         - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day;
         - stop frequency constants of a leg by the change of the log-odds of a stop on it;

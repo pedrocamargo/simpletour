@@ -27,6 +27,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 </style>
 
 
@@ -50,9 +85,9 @@ ul.task-list li input[type="checkbox"] {
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -538,6 +573,7 @@ window.Quarto = {
    
   <ul>
   <li><a href="#columns" id="toc-columns" class="nav-link active" data-scroll-target="#columns">Columns</a></li>
+  <li><a href="#sources" id="toc-sources" class="nav-link" data-scroll-target="#sources">Where the table lives</a></li>
   <li><a href="#how-the-columns-enter-the-utilities" id="toc-how-the-columns-enter-the-utilities" class="nav-link" data-scroll-target="#how-the-columns-enter-the-utilities">How the columns enter the utilities</a></li>
   <li><a href="#parking" id="toc-parking" class="nav-link" data-scroll-target="#parking">Parking</a></li>
   <li><a href="#example" id="toc-example" class="nav-link" data-scroll-target="#example">Example</a></li>
@@ -572,7 +608,7 @@ window.Quarto = {
 </header>
 
 
-<p>The land-use table, <code>inputs.landuse</code> in the <a href="../files/settings.html">settings</a>, defines the zones of the model: one row per zone, Parquet or CSV. The zones are those of the AequilibraE project: each <code>zone_id</code> is the node id of a <a href="../files/network.html#centroids">centroid</a>. The model numbers the zones in ascending order of <code>zone_id</code>, and writes ids in its outputs.</p>
+<p>The land-use table, <code>inputs.landuse</code> in the <a href="../files/settings.html">settings</a>, defines the zones of the model: one row per zone, in a Parquet or CSV file, in a table of a SQLite database, or spread over several of them (<a href="#sources">below</a>). The zones are those of the AequilibraE project: each <code>zone_id</code> is the node id of a <a href="../files/network.html#centroids">centroid</a>. The model numbers the zones in ascending order of <code>zone_id</code>, and writes ids in its outputs.</p>
 <section id="columns" class="level2">
 <h2 class="anchored" data-anchor-id="columns">Columns</h2>
 <table class="caption-top table">
@@ -653,6 +689,28 @@ window.Quarto = {
 103,450,120,0,2.0,0,0.6,1</code></pre>
 </div>
 </section>
+<section id="sources" class="level2">
+<h2 class="anchored" data-anchor-id="sources">Where the table lives</h2>
+<p><code>inputs.landuse</code> is a file, a table of a SQLite database, or a list of them. A model in an AequilibraE project can keep its zonal data in the zones layer of the project database, where it can be seen and edited with the zones in QGIS, and keep the rest in a file:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>settings.yml</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="settings.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">inputs</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">landuse</span><span class="kw">:</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">database</span><span class="kw">:</span><span class="at"> ../project_database.sqlite</span><span class="co">  # the zones layer of the project</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">table</span><span class="kw">:</span><span class="at"> zones</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ../inputs/landuse_extra.parquet</span><span class="co">       # columns kept outside it</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ul>
+<li>Every source needs <code>zone_id</code>, and all of them the same zones. The columns of the sources join on <code>zone_id</code>; a column besides <code>zone_id</code> in two of them is an error, which names both.</li>
+<li>simpletour reads the database read only, with Python’s own <code>sqlite3</code>: the zones layer reads without SpatiaLite, and its geometry and other text columns are ignored, as in a file. The table can also be a view.</li>
+<li>The zones layer of AequilibraE keeps <code>zone_id</code>, the node id of the zone’s centroid. Columns added to it, with AequilibraE’s <code>project.zoning.fields</code> or in QGIS, are read like those of a file.</li>
+<li>An AequilibraE scenario keeps its own project database, in <code>scenarios/&lt;name&gt;/</code> of the project: a scenario’s land use is that database’s zones layer, which the settings of the scenario’s run name.</li>
+<li>The <a href="../explore/index.html">Explore</a> page loads the whole database into the browser, which takes longer for a large network.</li>
+</ul>
+<p>A single source can be written without the list, as <code>landuse: ../inputs/landuse.parquet</code> or as one <code>database</code> and <code>table</code>.</p>
+</section>
 <section id="how-the-columns-enter-the-utilities" class="level2">
 <h2 class="anchored" data-anchor-id="how-the-columns-enter-the-utilities">How the columns enter the utilities</h2>
 <ul>
@@ -683,7 +741,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model has 52 zones, the 2021 Census SA1s, with jobs by sector at the place of work, built from open data. The example’s coefficient files also name <code>households</code> and <code>enrol_*</code> in size terms and <code>density</code> (households per km²) in car ownership.</p>
 <p>A few zones, one per column: the first, those with the most jobs of the first two sectors and the most enrolments of each level, and the first with a parking cost where there is one.</p>
-<div id="fed7b583" class="cell" data-execution_count="2">
+<div id="84c657f1" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -822,7 +880,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The columns over all zones:</p>
-<div id="939116d4" class="cell" data-execution_count="3">
+<div id="4a4bd8d0" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>

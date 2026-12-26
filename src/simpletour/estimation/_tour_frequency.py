@@ -30,6 +30,8 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
     usual = settings.usual_location[index]
     if usual:
         persons = np.flatnonzero(frequency.usual_zone(ctx, usual) >= 0)
+        if usual == "work":  # a hybrid worker at home on the day makes no choice
+            persons = persons[survey._commutes_today[persons]]
         access = logsums.at_usual_zone(ctx, usual, ctx.segment, persons)
     else:
         persons = np.arange(count)

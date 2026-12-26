@@ -18,8 +18,7 @@ def edit(path, change):
 
 @pytest.fixture
 def survey(region, tmp_path) -> estimation.Survey:
-    """Every household of a run of the region, with a fare class, VoT bands, a zone column and a zone constant, and no
-    shadow prices, which the likelihood leaves out"""
+    """Every household of a run of the region, with a fare class, VoT bands, a zone column and a zone constant"""
     folder = shutil.copytree(region.parent, tmp_path / "region")
     free = {"base": 0.0, "per_extra_boarding": 0.0, "per_km": 0.0}
     edit(folder / region.name, lambda s: s["skims"]["fare"].update(person_type={"retired": free}))
@@ -28,8 +27,6 @@ def survey(region, tmp_path) -> estimation.Survey:
     edit(files / "departure_mode.yml", lambda c: c["utility"]["all"].update(cost=[-0.35, -0.25, -0.15]))
     edit(files / "tour_destination.yml", lambda c: c["all"].update(zone_columns={"parking_cost": -0.05}))
     edit(files / "tour_destination.yml", lambda c: c["shopping"].update(zone_constants={1: 0.5}))
-    for name in ("work_location", "school_location"):
-        edit(files / f"{name}.yml", lambda c: c["shadow_pricing"].update(max_iterations=0))
     model = DemandModel(folder / region.name)
     set_skims(model, SyntheticSupply(folder))
     model.run()
@@ -69,6 +66,12 @@ def test_the_likelihood_is_the_engines(survey):
         estimation.school_location(survey, "secondary", alternatives=20),
     ):
         assert estimation.check(data) < 1e-4, data.name
+
+    # The usual locations take the run's shadow prices as an offset, as in application
+    prices = survey.model._context.shadow_prices["work"]
+    data = estimation.work_location(survey)
+    assert prices.any()
+    np.testing.assert_array_equal(data.table["offset.0"], prices[data.table["kind"], 0])
 
 
 def test_tour_destination_recovery_with_sampled_alternatives(survey):

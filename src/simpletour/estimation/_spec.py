@@ -417,7 +417,9 @@ def check(data: EstimationData) -> float:
 
     The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4.
     """
-    simulated = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, data.table).simulate({})
+    estimator = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, data.table)
+    # a likelihood's own betas, such as the district constants, are at their starting values
+    simulated = estimator.simulate(estimator.expressions_registry.free_betas_init_values)
     return float(np.max(np.abs(simulated["log_like"].to_numpy() - data.log_probability)))
 
 

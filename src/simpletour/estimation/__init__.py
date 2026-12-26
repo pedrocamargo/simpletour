@@ -7,7 +7,12 @@ and the betas of `Spec` (`free`, `beta` and `hours`) need Biogeme: the survey an
 
 from simpletour.estimation._car_ownership import car_ownership
 from simpletour.estimation._departure_time import departure_time
-from simpletour.estimation._destination import school_location, tour_destination, work_location
+from simpletour.estimation._destination import (
+    estimate_usual_location,
+    school_location,
+    tour_destination,
+    work_location,
+)
 from simpletour.estimation._mode_choice import mode_choice
 from simpletour.estimation._spec import EstimationData, Result, Spec, biogeme, check, estimate, hats, steps
 from simpletour.estimation._survey import Survey
@@ -23,6 +28,7 @@ __all__ = [
     "check",
     "departure_time",
     "estimate",
+    "estimate_usual_location",
     "hats",
     "mode_choice",
     "school_location",

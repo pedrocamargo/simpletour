@@ -100,6 +100,7 @@ def _warnings(
         *_stops(settings, coefficients),
         *_stations(settings_file, settings, stations),
         *_transit_groups(settings_file, settings),
+        *_parking(settings_file, settings, landuse, coefficients),
     ]
     # object: `value` stays as the file gives it, an integer as an integer
     return pd.DataFrame(rows, columns=["file", "key", "value", "message"], dtype=object)
@@ -277,3 +278,25 @@ def _transit_groups(settings_file: str, settings: Settings) -> Iterator[Row]:
     for g, group in enumerate(table.transit_groups):
         if len(table.transit_groups) > 1 and g not in table.transit:
             yield settings_file, "skims.transit", group, "no mode takes its skims, which the model holds all the same"
+
+
+# The hourly charge and the free share of skims, where the settings give them
+def _parking(settings_file: str, settings: Settings, landuse: LandUse, coefficients: Coefficients) -> Iterator[Row]:
+    rate_column, column = settings.parking_rate_column, settings.parking_cap_column
+    if rate_column and column:
+        rate, cap = landuse.column(rate_column), landuse.column(column)
+        low = landuse.zone_ids[(cap > 0) & (cap <= rate)]
+        if low.size:
+            message = f"the cap is at most one hour's rate, so all tours pay it, at {low.size} zones: zone_id {low[0]}"
+            yield settings_file, "skims.parking_cap_column", column, message
+    if not (column := settings.free_parking_column):
+        return
+    if "work" not in settings.usual_location:
+        message = "no purpose's usual location is work, so nobody parks free"
+        yield settings_file, "skims.free_parking_column", column, message
+        return
+    p = settings.usual_location.index("work")
+    share = coefficients.departure_mode.mode_terms[p, terms.MODE_TERMS.index("parking_share")]
+    if share < 1:
+        message = f"utility.{settings.purposes[p]}.parking_share is below 1: the employer's part is counted twice"
+        yield settings_file, "skims.free_parking_column", column, message

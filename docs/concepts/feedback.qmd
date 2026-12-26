@@ -133,7 +133,9 @@ To `demand_results/`:
 | `trips_iter_<nn>.parquet` | One row per trip, with person, household and centroid ids and the clock hour, the code of its mode and its [assignment class](../files/modes.qmd#assignment-classes) | `write_outputs` |
 | `household_choices_iter_<nn>.parquet` | `household_id`, `cars` (3 is 3 or more) and `segment`: 0 no car, 1 fewer cars than adults, 2 at least one per adult | `write_outputs` |
 | `person_choices_iter_<nn>.parquet` | `person_id`, the usual `work_zone_id` and `school_zone_id` (-1 none) and `works_from_home` (full time); with [hybrid tiers](../files/work-location.qmd#hybrid-tiers), `wfh_tier` and `commutes_today` too | `write_outputs` |
+| `summary_iter_<nn>.parquet` | Tours, trips, person km and vehicle km by purpose, mode and period, the [`summary`](`~simpletour.DemandModel.summary`) that [`compare`](`~simpletour.compare`) compares between runs | `write_outputs` |
 | `convergence.csv` | Car trips, skim change and demand change of every iteration | the run module |
+| `elasticities.csv` | The [elasticities](scenarios.qmd) of the model on the skims of the last run | the run module's `elasticities` |
 | `state.npz` | [Shadow prices](#saved-state-and-warm-starts) | `save_state` |
 
 To `matrices/`, as OMX files that AequilibraE lists with the project's matrices:

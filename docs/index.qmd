@@ -70,7 +70,7 @@ arrangement, subtour or activity scheduling; for those, use a model such as Acti
 | Full microsimulation | Every person of the synthetic population is simulated |
 | Skims in, trips out | The demand model is a Python object, [](`~simpletour.DemandModel`): skims go in as arrays, trip matrices come out. In an [AequilibraE project](setup.qmd) it runs in feedback with the assignment |
 | Scale | Designed for 4,000 zones and 8 time periods in under 20 GB including assignment ([memory budget](concepts/skims-memory.qmd#memory)). The [Benchmarks](benchmarks.qmd) page shows the runs measured, with their sizes |
-| Easy to set up | A few [files](files/index.qmd) with every key documented; coefficients can be estimated with standard tools, and [calibration](concepts/parameters.qmd#calibration-targets) is built in |
+| Easy to set up | A few [files](files/index.qmd) with every key documented; coefficients can be [estimated](concepts/estimation.qmd) from a household travel survey with Biogeme, and [calibration](concepts/parameters.qmd#calibration-targets) is built in |
 
 ## Installation
 

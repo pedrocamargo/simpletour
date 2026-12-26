@@ -63,6 +63,10 @@ leg is taken separately and the two are added. The driver is not simulated; with
 car trips, from home to the station and back on each leg, are added to the matrices of that class. Escort tours are
 defined without drop-offs at stations, so the two don't double count.
 
+A lot's parking is its daily cost. [Parking by the hour](departure-time.qmd#parking) and free parking apply to the
+destination of a car driver only, not to lots: give an hourly lot what a commuter pays for a day. Pricing the
+destinations moves tours to park-and-ride by itself.
+
 ## Lot capacity
 
 A lot's price $\mu_l \le 0$ enters its utility. Departure time and mode repeats its choices with new prices until no

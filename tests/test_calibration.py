@@ -175,6 +175,42 @@ def test_mode_shares_of_any_tree(region, tmp_path):
     np.testing.assert_allclose(written.departure_mode.asc, ctx.coefficients.departure_mode.asc, rtol=1e-12)
 
 
+def test_the_new_targets(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "hybrid", ignore=shutil.ignore_patterns("output"))
+    file = folder / "coefficients" / "work_location.yml"
+    data = yaml.safe_load(file.read_text())
+    data["work_from_home"]["hybrid"] = {"some_days": data["work_from_home"] | {"commute_probability": 0.6}}
+    file.write_text(yaml.safe_dump(data, sort_keys=False))
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+
+    path = tmp_path / "targets.yml"
+    targets = {
+        "mode_shares": {"all": {"bike": 0.08, "walk_transit": 0.12}, "work": {"car_driver": 0.6}},
+        "work_from_home": {"worked_at_home": 0.15},
+        "tour_durations": {"work": {8: 0.2, 9: 0.3}, "education": {7: 0.3}},
+    }
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+
+    model.write_coefficients(tmp_path / "coefficients")
+    ctx = model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    assert written.work_location == ctx.coefficients.work_location
+    for name in ("asc", "duration", "duration_pt"):
+        np.testing.assert_allclose(
+            getattr(written.departure_mode, name), getattr(ctx.coefficients.departure_mode, name), rtol=1e-12
+        )
+
+
+def test_a_mode_under_all_and_under_a_purpose_is_an_error(demand_model, tmp_path):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"mode_shares": {"all": {"bike": 0.1}, "work": {"bike": 0.2}}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="bike: under `all` and under a purpose"):
+        demand_model.calibrate(path)
+
+
 def test_tour_rates_of_the_model_s_person_types(region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "types", ignore=shutil.ignore_patterns("output"))
     data = yaml.safe_load((folder / region.name).read_text())

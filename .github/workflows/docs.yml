@@ -35,7 +35,8 @@ jobs:
         with:
           python-version: "3.13"
 
-      # uv's own Python can load SQLite extensions, which the AequilibraE examples need
+      # uv's own Python can load SQLite extensions, which the AequilibraE examples need. The docs group brings Biogeme,
+      # which pyproject.toml's [tool.uv] lets run with pandas 3
       - name: Install
         run: |
           sudo apt-get update

@@ -72,9 +72,20 @@ with the fare of the mode's [transit group](settings.qmd#transit-groups) for the
 the fare between the [fare zones](settings.qmd#fare-zones) of the leg's ends, which are zones or stations, and 0
 without fare zones.
 
-The tour terms are the parking of a car driver mode, `cost` × `parking_share` × the parking cost of the destination,
-and the `person_columns`. Households without a car have no mode of the kinds `car_driver` and `park_and_ride`, and
-neither have persons under the driving age.
+The tour terms are the parking of a car driver mode and the `person_columns`. Households without a car have no mode of
+the kinds `car_driver` and `park_and_ride`, and neither have persons under the driving age.
+
+### Parking {#parking}
+
+A car driver pays for [parking](landuse.qmd#parking) at the destination, once a tour:
+
+| Part | Utility | Where |
+| --- | --- | --- |
+| Cost per tour | `cost` × `parking_share` × the zone's parking cost, among the tour terms | always |
+| Charge by the hours away | `cost` × `parking_share` × min(rate × max(hours, 1), cap), in [every hour pair](../concepts/departure-time.qmd#parking) | with `skims.parking_rate_column` |
+
+A tour that [parks free](landuse.qmd#parking) has neither. No coefficient is added: the purpose's `cost`, by income band
+where given so, and `parking_share` price both parts.
 
 ## `nesting` {#nesting}
 
@@ -104,7 +115,7 @@ side_by_side({p: merged(f["nesting"], p) for p in purposes()})
 | `transit_boarding` | per boarding beyond the first |
 | `walk_time`, `bike_time` | per minute of a walk or bike mode; `bike_time` also of the bike leg of bike-and-ride |
 | `access_car_time` | per minute of car time to or from the station, of park-and-ride and kiss-and-ride |
-| `parking_share` | multiplier: share of the destination's parking cost that a tour pays |
+| `parking_share` | multiplier: share of the destination's [parking](#parking), per tour and by the hour, that a tour pays |
 | `passenger_cost_share` | multiplier: share of the operating cost and tolls that a car passenger pays |
 
 With [income bands](settings.qmd#population), `cost` can be a list of one value for each band, in `all` or in a

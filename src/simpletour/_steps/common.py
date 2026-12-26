@@ -54,8 +54,7 @@ def update_shadow_prices(
     """Move shadow prices towards the targets, in place.
 
     Each zone's step is damping * ln(target / expected) where both are positive. Zones that compete for the same
-    choosers converge slowly on those steps alone, so each row is extrapolated from its last updates (Anderson
-    acceleration).
+    choosers converge slowly on those steps alone, so each row is extrapolated from its last updates.
 
     Parameters
     ----------
@@ -75,13 +74,18 @@ def update_shadow_prices(
     both = wanted & (expected > 0)
     step = np.zeros(shadow.shape)
     step[both] = damping * np.log(target[both] / expected[both])
-    history = [] if history is None else history
-    history.append((shadow.copy(), step))
-    del history[: -ACCELERATION_DEPTH - 1]
-    shadow += step
-    if len(history) > 1:
-        price_changes, step_changes = (np.diff(values, axis=0) for values in zip(*history, strict=True))
-        for k in range(len(shadow)):
-            weights = np.linalg.lstsq(step_changes[:, k].T, step[k], rcond=None)[0]
-            shadow[k] -= weights @ (price_changes[:, k] + step_changes[:, k])
+    accelerate(shadow, step, [] if history is None else history)
     return float(np.max(np.abs(expected[wanted] - target[wanted]) / target[wanted], initial=0.0))
+
+
+def accelerate(values: np.ndarray, step: np.ndarray, history: list) -> None:
+    """Move each row of `values` towards a fixed point, in place: by its `step`, extrapolated from the values and steps
+    of its last updates in `history` (Anderson acceleration), which is empty before the first one and kept here"""
+    history.append((values.copy(), step))
+    del history[: -ACCELERATION_DEPTH - 1]
+    values += step
+    if len(history) > 1:
+        value_changes, step_changes = (np.diff(of_all, axis=0) for of_all in zip(*history, strict=True))
+        for k in range(len(values)):
+            weights = np.linalg.lstsq(step_changes[:, k].T, step[k], rcond=None)[0]
+            values[k] -= weights @ (value_changes[:, k] + step_changes[:, k])

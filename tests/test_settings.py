@@ -413,3 +413,21 @@ def test_bad_layouts(folder, file, keys, value, message):
     edit(folder / file if file == "settings.yml" else folder / "coefficients" / file, keys, value)
     with pytest.raises(ValueError, match=re.escape(f"{file}: {message}")):
         load(folder)
+
+
+@pytest.mark.parametrize(
+    ("keys", "columns", "message"),
+    [
+        ({"parking_cap_column": "cap"}, {}, "settings.yml: skims.parking_cap_column: a cap needs"),
+        ({"parking_rate_column": "rate"}, {}, "skims.parking_rate_column: land use has no numeric column 'rate'"),
+        ({"parking_rate_column": "rate"}, {"rate": [1.0, -1.0, 0.0]}, "'rate'.*must be 0 or more.*zone_id 2"),
+        ({"free_parking_column": "free"}, {"free": [0.0, 0.5, 1.2]}, "'free'.*must be from 0 to 1.*zone_id 3"),
+    ],
+)
+def test_bad_parking(folder, keys, columns, message):
+    path = folder / "landuse.parquet"
+    pd.read_parquet(path).assign(**columns).to_parquet(path)
+    for key, column in keys.items():
+        edit(folder / "settings.yml", ["skims", key], column)
+    with pytest.raises(ValueError, match=message):
+        load(folder)

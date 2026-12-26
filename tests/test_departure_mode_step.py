@@ -28,8 +28,8 @@ def expected_use(monkeypatch):
     """The expected lot use of every run of the step"""
     runs, simulate = [], departure_mode._departure_mode.simulate_tours
 
-    def record(*args):
-        result = simulate(*args)
+    def record(*args, **kwargs):
+        result = simulate(*args, **kwargs)
         runs.append(result["expected_lot_use"][0])  # of the one parked mode, park-and-ride
         return result
 
@@ -103,6 +103,7 @@ def test_expected_departure(model):
     assert model.expected_departure["mode"].shape == (n_purposes, len(MODES))
     assert model.expected_departure["out_hour"].shape == (n_purposes, terms.HOURS)
     assert model.expected_departure["ret_hour"].shape == (n_purposes, terms.HOURS)
+    assert model.expected_departure["duration"].shape == (n_purposes, terms.HOURS)
     for sums in model.expected_departure.values():
         np.testing.assert_allclose(sums.sum(axis=1), per_purpose)
 
@@ -192,8 +193,8 @@ def test_bike_and_ride(region, tmp_path, monkeypatch):
     bike = table.names.index("bike_and_ride")
     runs, simulate = [], departure_mode._departure_mode.simulate_tours
 
-    def record(*args):
-        result = simulate(*args)
+    def record(*args, **kwargs):
+        result = simulate(*args, **kwargs)
         runs.append(result["expected_lot_use"][1])  # of bike-and-ride, the second parked mode
         return result
 
@@ -238,6 +239,30 @@ def test_a_station_the_bike_skims_do_not_reach_is_never_a_candidate(region, tmp_
     departure_mode.run(ctx)
     ridden = ctx.tours.mode == bike_and_ride
     assert ridden.any() and not np.isin(ctx.tours.out_station[ridden], [0, 1]).any()
+
+
+# The tours of a run fed back as observed, each with every mode in turn: the probabilities, with the time windows of the
+# observed earlier tours and the cost of each band, add up to the expected sums of the run
+def test_observed_tours_of_a_run(region, tmp_path):
+    ctx = bike_and_ride_tours(bike_and_ride_model(region, tmp_path / "bike"))  # every kind of mode
+    three_bands(ctx.population)
+    coefficients = ctx.coefficients.departure_mode
+    coefficients.cost_by_band = coefficients.cost_by_band * (1.6, 1.0, 0.4)
+    ctx.stations.capacity[:] = np.inf  # no lot prices, which the last pass of the run would have moved
+    departure_mode.run(ctx, expected=True)
+    tours, n_purposes = ctx.tours, len(ctx.settings.purposes)
+
+    data = departure_mode.observed(ctx, tours)
+    assert np.isfinite(data["log_probability"]).all()
+    some = slice(np.flatnonzero(np.diff(tours.person_index))[99] + 1, None)  # whole persons
+    for name, values in departure_mode.observed(ctx, tours, some).items():
+        np.testing.assert_array_equal(values, data[name][some], name)
+
+    for m in range(len(ctx.settings.mode_table.names)):
+        forced = dataclasses.replace(tours, mode=np.full(len(tours), m, np.int8))
+        probabilities = np.exp(departure_mode.observed(ctx, forced)["log_probability"][:, 0])
+        sums = np.bincount(tours.purpose, probabilities, n_purposes)
+        np.testing.assert_allclose(sums, ctx.expected_departure["mode"][:, m], rtol=1e-10)
 
 
 # ---- VoT bands ----

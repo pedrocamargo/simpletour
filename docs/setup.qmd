@@ -63,8 +63,9 @@ settings](files/assignment.qmd) ask for them, the public transport of `transit.p
 
 | Function | What it does |
 | --- | --- |
-| `demand_model(project, settings_path, year=None, warm_start=None)` | runs the demand model and the assignment until they converge, writes the results, with `year` as the year of their records in the results database, and returns the [](`~simpletour.DemandModel`) |
-| `calibrate(project, settings_path, targets_path, output_path, max_iterations)` | calibrates on the skims of the last run, and writes the coefficients and a report |
+| `demand_model(project, settings_path, year=None, warm_start=None, coefficients=None)` | runs the demand model and the assignment until they converge, writes the results, with `year` as the year of their records in the results database, and returns the [](`~simpletour.DemandModel`); `coefficients` names a folder of coefficient files to run with in place of those of the settings |
+| `calibrate(project, settings_path, targets_path, output_path, max_iterations, rounds=1)` | calibrates on the skims of the last run, and writes the coefficients and a report; with more than one round, it runs the model with the new coefficients and calibrates them again on its skims |
+| `elasticities(project, settings_path, output_path, coefficients=None)` | takes the [elasticities](concepts/scenarios.qmd) of the model on the skims of the last run, with the coefficients of the settings or of the folder `coefficients`, and writes `elasticities.csv` to `output_path` |
 | `last_run(folder, settings_path)` | the model of a project or scenario folder, with the skims and shadow prices of its last run |
 | `write_periods(project, settings)` | makes the periods of the settings those of the project, which a run checks |
 
@@ -136,13 +137,14 @@ these print and write.
 ## Outputs
 
 A run writes in the project folder or in that of its active scenario: to `demand_results/` the tours, trips and long-term
-choices of every feedback iteration, such as `trips_iter_01.parquet`, the convergence measures and the shadow prices, and
+choices of every feedback iteration, such as `trips_iter_01.parquet`, with a summary of its tours, trips and distances
+(`summary_iter_01.parquet`), the convergence measures and the shadow prices, and
 to `matrices/` the demand matrices of every iteration and the skims. It saves each period's traffic of every iteration in
 the results database of the same folder, as `traffic_<period>_iter_<nn>`, and the pedestrians, cyclists and passengers of
 the last one ([file by file](concepts/feedback.qmd#outputs)). With
 [`last_iteration_only`](files/assignment.qmd#feedback), only the last iteration is kept. Calibration writes the
-calibrated coefficient files and `calibration_report.csv` to `demand_model/calibrated/`. Neither writes to the project's
-network.
+calibrated coefficient files and `calibration_report.csv` to `demand_model/calibrated/`, and `elasticities` writes
+`elasticities.csv` to `demand_results/`. None of them writes to the project's network.
 
 ## Your own model
 

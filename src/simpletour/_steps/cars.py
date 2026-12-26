@@ -19,7 +19,15 @@ def log_income(income: np.ndarray) -> np.ndarray:
 
 
 def run(ctx: ModelContext) -> None:
-    """Choose the cars of every household; sets `ctx.cars` and `ctx.segment`
+    """Choose the cars of every household; sets `ctx.cars` and `ctx.segment`"""
+    population = ctx.population
+    chooser = _rng.chooser_keys(ctx.settings.seed, keys.CAR_OWNERSHIP, population.household_id)
+    ctx.cars = _choice.mnl_choose(utility(ctx), chooser, _rng.alt_keys(np.arange(N_CARS))).astype(np.int8)
+    ctx.segment = population.car_sufficiency(ctx.cars)
+
+
+def utility(ctx: ModelContext) -> np.ndarray:
+    """The utility of 0, 1, 2 and 3+ cars of every household, float64 (households, N_CARS)
 
     Reads the logsums at the work zones (`logsums.at_usual_zone`) and the kept accessibility of the accessibility
     purpose (`logsums.accessibility`).
@@ -62,7 +70,4 @@ def run(ctx: ModelContext) -> None:
         for coefficient, values in access:
             if coefficient:  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
                 utility[:, cars] += coefficient * values
-
-    chooser = _rng.chooser_keys(ctx.settings.seed, keys.CAR_OWNERSHIP, population.household_id)
-    ctx.cars = _choice.mnl_choose(utility, chooser, _rng.alt_keys(np.arange(N_CARS))).astype(np.int8)
-    ctx.segment = population.car_sufficiency(ctx.cars)
+    return utility

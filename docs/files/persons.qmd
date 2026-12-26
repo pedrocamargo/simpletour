@@ -27,6 +27,7 @@ The person table, `inputs.persons` in the [settings](settings.qmd), gives the at
 | `student` | 0 not a student, $k$ the $k$th level of `population.school_levels`, from 1 | [school location](school-location.qmd), person type |
 | `industry` | position in `population.sectors`, from 0; -1 none | the worker's size term and capacity, and working from home; every worker needs one |
 | `population.person_types.column`, where given | one of `population.person_types.names`, or its number in them from 1 | person type, in place of rules |
+| `free_parking` | 0 or 1, optional | with `skims.free_parking_column`: whether a worker [parks free](landuse.qmd#parking) at work, in place of the draw from the work zone's share. Blanks and other values are drawn. The location choices still read the shares, so the column should agree with them |
 | any other but `home_zone_id` | number | when a coefficient file names it (`person_columns`) |
 
 The codes of `worker`, `student` and `industry` are the model's, and no setting maps others: they are made where the

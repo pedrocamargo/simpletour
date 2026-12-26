@@ -33,6 +33,12 @@ listing:
     template: ../_templates/gallery.ejs
     sort: order
     page-size: 100
+  - id: estimate
+    contents: "*.ipynb"
+    include: {categories: "Estimation"}
+    template: ../_templates/gallery.ejs
+    sort: order
+    page-size: 100
 ---
 
 The examples run on a small model of Mount Isa, Queensland, that comes with simpletour: an AequilibraE project whose
@@ -93,7 +99,8 @@ departure and return hours, stop rates and car ownership.
 
 ```{mermaid}
 flowchart LR
-  E["Estimation<br/>(outside simpletour)"] --> F[("Coefficient files")]
+  H[("Household travel<br/>survey")] --> E["Estimation"]
+  E --> F[("Coefficient files")]
   F --> A["Application:<br/>run the model"]
   F --> C["Calibration: run the steps<br/>on fixed skims"]
   S[("Saved skims<br/>of a run")] --> C
@@ -107,5 +114,8 @@ flowchart LR
 
 ## Estimation
 
-The coefficients are estimated outside the package, with Biogeme or larch for example, and simpletour applies the values
-in its files.
+[`simpletour.estimation`](`~simpletour.estimation.Survey`) estimates the coefficients from a household travel survey,
+with Biogeme, on data that the model's own code computes ([estimation](../concepts/estimation.qmd)).
+
+::: {#estimate}
+:::

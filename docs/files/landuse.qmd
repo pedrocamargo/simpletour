@@ -25,18 +25,23 @@ outputs.
 | `emp_<sector>` | number, jobs at the place of work | one per `population.sectors` | capacity and size of the [usual work location](work-location.qmd) |
 | `enrol_<level>` | number, students enrolled | one per `population.school_levels` | capacity of the [usual school location](school-location.qmd) |
 | parking cost | number, currency per tour | the column that `skims.parking_cost_column` names | car driver cost at the tour's destination |
+| parking rate | number, currency per hour parked, 0 or more | no: named by `skims.parking_rate_column` | car driver's [charge by the hour](#parking) there |
+| parking cap | number, currency, 0 or more; 0 is no cap | no: named by `skims.parking_cap_column`, only with a rate | the most a tour pays of the hourly charge |
+| free parking | number, 0 to 1 | no: named by `skims.free_parking_column` | share of the zone's workers who [park free](#parking) |
 | `fare_zone` | integer code | with [`skims.fare.zones`](settings.qmd#fare-zones) | transit fares between fare zones |
 | any other | number | when a coefficient file names it | [size terms](tour-destination.qmd) and `zone_columns` |
 
 Every numeric or boolean column is read and must be complete and finite; text columns are ignored. A duplicated
 `zone_id` is an error.
 
-With zone fares:
+With zone fares, hourly parking and free parking: a suburb with nothing to pay, a centre at 4.50 an hour and 28 a day at
+most, and its fringe at 2 an hour without a cap:
 
 ```{.text filename="landuse.csv (format only)"}
-zone_id,households,emp_retail,parking_cost,fare_zone
-101,520,35,0.0,2
-102,310,410,6.5,1
+zone_id,households,emp_retail,parking_cost,parking_rate,parking_cap,free_parking,fare_zone
+101,520,35,0,0,0,0,2
+102,310,410,0,4.5,28,0.35,1
+103,450,120,0,2.0,0,0.6,1
 ```
 
 ## How the columns enter the utilities
@@ -50,8 +55,41 @@ zone_id,households,emp_retail,parking_cost,fare_zone
   jobs of a sector is closed to its workers, and likewise for schools.
 - **Zone columns.** Linear terms $\beta' z_j$ on any column, at the destination (work location and tour destination) or
   at home (car ownership and tour frequency).
-- **Parking.** A car driver pays `cost × parking_share × parking_cost` of the destination once per tour
-  ([departure time and mode](departure-mode.qmd)).
+- **Parking.** A car driver pays for parking at the tour's destination ([below](#parking)).
+
+## Parking {#parking}
+
+A car driver's tour to zone $j$ that returns $n$ hours after the outbound hour pays
+
+$$\text{paid} = \text{parking\_share} \times \Big(\text{parking cost}_j
++ \min\big(\text{rate}_j \times \max(n, 1),\ \text{cap}_j\big)\Big)$$
+
+and its utility is `cost` times that, with `parking_share` and `cost` of the purpose
+([departure time and mode](departure-mode.qmd#utility)).
+
+- $n$ is the return clock hour minus the outbound clock hour, modulo 24. The charge is billed by the started hour, and a
+  tour out and back within the hour pays one. The travel time isn't taken off the stay.
+- A zone can have both a cost per tour and a rate, which add up. The cap limits the hourly part only, and a cap of 0,
+  or no cap column, is no cap.
+- `parking_share` scales the whole of it.
+- A rate and a cap hold for the whole day and every length of stay, in every purpose.
+
+Car passengers pay nothing, stops pay nothing, and the station lots of park-and-ride and bike-and-ride keep their
+[daily cost](../concepts/park-and-ride.qmd#lot-capacity). How the hourly charge enters the choices is under
+[departure time](../concepts/departure-time.qmd#parking).
+
+**Free parking.** `free_parking` is the share of the workers whose job is in the zone who pay no parking there, neither
+the cost per tour nor the hourly charge: what an employer pays for, as a survey tells it by district. It applies to the
+tours of the purpose whose usual location is work; students and the other purposes pay. It works with a cost per tour
+alone too. As the share and a work `parking_share` below 1 both stand for the employer's part, keep that
+`parking_share` at 1 with a share.
+
+Each worker's free parking is one keyed draw against the share of their work zone, the same in every run of the same
+seed, so that a higher share only adds free parkers. A [`free_parking` column of the persons](persons.qmd) takes the
+draw's place.
+
+A model that was [calibrated](../concepts/parameters.qmd#calibration-targets) before its parking was priced is
+calibrated again, as its constants held the missing cost.
 
 ## Example
 

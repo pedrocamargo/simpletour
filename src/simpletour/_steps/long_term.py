@@ -61,3 +61,4 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
         locate(location.school, "school", synthetic)
         locate(location.school, "school", ctx.segment)
     car_ownership()
+    ctx.current_shadow_prices = True

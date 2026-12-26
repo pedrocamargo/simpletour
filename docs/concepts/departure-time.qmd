@@ -88,11 +88,41 @@ of $q$. Congested peaks therefore lose tours to their shoulders.
 
 The fare is that of the mode's transit group: a base fare plus an amount per extra boarding and per road kilometre,
 and, where the settings give [fare zones](../files/settings.qmd#fare-zones), a fare between those of the leg's ends;
-fares aren't skimmed. The car driver also pays a share of the destination's parking cost. The person and household
-terms of `person_columns` apply at tour level.
+fares aren't skimmed. The car driver also pays for [parking](../files/landuse.qmd#parking) at the destination. The
+person and household terms of `person_columns` apply at tour level.
 
 Households without a car have no mode of the kinds car driver and park-and-ride, and neither do persons under the
 driving age.
+
+## Parking by the hour {#parking}
+
+An [hourly charge](../files/landuse.qmd#parking) depends on how long the car stays, so it is a duration term of the car
+driver, one that differs by destination. With $\beta$ the purpose's `cost`, $\sigma$ its `parking_share`, and $r_j$ and
+$C_j$ the rate and cap of zone $j$ ($C_j$ infinite without a cap), an hour pair of a car driver to $j$ has
+
+$$X_{h_1 h_2} + g_j(h_2 - h_1), \qquad g_j(n) = \beta\,\sigma \min\big(r_j \max(n, 1),\ C_j\big)$$
+
+The hours between the two departures don't depend on where the day starts, nor on the periods. The car driver's
+departure terms are then those of the destination,
+
+$$D^{car}_{pqj} = \tau \ln \sum_{h_1 \in p} \sum_{\substack{h_2 \in q \\ h_2 \ge h_1}}
+\exp \frac{X_{h_1 h_2} + g_j(h_2 - h_1)}{\tau}$$
+
+over the free hour pairs, while every other mode keeps $D_{pq}$. A cost per tour stays a term of the mode. So an hourly
+charge moves car drivers to other modes, to shorter stays, and to other hours as a consequence.
+
+**Long-term choices.** The [destination logsums](destination-choice.qmd#destination-logsums) hold $D^{car}_{pqj}$ for
+each priced destination. Work from home, work and school location, car ownership, tour frequency, tour destination and
+the [consumer surplus](welfare.qmd) all read those logsums, so each responds to the rates and caps with no term or
+coefficient of its own.
+
+**Free parking.** A car driver who [parks free](../files/landuse.qmd#parking) has neither the cost per tour nor $g_j$.
+Before the worker's job is chosen, the work purpose's logsum from $o$ to $j$ is the mix by the zone's share $\phi_j$,
+
+$$L_{oj} = \phi_j\,L^{free}_{oj} + (1 - \phi_j)\,L^{paid}_{oj}$$
+
+and each worker is then drawn with that probability at their work zone. The expected logsum that chose the job is thus
+the mean of the logsums that the work tours have.
 
 ## Time windows
 

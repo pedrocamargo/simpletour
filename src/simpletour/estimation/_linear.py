@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import pandas as pd
 
-from simpletour.estimation._spec import EstimationData
+from simpletour.estimation._spec import EstimationData, Spec, _element, _loaded
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
@@ -32,7 +33,8 @@ def linear(
     name, file : str
         Those of the `EstimationData`.
     places : list of str
-        The places of the file.
+        The places of the file, each a number. One of car ownership may also be a whole list, such as `terms.constant`,
+        whose element `a` enters alternative `a`.
     columns : list of np.ndarray
         float64 (n, alternatives) for each place: what it multiplies on each alternative.
     choice : np.ndarray
@@ -44,4 +46,44 @@ def linear(
     dropped : dict
         The observations left out, by reason.
     """
-    raise NotImplementedError
+    ctx = model._context
+    alternatives = columns[0].shape[1]
+    table = {"choice": choice, "weight": weight}
+    values = {}
+    used: dict[str, list[int]] = {}  # the alternatives that each place enters
+    for place, column in zip(places, columns, strict=True):
+        stem, i = _element(place)
+        value = _loaded(ctx.coefficients, ctx.settings, file, stem)
+        if i is not None:
+            value = value[min(i, len(value) - 1)]  # a short list's last value repeats
+        entered = np.flatnonzero((column != 0).any(axis=0)).tolist()
+        if not isinstance(value, list):
+            parts = {place: (value, entered)}
+        elif file == "car_ownership":
+            parts = {f"{place}[{a}]": (v, [a] if a in entered else []) for a, v in enumerate(value)}
+        else:  # such as the constants of tour frequency, a list by instance and not by alternative
+            raise ValueError(f"{place} holds a list: give its elements, such as {place}[0]")
+        for element, (number, own) in parts.items():
+            values[element], used[element] = number, own
+            table |= {f"x.{element}.{a}": column[:, a] for a in own}
+
+    def loglike(spec: Spec) -> Any:
+        from biogeme import models
+        from biogeme.expressions import Numeric, Variable
+
+        utilities: dict[int, Any] = {a: Numeric(0.0) for a in range(alternatives)}
+        for place, entered in used.items():
+            for a in entered:
+                utilities[a] = utilities[a] + spec.at(place) * Variable(f"x.{place}.{a}")
+        return models.loglogit(utilities, None, Variable("choice"))
+
+    return EstimationData(
+        name=name,
+        file=file,
+        model=model,
+        table=pd.DataFrame(table),
+        log_probability=log_probability,
+        dropped=dropped,
+        values=values,
+        loglike=loglike,
+    )

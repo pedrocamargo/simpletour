@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
+import re
+import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,9 +12,15 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
+import yaml
+
+from simpletour import _terms as terms
+from simpletour._data.settings import Coefficients, Settings, load_coefficients
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
+
+TOLERANCE = 1e-4  # of `check`, in a log-probability
 
 
 @dataclass
@@ -35,6 +44,29 @@ class EstimationData:
     finish: Callable[[dict], dict] | None = None
 
 
+def _element(place: str) -> tuple[str, int | None]:
+    """`place[i]` as (place, i), and any other place as (place, None)"""
+    match = re.fullmatch(r"(.*)\[(\d+)\]", place)
+    return (match[1], int(match[2])) if match else (place, None)
+
+
+def _purpose_key(file: str, place: str) -> int | None:
+    """The position of the purpose among the keys of a place, None for a place that is not by purpose"""
+    if file in ("tour_frequency", "tour_destination"):
+        return 0
+    return 1 if file == "departure_mode" and not place.startswith("person_columns.") else None
+
+
+def _with_purpose(file: str, place: str, purpose: str) -> str | None:
+    """The same place of another purpose or of `all`, None for a place that is not by purpose"""
+    at = _purpose_key(file, place)
+    if at is None:
+        return None
+    keys = place.split(".")
+    keys[at] = purpose
+    return ".".join(keys)
+
+
 class Spec:
     """What each place of a likelihood holds: the file's number until it is freed or set.
 
@@ -47,26 +79,67 @@ class Spec:
     """
 
     def __init__(self, data: EstimationData) -> None:
-        raise NotImplementedError
+        self._name = data.file
+        # Both by element, so that a list and its elements `place[i]` are the same places
+        self._file: dict[str, float] = {}
+        self._set: dict[str, Any] = {}
+        self._size: dict[str, int] = {}  # of the places that hold a list
+        self._places: dict[str, None] = {}  # those that were set, in order: the order in which they are written
+        for place, value in data.values.items():
+            name, i = _element(place)
+            if isinstance(value, list):
+                self._size[place] = len(value)
+                self._file.update({f"{place}[{j}]": v for j, v in enumerate(value)})
+            else:
+                self._file[place] = value
+                if i is not None:
+                    self._size[name] = max(i + 1, self._size.get(name, 0))
+        # A place under `all` that the data lists by purpose only starts at the first purpose's
+        self._add_shared(self._file)
+        self._add_shared(self._size)
+
+    def _add_shared(self, known: dict[str, Any]) -> None:
+        for place, value in list(known.items()):
+            shared = _with_purpose(self._name, place, "all")
+            if shared and shared not in known:
+                known[shared] = value
 
     def free(self, *places: str, lower: float | None = None, upper: float | None = None) -> None:
         """A Beta of its own for each place, named after it, starting at the file's value
 
         A place that holds a list gets one per element, named `place[i]`.
         """
-        raise NotImplementedError
+        for place in places:
+            elements = self._elements(place)
+            betas = [self.beta(e, self._lookup(self._file, e), lower, upper) for e in elements]
+            self.set(place, betas if place in self._size else betas[0])
 
     def beta(self, name: str, start: float = 0.0, lower: float | None = None, upper: float | None = None) -> Any:
         """A Biogeme Beta to build expressions with"""
-        raise NotImplementedError
+        from biogeme.expressions import Beta
+
+        return Beta(name, float(start), lower, upper, 0)
 
     def set(self, place: str, value: Any) -> None:
         """Make a place hold a number, an expression of betas, or a list of them"""
-        raise NotImplementedError
+        self[place]  # a KeyError for a place that the data doesn't have
+        elements = self._elements(place)
+        values = value if isinstance(value, list | tuple | np.ndarray) else [value] * len(elements)
+        replaced = {place, *elements}
+        shared = place.split(".")
+        if (at := _purpose_key(self._name, place)) is not None and shared[at] == "all":
+            for other in [*self._set, *self._places]:
+                if _with_purpose(self._name, other, "all") in replaced:
+                    self._set.pop(other, None)
+                    self._places.pop(other, None)
+        for other in replaced:
+            self._places.pop(other, None)
+        self._set.update(zip(elements, values, strict=True))
+        self._places[place] = None
 
     def __getitem__(self, place: str) -> Any:
         """What the place holds now"""
-        raise NotImplementedError
+        return self.at(place)
 
     def at(self, place: str) -> Any:
         """For the likelihoods: what the place holds, a number or an expression
@@ -74,7 +147,9 @@ class Spec:
         For a place by purpose, the purpose's own if the specification or the file has one, and that of `all`
         otherwise, as the loader merges them.
         """
-        raise NotImplementedError
+        elements = self._elements(place)
+        values = [self._lookup(self._set if self._is_set(e) else self._file, e) for e in elements]
+        return values if elements != [place] else values[0]
 
     def hours(self, purpose: str, out_hour: np.ndarray, ret_hour: np.ndarray, duration: np.ndarray) -> None:
         """Put the 72 hour terms of a purpose on bases
@@ -89,20 +164,48 @@ class Spec:
         out_hour, ret_hour, duration : np.ndarray
             float (24, columns), such as those of `hats` and `steps`.
         """
-        raise NotImplementedError
+        out, ret = np.triu_indices(terms.HOURS)
+        bases = {"out_hour": (out_hour, out), "ret_hour": (ret_hour, ret), "duration": (duration, ret - out)}
+        used = np.ones((len(out), 1))  # the constant, which no column may repeat
+        time_scale = self.at(f"nesting.{purpose}.time_scale")
+        for term, (basis, hour) in bases.items():
+            betas = {}
+            for k in range(basis.shape[1]):
+                candidate = np.column_stack([used, basis[hour, k]])
+                if np.linalg.matrix_rank(candidate) > used.shape[1]:
+                    used = candidate
+                    betas[k] = self.beta(f"departure.{purpose}.{term}.{k}")
+            values = []
+            for row in basis:
+                parts = [float(row[k]) * beta for k, beta in betas.items() if row[k] != 0]
+                values.append(time_scale * sum(parts[1:], parts[0]) if parts else 0.0)
+            self.set(f"departure.{purpose}.{term}", values)
+
+    def _elements(self, place: str) -> list[str]:
+        size = self._size.get(place) or self._size.get(_with_purpose(self._name, place, "all") or "")
+        return [f"{place}[{i}]" for i in range(size)] if size else [place]
+
+    def _is_set(self, element: str) -> bool:
+        return element in self._set or _with_purpose(self._name, element, "all") in self._set
+
+    def _lookup(self, known: dict, element: str) -> Any:
+        if element in known:
+            return known[element]
+        return known[_with_purpose(self._name, element, "all") or element]
 
 
 @dataclass
 class Result:
     """An estimated specification"""
 
-    estimates: pd.DataFrame  # the free betas: value, robust standard error and robust t-statistic
+    estimates: pd.DataFrame  # of the free betas, by name: `value`, `robust_std_err` and `robust_t_stat`
     values: dict[str, float | list[float]]  # every place that the spec set, at the estimates, and those of `finish`
     loglike: float
     initial_loglike: float
     observations: int
     converged: bool
     biogeme: Any  # Biogeme's own results object
+    data: EstimationData  # whose model and file `write` takes
 
     def write(self, folder: str | Path) -> None:
         """Write the estimates into the coefficient files of `folder`
@@ -112,17 +215,155 @@ class Result:
         entries. The files it edits lose their comments. It then loads the folder and compares every written place with
         the loaded coefficients: a difference raises.
         """
-        raise NotImplementedError
+        ctx, name, folder = self.data.model._context, self.data.file, Path(folder)
+        path = folder / f"{name}.yml"
+        if not path.is_file():
+            shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
+        settings = dataclasses.replace(ctx.settings, coefficients_folder=folder)
+        before = load_coefficients(settings, ctx.landuse, population=False)
+        purposes = list(before.tour_destination) if name == "tour_destination" else settings.purposes
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        sizes: dict[str, int] = {}  # the elements of each list that the data reads one by one
+        for stem, i in map(_element, self.data.values):
+            if i is not None:
+                sizes[stem] = max(i + 1, sizes.get(stem, 0))
+        written: dict[str, dict] = {}  # the values that must load, by place and element (None: the place itself)
+        for place, value in self.values.items():
+            stem, i = _element(place)
+            number = _six(value)
+            at = _purpose_key(name, stem)
+            shared = at is not None and stem.split(".")[at] == "all"
+            expanded = [_with_purpose(name, stem, p) or stem for p in purposes] if shared else [stem]
+            loaded: Any = None if i is None else _loaded(before, settings, name, expanded[0])  # to start a list from
+            size = max((sizes.get(p, 0) for p in expanded), default=0)
+            if at is None:
+                _put(raw, stem.split("."), number, i, loaded, size)
+            else:
+                keys = stem.split(".")
+                section = _child(raw, keys[0]) if at else raw
+                if not section:  # without `all`, a section with entries needs one for every purpose
+                    section["all"] = {}
+                path_keys = keys[at + 1 :]
+                entry = _child(section, keys[at])
+                _put(entry, path_keys, number, i, loaded, size, _get(section.get("all"), path_keys))
+                if shared:
+                    for purpose, own in section.items():
+                        if purpose == "all" or _get(own, path_keys) is None:
+                            continue
+                        if i is None:
+                            del _get(own, path_keys[:-1])[_key(path_keys[-1])]
+                        else:
+                            _put(own, path_keys, number, i, loaded, size)
+            for concrete in expanded:
+                expected = written.setdefault(concrete, {})
+                if i is None:  # the place as a whole, in place of what was written before
+                    expected.clear()
+                    expected.update(enumerate(number) if isinstance(number, list) else [(None, number)])
+                else:
+                    if None in expected:  # one number for a list, such as the cost of every income band
+                        expected.update(dict.fromkeys(range(len(loaded)), expected.pop(None)))
+                    expected[i] = number
+        path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
+        after = load_coefficients(settings, ctx.landuse)
+        for place, expected in written.items():
+            loaded = np.asarray(_loaded(after, settings, name, place))
+            for i, number in expected.items():
+                if not np.all((loaded if i is None else loaded[i]) == number):
+                    raise ValueError(f"{path.name}: {place} loads as {loaded}, not as written: {expected}")
+
+
+def _six(value: Any) -> Any:
+    """A number or a list of numbers with six significant digits"""
+    return [_six(v) for v in value] if isinstance(value, list) else float(f"{value:.6g}")
+
+
+def _key(key: str) -> str | int:
+    return int(key) if key.isdigit() else key  # the zone ids of `zone_constants`
+
+
+def _child(node: dict, key: str) -> dict:
+    if node.get(_key(key)) is None:
+        node[_key(key)] = {}
+    return node[_key(key)]
+
+
+def _get(node: Any, keys: list[str]) -> Any:
+    for key in keys:
+        node = node.get(_key(key)) if node else None
+    return node
+
+
+def _put(entry: dict, keys: list[str], number: Any, i: int | None, loaded: Any, size: int, shared: Any = None) -> None:
+    """Set a value, or element `i` of its list, which starts as the entry's own, that of `all` or the loaded one"""
+    for key in keys[:-1]:
+        entry = _child(entry, key)
+    key = _key(keys[-1])
+    if i is None:
+        entry[key] = number
+        return
+    values = entry.get(key, shared)
+    values = loaded if values is None else values
+    values = list(values) if isinstance(values, list) else [values] * len(loaded)
+    # a last value that repeats, as of the tour frequency constants, is spelled out as far as the data reads
+    values += values[-1:] * (max(size, i + 1) - len(values))
+    values[i] = number
+    entry[key] = values
+
+
+def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: str) -> Any:
+    """The loaded value of a place that is not under `all`, a number or a list"""
+    keys = place.split(".")
+    if file != "departure_mode":
+        node: Any = getattr(coefficients, file)
+        for key in keys:
+            node = node[key] if key in node else node[_key(key)]
+        return node
+    departure = coefficients.departure_mode
+    section, first, *rest = keys
+    if section == "person_columns":
+        return departure.person_columns[first][rest[0]]
+    r = settings.purposes.index(first)
+    if section == "utility" and rest[0] == "cost":
+        return np.broadcast_to(departure.cost_by_band[r], len(settings.income_bands) + 1).tolist()
+    if section == "utility":
+        value = departure.mode_terms[r, terms.MODE_TERMS.index(rest[0])]
+    elif section == "constants":
+        value = departure.asc[r, :, settings.mode_table.names.index(rest[0])]
+    elif rest[0] == "nest_scale":
+        value = departure.nest_scale[r, settings.mode_table.nests.index(rest[1])]
+    else:  # time_scale, lot_scale and the hour terms
+        value = getattr(departure, rest[0])[r]
+    return value.tolist()
 
 
 def hats(knots: Sequence[int]) -> np.ndarray:
     """A piecewise linear basis of the hour terms with these knots, float64 (24, columns)"""
-    raise NotImplementedError
+    return np.column_stack([np.interp(np.arange(terms.HOURS), knots, row) for row in np.eye(len(knots))])
 
 
 def steps(starts: Sequence[int]) -> np.ndarray:
     """A basis of the hour terms by blocks of hours that begin at `starts`, float64 (24, columns)"""
-    raise NotImplementedError
+    # hours before the first start are of the last block, which goes around the day
+    return np.eye(len(starts))[np.searchsorted(starts, np.arange(terms.HOURS), side="right") - 1]
+
+
+def _biogeme_object(data: EstimationData, formulas: dict[str, Any], table: pd.DataFrame) -> Any:
+    from biogeme.biogeme import BIOGEME
+    from biogeme.database import Database
+    from biogeme.parameters import Parameters
+
+    constructor: Any = BIOGEME  # its stub declares only the parameters
+    estimator = constructor(
+        Database(data.name, table),
+        formulas,
+        parameters=Parameters(),  # in memory: Biogeme writes no files
+        generate_html=False,
+        generate_yaml=False,
+        save_iterations=False,
+        second_derivatives=0.0,  # quasi-Newton iterations; the Hessian only for the standard errors
+    )
+    estimator.model_name = data.name
+    return estimator
 
 
 def check(data: EstimationData) -> float:
@@ -130,12 +371,17 @@ def check(data: EstimationData) -> float:
 
     The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4.
     """
-    raise NotImplementedError
+    simulated = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, data.table).simulate({})
+    return float(np.max(np.abs(simulated["log_like"].to_numpy() - data.log_probability)))
 
 
 def biogeme(data: EstimationData, spec: Spec) -> Any:
     """The `BIOGEME` object of a specification, without running it, for Biogeme's own options"""
-    raise NotImplementedError
+    from biogeme.expressions import Variable
+
+    # weights of mean 1: the standard errors are those of the observations, whatever the weights add up to
+    table = data.table.assign(weight=data.table["weight"] / data.table["weight"].mean())
+    return _biogeme_object(data, {"log_like": data.loglike(spec), "weight": Variable("weight")}, table)
 
 
 def estimate(data: EstimationData, spec: Spec) -> Result:
@@ -143,4 +389,36 @@ def estimate(data: EstimationData, spec: Spec) -> Result:
 
     Runs `check` first, and raises a ValueError above the tolerance.
     """
-    raise NotImplementedError
+    if (difference := check(data)) > TOLERANCE:
+        raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
+
+    from biogeme.expressions import Expression
+    from biogeme.results_processing import get_pandas_estimated_parameters
+
+    results = biogeme(data, spec).estimate()
+    table = get_pandas_estimated_parameters(estimation_results=results)["Estimated parameters"].set_index("Name")
+    betas = results.get_beta_values()
+
+    def number(value: Any) -> float:
+        if isinstance(value, Expression):
+            value.change_init_values(betas)
+            value = value.get_value()
+        return float(value)
+
+    values: dict[str, float | list[float]] = {}
+    for place in spec._places:
+        held = spec.at(place)
+        values[place] = [number(v) for v in held] if isinstance(held, list) else number(held)
+    if data.finish:
+        values |= data.finish(values)
+    columns = {"Value": "value", "Robust std err.": "robust_std_err", "Robust t-stat.": "robust_t_stat"}
+    return Result(
+        estimates=table[list(columns)].rename(columns=columns).rename_axis("name"),
+        values=values,
+        loglike=float(results.final_loglikelihood),
+        initial_loglike=float(results.initial_log_likelihood),
+        observations=len(data.table),
+        converged=bool(results.algorithm_has_converged),
+        biogeme=results,
+        data=data,
+    )

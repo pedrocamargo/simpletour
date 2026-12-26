@@ -130,9 +130,27 @@ def mode_choice(survey: Survey) -> EstimationData:
         for name in named:
             values[f"person_columns.{modes.names[m]}.{name}"] = float(in_file.get(name, 0.0))
 
+    # X is (hours + shift) / time_scale, and the shifts of a person type's table stay as they are: the purposes with
+    # shifts keep their scale. Also those without a tour, which a scale under `all` moves
+    shifted = [
+        r
+        for r in range(len(settings.purposes))
+        if any((getattr(coefficients, f"{t}_pt")[r] != getattr(coefficients, t)[r]).any() for t in DEPARTURE_TERMS)
+    ]
+    for r in shifted:
+        values[f"nesting.{settings.purposes[r]}.time_scale"] = float(coefficients.time_scale[r])
+
     def loglike(spec: Spec) -> Any:
         from biogeme import models
         from biogeme.expressions import MultipleSum, Numeric, Variable, WeightedLogSumExp
+
+        for r in shifted:
+            place = f"nesting.{settings.purposes[r]}.time_scale"
+            held = spec.at(place)
+            if not (isinstance(held, (int, float)) and held == coefficients.time_scale[r]):
+                raise ValueError(
+                    f"mode_choice: person_type_departure shifts don't move with {place}: keep it at the file's value"
+                )
 
         # The value of the row's purpose, car sufficiency or purpose and band: the commonest value, and what the keys
         # of the others add to it. Not a Biogeme Elem, which compiles to a switch: the cost's, in every period pair,
@@ -206,13 +224,6 @@ def mode_choice(survey: Survey) -> EstimationData:
             old = coefficients.time_scale[r]
             new = estimates.get(f"nesting.{purpose}.time_scale", estimates.get("nesting.all.time_scale", old))
             if new != old:
-                # X is (hours + shift) / time_scale, and the shifts of a person type's table stay as they are
-                of_type = (getattr(coefficients, f"{t}_pt")[r] != getattr(coefficients, t)[r] for t in DEPARTURE_TERMS)
-                if any(shifted.any() for shifted in of_type):
-                    raise ValueError(
-                        f"mode_choice: nesting.{purpose}.time_scale moved, but the person_type_departure shifts "
-                        "don't move with it: keep it at the file's value"
-                    )
                 for term in DEPARTURE_TERMS:
                     more[f"departure.{purpose}.{term}"] = (getattr(coefficients, term)[r] * (new / old)).tolist()
         return more

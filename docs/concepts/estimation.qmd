@@ -147,8 +147,9 @@ the legs as data. It estimates the purpose's hour terms. `time_scale` is not est
 
 **`mode_choice(survey)`** is the mode, all purposes together, with the departure terms $D_{pq} / \tau$ as data. Since
 those are held in units of $\tau$, a result that moves a purpose's `time_scale` also writes that purpose's hour terms,
-multiplied by the new scale over the old one. The shifts of `person_type_departure` don't move with it, so a
-result that moves the `time_scale` of a purpose with shifts raises: keep that scale at the file's value.
+multiplied by the new scale over the old one. The shifts of `person_type_departure` don't move with it, so
+[`estimate`](`~simpletour.estimation.estimate`) raises, before Biogeme runs, where a specification doesn't keep the
+`time_scale` of a purpose with shifts at the file's value.
 
 | Place in [departure_mode.yml](../files/departure-mode.qmd) | In the likelihoods |
 | --- | --- |

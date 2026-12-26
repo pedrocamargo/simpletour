@@ -21,7 +21,8 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     """The choice among the 300 hour pairs of the purpose's tours with an observed mode and hours
 
     The hour terms of `departure_mode.yml` are its places, `departure.<purpose>.out_hour`, `.ret_hour` and `.duration`;
-    `Spec.hours` puts them on bases.
+    `Spec.hours` puts them on bases. The hourly parking charge of a tour with an observed car driver mode goes with its
+    hour pairs, so the hour terms are estimated net of it.
     """
     ctx, tours = survey.context(), survey.tours
     coefficients, settings = ctx.coefficients.departure_mode, ctx.settings
@@ -70,6 +71,11 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
         getattr(coefficients, f"{term}_pt")[r, person_type] - getattr(coefficients, term)[r] for term in DEPARTURE_TERMS
     )
     shift = out_shift[:, h1] + ret_shift[:, h2] + duration_shift[:, h2 - h1]
+    # A car driver's hourly parking charge depends on the hours away, so it doesn't shift the hours of a period pair
+    # alike: what it adds to the pair's legs is taken back, and each hour pair takes its own
+    pays = (settings.mode_table.kind[mode] == terms.KINDS.index("car_driver"))[:, None]
+    legs -= np.where(pays, observed["parking_pairs"][own], 0.0)
+    shift += np.where(pays, observed["parking_hours"][own][:, h2 - h1], 0.0)
     open_pairs = free & np.isfinite(legs[:, pair])
     data = np.where(open_pairs, (legs[:, pair] + shift) / coefficients.time_scale[r], 0.0)
 

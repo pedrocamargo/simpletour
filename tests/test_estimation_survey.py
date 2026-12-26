@@ -1,7 +1,11 @@
+import shutil
+
 import numpy as np
 import pandas as pd
+from region import SyntheticSupply, price_parking, set_skims, write_survey
 
-from simpletour._steps import destination, location, logsums
+from simpletour import DemandModel, estimation
+from simpletour._steps import destination, location, logsums, parking
 
 
 def test_survey_of_a_run_reads_back(demand_model, survey):
@@ -26,6 +30,24 @@ def test_survey_of_a_run_reads_back(demand_model, survey):
     for name in ("tour_id", "purpose", "instance", "origin", "destination", "mode", "out_hour", "ret_hour"):
         np.testing.assert_array_equal(getattr(survey.tours, name), getattr(tours, name))
     assert all(np.all(weights == 1) for weights in survey.weights.values())
+
+
+def test_survey_free_parking_takes_the_place_of_the_draw(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "priced")
+    price_parking(folder)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    model.run()
+    households, persons, tours = write_survey(model, folder)
+    # The run's `free_parking`, the other way round, so that the draw can't give it
+    table = pd.read_parquet(persons)
+    table.assign(free_parking=~table.free_parking).to_parquet(persons, index=False)
+
+    ctx = estimation.Survey(model, households, persons, tours).context()
+    rows = pd.Index(model._context.population.person_id).get_indexer(ctx.population.person_id)
+    drawn = parking.free(model._context)[rows]
+    assert drawn.any()
+    np.testing.assert_array_equal(parking.free(ctx), (ctx.work_zone >= 0) & ~drawn)
 
 
 def test_expected_usual_logsums_are_the_means_of_the_location_model(demand_model, survey):

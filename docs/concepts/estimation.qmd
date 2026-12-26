@@ -228,7 +228,10 @@ flowchart TD
 4. Estimate the usual locations, then `tour_destination` for each purpose without one. They read the logsums of step 3.
 5. Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4.
 6. Run the model with the estimated files and [calibrate](parameters.qmd#calibration-targets) on its skims. Where those
-   differ much from the skims of step 2, repeat from step 3 on them.
+   differ much from the skims of step 2, repeat from step 3 on them. `calibrate` changes the coefficients of the model
+   but not its files, so before estimating again, write them to a new folder with
+   [`write_coefficients`](`~simpletour.DemandModel.write_coefficients`) and load it with
+   [`read_coefficients`](`~simpletour.DemandModel.read_coefficients`): `write` raises where the two differ.
 
 With `departure_spec` and `mode_spec` the modeller's own functions that fill a `Spec`, step 3 is
 
@@ -251,6 +254,10 @@ for _ in range(2):
 [`Result`](`~simpletour.estimation.Result`) also has the final and initial log-likelihoods, the number of observations,
 whether it converged and Biogeme's own results. `write` rounds to six significant digits, and the files that it edits
 lose their comments. It then loads the folder and compares what it wrote with what the model read.
+
+A likelihood holds the model's coefficients, so the files must hold the same. `write` checks this only for what
+calibration moves: after changing the files in any other way, such as with an earlier `write`, load them with
+`read_coefficients` before building the data.
 
 ## Limits
 

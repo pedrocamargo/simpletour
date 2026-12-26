@@ -182,6 +182,7 @@ quartodoc:
     - title: "Scenarios and welfare"
       desc: "The differences between a scenario and its base, the model's elasticities and the consumer surplus."
       contents:
+        - DemandModel.summary
         - compare
         - elasticities
         - consumer_surplus

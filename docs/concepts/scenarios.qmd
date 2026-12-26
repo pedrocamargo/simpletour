@@ -12,7 +12,7 @@ description: "A run's summary, the differences between a scenario and its base, 
 | `tours` | Tours of the purpose and mode that leave home in the period |
 | `trips` | Trips of those tours' purpose and mode that start in the period |
 | `person_km` | Their distance: by road in the period of the trip, and for walk and bike modes the walk or bike distance |
-| `vehicle_km` | The `person_km` of the trips in an assignment class that a car driver mode feeds |
+| `vehicle_km` | The `person_km` of the trips in an assignment class that a car driver mode feeds, and for kiss-and-ride the drive of its driver there and back |
 
 [`write_outputs`](`~simpletour.DemandModel.write_outputs`) with `summary=True` also writes it, as
 `summary<suffix>.parquet`.
@@ -74,6 +74,8 @@ which is NaN where the base is 0.
 - **Skims are fixed,** so these are the demand model's own responses, without the effect of congestion. With it, the
   responses of car travel are weaker. For an elasticity with congestion, run the change as a scenario with
   [feedback](feedback.qmd) and compare the two.
+- **The base** of each test is the same steps on the unchanged inputs, from the same lot prices and long-term
+  decisions. Where lot prices still move, it is not exactly the summary of the run before.
 - **The model ends as it began,** with the same skims, settings, lot prices, shadow prices, long-term decisions, tours
   and trips.
 

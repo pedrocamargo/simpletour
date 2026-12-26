@@ -46,6 +46,7 @@ with Project.open(root) as project:
 # | `mode_shares` | share of a purpose's tours by mode; under `all`, of all tours | mode constants |
 # | `tour_distances` | mean road km to the primary destination | destination distance terms |
 # | `departure_hours`, `return_hours` | share of a purpose's departures and returns by clock hour | hour terms |
+# | `tour_durations` | share of a purpose's tours by hours from the outbound to the return departure | duration terms |
 # | `stop_rates` | stops per tour on the way out and back | stop frequency constants |
 # | `car_ownership` | share of households with 0, 1, 2 and 3 or more cars | car ownership constants |
 # | `zone_arrivals` | trips per day arriving at a zone (special generators) | destination and stop zone constants |

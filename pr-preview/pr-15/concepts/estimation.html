@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.10">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Coefficients estimated from a household travel survey with Biogeme, on data that the model’s own code computes.">
+
+<title>Estimation – simpletour</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../concepts/parameters.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../theme/tokens.css">
+<link rel="stylesheet" href="../theme/site.css">
+</head>
+
+<body class="nav-sidebar docked nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">simpletour</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="../concepts/index.html" aria-current="page"> 
+<span class="menu-text">Concepts</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../setup.html"> 
+<span class="menu-text">Model setup</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Explore</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../examples/index.html"> 
+<span class="menu-text">Examples</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../api/index.html"> 
+<span class="menu-text">API reference</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../development.html"> 
+<span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../references.html"> 
+<span class="menu-text">References</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour"> <i class="bi bi-github" role="img" aria-label="GitHub repository">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Estimation</h1>
+        </a>     
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model structure</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand and supply feedback</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/error-terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Explicit error terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/destination-choice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Destination choice</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/departure-time.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure time and mode</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Skims and memory</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Performance</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Parameters</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Estimation</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#installing-biogeme" id="toc-installing-biogeme" class="nav-link active" data-scroll-target="#installing-biogeme">Installing Biogeme</a></li>
+  <li><a href="#what-is-estimated" id="toc-what-is-estimated" class="nav-link" data-scroll-target="#what-is-estimated">What is estimated</a></li>
+  <li><a href="#the-survey" id="toc-the-survey" class="nav-link" data-scroll-target="#the-survey">The survey</a></li>
+  <li><a href="#the-likelihood-is-checked" id="toc-the-likelihood-is-checked" class="nav-link" data-scroll-target="#the-likelihood-is-checked">The likelihood is checked</a></li>
+  <li><a href="#specifications" id="toc-specifications" class="nav-link" data-scroll-target="#specifications">Specifications</a></li>
+  <li><a href="#departure-time-and-mode" id="toc-departure-time-and-mode" class="nav-link" data-scroll-target="#departure-time-and-mode">Departure time and mode</a></li>
+  <li><a href="#destinations-and-usual-locations" id="toc-destinations-and-usual-locations" class="nav-link" data-scroll-target="#destinations-and-usual-locations">Destinations and usual locations</a></li>
+  <li><a href="#car-ownership-and-tour-frequency" id="toc-car-ownership-and-tour-frequency" class="nav-link" data-scroll-target="#car-ownership-and-tour-frequency">Car ownership and tour frequency</a></li>
+  <li><a href="#from-a-survey-to-coefficient-files" id="toc-from-a-survey-to-coefficient-files" class="nav-link" data-scroll-target="#from-a-survey-to-coefficient-files">From a survey to coefficient files</a></li>
+  <li><a href="#limits" id="toc-limits" class="nav-link" data-scroll-target="#limits">Limits</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title d-none d-lg-block">Estimation</h1>
+</div>
+
+<div>
+  <div class="description">
+    Coefficients estimated from a household travel survey with Biogeme, on data that the model’s own code computes.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><a href="../api/Survey.html#simpletour.estimation.Survey"><code>simpletour.estimation</code></a> estimates the coefficients of a model from a household travel survey, with Biogeme <span class="citation" data-cites="bierlaire2023">(<a href="#ref-bierlaire2023" role="doc-biblioref">Bierlaire 2023</a>)</span>. It builds the data of each likelihood with the engine’s own code, so that no formula of a utility is written twice:</p>
+<ol type="1">
+<li><strong>The survey is a population</strong> with observed choices, read like the synthetic one.</li>
+<li><strong>A data function per step</strong> returns one row per observation and the step’s log-likelihood as a Biogeme expression.</li>
+<li><strong>A specification</strong> says which values of a coefficient file are free.</li>
+<li><strong>The estimates go back</strong> into a copy of the coefficient files, which the model loads.</li>
+</ol>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> DemandModel, estimation</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> DemandModel(<span class="st">"demand_model/settings.yml"</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>model.load_state(<span class="st">"state"</span>)  <span class="co"># the skims and shadow prices of a run</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>survey <span class="op">=</span> estimation.Survey(model, <span class="st">"survey/households.csv"</span>, <span class="st">"survey/persons.csv"</span>, <span class="st">"survey/tours.csv"</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.mode_choice(survey)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>spec.free(<span class="st">"utility.all.walk_time"</span>, <span class="st">"utility.all.bike_time"</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> estimation.estimate(data, spec)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>result.estimates  <span class="co"># value, robust standard error and t-statistic of each free beta</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>result.write(<span class="st">"estimated"</span>)  <span class="co"># a copy of the coefficient files with the new values</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>model.read_coefficients(<span class="st">"estimated"</span>)  <span class="co"># the model now runs, and the next data function reads, these</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The package holds no specification: which terms are free, tied or pooled, and the comparisons between specifications, are the modeller’s script.</p>
+<section id="installing-biogeme" class="level2">
+<h2 class="anchored" data-anchor-id="installing-biogeme">Installing Biogeme</h2>
+<p>Biogeme is not a dependency. Only <a href="../api/Spec.html#simpletour.estimation.Spec"><code>Spec</code></a>, <a href="../api/check.html#simpletour.estimation.check"><code>check</code></a>, <a href="../api/biogeme.html#simpletour.estimation.biogeme"><code>biogeme</code></a> and <a href="../api/estimate.html#simpletour.estimation.estimate"><code>estimate</code></a> need it: the survey and the data tables work without it.</p>
+<p>Biogeme 3.3.5, the version tested, needs Python 3.12 or newer and declares <code>pandas&lt;3</code>, while simpletour needs pandas 3. The two work together, but a resolver refuses the pair, so there is no <code>simpletour[estimation]</code> extra. With <a href="https://docs.astral.sh/uv/">uv</a>, override the pin with a file <code>overrides.txt</code> that holds the one line <code>pandas&gt;=3</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> pip install biogeme==3.3.5 <span class="at">--override</span> overrides.txt</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>pip has no such override.</p>
+</section>
+<section id="what-is-estimated" class="level2">
+<h2 class="anchored" data-anchor-id="what-is-estimated">What is estimated</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Estimated</th>
+<th>Data functions</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Departure time and mode</td>
+<td>Yes</td>
+<td><a href="../api/departure_time.html#simpletour.estimation.departure_time"><code>departure_time</code></a>, <a href="../api/mode_choice.html#simpletour.estimation.mode_choice"><code>mode_choice</code></a></td>
+</tr>
+<tr class="even">
+<td>Tour destination, usual work and school location</td>
+<td>Yes</td>
+<td><a href="../api/tour_destination.html#simpletour.estimation.tour_destination"><code>tour_destination</code></a>, <a href="../api/work_location.html#simpletour.estimation.work_location"><code>work_location</code></a>, <a href="../api/school_location.html#simpletour.estimation.school_location"><code>school_location</code></a>, <a href="../api/estimate_usual_location.html#simpletour.estimation.estimate_usual_location"><code>estimate_usual_location</code></a></td>
+</tr>
+<tr class="odd">
+<td>Car ownership</td>
+<td>Yes</td>
+<td><a href="../api/car_ownership.html#simpletour.estimation.car_ownership"><code>car_ownership</code></a></td>
+</tr>
+<tr class="even">
+<td>Tour frequency</td>
+<td>Yes</td>
+<td><a href="../api/tour_frequency.html#simpletour.estimation.tour_frequency"><code>tour_frequency</code></a></td>
+</tr>
+<tr class="odd">
+<td>Work from home</td>
+<td>No: transferred, its shares <a href="../concepts/parameters.html#calibration-targets">calibrated</a>. A survey of one day sees few full-time home workers</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Stops: their number, purpose and location</td>
+<td>No: transferred, their rates calibrated by <code>stop_rates</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><code>lot_scale</code>, <code>parking_share</code> and <code>passenger_cost_share</code> are imposed values that stay inside the engine’s terms, and <code>commute_probability</code> and shadow prices are not behaviour that a survey shows: none of them is estimated.</p>
+</section>
+<section id="the-survey" class="level2">
+<h2 class="anchored" data-anchor-id="the-survey">The survey</h2>
+<p>A <a href="../api/Survey.html#simpletour.estimation.Survey"><code>Survey</code></a> takes a model with skims and three tables, in Parquet or CSV:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>Columns</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>households</code></td>
+<td>The <a href="../files/households.html">population layout</a>: <code>household_id</code>, <code>home_zone_id</code>, <code>income</code>, <code>cars</code>, and any column that a coefficient file names</td>
+<td><code>cars</code> is the observed number. <code>weight</code> is optional. The <code>population.columns</code> of the settings map other names.</td>
+</tr>
+<tr class="even">
+<td><code>persons</code></td>
+<td>The <a href="../files/persons.html">population layout</a>: <code>person_id</code> or <code>PNUM</code>, <code>household_id</code>, <code>age</code>, <code>worker</code>, <code>student</code>, <code>industry</code>, and any named column</td>
+<td>Optional observed choices, as in <code>person_choices.parquet</code>: <code>work_zone_id</code>, <code>school_zone_id</code>, <code>works_from_home</code>, -1 or null where unknown. <code>commutes_today</code>, optional: 0 for a worker of a <a href="../files/work-location.html#hybrid-tiers">hybrid tier</a> at home on the survey day, whom the work tour frequency then leaves out; 1 or null otherwise. <code>weight</code> is optional. With <code>skims.free_parking_column</code>, <code>free_parking</code>, optional: 1 if the worker parks free at work, 0 if they pay, -1 or null where unknown (<a href="#parking">below</a>).</td>
+</tr>
+<tr class="odd">
+<td><code>tours</code></td>
+<td><code>person_id</code>, <code>purpose</code>, <code>destination_id</code>, <code>mode</code>, <code>out_clock_hour</code>, <code>ret_clock_hour</code></td>
+<td>As in <code>tours.parquet</code>. <code>purpose</code> and <code>mode</code> are names, or numbers as <code>tours.parquet</code> writes them: a purpose’s position in the settings’ <code>purposes</code>, from 0 (not its <code>purpose_codes</code>), and a mode’s code. -1 or null marks an unknown destination, mode or hour. <code>instance</code> and <code>weight</code> are optional.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The survey holds every person of its households, as car sufficiency and the household terms count them.</li>
+<li>Zones are the model’s. A survey coded to another zoning is converted before it is loaded.</li>
+<li>Weights default to 1, and each data function scales those of its sample to a mean of 1.</li>
+<li>The survey keeps the model, not a copy of its coefficients: every data function reads the model’s current ones.</li>
+</ul>
+<p>A sample of a model’s own run is a valid survey, which is what the <a href="../examples/estimation.html">estimation example</a> uses.</p>
+</section>
+<section id="the-likelihood-is-checked" class="level2">
+<h2 class="anchored" data-anchor-id="the-likelihood-is-checked">The likelihood is checked</h2>
+<p>A data function calls the steps’ own code on the survey’s persons, with the model’s skims, lot prices, shadow prices and coefficients. Where a utility is linear in its coefficients, it finds what each coefficient multiplies by running that code with one coefficient set to 1 and the others to 0. The tree, the scales and the size terms are then written as a Biogeme expression.</p>
+<p>Evaluated at the files’ values, the expression must equal the engine’s own log-probability of every observed choice. <a href="../api/check.html#simpletour.estimation.check"><code>check</code></a> returns the largest difference, and <a href="../api/estimate.html#simpletour.estimation.estimate"><code>estimate</code></a> runs it first, raising above 1e-4.</p>
+<p>Each data function returns an <a href="../api/EstimationData.html#simpletour.estimation.EstimationData"><code>EstimationData</code></a>: the <code>table</code> of observations, the engine’s <code>log_probability</code> of each, the file’s <code>values</code> at the places that the likelihood reads, and <code>dropped</code>, the observations left out, counted by reason.</p>
+</section>
+<section id="specifications" class="level2">
+<h2 class="anchored" data-anchor-id="specifications">Specifications</h2>
+<p>A parameter is a <strong>place</strong> in a coefficient file: its dotted key, such as <code>utility.all.walk_time</code> or <code>constants.work.walk</code>. In a <a href="../api/Spec.html#simpletour.estimation.Spec"><code>Spec</code></a> every place starts as the file’s number.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Call</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>spec.free(*places, lower=None, upper=None)</code></td>
+<td>A beta of its own for each place, named after it, starting at the file’s value. A place that holds a list gets one per element, <code>place[i]</code>.</td>
+</tr>
+<tr class="even">
+<td><code>spec.beta(name, start=0.0, lower=None, upper=None)</code></td>
+<td>A beta to build expressions with</td>
+</tr>
+<tr class="odd">
+<td><code>spec.set(place, value)</code></td>
+<td>A number, an expression of betas, or a list of them</td>
+</tr>
+<tr class="even">
+<td><code>spec[place]</code></td>
+<td>What the place holds now</td>
+</tr>
+<tr class="odd">
+<td><code>spec.hours(purpose, out_hour, ret_hour, duration)</code></td>
+<td>The 72 hour terms of a purpose on three bases, float (24, columns)</td>
+</tr>
+</tbody>
+</table>
+<p>A place under <code>all</code> sets every purpose, and a later call for one purpose overrides it, as in the <a href="../concepts/parameters.html#merging-purpose-entries">files</a>. The places are those of the data: a purpose that it doesn’t hold raises a <code>KeyError</code>, and so does <code>all</code> in data of one purpose, as <code>write</code> would give the other purposes values that the likelihood never read. Ties and pooling are expressions of betas:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>spec.free(<span class="st">"nesting.all.nest_scale.car"</span>, lower<span class="op">=</span><span class="fl">0.05</span>, upper<span class="op">=</span><span class="fl">1.0</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>spec.<span class="bu">set</span>(<span class="st">"nesting.all.time_scale"</span>, spec[<span class="st">"nesting.all.nest_scale.car"</span>])  <span class="co"># tied</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>fewer_cars <span class="op">=</span> spec.beta(<span class="st">"walk_fewer_cars"</span>)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> purpose <span class="kw">in</span> model.settings.purposes:</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    walk <span class="op">=</span> spec.beta(<span class="ss">f"walk_</span><span class="sc">{</span>purpose<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    spec.<span class="bu">set</span>(<span class="ss">f"constants.</span><span class="sc">{</span>purpose<span class="sc">}</span><span class="ss">.walk"</span>, [walk <span class="op">+</span> fewer_cars, walk <span class="op">+</span> fewer_cars, walk])  <span class="co"># by car sufficiency</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><a href="../api/hats.html#simpletour.estimation.hats"><code>hats</code></a> gives a piecewise linear basis of the hour terms from its knots, and <a href="../api/steps.html#simpletour.estimation.steps"><code>steps</code></a> one by blocks of hours. <code>spec.hours</code> fixes at 0 the columns that the hour pairs don’t identify.</p>
+<p><a href="../api/biogeme.html#simpletour.estimation.biogeme"><code>biogeme</code></a> returns the <code>BIOGEME</code> object of a specification without running it, for Biogeme’s own options.</p>
+</section>
+<section id="departure-time-and-mode" class="level2">
+<h2 class="anchored" data-anchor-id="departure-time-and-mode">Departure time and mode</h2>
+<p>The <a href="../concepts/departure-time.html">nested logit</a> of mode and hour pair factors exactly into the mode and the hours given the mode. With <span class="math inline">\(X_{h_1 h_2}\)</span> the hourly terms, <span class="math inline">\(g_{mpq}\)</span> what the two legs of mode <span class="math inline">\(m\)</span> add in periods <span class="math inline">\((p, q)\)</span>, <span class="math inline">\(c_m\)</span> its constant and person terms, and <span class="math inline">\(\tau\)</span> the <code>time_scale</code>:</p>
+<p><span class="math display">\[P(m, h_1, h_2) = P(m)\, P(h_1, h_2 \mid m), \qquad
+P(h_1, h_2 \mid m) = \frac{\exp \big((X_{h_1 h_2} + g_{mpq}) / \tau\big)}{\sum \exp (\cdot)}\]</span></p>
+<p>with the sum over the free hour pairs that <span class="math inline">\(m\)</span> can make, and <span class="math inline">\(P(m)\)</span> the nested logit of</p>
+<p><span class="math display">\[I_m = c_m + \tau \ln \sum_{pq} \exp \frac{D_{pq} + g_{mpq}}{\tau}\]</span></p>
+<p>The two parts are estimated in turn: a joint likelihood is too slow in Biogeme.</p>
+<p><strong><code>departure_time(survey, purpose)</code></strong> is the hours given the mode, one purpose at a time, over the 300 hour pairs, with the legs as data. It estimates the purpose’s hour terms. <code>time_scale</code> is not estimated here.</p>
+<p><strong><code>mode_choice(survey)</code></strong> is the mode, all purposes together, with the departure terms <span class="math inline">\(D_{pq} / \tau\)</span> as data. Since those are held in units of <span class="math inline">\(\tau\)</span>, a result that moves a purpose’s <code>time_scale</code> also writes that purpose’s hour terms, multiplied by the new scale over the old one. The shifts of <code>person_type_departure</code> don’t move with it, so <a href="../api/estimate.html#simpletour.estimation.estimate"><code>estimate</code></a> raises, before Biogeme runs, where a specification doesn’t keep the <code>time_scale</code> of a purpose with shifts at the file’s value.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Place in <a href="../files/departure-mode.html">departure_mode.yml</a></th>
+<th>In the likelihoods</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>utility.&lt;purpose&gt;.&lt;term&gt;</code></td>
+<td>The coefficient of the term: times, cost and boardings</td>
+</tr>
+<tr class="even">
+<td><code>utility.&lt;purpose&gt;.cost[b]</code></td>
+<td>The cost coefficient of the tours of VoT band <code>b</code>, where the file gives the cost by band</td>
+</tr>
+<tr class="odd">
+<td><code>utility.&lt;purpose&gt;.parking_share</code>, <code>.passenger_cost_share</code></td>
+<td>Fixed: inside the cost term, and <code>parking_share</code> in the <a href="#parking">hourly charge</a> too</td>
+</tr>
+<tr class="even">
+<td><code>constants.&lt;purpose&gt;.&lt;mode&gt;[s]</code></td>
+<td>The mode’s constant for car sufficiency <code>s</code></td>
+</tr>
+<tr class="odd">
+<td><code>person_columns.&lt;mode&gt;.&lt;column&gt;</code></td>
+<td>The mode’s term on a person or household column</td>
+</tr>
+<tr class="even">
+<td><code>nesting.&lt;purpose&gt;.nest_scale.&lt;nest&gt;</code></td>
+<td>The nest’s scale, in <code>mode_choice</code></td>
+</tr>
+<tr class="odd">
+<td><code>nesting.&lt;purpose&gt;.time_scale</code></td>
+<td><span class="math inline">\(\tau\)</span>, in <code>mode_choice</code></td>
+</tr>
+<tr class="even">
+<td><code>nesting.&lt;purpose&gt;.lot_scale</code></td>
+<td>Fixed</td>
+</tr>
+<tr class="odd">
+<td><code>departure.&lt;purpose&gt;.out_hour[h]</code>, <code>.ret_hour[h]</code>, <code>.duration[h]</code></td>
+<td><span class="math inline">\(X_{h_1 h_2}\)</span>, in <code>departure_time</code></td>
+</tr>
+<tr class="even">
+<td><code>person_type_departure</code></td>
+<td>Fixed: data</td>
+</tr>
+</tbody>
+</table>
+<p>The scales must satisfy the <a href="../concepts/parameters.html#checks-at-load">order that the model checks</a>. Biogeme only bounds each one, so where a result breaks the order, <code>write</code> fails: tie or fix a scale. <code>spec.free</code> also bounds a <code>time_scale</code> below by the file’s <code>lot_scale</code>; a beta of your own that you set there needs that bound.</p>
+<p><strong>Station-access modes.</strong> The legs of <a href="../concepts/park-and-ride.html">park-and-ride, kiss-and-ride and bike-and-ride</a> are a log-sum over candidate stations, which is not linear in the coefficients. Their data holds each term averaged over the stations by the shares of the files’ coefficients, plus a fixed remainder: exact in value, and in slope in <code>cost</code>, at those coefficients. After an estimation moves them, building the data again and estimating again brings the two together, which the order of work <a href="#from-a-survey-to-coefficient-files">below</a> does anyway.</p>
+<p><span id="parking"><strong>Parking.</strong></span> For a car driver who pays an <a href="../concepts/departure-time.html#parking">hourly charge</a>, <code>departure_time</code> has the charge of each hour pair as data, so that the hour terms are estimated net of it. In <code>mode_choice</code>, the charge is inside a log-sum, so it is split as the station legs are: its mean over the hours of each period pair joins the cost term, and the rest is a fixed offset, exact in value, and in slope in <code>cost</code>, at the files’ coefficients. Away from them the error is second order in the spread of the charge within a period pair: where the charge is large and <code>cost</code> or <code>time_scale</code> moved far, estimate again from the written files.</p>
+<p>Whether a worker parks free is the persons’ <code>free_parking</code>. Without it, the model draws it from the zone’s share, which has the right share of free parkers but not the right persons, and attenuates <code>cost</code>: ask the question in the survey.</p>
+</section>
+<section id="destinations-and-usual-locations" class="level2">
+<h2 class="anchored" data-anchor-id="destinations-and-usual-locations">Destinations and usual locations</h2>
+<p>The three functions estimate the <a href="../concepts/destination-choice.html">destination choice</a> utility: size weights, logsum coefficient, distance and intrazonal terms, and terms on land-use columns.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Observations</th>
+<th>Places</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tour_destination(survey, purpose, alternatives=None)</code></td>
+<td>The purpose’s tours with a destination</td>
+<td><a href="../files/tour-destination.html">tour_destination.yml</a>: <code>&lt;purpose&gt;.size.&lt;column&gt;</code>, <code>.logsum</code>, <code>.distance.linear</code>, <code>.distance.log</code>, <code>.intrazonal</code>, <code>.zone_columns.&lt;column&gt;</code></td>
+</tr>
+<tr class="even">
+<td><code>work_location(survey, alternatives=None, districts=None)</code></td>
+<td>Workers with a <code>work_zone_id</code></td>
+<td><a href="../files/work-location.html">work_location.yml</a>: <code>commute.sector_size.&lt;sector&gt;.&lt;column&gt;</code>, <code>commute.logsum</code>, <code>commute.distance.*</code>, <code>commute.intrazonal</code>, <code>commute.zone_columns.&lt;column&gt;</code></td>
+</tr>
+<tr class="odd">
+<td><code>school_location(survey, level, alternatives=None, districts=None)</code></td>
+<td>Students of the level with a <code>school_zone_id</code></td>
+<td><a href="../files/school-location.html">school_location.yml</a>: <code>levels.&lt;level&gt;.size.&lt;column&gt;</code>, <code>.logsum</code>, <code>.distance.*</code>, <code>.intrazonal</code></td>
+</tr>
+</tbody>
+</table>
+<p>Zone constants are <a href="../concepts/parameters.html#calibration-targets">calibration’s</a>, and enter as fixed values. So do the shadow prices of the usual locations, as an offset to each zone, as in application.</p>
+<p>The prices depend on the coefficients that are being estimated, so they must be those of the model’s current ones. Call <a href="../api/DemandModel.html#simpletour.DemandModel.long_term_decisions"><code>long_term_decisions</code></a> before the first estimate, and after every <code>read_coefficients</code> or <code>load_state</code>: <code>work_location</code> and <code>school_location</code> raise otherwise. One pass is not an estimate, as new coefficients call for new prices.</p>
+<p><a href="../api/estimate_usual_location.html#simpletour.estimation.estimate_usual_location"><code>estimate_usual_location</code></a> estimates the coefficients and the prices together. It maximises a profile likelihood: at each value of the free betas it makes the location choice again with those coefficients, shadow priced to convergence (more tightly than the model’s <code>shadow_pricing</code> asks, so that the likelihood is smooth), and takes the likelihood of the observed zones at the prices that gives. SciPy’s L-BFGS-B does the maximising. <strong>It assumes well-converged skims</strong>, those of a demand-supply feedback loop that has settled: it holds the skims, logsums and cars fixed.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> work_spec(spec):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    spec.free(<span class="st">"commute.logsum"</span>, <span class="st">"commute.distance.log"</span>, <span class="st">"commute.intrazonal"</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>model.long_term_decisions()  <span class="co"># the cars</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> estimation.estimate_usual_location(survey, <span class="st">"work"</span>, work_spec)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>result.write(<span class="st">"estimated"</span>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>model.read_coefficients(<span class="st">"estimated"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The second argument is <code>"work"</code> or a school level. The model keeps its own coefficients, and the zones and shadow prices of the last choice made: write the result, and call <code>long_term_decisions</code> again before what reads the prices.</p>
+<p><strong>What it can’t estimate.</strong> The shadow prices match every zone’s capacity, so they take up whatever depends on the zone alone: the size weights and zone columns keep the file’s values (freeing one raises), and district constants have no place in it. Those terms only matter where shadow pricing is off or hasn’t converged. <code>work_location</code> and <code>school_location</code> still take <code>districts</code>, for a single estimate at fixed prices.</p>
+<p><strong>Standard errors.</strong> The robust standard errors are from each observation’s score, by central differences of the profile likelihood, so they count the response of the prices. They are about twice those of an estimate that takes the prices as known, above all for the logsum coefficient: the observed zones differ from employment by chance, and the prices, which match employment, pass much of that on to the terms that they can stand in for.</p>
+<p><strong>How well it recovers.</strong> In tests on synthetic regions generated with a commute logsum coefficient of 0.70 and a log distance coefficient of -0.45:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Region</th>
+<th>Logsum</th>
+<th>Log distance</th>
+<th>Logsum standard error</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>60,000 persons</td>
+<td>0.68</td>
+<td>-0.43</td>
+<td>0.049</td>
+</tr>
+<tr class="even">
+<td>12,000 persons, four samples</td>
+<td>0.60 to 0.84</td>
+<td>-0.18 to -0.54</td>
+<td>0.06 to 0.12</td>
+</tr>
+</tbody>
+</table>
+<p>Each estimate was within about two standard errors of the generating values. An earlier version of this function that alternated estimates at fixed prices with new prices reached a lower likelihood in every case, ran 2 to 12 times slower, and gave logsum coefficients of up to 1.14 with standard errors half as large.</p>
+<p><code>alternatives=None</code> takes every zone. With an integer <code>k</code>, a row’s choice set is the chosen zone and <code>k</code> draws from the model’s own probabilities at the files’ coefficients, with the correction for that sampling in the utility <span class="citation" data-cites="mcfadden1978 benakiva1985 frejinger2009">(<a href="#ref-mcfadden1978" role="doc-biblioref">McFadden 1978</a>; <a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-frejinger2009" role="doc-biblioref">Frejinger et al. 2009</a>)</span>. The draws are keyed by the settings’ seed, so they are the same every time. Above about 500 zones, use 100 to 200, and on a city of thousands of zones compare one purpose with and without sampling.</p>
+</section>
+<section id="car-ownership-and-tour-frequency" class="level2">
+<h2 class="anchored" data-anchor-id="car-ownership-and-tour-frequency">Car ownership and tour frequency</h2>
+<p>Both are linear in their coefficients. <a href="../api/car_ownership.html#simpletour.estimation.car_ownership"><code>car_ownership</code></a> has a row per household, over 0, 1, 2 and 3 or more cars. <a href="../api/tour_frequency.html#simpletour.estimation.tour_frequency"><code>tour_frequency</code></a> has a row per step of a purpose’s chain of binary logits: whether a person with <span class="math inline">\(i - 1\)</span> tours makes an <span class="math inline">\(i\)</span>-th.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Places</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>car_ownership(survey)</code></td>
+<td><a href="../files/car-ownership.html">car_ownership.yml</a>: <code>terms.&lt;name&gt;[c]</code>, <code>household_columns.&lt;column&gt;[c]</code>, <code>zone_columns.&lt;column&gt;[c]</code>, for each number of cars <code>c</code></td>
+</tr>
+<tr class="even">
+<td><code>tour_frequency(survey, purpose)</code></td>
+<td><a href="../files/tour-frequency.html">tour_frequency.yml</a>: <code>&lt;purpose&gt;.constant[i]</code>, <code>.person_type.&lt;type&gt;</code>, <code>.accessibility</code>, <code>.tours_so_far</code>, <code>.log_income</code>, <code>.person_columns.&lt;column&gt;</code>, <code>.household_columns.&lt;column&gt;</code>, <code>.zone_columns.&lt;column&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>Both read the logsum at each worker’s and student’s usual zone. A survey of one day knows that zone only for those who went there, so every worker and student takes instead the expected logsum over the location model’s probabilities.</p>
+</section>
+<section id="from-a-survey-to-coefficient-files" class="level2">
+<h2 class="anchored" data-anchor-id="from-a-survey-to-coefficient-files">From a survey to coefficient files</h2>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TD
+  survey["Survey tables"] --&gt; run["Run the model with&lt;br/&gt;starting coefficients: skims"]
+  run --&gt; dm["Departure time and mode:&lt;br/&gt;departure_time, mode_choice, twice"]
+  dm --&gt; loc["estimate_usual_location,&lt;br/&gt;tour_destination"]
+  loc --&gt; cars["car_ownership,&lt;br/&gt;tour_frequency"]
+  cars --&gt; calib["Run the model with the estimates,&lt;br/&gt;then calibrate"]
+  calib -- "skims changed much" --&gt; dm
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<ol type="1">
+<li>Prepare the three tables. Where the survey has no income, impute it.</li>
+<li><a href="../setup.html">Run the model</a> with starting coefficients, so that it has skims. Estimation runs on the skims of a run and never runs an assignment.</li>
+<li>Estimate <code>departure_time</code> for each purpose, then <code>mode_choice</code>, each followed by <code>write</code> and <code>read_coefficients</code>. Do the pair twice: the hour terms of the first pass change the departure terms of the modes, and its mode terms change the offsets of the hours.</li>
+<li>Estimate the usual locations with <a href="#destinations-and-usual-locations"><code>estimate_usual_location</code></a>, then <code>tour_destination</code> for each purpose without one. They read the logsums of step 3.</li>
+<li>Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4. The hour terms aren’t normalised, so estimating the departure time again changes the departure logsums that they read, and both then need estimating again.</li>
+<li>Run the model with the estimated files and <a href="../concepts/parameters.html#calibration-targets">calibrate</a> on its skims. Where those differ much from the skims of step 2, repeat from step 3 on them. <code>calibrate</code> changes the coefficients of the model but not its files, so before estimating again, write them to a new folder with <a href="../api/DemandModel.html#simpletour.DemandModel.write_coefficients"><code>write_coefficients</code></a> and load it with <a href="../api/DemandModel.html#simpletour.DemandModel.read_coefficients"><code>read_coefficients</code></a>: <code>write</code> raises where the two differ.</li>
+</ol>
+<p>With <code>departure_spec</code> and <code>mode_spec</code> the modeller’s own functions that fill a <code>Spec</code>, step 3 is</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit(data, specify, <span class="op">*</span>arguments):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    spec <span class="op">=</span> estimation.Spec(data)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    specify(spec, <span class="op">*</span>arguments)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> estimation.estimate(data, spec)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    result.write(<span class="st">"estimated"</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    model.read_coefficients(<span class="st">"estimated"</span>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> result</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2</span>):</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> purpose <span class="kw">in</span> model.settings.purposes:</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        fit(estimation.departure_time(survey, purpose), departure_spec, purpose)</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    fit(estimation.mode_choice(survey), mode_spec)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>and, with <code>work_spec</code> and <code>school_spec</code>, the usual locations of step 4 are</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_usual(usual, specify):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    model.long_term_decisions()  <span class="co"># the shadow prices of the current coefficients</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> estimation.estimate_usual_location(survey, usual, specify)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    result.write(<span class="st">"estimated"</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    model.read_coefficients(<span class="st">"estimated"</span>)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>fit_usual(<span class="st">"work"</span>, work_spec)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> level <span class="kw">in</span> model.settings.school_levels:</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    fit_usual(level, functools.partial(school_spec, level<span class="op">=</span>level))</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>model.long_term_decisions()  <span class="co"># car ownership and tour frequency read the prices too</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><a href="../api/Result.html#simpletour.estimation.Result"><code>Result</code></a> also has the final and initial log-likelihoods, the number of observations, whether it converged and Biogeme’s own results (SciPy’s for <code>estimate_usual_location</code>). <code>write</code> rounds to six significant digits, and the files that it edits lose their comments. It then loads the folder and compares what it wrote with what the model read.</p>
+<p>A likelihood holds the model’s coefficients, so the files must hold the same. <code>write</code> checks this only for what calibration moves: after changing the files in any other way, such as with an earlier <code>write</code>, load them with <code>read_coefficients</code> before building the data.</p>
+</section>
+<section id="limits" class="level2">
+<h2 class="anchored" data-anchor-id="limits">Limits</h2>
+<ul>
+<li><strong>Hours and later tours.</strong> The hours of a tour depend on the person’s earlier tours, which the survey gives and application simulates. Calibration of the hours absorbs the difference.</li>
+<li><strong>Memory.</strong> The table of <code>mode_choice</code> grows with the number of tours, the modes and terms in use, and the period pairs, <span class="math inline">\(P(P+1)/2\)</span>: tens of MB for a few thousand tours, and gigabytes for tens of thousands of tours in a model of many periods.</li>
+</ul>
+
+
+
+</section>
+
+<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-benakiva1985" class="csl-entry" role="listitem">
+Ben-Akiva, Moshe, and Steven R. Lerman. 1985. <em>Discrete Choice Analysis: Theory and Application to Travel Demand</em>. MIT Press.
+</div>
+<div id="ref-bierlaire2023" class="csl-entry" role="listitem">
+Bierlaire, Michel. 2023. <em>A Short Introduction to <span>Biogeme</span></em>. TRANSP-OR 230620. Transport; Mobility Laboratory, ENAC, EPFL. <a href="https://transp-or.epfl.ch/documents/technicalReports/Bier23.pdf">https://transp-or.epfl.ch/documents/technicalReports/Bier23.pdf</a>.
+</div>
+<div id="ref-frejinger2009" class="csl-entry" role="listitem">
+Frejinger, Emma, Michel Bierlaire, and Moshe Ben-Akiva. 2009. <span>“Sampling of Alternatives for Route Choice Modeling.”</span> <em>Transportation Research Part B: Methodological</em> 43 (10): 984–94. <a href="https://doi.org/10.1016/j.trb.2009.03.001">https://doi.org/10.1016/j.trb.2009.03.001</a>.
+</div>
+<div id="ref-mcfadden1978" class="csl-entry" role="listitem">
+McFadden, Daniel. 1978. <span>“Modelling the Choice of Residential Location.”</span> In <em>Spatial Interaction Theory and Planning Models</em>, <span class="nocase">edited by A. Karlqvist et al.</span> North-Holland.
+</div>
+</div></section></div></main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/pedrocamargo\.github\.io\/simpletour\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../concepts/parameters.html" class="pagination-link" aria-label="Parameters">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Parameters</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 simpletour Developers</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>Works well with <a href="https://www.aequilibrae.com">AequilibraE</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

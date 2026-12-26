@@ -1,5 +1,6 @@
 import re
 import shutil
+import sqlite3
 
 import numpy as np
 import pandas as pd
@@ -35,7 +36,7 @@ def folder(tmp_path):
 
 def load(folder):
     settings = load_settings(folder / "settings.yml")
-    return settings, load_coefficients(settings, LandUse.read(settings.landuse_path))
+    return settings, load_coefficients(settings, LandUse.read(settings.landuse_sources))
 
 
 def edit(path, keys, value):
@@ -66,7 +67,26 @@ def test_paths_written_on_windows_read_everywhere(folder):
     (folder / "inputs").mkdir()
     (folder / "landuse.parquet").rename(folder / "inputs" / "landuse.parquet")
     edit(folder / "settings.yml", ["inputs", "landuse"], "inputs\\landuse.parquet")
-    assert load_settings(folder / "settings.yml").landuse_path.is_file()
+    assert load_settings(folder / "settings.yml").landuse_sources[0].path.is_file()
+
+
+def test_landuse_from_a_database_and_a_file(folder):
+    table = pd.read_parquet(folder / "landuse.parquet")
+    with sqlite3.connect(folder / "project_database.sqlite") as connection:
+        table.drop(columns="households").to_sql("zones", connection, index=False)
+    table[["zone_id", "households"]].to_csv(folder / "households.csv", index=False)
+    sources = [{"database": "project_database.sqlite", "table": "zones"}, "households.csv"]
+    edit(folder / "settings.yml", ["inputs", "landuse"], sources)
+    joined = LandUse.read(load_settings(folder / "settings.yml").landuse_sources)
+    edit(folder / "settings.yml", ["inputs", "landuse"], "landuse.parquet")
+    alone = LandUse.read(load_settings(folder / "settings.yml").landuse_sources)
+    assert joined.zone_ids.tolist() == alone.zone_ids.tolist()
+    assert {name: values.tolist() for name, values in joined.columns.items()} == {
+        name: values.tolist() for name, values in alone.columns.items()
+    }
+    edit(folder / "settings.yml", ["inputs", "landuse"], [{"database": "project_database.sqlite"}])
+    with pytest.raises(ValueError, match="inputs.landuse: missing key 'table'"):
+        load_settings(folder / "settings.yml")
 
 
 def test_long_term_decisions_need_both_files(folder):

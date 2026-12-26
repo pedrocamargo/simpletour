@@ -1036,6 +1036,8 @@ struct Observed {
     double* departure;        // n, pairs
     uint8_t* window;          // n, 24, 24
     double* log_probability;  // n, 2: of the mode, and of the hours given the mode
+    double* parking_hours;    // n, 24: the utility of the hourly charge of a car driver by the hours away; come with 0
+    double* parking_pairs;    // n, pairs: what that charge adds to the departure term of a car driver; come with 0
 };
 
 struct DrawKeys {
@@ -1206,18 +1208,32 @@ public:
             }
             const int m = seen.mode[i], h1 = seen.out_hour[i], h2 = seen.ret_hour[i];
             const bool timed = h1 >= 0 && h2 >= 0;
+            const double* D_parking = placed && pays_hourly(i) ? D_parking_.data() : nullptr;
             if (placed) {
-                split_legs(i, probe, seen.terms + i * M_ * n_pairs * PARKING_SHARE, seen.offset + i * M_ * n_pairs);
+                split_legs(i, probe, window, D, seen.terms + i * M_ * n_pairs * PARKING_SHARE,
+                           seen.offset + i * M_ * n_pairs);
+            }
+            if (D_parking) {
+                for (int n = 0; n < HOURS; ++n) seen.parking_hours[i * HOURS + n] = g_[n] * model_.time_scale[r];
+                for (int k = 0; k < n_pairs; ++k) {
+                    const int pq = setup_.pair_p[k] * P_ + setup_.pair_q[k];
+                    if (D[pq] > NEG_INF) seen.parking_pairs[i * n_pairs + k] = D_parking[pq] - D[pq];
+                }
             }
             if (placed && m >= 0) {
-                probabilities(r, hours, window, D, lot_use, nullptr);
+                probabilities(r, hours, window, D, lot_use, nullptr, D_parking);
                 double* lp = seen.log_probability + 2 * i;
                 lp[0] = std::log(p_mode_[m]);
                 if (timed && window.has(h1, h2)) {
                     const int p = model_.hour_period[h1], q = model_.hour_period[h2];
                     const int k = p * (2 * P_ - p - 1) / 2 + q;  // of the pair (p, q)
-                    lp[1] = std::log(share_[m * n_pairs + k]) + hours.X[h1 * HOURS + h2] -
-                            D[p * P_ + q] / model_.time_scale[r];
+                    double x = hours.X[h1 * HOURS + h2];
+                    const double* departure = D;
+                    if (D_parking && model_.modes.kind[m] == CAR_DRIVER) {
+                        x += g_[h2 - h1];
+                        departure = D_parking;
+                    }
+                    lp[1] = std::log(share_[m * n_pairs + k]) + x - departure[p * P_ + q] / model_.time_scale[r];
                 } else if (timed) {
                     lp[1] = NEG_INF;
                 }
@@ -1541,8 +1557,11 @@ private:
     // What each estimated term multiplies in the legs of every mode and period pair of an observed tour (terms: M,
     // pairs, K) and what the legs hold beyond the terms (offset: M, pairs), after utilities() on the tour. probe's legs
     // have one term each; a station-access mode takes them at the shares of its lots or stations, which by the envelope
-    // theorem gives the slope of its log-sum, and the rest of the log-sum goes to the offset
-    void split_legs(int64_t i, TourWorker& probe, double* terms, double* offset) {
+    // theorem gives the slope of its log-sum, and the rest of the log-sum goes to the offset. A car driver's hourly
+    // charge is split in the same way: cost takes the mean charge of the pair's free hour pairs under the car driver's
+    // own probabilities, and the offset the rest of what the charge adds to the departure term D
+    void split_legs(int64_t i, TourWorker& probe, const Window& window, const double* D, double* terms,
+                    double* offset) {
         const Modes& modes = model_.modes;
         const int r = tours_.purpose[i], type = tours_.person_type[i], n_pairs = setup_.n_pairs, K = PARKING_SHARE;
         const int band = tours_.band ? tours_.band[i] : 0;
@@ -1580,6 +1599,18 @@ private:
                 offset[m * n_pairs + k] = constant_[m] == NEG_INF ? NEG_INF : legs_pq;
             }
         }
+        const bool free = free_parker(i), hourly = pays_hourly(i);
+        std::vector<double> mean_charge(P_ * P_, 0.0);  // of the period pairs, in currency
+        if (hourly) {
+            const HourPairs& hours = setup_.hours[r * model_.n_person_types + type];
+            double charge[HOURS], charged[HOURS];
+            parking_charges(model_, d, 1.0, charge);
+            for (int n = 0; n < HOURS; ++n) charged[n] = weight_[n] * charge[n];
+            std::vector<double> sum(P_ * P_);
+            departure_sums(hours, window, model_.hour_period, P_, sum.data(), weight_.data());
+            departure_sums(hours, window, model_.hour_period, P_, mean_charge.data(), charged);
+            for (int pq = 0; pq < P_ * P_; ++pq) mean_charge[pq] = sum[pq] > 0.0 ? mean_charge[pq] / sum[pq] : 0.0;
+        }
         for (int t = 0; t < K; ++t) {
             probe.legs(r * K + t, 0, type, o, d);
             for (int m = 0; m < M_; ++m) {
@@ -1606,8 +1637,9 @@ private:
                             }
                         }
                     }
-                    if (t == COST && modes.kind[m] == CAR_DRIVER) {
-                        x += probe.model_.terms(r * K + t, 0)[PARKING_SHARE] * model_.parking_cost[d];
+                    if (t == COST && modes.kind[m] == CAR_DRIVER && !free) {
+                        const double share = probe.model_.terms(r * K + t, 0)[PARKING_SHARE];
+                        x += share * (model_.parking_cost[d] + mean_charge[p * P_ + q]);
                     }
                     terms[(m * n_pairs + k) * K + t] = x;
                 }
@@ -1620,6 +1652,10 @@ private:
                 if (rest == NEG_INF) continue;
                 if (setup_.groups.slot[m] < 0) {
                     rest = 0.0;  // the probes are the legs themselves
+                    const int pq = setup_.pair_p[k] * P_ + setup_.pair_q[k];
+                    if (hourly && modes.kind[m] == CAR_DRIVER && D[pq] > NEG_INF) {
+                        rest = D_parking_[pq] - D[pq] - beta[COST] * beta[PARKING_SHARE] * mean_charge[pq];
+                    }
                     continue;
                 }
                 for (int t = 0; t < K; ++t) rest -= beta[t] * terms[(m * n_pairs + k) * K + t];

@@ -27,6 +27,19 @@ PERIODS = (("early", 3, "offpeak"), ("am", 7, "peak"), ("midday", 10, "offpeak")
 SEGMENTS = ((0, True), (1, True), (2, True), (1, False), (2, False))  # the logsum segments: car sufficiency, can drive
 PARKED = ("park_and_ride", "bike_and_ride")  # the kinds that leave a vehicle at the station
 STATION_ACCESS = (*PARKED, "kiss_and_ride")
+# The arrays by tour that the tour kernels take, in order
+TOUR_ARRAYS = (
+    "person_id",
+    "purpose",
+    "instance",
+    "origin",
+    "destination",
+    "person_type",
+    "segment",
+    "can_drive",
+    "band",
+    "person_terms",
+)
 
 # A tree of three levels below the root, with modes hanging from the root, three transit groups, two park-and-ride
 # modes with lots of their own, two kiss-and-ride modes, two bike-and-ride modes, one with bike spaces and one on an
@@ -892,3 +905,150 @@ def test_three_bands_with_one_cost_give_the_choices_of_one_band(tree_tours):
     result = simulate(three, (0, 3), n, band=band, expected=True)
     for name, values in expected.items():
         np.testing.assert_array_equal(result[name], values, err_msg=name)
+
+
+# ---- Observed tours ----
+
+
+def observe(case, mode, out_hour, ret_hour, **tours):
+    """observed_tours of `case`; `tours` are the arrays by tour that simulate_tours takes"""
+    return _departure_mode.observed_tours(
+        case.skims,
+        case.coefficients,
+        departure_mode._probes(case.coefficients),
+        case.stations,
+        case.candidates,
+        case.settings,
+        case.parking,
+        *(tours.get(name) for name in TOUR_ARRAYS),
+        mode,
+        out_hour,
+        ret_hour,
+        case.zone_fares,
+    )
+
+
+def some_tours(rng, n_persons, purposes, case):
+    """Each person makes the tours of the purposes, between random zones, with random attributes"""
+    n, n_zones = n_persons * len(purposes), case.skims.road.shape[-1]
+
+    def by_person(values):
+        return np.repeat(values, len(purposes))
+
+    return {
+        "person_id": by_person(np.arange(n_persons) + 1),
+        "purpose": np.tile(np.array(purposes, np.int8), n_persons),
+        "instance": np.tile([purposes[: i + 1].count(r) for i, r in enumerate(purposes)], n_persons),
+        "origin": by_person(rng.integers(0, n_zones, n_persons)),
+        "destination": rng.integers(0, n_zones, n),
+        "person_type": by_person(rng.integers(0, len(case.settings.fare_class), n_persons)),
+        "segment": by_person(rng.integers(0, 3, n_persons)),
+        "can_drive": by_person(rng.random(n_persons) < 0.8),
+        "band": by_person(rng.integers(0, case.coefficients.cost_by_band.shape[1], n_persons)).astype(np.int8),
+        "person_terms": rng.uniform(-0.5, 0.5, (n, len(case.settings.mode_table.names))),
+    }
+
+
+def utility_of_legs(case, tours, data):
+    """beta * terms + offset of every tour, mode and period pair"""
+    r, band = tours["purpose"], tours["band"]
+    beta = case.coefficients.mode_terms[r, : data["terms"].shape[-1]].copy()
+    beta[:, terms.MODE_TERMS.index("cost")] = case.coefficients.cost_by_band[r, band]
+    return np.einsum("nt,nmkt->nmk", beta, data["terms"]) + data["offset"]
+
+
+# Every tour of a run fed back as observed: the constant, the departure term, the coefficients times the terms and the
+# offset give the utility of every leaf, and the probabilities of the observed mode and hours follow
+@pytest.mark.parametrize("zone_fares", [False, True])
+def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares):
+    case = with_bands(with_zone_fares(tree_tours) if zone_fares else tree_tours)
+    tours = some_tours(np.random.default_rng(5), 100, (0, 3, 3), case)
+    drawn = _departure_mode.simulate_tours(
+        case.skims,
+        case.coefficients,
+        case.stations,
+        case.candidates,
+        case.settings,
+        case.parking,
+        *(tours[name] for name in TOUR_ARRAYS),
+        zone_fares=case.zone_fares,
+    )
+    mode, h1, h2 = drawn["mode"], drawn["out_hour"], drawn["ret_hour"]
+    data = observe(case, mode, h1, h2, **tours)
+
+    direct = [m for m, kind in enumerate(kinds(case)) if kind not in STATION_ACCESS]
+    assert np.isin(data["offset"][:, direct], [0, -np.inf]).all()
+    split, c, pairs = utility_of_legs(case, tours, data), case.coefficients, case.settings.pairs
+    drives = np.isin(kinds(case), ["car_driver", "park_and_ride"])
+    for i in range(len(mode)):
+        r, t, segment = tours["purpose"][i], tours["person_type"][i], tours["segment"][i]
+        earlier = range(i - i % 3, i)  # of the person
+        busy = [(h1[j], h2[j]) for j in earlier if h1[j] >= 0]
+        D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
+        leg = legs(case, r, tours["origin"][i], tours["destination"][i], case.settings.fare_class[t], tours["band"][i])
+        extra = tours["person_terms"][i]
+        arguments = (segment, tours["can_drive"][i], extra, tours["band"][i])
+        V = leaves(case, r, leg, D, tours["destination"][i], *arguments)[0]
+        constant = c.asc[r, segment] + extra
+        constant[drives & (segment == 0 or not tours["can_drive"][i])] = -np.inf
+
+        p, q = pairs.T
+        np.testing.assert_allclose(data["departure"][i], D[p, q], rtol=0, atol=1e-10)
+        np.testing.assert_allclose(constant[:, None] + data["departure"][i] + split[i], V, rtol=0, atol=1e-5)
+        np.testing.assert_array_equal(data["window"][i], np.isfinite(X))
+        if mode[i] >= 0:
+            probabilities = nested(case, r, V)[1][mode[i]]
+            np.testing.assert_allclose(data["log_probability"][i, 0], np.log(probabilities.sum()), atol=2e-5)
+            k = np.flatnonzero((p == drawn["out_period"][i]) & (q == drawn["ret_period"][i]))[0]
+            hours = np.log(probabilities[k] / probabilities.sum()) + X[h1[i], h2[i]] - D[p[k], q[k]] / c.time_scale[r]
+            np.testing.assert_allclose(data["log_probability"][i, 1], hours, atol=2e-5)
+    assert {kinds(case)[m] for m in mode if m >= 0} == set(kinds(case))  # every kind was chosen
+
+
+# A single tour observed with every mode and hour pair: its probabilities are its expected sums
+def test_observed_log_probabilities_are_those_of_the_expected_sums(tree_tours):
+    n_modes, (h1, h2) = len(tree_tours.settings.mode_table.names), np.triu_indices(24)
+    mode, h1, h2 = np.repeat(np.arange(n_modes), len(h1)), np.tile(h1, n_modes), np.tile(h2, n_modes)
+    n = len(mode)
+    expected = simulate(tree_tours, (0,), 1, expected=True)
+    data = observe(
+        tree_tours,
+        mode,
+        h1,
+        h2,
+        person_id=np.arange(n) + 1,
+        purpose=np.zeros(n),
+        instance=np.ones(n),
+        origin=np.full(n, ORIGIN),
+        destination=np.full(n, DESTINATION),
+        person_type=np.full(n, PERSON_TYPE),
+        segment=np.full(n, 2),
+        can_drive=np.ones(n, bool),
+    )
+    log_mode, log_hours = data["log_probability"].T
+    np.testing.assert_allclose(np.exp(log_mode).reshape(n_modes, -1)[:, 0], expected["expected_mode"][0], rtol=1e-12)
+    joint = np.exp(log_mode + log_hours)
+    for name, hour in (("out_hour", h1), ("ret_hour", h2), ("duration", h2 - h1)):
+        np.testing.assert_allclose(np.bincount(hour, joint, 24), expected[f"expected_{name}"][0], rtol=1e-12)
+
+
+# A coefficient moved by 1% moves the legs of the station-access modes by what their terms predict, to the second order
+@pytest.mark.parametrize("term", ["access_car_time", "cost", "transit_ivt", "bike_time"])
+def test_observed_terms_give_the_slope_of_station_access(tree_tours, term):
+    tours = some_tours(np.random.default_rng(6), 100, (0,), tree_tours)
+    unknown = np.full(100, -1)
+    base = observe(tree_tours, unknown, unknown, unknown, **tours)
+    t, case = terms.MODE_TERMS.index(term), copy.deepcopy(tree_tours)
+    values = case.coefficients.cost_by_band if term == "cost" else case.coefficients.mode_terms[:, t]
+    step = 0.01 * values[0].copy()
+    values[:] += step
+    moved = observe(case, unknown, unknown, unknown, **tours)
+
+    stations = [m for m, kind in enumerate(kinds(case)) if kind in STATION_ACCESS]
+    before = utility_of_legs(tree_tours, tours, base)[:, stations]
+    after = utility_of_legs(case, tours, moved)[:, stations]
+    made = np.isfinite(before)
+    assert (np.isfinite(after) == made).all()
+    predicted = step * base["terms"][..., t][:, stations][made]
+    assert np.abs(predicted).max() > 0.01
+    np.testing.assert_array_less(np.abs(after[made] - before[made] - predicted), 0.02 * np.abs(predicted) + 1e-5)

@@ -54,6 +54,11 @@ table.pivot(index=["measure", "test"], columns="mode", values="elasticity").roun
 
 # %% [markdown]
 # The counts are whole trips, so the elasticities of modes with few trips in this small model are rough.
+#
+# The car kilometres respond to car cost far less than the published ranges of the
+# [scenarios](../concepts/scenarios.qmd#published-ranges) page, at about -0.03. Those ranges are of long-run
+# responses with congestion settled, and the example's coefficients are transferred, not calibrated, in a small
+# town of short car trips without public transport: compare a calibrated model, with feedback, against them.
 
 # %%
 trips = table[table.measure == "trips"].pivot(index="mode", columns="test", values="elasticity")

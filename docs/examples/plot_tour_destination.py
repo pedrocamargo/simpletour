@@ -26,10 +26,8 @@ root = create_example(temporary.name)  # the example's AequilibraE project
 files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
-# ## Coefficients
-
-# %%
-print((files / "coefficients" / "tour_destination.yml").read_text(encoding="utf-8"))
+# The coefficients are those of [`tour_destination.yml`](../files/tour-destination.qmd), whose page prints the
+# example's.
 
 # %% [markdown]
 # ## Run
@@ -42,15 +40,7 @@ with Project.open(root) as project:
     model = project.run["demand_model"]()
 
 tours = model.tours
-purposes = np.array(model.settings.purposes)
-pd.DataFrame(
-    {
-        "tour_id": tours.tour_id,
-        "purpose": purposes[tours.purpose],
-        "from": tours.origin_id,
-        "to": tours.destination_id,
-    }
-).iloc[:: len(tours) // 8]
+tours[["tour_id", "purpose", "origin_id", "destination_id"]].iloc[:: len(tours) // 8]
 
 # %% [markdown]
 # ## Distances
@@ -58,15 +48,17 @@ pd.DataFrame(
 # Road distance of the reference period from home to the primary destination.
 
 # %%
-distance = model.skims.road[model.settings.reference_period, 1][tours.origin, tours.destination]
-pd.Series(distance).groupby(purposes[tours.purpose]).describe().reindex(purposes).round(2)
+skim = model.skims.get_road(model.settings.reference_period)
+at = pd.Index(skim.index)  # the centroid ids of the skims
+distance = skim["distance"][at.get_indexer(tours.origin_id), at.get_indexer(tours.destination_id)]
+pd.Series(distance).groupby(tours.purpose.to_numpy()).describe().round(2)
 
 # %%
 # thumbnail: 1
 fig, axes = plt.subplots(2, 3, figsize=(11, 5.5), sharex=True, sharey=True)
 limits = (0, np.quantile(distance, 0.99))
-for index, (ax, purpose) in enumerate(zip(axes.flat, purposes, strict=False)):
-    ax.hist(distance[tours.purpose == index], bins=30, range=limits, density=True)
+for ax, purpose in zip(axes.flat, model.settings.purposes, strict=False):
+    ax.hist(distance[tours.purpose == purpose], bins=30, range=limits, density=True)
     ax.set(title=purpose.replace("_", " "))
 fig.supxlabel("road km from home")
 fig.tight_layout()
@@ -81,7 +73,7 @@ landuse = pd.read_parquet(files / "inputs" / "landuse.parquet").set_index("zone_
 
 
 def arrivals(purpose):
-    of_purpose = tours.destination_id[purposes[tours.purpose] == purpose]
+    of_purpose = tours.destination_id[tours.purpose == purpose]
     return of_purpose.value_counts().reindex(model.zone_ids, fill_value=0).to_numpy()
 
 

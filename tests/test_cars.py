@@ -20,7 +20,7 @@ def model(ctx):
     work_zone = np.where(ctx.population.worker > 0, rng.integers(0, n_zones, n_persons), -1)
     ctx.work_zone = np.where((work_zone >= 0) & (rng.random(n_persons) < 0.1), -2, work_zone).astype(np.int32)
     accessibility = rng.uniform(-2, 2, (n_zones, 5))
-    ctx.accessibility[ctx.settings.accessibility_purpose] = accessibility
+    ctx.accessibility[ctx.settings._accessibility_purpose] = accessibility
     # Large accessibility effects, so that a wrong zone or segment changes choices
     coefficients = ctx.coefficients.car_ownership
     coefficients["terms"]["work_accessibility"] = [0.0, 0.3, 0.6, 0.7]

@@ -15,7 +15,7 @@ location: escort, shopping, personal business and social (work and education tou
 logsums over all zones are also the accessibilities of [car ownership](car-ownership.qmd) (shopping) and [tour
 frequency](tour-frequency.qmd).
 
-The file has sections `all` and by purpose, [merged key by key](../concepts/parameters.qmd#merging-purpose-entries).
+The file has sections `all` and by purpose, [merged key by key](index.qmd#merging-purpose-entries).
 
 ## Example
 

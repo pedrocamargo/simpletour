@@ -1,7 +1,6 @@
 import shutil
 
 import numpy as np
-import pandas as pd
 import pytest
 import yaml
 from region import SyntheticSupply, price_parking, set_skims, write_survey
@@ -11,16 +10,22 @@ from simpletour import DemandModel, estimation
 pytest.importorskip("biogeme")
 
 
-# Bases of the work tours' hour terms that the 300 hour pairs identify: one hat of each is left out as the reference
-def bases() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    out = estimation.hats([2, 4, 6, 10])[:, [0, 2, 3]]
-    ret = estimation.hats([9, 13, 17])[:, [0, 2]]
-    duration = estimation.hats([4, 9, 14])[:, [0, 2]]
-    return out, ret, duration
+# Bases of the work tours' hour terms, with knots at clock hours, and the hours away from 0
+BASES = {
+    "out_hour": estimation.piecewise_linear([5, 7, 9, 13]),
+    "ret_hour": estimation.piecewise_linear([12, 16, 20]),
+    "duration": estimation.piecewise_linear([4, 9, 14]),
+}
+DAY_START = 3  # of the region
+
+
+def bases() -> dict[str, np.ndarray]:
+    """float64 (24, columns) of each term, by the hours of the terms: from day_start, and the hours away"""
+    return {term: basis.values(0 if term == "duration" else DAY_START) for term, basis in BASES.items()}
 
 
 # The generating values of their columns, in units of time_scale
-TRUTH = {"out_hour": [-2.0, -1.0, -2.5], "ret_hour": [-1.5, -1.2], "duration": [-2.0, -1.5]}
+TRUTH = {"out_hour": [-2.0, 0.0, -1.0, -2.5], "ret_hour": [-1.5, 0.0, -1.2], "duration": [-2.0, 0.0, -1.5]}
 SHIFTS = "purpose,person_type,term,hour,value\n" + "".join(
     f"work,part_time_worker,out_hour,{hour},0.6\n" for hour in range(5, 10)
 )
@@ -31,7 +36,7 @@ def set_hour_terms(folder, share: float) -> None:
     path = folder / "coefficients" / "departure_mode.yml"
     entries = yaml.safe_load(path.read_text())
     scale = share * entries["nesting"]["all"]["time_scale"]
-    for (term, values), basis in zip(TRUTH.items(), bases(), strict=True):
+    for (term, values), basis in zip(TRUTH.items(), bases().values(), strict=True):
         entries["departure"]["work"][term] = (scale * basis @ values).tolist()
     path.write_text(yaml.safe_dump(entries, sort_keys=False))
 
@@ -61,20 +66,29 @@ def survey(region, tmp_path_factory):
     model.run()
     survey = estimation.Survey(model, *write_survey(model, folder))
     set_hour_terms(folder, 0.5)
-    model.read_coefficients(coefficients)
+    model.load_coefficients(coefficients)
     return survey
 
 
 def test_the_data_has_the_engines_likelihood(survey):
     data = estimation.departure_time(survey, "work")
-    assert estimation.check(data) < 1e-4
+    assert estimation.check_likelihood(data) < 1e-4
 
 
 def test_estimation_recovers_the_hour_terms(survey):
     data = estimation.departure_time(survey, "work")
     spec = estimation.Spec(data)
-    spec.hours("work", *bases())
+    assert survey.model.settings.day_start == DAY_START
+    spec.hours("work", **BASES)
     result = estimation.estimate(data, spec)
-    truth = {f"departure.work.{term}.{k}": value for term, values in TRUTH.items() for k, value in enumerate(values)}
-    error = (result.estimates["value"] - pd.Series(truth)) / result.estimates["robust_std_err"]
-    assert result.converged and len(error) == len(truth) and error.abs().max() < 3
+    # The generating values of the columns that the hour pairs identify, which Spec.hours kept: the same utility of
+    # every hour pair, up to a constant
+    h1, h2 = np.triu_indices(24)
+    rows, columns = {"out_hour": h1, "ret_hour": h2, "duration": h2 - h1}, bases()
+    utility = sum(columns[term][rows[term]] @ values for term, values in TRUTH.items())
+    kept = [name.split(".")[2:] for name in result.estimates.index]
+    x = np.column_stack([np.ones(len(h1)), *(columns[term][rows[term], int(k)] for term, k in kept)])
+    truth = np.linalg.lstsq(x, utility, rcond=None)[0][1:]
+    assert np.allclose(x[:, 1:] @ truth - utility, (x[:, 1:] @ truth - utility).mean())  # within their span
+    error = (result.estimates["value"] - truth) / result.estimates["robust_std_err"]
+    assert result.converged and error.abs().max() < 3

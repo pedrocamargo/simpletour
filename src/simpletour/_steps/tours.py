@@ -96,7 +96,7 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
         tours.destination[:] = zone[found]
         tours.household_index[:] = household[tours.person_index]
         tours.origin[:] = home[tours.person_index]
-        code = settings.purpose_codes[tours.purpose]
+        code = settings._purpose_codes[tours.purpose]
         tours.tour_id[:] = population.person_id[tours.person_index] * 100 + code * 10 + tours.instance
     logger.info("Dropped %d of %d tours without a destination", len(person) - len(found), len(person))
     ctx.tours = tours

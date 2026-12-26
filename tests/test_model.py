@@ -1,17 +1,18 @@
-import json
 import shutil
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 import yaml
-from region import SyntheticSupply, make_region, set_skims
+from region import SyntheticSupply, make_region, matrix, set_skims
 from test_modes import TODAY
 
-from simpletour import PERSON_TYPES, DemandModel, check_model, read_person_types
+from simpletour import DemandModel, check_model, read_person_types
 from simpletour._engine import _departure_mode
 from simpletour._steps import location
+from simpletour._terms import ROAD_FIELDS
 
 # Bike-and-ride to every station of the region, with a few bike spaces at each, and a code of its own
 BIKE_AND_RIDE = {
@@ -26,8 +27,8 @@ BIKE_AND_RIDE = {
 
 
 def all_logsums(model) -> np.ndarray:
-    """The destination logsums of every purpose, (zones, purposes, logsum segments, zones)"""
-    return np.stack([model.destination_logsums(purpose) for purpose in model.settings.purposes], axis=1)
+    """The mode logsums of every purpose, (zones, purposes, logsum segments, zones)"""
+    return np.stack([model.mode_logsums(purpose) for purpose in model.settings.purposes], axis=1)
 
 
 def scenario_of(region, folder, change_centroids) -> DemandModel:
@@ -55,57 +56,71 @@ def bike_and_ride_model(region, folder) -> DemandModel:
 
 def test_run_and_outputs(demand_model, region, tmp_path):
     demand_model.run()
-    demand_model.write_outputs(tmp_path, "_iter_01")
-    tours, trips, persons = demand_model.tours, demand_model.trips, demand_model.persons
+    demand_model.write_outputs(tmp_path, iteration=1)
+    tours, trips, households, persons = (
+        demand_model.tours,
+        demand_model.trips,
+        demand_model.households,
+        demand_model.persons,
+    )
     for name, table in (
         ("tours", tours),
         ("trips", trips),
-        ("household_choices", demand_model.households),
+        ("household_choices", households),
         ("person_choices", persons),
     ):
         pd.testing.assert_frame_equal(pd.read_parquet(tmp_path / f"{name}_iter_01.parquet"), table)
-    assert len(tours) and (tours.destination >= 0).all()
+    assert len(tours) and (tours.destination_id >= 0).all()
     assert len(trips) >= 2 * len(tours)
 
-    # the modes by code, also in the files
-    modes = {1: "car_driver", 2: "car_passenger", 3: "walk_transit", 4: "pnr", 5: "knr", 6: "walk", 7: "bike"}
-    assert demand_model.modes == modes
-    ctx = demand_model._context
-    np.testing.assert_array_equal(tours["mode"], ctx.tours.mode + 1)  # the codes of the modes at these rows
-    np.testing.assert_array_equal(trips["mode"], tours["mode"][trips.tour_index])
-    assert set(tours["mode"]) == set(modes) and tours["mode"].dtype == np.int8
-    for name in ("tours", "trips"):
-        metadata = pq.read_schema(tmp_path / f"{name}_iter_01.parquet").metadata
-        assert {int(code): mode for code, mode in json.loads(metadata[b"modes"]).items()} == modes
+    # ids, names and clock hours, never positions
+    positions = {"origin", "destination", "person_index", "household_index", "tour_index", "out_station"}
+    positions |= {"ret_station", "stop_out_zone", "stop_ret_zone", "segment", "vot_band", "assign_class"}
+    for table in (tours, trips, households, persons):
+        assert not positions & set(table)
 
-    # the ids next to the indices
+    # the modes by name, in the settings' order, also in the files
+    modes = demand_model.modes
+    assert list(modes.index) == ["car_driver", "car_passenger", "walk_transit", "pnr", "knr", "walk", "bike"]
+    assert list(modes.code) == list(range(1, 8))
+    ctx = demand_model._context
+    settings = demand_model.settings
+    assert list(tours["mode"].cat.categories) == list(modes.index)
+    np.testing.assert_array_equal(tours["mode"].cat.codes, ctx.tours.mode)
+    by_tour = tours.set_index("tour_id")
+    np.testing.assert_array_equal(trips["mode"], by_tour["mode"].loc[trips.tour_id])
+    assert list(trips.dest_purpose.cat.categories) == [*settings.purposes, "home"]
+    assert list(trips.period.cat.categories) == [period.name for period in settings.periods]
+    for name in ("tours", "trips"):
+        schema = pq.read_schema(tmp_path / f"{name}_iter_01.parquet")
+        assert pa.types.is_dictionary(schema.field("mode").type) and b"modes" not in schema.metadata
+
+    # the ids
     zone_ids, centroid_ids = demand_model.zone_ids, demand_model.centroid_ids
-    households = pd.read_parquet(region.parent / "households.parquet").set_index("household_id")
+    homes = pd.read_parquet(region.parent / "households.parquet").set_index("household_id")
     np.testing.assert_array_equal(tours.person_id, tours.tour_id // 100)
-    np.testing.assert_array_equal(tours.origin_id, households.home_zone_id[tours.household_id])
-    np.testing.assert_array_equal(tours.destination_id, zone_ids[tours.destination])
+    np.testing.assert_array_equal(tours.origin_id, homes.home_zone_id[tours.household_id])
+    np.testing.assert_array_equal(tours.destination_id, zone_ids[ctx.tours.destination])
     np.testing.assert_array_equal(trips.person_id, trips.trip_id // 1000)
-    np.testing.assert_array_equal(trips.household_id, tours.household_id[trips.tour_index])
-    np.testing.assert_array_equal(trips.origin_id, centroid_ids[trips.origin])
-    np.testing.assert_array_equal(trips.destination_id, centroid_ids[trips.destination])
-    station_ids = centroid_ids[len(zone_ids) :]
-    assert trips.origin_id.isin(station_ids).any()  # park-and-ride and kiss-and-ride legs
-    day_start = demand_model.settings.day_start
-    np.testing.assert_array_equal(tours.out_clock_hour, (tours.out_hour + day_start) % 24)
-    np.testing.assert_array_equal(tours.ret_clock_hour, (tours.ret_hour + day_start) % 24)
-    np.testing.assert_array_equal(trips.clock_hour, (trips.hour + day_start) % 24)
+    np.testing.assert_array_equal(trips.household_id, by_tour.household_id.loc[trips.tour_id])
+    assert trips.origin_id.isin(demand_model.station_ids).any()  # park-and-ride and kiss-and-ride legs
+    assert trips.origin_id.isin(centroid_ids).all()
+    day_start = settings.day_start
+    np.testing.assert_array_equal(tours.out_hour, (ctx.tours.out_hour + day_start) % 24)
+    np.testing.assert_array_equal(tours.ret_hour, (ctx.tours.ret_hour + day_start) % 24)
 
     # the ids of the stops and stations, -1 for none, and the long-term choices
-    for name, ids, index in (
-        ("stop_out_zone_id", zone_ids, tours.stop_out_zone),
-        ("stop_ret_zone_id", zone_ids, tours.stop_ret_zone),
-        ("out_station_id", station_ids, tours.out_station),
-        ("ret_station_id", station_ids, tours.ret_station),
-    ):
-        np.testing.assert_array_equal(tours[name], np.where(index >= 0, ids[index], -1))
+    for name in ("stop_out_zone_id", "stop_ret_zone_id", "out_station_id", "ret_station_id"):
         assert (tours[name] >= 0).any() and (tours[name] == -1).any()
     np.testing.assert_array_equal(persons.works_from_home, demand_model._context.work_zone == location.HOME)
     assert persons.works_from_home.any()
+
+
+def test_population_before_a_run(demand_model):
+    households, persons = demand_model.households, demand_model.persons
+    assert list(households) == ["household_id", "home_zone_id", "income", "income_band"]
+    assert "work_zone_id" not in persons
+    assert tuple(persons.person_type.cat.categories) == demand_model.settings.person_types
 
 
 def test_first_run_locations_read_modelled_cars(demand_model):
@@ -120,11 +135,11 @@ def test_tables_on_new_skims_leave_the_trips(demand_model, region):
     demand_model.run()
     trips, matrices = demand_model.trips, demand_model.trip_matrices("am2")
     road = SyntheticSupply(region.parent).free_flow_road()
-    demand_model.skims.set_road("am1", time=road[0], distance=road[1], toll=road[2])  # as after an assignment
+    demand_model.skims.set_road("am1", matrix(demand_model.centroid_ids, ROAD_FIELDS, road))  # as after an assignment
     demand_model.person_logsums()
     pd.testing.assert_frame_equal(demand_model.trips, trips)
-    for name, matrix in demand_model.trip_matrices("am2").items():
-        np.testing.assert_array_equal(matrix, matrices[name])
+    for name, values in demand_model.trip_matrices("am2").items():
+        np.testing.assert_array_equal(values, matrices[name])
 
 
 def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp_path):
@@ -139,14 +154,14 @@ def test_fare_of_a_person_type_changes_its_own_choices(demand_model, region, tmp
     np.testing.assert_array_equal(logsums_[:, :, :5], all_logsums(demand_model))
     demand_model.run()
     free.run()
-    retired = PERSON_TYPES.index("retired")
+    retired = demand_model.settings.person_types.index("retired")
     ctx = free._context  # the retired take the logsums of the second fare
     np.testing.assert_array_equal(ctx.person_segment(ctx.segment) // 5, ctx.population.person_type == retired)
     rides, others = [], []
     for model in (demand_model, free):
         tours = model.tours
-        is_retired = model._context.population.person_type[tours.person_index] == retired
-        rides.append(tours["mode"][is_retired].map(model.modes).isin(("walk_transit", "pnr", "knr")).sum())
+        is_retired = tours.person_id.map(model.persons.set_index("person_id").person_type) == "retired"
+        rides.append(tours["mode"][is_retired].isin(("walk_transit", "pnr", "knr")).sum())
         others.append(tours[~is_retired].reset_index(drop=True))
     assert rides[1] > 1.2 * rides[0] > 0
     pd.testing.assert_frame_equal(*others)  # nobody else's tours change
@@ -237,8 +252,16 @@ def test_usual_locations_of_purposes_of_other_names(demand_model, region, tmp_pa
     set_skims(model, SyntheticSupply(folder))
     demand_model.run()
     model.run()
-    for table in ("tours", "trips", "households", "persons"):  # the purposes' codes and roles are the same
-        pd.testing.assert_frame_equal(getattr(model, table), getattr(demand_model, table))
+    back = {new: old for old, new in names.items()}
+    for table in ("tours", "trips", "households", "persons"):  # the same choices, under the purposes' new names
+        renamed_back = getattr(model, table).apply(
+            lambda column: (
+                column.cat.rename_categories(lambda name: back.get(name, name))
+                if isinstance(column.dtype, pd.CategoricalDtype)
+                else column
+            )
+        )
+        pd.testing.assert_frame_equal(renamed_back, getattr(demand_model, table))
 
 
 def test_bad_zone_fares(region, tmp_path):
@@ -270,19 +293,19 @@ def test_other_centroids_have_no_role(demand_model, region, tmp_path):
     other = scenario_of(region, tmp_path / "scenario", add_generator)
     zones, n = len(other.zone_ids), len(other.centroid_ids)
     assert n == len(demand_model.centroid_ids) + 1 and other.centroid_ids[zones] == 500
-    assert other.skims.road_zs.shape == demand_model.skims.road_zs.shape
-    np.testing.assert_array_equal(other.transit_access_ids, demand_model.centroid_ids[zones:])  # not the generator
+    assert other.skims._road_zs.shape == demand_model.skims._road_zs.shape
+    np.testing.assert_array_equal(other.station_ids, demand_model.centroid_ids[zones:])  # not the generator
     demand_model.run()
     other.run()
 
-    positions = ["origin", "destination"]  # which count the generator
     pd.testing.assert_frame_equal(other.tours, demand_model.tours)
-    pd.testing.assert_frame_equal(other.trips.drop(columns=positions), demand_model.trips.drop(columns=positions))
+    pd.testing.assert_frame_equal(other.trips, demand_model.trips)
     for period in other.settings.periods:
         matrices = other.trip_matrices(period.name)
         assert list(matrices) == ["car", "transit"]
-        for matrix in matrices.values():
-            assert matrix.shape == (n, n) and not matrix[zones].any() and not matrix[:, zones].any()
+        np.testing.assert_array_equal(matrices.index, other.centroid_ids)
+        for values in matrices.values():
+            assert values.shape == (n, n) and not values[zones].any() and not values[:, zones].any()
         only = other.trip_matrices(period.name, classes=["transit"])
         assert list(only) == ["transit"]
         np.testing.assert_array_equal(only["transit"], matrices["transit"])
@@ -292,42 +315,48 @@ def test_other_centroids_have_no_role(demand_model, region, tmp_path):
         other.trip_matrices("am1", classes=["bike"])
 
 
-def test_read_coefficients(demand_model, region, tmp_path):
+def test_load_coefficients(demand_model, region, tmp_path):
     demand_model.run()
-    before = demand_model.destination_logsums("work")
+    before = demand_model.mode_logsums("work")
     folder = shutil.copytree(region.parent / "coefficients", tmp_path / "coefficients")
     data = yaml.safe_load((folder / "departure_mode.yml").read_text())
     data["utility"]["all"]["walk_time"] = -0.2
     (folder / "departure_mode.yml").write_text(yaml.safe_dump(data, sort_keys=False))
 
-    demand_model.read_coefficients(folder)
+    demand_model.load_coefficients(folder)
     assert demand_model.settings.coefficients_folder == folder
     assert demand_model.coefficients["departure_mode"]["utility"]["all"]["walk_time"] == -0.2
-    assert not np.array_equal(demand_model.destination_logsums("work"), before)
+    assert not np.array_equal(demand_model.mode_logsums("work"), before)
 
 
 def test_saved_state_and_warm_start(demand_model, region, tmp_path):
     base = demand_model
     base.run()
-    for array in (base.skims.road, base.skims.road_zs, base.skims.road_sz):
+    for array in (base.skims._road, base.skims._road_zs, base.skims._road_sz):
         array *= 2  # congested
     ctx = base._context
     ctx.stations.shadow_price[:] = -1.0
-    base.save_state(tmp_path / "base")
-    with np.load(tmp_path / "base" / "state.npz") as state:  # the lots and candidates by mode
+    base.save_state(tmp_path / "base" / "state.npz")
+    base.skims.save(tmp_path / "base" / "skims")
+    with np.load(tmp_path / "base" / "state.npz") as state:  # the lots and candidates by mode, and no skims
         names = {"seed", "zone_id", "station_id", "lot_price_pnr", "candidates_pnr", "candidates_knr"}
         assert set(state.files) == names | {"work", "school"}
 
     model = DemandModel(region)
-    model.load_state(tmp_path / "base")
+    model.skims.load(tmp_path / "base" / "skims")
+    model.load_state(tmp_path / "base" / "state.npz")
     for name in ("road", "road_zs", "road_sz", "transit", "transit_zs", "transit_sz", "active"):
-        np.testing.assert_array_equal(getattr(model.skims, name), getattr(base.skims, name))
+        np.testing.assert_array_equal(getattr(model.skims, f"_{name}"), getattr(base.skims, f"_{name}"))
     stations = model._context.stations
     assert stations.candidates.keys() == {"pnr", "knr"}
     for name, candidates in stations.candidates.items():
         np.testing.assert_array_equal(candidates, ctx.stations.candidates[name])
     np.testing.assert_array_equal(stations.shadow_price, ctx.stations.shadow_price)
     np.testing.assert_array_equal(model._context.shadow_prices["school"], ctx.shadow_prices["school"])
+    prices = model.shadow_prices
+    assert list(prices) == ["usual_location", "category", "zone_id", "shadow_price"]
+    school = prices[prices.usual_location == "school"]
+    np.testing.assert_array_equal(school.shadow_price, ctx.shadow_prices["school"].reshape(-1))
 
     def renumber_first(table):
         table.loc[0, "centroid_id"] += 1000  # a station new to the scenario
@@ -335,14 +364,10 @@ def test_saved_state_and_warm_start(demand_model, region, tmp_path):
 
     scenario = scenario_of(region, tmp_path / "scenario", renumber_first)
     with pytest.raises(ValueError, match="its stations are not those of this model"):
-        scenario.load_state(tmp_path / "base")
-    own = scenario.skims.road_zs.copy()
+        scenario.load_state(tmp_path / "base" / "state.npz")
 
-    scenario.load_state(tmp_path / "base", warm_start=True)
-    # the base's road skims and prices, but the scenario's own skims to the new station, and its own candidates
-    np.testing.assert_array_equal(scenario.skims.road, base.skims.road)
-    np.testing.assert_array_equal(scenario.skims.road_zs[..., 1:], base.skims.road_zs[..., 1:])
-    np.testing.assert_array_equal(scenario.skims.road_zs[..., 0], own[..., 0])
+    scenario.load_state(tmp_path / "base" / "state.npz", warm_start=True)
+    # the base's prices, and the scenario's own candidates from its free-flow skims
     np.testing.assert_array_equal(scenario._context.stations.candidates["pnr"], ctx.stations.candidates["pnr"])
     np.testing.assert_array_equal(scenario._context.stations.shadow_price, [0, -1, -1, -1])
     assert scenario._context.shadow_prices["school"].max() == ctx.shadow_prices["school"].max()
@@ -351,12 +376,13 @@ def test_saved_state_and_warm_start(demand_model, region, tmp_path):
 def test_fixed_long_term_decisions_reproduce_a_run(demand_model, region, tmp_path):
     base = demand_model
     base.run()  # so that the next run starts from shadow prices, as the runs of a feedback loop do
-    base.save_state(tmp_path / "state")  # before that run, which reprices the park-and-ride lots as it chooses
+    base.save_state(tmp_path / "state.npz")  # before that run, which reprices the park-and-ride lots as it chooses
     base.run()
     base.write_outputs(tmp_path)
 
     model = DemandModel(region)
-    model.load_state(tmp_path / "state")
+    set_skims(model, SyntheticSupply(region.parent))
+    model.load_state(tmp_path / "state.npz")
     model.load_long_term_decisions(tmp_path / "household_choices.parquet", tmp_path / "person_choices.parquet")
     model.run()
     for table in ("tours", "trips", "households", "persons"):
@@ -365,7 +391,7 @@ def test_fixed_long_term_decisions_reproduce_a_run(demand_model, region, tmp_pat
 
 def test_another_seed_takes_no_state_or_long_term_decisions(demand_model, region, tmp_path):
     demand_model.run()
-    demand_model.save_state(tmp_path / "base")
+    demand_model.save_state(tmp_path / "base" / "state.npz")
     demand_model.write_outputs(tmp_path / "base")
     folder = shutil.copytree(region.parent, tmp_path / "scenario")
     data = yaml.safe_load((folder / region.name).read_text())
@@ -374,7 +400,7 @@ def test_another_seed_takes_no_state_or_long_term_decisions(demand_model, region
     (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False))
     scenario = DemandModel(folder / region.name)
     with pytest.raises(ValueError, match=f"saved with seed {seed}, but the seed of the settings is {seed + 1}"):
-        scenario.load_state(tmp_path / "base", warm_start=True)
+        scenario.load_state(tmp_path / "base" / "state.npz", warm_start=True)
     with pytest.raises(ValueError, match=f"household_choices.parquet: written with seed {seed}, but .* is {seed + 1}"):
         scenario.load_long_term_decisions(
             tmp_path / "base" / "household_choices.parquet", tmp_path / "base" / "person_choices.parquet"
@@ -434,11 +460,10 @@ def test_long_term_decisions_of_other_persons(demand_model, tmp_path):
 
 
 def test_person_types_without_a_model(demand_model, region):
-    folder, zone_ids = region.parent, demand_model.zone_ids
-    types = read_person_types(region, folder / "households.parquet", folder / "persons.parquet", zone_ids)
-    population = demand_model._context.population
-    np.testing.assert_array_equal(types.index, population.person_id)
-    np.testing.assert_array_equal(types.cat.codes, population.person_type)
+    types = read_person_types(region)
+    persons = demand_model.persons
+    np.testing.assert_array_equal(types.index, persons.person_id)
+    pd.testing.assert_series_equal(types, persons.set_index("person_id").person_type, check_names=False)
 
 
 def test_needs_road_skims(region):
@@ -453,42 +478,41 @@ def test_station_modes_need_stations(region, tmp_path):
 
 def test_bike_and_ride(region, tmp_path):
     model = bike_and_ride_model(region, tmp_path / "bike")
-    np.testing.assert_array_equal(model.transit_access_ids, model.centroid_ids[len(model.zone_ids) :])
+    np.testing.assert_array_equal(model.station_ids, model.centroid_ids[len(model.zone_ids) :])
     model.run()
-    model.write_outputs(tmp_path / "outputs")
     tours, trips = model.tours, model.trips
-    assert model.modes[21] == "bike_and_ride" and len(model.modes) == 8
-    for name in ("tours", "trips"):
-        metadata = pq.read_schema(tmp_path / "outputs" / f"{name}.parquet").metadata
-        assert json.loads(metadata[b"modes"]) == {str(code): mode for code, mode in model.modes.items()}
-    ridden = tours["mode"] == 21
+    assert model.modes.code["bike_and_ride"] == 21 and len(model.modes) == 8
+    ridden = tours["mode"] == "bike_and_ride"
     assert ridden.sum() > 50
     np.testing.assert_array_equal(tours.out_station_id[ridden], tours.ret_station_id[ridden])  # its bike park
     # By bike to the station and back, in the class bike, which no other trip has; by transit from it
-    of_ridden = trips[trips["mode"] == 21]
-    assert (of_ridden.groupby("tour_index").size() == 4).all()
-    np.testing.assert_array_equal(of_ridden.assign_class.to_numpy().reshape(-1, 4), [[3, 2, 2, 3]] * ridden.sum())
-    assert (trips.assign_class[trips["mode"] != 21] != 3).all()
+    of_ridden = trips[trips["mode"] == "bike_and_ride"]
+    assert (of_ridden.groupby("tour_id").size() == 4).all()
+    classes = of_ridden.assignment_class.astype(str).to_numpy().reshape(-1, 4)
+    np.testing.assert_array_equal(classes, [["bike", "transit", "transit", "bike"]] * ridden.sum())
+    assert (trips.assignment_class[trips["mode"] != "bike_and_ride"] != "bike").all()
     for period in model.settings.periods:
         matrices = model.trip_matrices(period.name)
         assert list(matrices) == ["car", "transit", "bike"]
-        now = of_ridden[(of_ridden.period == model.settings.periods.index(period)) & (of_ridden.assign_class == 3)]
+        now = of_ridden[(of_ridden.period == period.name) & (of_ridden.assignment_class == "bike")]
         assert matrices["bike"].sum() == len(now)
 
     # The state: the lots of both parked modes and the candidates of the three station-access modes, by mode, and the
     # bike distances to the stations
     stations = model._context.stations
     stations.shadow_price[:] = -np.arange(1.0, 1.0 + stations.shadow_price.size).reshape(2, -1)
-    model.save_state(tmp_path / "state")
-    with np.load(tmp_path / "state" / "state.npz") as state:
+    model.save_state(tmp_path / "state.npz")
+    model.skims.save(tmp_path / "skims")
+    with np.load(tmp_path / "state.npz") as state:
         lots = {"lot_price_pnr", "lot_price_bike_and_ride", *(f"candidates_{name}" for name in stations.candidates)}
         assert set(state.files) == lots | {"seed", "zone_id", "station_id", "work", "school"}
         assert stations.candidates.keys() == {"pnr", "knr", "bike_and_ride"}
         np.testing.assert_array_equal(state["lot_price_bike_and_ride"], stations.shadow_price[1])
-    again = bike_and_ride_model(region, tmp_path / "again")
-    again.load_state(tmp_path / "state")
+    again = DemandModel(tmp_path / "bike" / region.name)
+    again.skims.load(tmp_path / "skims")
+    again.load_state(tmp_path / "state.npz")
     for name in ("bike_zs", "bike_sz", "road", "transit"):
-        np.testing.assert_array_equal(getattr(again.skims, name), getattr(model.skims, name))
+        np.testing.assert_array_equal(getattr(again.skims, f"_{name}"), getattr(model.skims, f"_{name}"))
     np.testing.assert_array_equal(again._context.stations.shadow_price, stations.shadow_price)
     for name, candidates in stations.candidates.items():
         np.testing.assert_array_equal(again._context.stations.candidates[name], candidates)
@@ -498,17 +522,14 @@ def test_a_scenario_with_bike_and_ride_warm_starts_from_a_base_without(demand_mo
     base = demand_model
     base.run()
     base._context.stations.shadow_price[:] = -1.0
-    base.save_state(tmp_path / "base")  # without bike distances to the stations or bike parks
+    base.save_state(tmp_path / "base.npz")  # without bike parks
     scenario = bike_and_ride_model(region, tmp_path / "scenario")
-    own = np.array(scenario.skims.bike_zs, copy=True)
-    scenario.load_state(tmp_path / "base", warm_start=True)
-    np.testing.assert_array_equal(scenario.skims.road, base.skims.road)
-    np.testing.assert_array_equal(scenario.skims.bike_zs, own)
+    scenario.load_state(tmp_path / "base.npz", warm_start=True)
     stations = scenario._context.stations
     np.testing.assert_array_equal(stations.shadow_price[0], base._context.stations.shadow_price)  # park-and-ride
     assert not stations.shadow_price[1].any()  # bike parks: new
-    with pytest.raises(FileNotFoundError, match="bike_zs"):
-        scenario.load_state(tmp_path / "base")  # all its skims, which have no bike distances
+    with pytest.raises(KeyError, match="candidates_bike_and_ride"):  # a full load takes every candidate
+        scenario.load_state(tmp_path / "base.npz")
 
 
 def test_medium_city(tmp_path):
@@ -517,8 +538,8 @@ def test_medium_city(tmp_path):
     set_skims(model, SyntheticSupply(tmp_path))
     model.run()
     assert len(model.modes) == 11
-    tours = model.tours.assign(name=model.tours["mode"].map(model.modes))
-    assert {"bus", "light_rail", "rail", "kiss_and_ride", "bike_and_ride", "ebike"} <= set(tours.name)
-    parked = tours[tours.name == "bike_and_ride"]
+    tours = model.tours
+    assert {"bus", "light_rail", "rail", "kiss_and_ride", "bike_and_ride", "ebike"} <= set(tours["mode"])
+    parked = tours[tours["mode"] == "bike_and_ride"]
     np.testing.assert_array_equal(parked.out_station_id, parked.ret_station_id)
     assert list(model.trip_matrices("am2")) == ["car", "transit", "bike"]

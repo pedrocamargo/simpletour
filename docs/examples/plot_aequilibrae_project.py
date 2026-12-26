@@ -19,7 +19,6 @@ import tempfile
 import geopandas as gpd
 import maps
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
@@ -129,39 +128,22 @@ convergence.round(5)
 # %%
 sorted(path.name for path in [*results.iterdir(), *(root / "matrices").iterdir()])
 
-# %%
-tours, trips = model.tours, model.trips
-purposes, modes = np.array(model.settings.purposes), model.modes  # the modes' names by code
-print(f"{len(model.persons):,} persons: {len(tours):,} tours, {len(trips):,} trips")
-shares = pd.crosstab(
-    purposes[tours.purpose], tours["mode"].map(modes), normalize="index", margins=True, margins_name="all"
-)
-(100 * shares).reindex([*purposes, "all"]).round(1).rename_axis(index="purpose", columns="mode")
-
-# %%
-names = np.array([period.name for period in model.settings.periods])
-by_period = pd.crosstab(names[trips.period], trips["mode"].map(modes)).reindex(names)
-ax = by_period.plot.bar(stacked=True, figsize=(9, 4), width=0.8, colormap="tab10")
-ax.set(title="Trips by period and mode", xlabel="", ylabel="trips")
-_ = ax.legend(title="", fontsize=8)
-
 # %% [markdown]
 # ## Link flows
 #
-# Each assignment is in the results database, `results_database.sqlite`, as `traffic_<period>_iter_<nn>`, where
-# AequilibraE, QGIS and its QAequilibraE plugin list it. The link flows of the last iteration add up to daily volumes,
-# of the residents' cars and of the external vehicle classes.
+# The link flows of the last iteration's assignments, `traffic_<period>_iter_<nn>` in the results database, add up to
+# daily volumes of the residents' cars and of the external vehicle classes.
 
 # %%
 assignment = yaml.safe_load((files / "assignment.yml").read_text(encoding="utf-8"))
 classes = ["car", *assignment.get("vehicles", {}).get("classes", {})]
 last = convergence.index[-1]
+names = [period.name for period in model.settings.periods]
 flows = [project.results.get_results(f"traffic_{name}_iter_{last:02d}").set_index("link_id") for name in names]
 daily = sum(frame[[f"{c}_tot" for c in classes]].sum(axis=1) for frame in flows)
 project.close()
 
 # %%
-# thumbnail: 2
 roads = gpd.GeoDataFrame(links.set_index("link_id").assign(vehicles=daily)).dropna(subset="vehicles")
 roads = roads[roads.link_type != "centroid_connector"].sort_values("vehicles")
 fig, ax = plt.subplots(figsize=(9, 9), layout="constrained")

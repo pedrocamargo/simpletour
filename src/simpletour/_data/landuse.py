@@ -26,22 +26,29 @@ class Source:
 
 
 def read_table(
-    path: Path, required: tuple[str, ...], key: str, names: dict[str, str] | None = None, table: str | None = None
+    path: Path | pd.DataFrame,
+    required: tuple[str, ...],
+    key: str,
+    names: dict[str, str] | None = None,
+    table: str | None = None,
 ) -> pd.DataFrame:
     """Read a Parquet or CSV table, by extension, or the `table` of a SQLite database, whose `required` columns are
-    numeric and complete
+    numeric and complete; a DataFrame is taken as read
 
-    `key` is the entry of the settings that names the file. `names` gives the file's name of a column by simpletour's
-    name of it: such a column of the file takes simpletour's name, and no other is read under it, even where the file
-    lacks it.
+    `key` is the entry of the settings that names the file, and the name of a DataFrame in messages. `names` gives the
+    file's name of a column by simpletour's name of it: such a column of the file takes simpletour's name, and no other
+    is read under it, even where the file lacks it.
     """
-    where = Source(path, table).name
-    readers = {".parquet": pd.read_parquet, ".csv": pd.read_csv}
-    if table is None and path.suffix.lower() not in readers:
-        raise ValueError(f"{path.name}: expected a .parquet or .csv file")
-    if not path.is_file():
-        raise ValueError(f"{where}: no file {path} ({key})")
-    frame = readers[path.suffix.lower()](path) if table is None else _read_database(path, table, where)
+    if isinstance(path, pd.DataFrame):
+        frame, where = path.copy(), key
+    else:
+        where = Source(path, table).name
+        readers = {".parquet": pd.read_parquet, ".csv": pd.read_csv}
+        if table is None and path.suffix.lower() not in readers:
+            raise ValueError(f"{path.name}: expected a .parquet or .csv file")
+        if not path.is_file():
+            raise ValueError(f"{where}: no file {path} ({key})")
+        frame = readers[path.suffix.lower()](path) if table is None else _read_database(path, table, where)
     names = names or {}
     renamed = {file: own for own, file in names.items() if file in frame}
     frame = frame.drop(columns=[own for own in names if own in frame and own not in renamed])

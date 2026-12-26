@@ -1,13 +1,85 @@
 ---
 title: "Performance"
-description: "Where the time goes and the techniques that keep it down."
+description: "How long a run takes, how much memory it needs, and the techniques that keep both down."
+jupyter: python3
+execute:
+  echo: false
 ---
 
+```{python}
+import json
+from pathlib import Path
+from statistics import median
+
+from tabulate import tabulate
+
+results = json.loads(Path("../benchmarks/results.json").read_text(encoding="utf-8"))
+chain = [run for run in results["runs"] if run["kind"] == "chain"]
+
+
+def seconds(run):
+    """A typical iteration of the demand model, without the synthetic supply: the median of those after the first"""
+    return median(sum(v for k, v in i["seconds"].items() if k != "assignment") for i in run["iterations"][1:])
+
+
+sizes = sorted({(run["persons"], run["zones"], run["stations"]) for run in chain})
+rows = []
+for persons, zones, stations in sizes:
+    runs = [run for run in chain if run["persons"] == persons]
+    first = runs[0]
+    rows.append((persons, zones, stations, first["tours"], first["trips"], median(map(seconds, runs)),
+                 median(run["peak_gb"] for run in runs)))
+machine = results["environment"]
+```
+
 The target is 4,000 zones, 8 periods and 5 million persons through the whole chain in under a minute per feedback
-iteration on a 24-thread workstation, so that the loop's time is the assignment's. Measured on such a workstation,
-while other processes used a quarter to a third of its CPU, an iteration of the demand model takes 18 s at 5 million
-persons and 3,000 zones, and 37 s at 10 million persons and 4,000 zones. The [Benchmarks](../benchmarks.qmd) page
-measures the time and memory of each component.
+iteration on a 24-thread workstation, so that the loop's time is the assignment's. The [benchmarks](../benchmarks.qmd)
+run the demand model on generated regions with 8 periods and a closed-form stand-in for assignment that returns each
+period's skims as AequilibraE does, on `{python} machine["cpu"]` with `{python} machine["threads"]` threads, and
+measure each component. A feedback iteration of the demand model and the peak working set of the whole run:
+
+```{python}
+#| output: asis
+print(tabulate(
+    [(f"{p / 1e6:g} million", f"{z:,}", s, f"{t / 1e6:.1f} million", f"{n / 1e6:.1f} million", f"{sec:.0f} s",
+      f"{gb:.1f} GB") for p, z, s, t, n, sec, gb in rows],
+    headers=["Persons", "Zones", "Stations", "Tours", "Trips", "Iteration", "Peak"], tablefmt="pipe",
+    colalign=["left"] + ["right"] * 6))
+```
+
+The generated regions make 2.2 to 2.6 tours a person, about twice Toowoomba's 1.16. AequilibraE's assignment is not in
+these figures.
+
+## Memory {#memory}
+
+The design budget for 4,000 zones, 8 periods, one transit group and 5 million persons, where one float32 zone matrix
+is 64 MB:
+
+| Item | Size |
+| --- | --- |
+| Skims, 58 float32 matrices | 3.7 GB |
+| Detour factor matrices, one period at a time: car, transit, walk and bike | 0.5 GB |
+| Zone to station and station to zone blocks (200 stations) | 0.4 GB |
+| Synthetic population (5M persons, 2M households) | 0.4 GB |
+| Tours and trips (6M tours, 15M trips) | 1.0 GB |
+| Demand matrices of the period being assigned | 0.5 GB |
+| Skims arriving from AequilibraE for one period | 1.4 GB |
+| Destination logsums, all 6 purposes within the default `logsum_memory` | 1.9 GB |
+| AequilibraE assignment, one period at a time (estimate) | 2 to 4 GB |
+| Python and libraries | 1 GB |
+| **Total** | **about 13 to 15 GB** |
+
+- Each further transit group adds 32 matrices at 8 transit periods, 2.0 GB here, its blocks to and from the stations
+  and a detour factor matrix of 0.13 GB.
+- A purpose's [destination logsums](destination-choice.qmd#destination-logsums) take $Z^2$ × 5 × 4 bytes, 0.32 GB here,
+  for each [fare class](../files/settings.qmd#fare-classes) and each [VoT band](../files/departure-mode.qmd#utility):
+  three of each make it 2.88 GB.
+- The steps hold the logsums of as many purposes at a time as fit in
+  [`logsum_memory`](../files/settings.qmd#top-level), 2 GiB unless set, and of one at least. The results are the same;
+  holding fewer makes the logsum step longer, by a third to a half on the benchmark regions with one purpose at a time.
+
+When a model doesn't fit, lower `logsum_memory`, give the transit skims fewer [transit
+periods](../files/settings.qmd#periods), or use fewer fare classes and VoT bands.
 
 ## Techniques
 
@@ -31,10 +103,3 @@ measures the time and memory of each component.
   only the tours that can park.
 - **Columnar data.** Persons, tours and trips are column arrays; pandas appears only at the edges. Skims are shared with
   the kernels without copies, and trips are built over chunks of tours in threads.
-
-## GPU
-
-Destination choice over all zones, a dense chooser by zone argmax, is the natural candidate for a GPU. With the bound
-test a CPU does it in seconds at the target size, against minutes of assignment per iteration, so a GPU would save
-little, and it isn't planned. The kernel interface (group rows, chooser keys, offsets) is narrow enough to add a GPU
-back end if a much larger zone system appears.

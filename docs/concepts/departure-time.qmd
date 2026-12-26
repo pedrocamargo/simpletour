@@ -59,11 +59,10 @@ The example has no public transport. A model's tree is its own ([modes and nests
 depth, with modes under them or under the root. The station-access modes, park-and-ride, kiss-and-ride and
 bike-and-ride, end in their candidate stations with the scale `lot_scale` ([Park-and-ride](park-and-ride.qmd)).
 
-The nest scales (`nest_scale`) and the scale of the period pairs within a mode (`time_scale`) satisfy `time_scale` $\le$
-the scale of every nest that holds a mode, and every nest's scale is at most its parent's and at most 1. Nesting time
-under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of
-per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example
-model's scales, estimated on Toowoomba, are:
+The nest scales (`nest_scale`) and the scale of the period pairs within a mode (`time_scale`) are
+[ordered](../files/departure-mode.qmd#nesting) from the root down. Nesting time under mode lets destination logsums be
+computed by decomposition: for each mode, the sum over pairs is a product of per-period exponentials of the outbound and
+return legs, so no loop over all leaves is needed per zone. The example model's scales, estimated on Toowoomba, are:
 
 ```{python}
 subsection("coefficients/departure_mode.yml", "nesting")
@@ -76,23 +75,10 @@ A leaf, mode $m$ with pair $(p, q)$, has
 $$V_{mpq} = \text{constant}_{ms} + \text{tour terms}_m + D_{pq} + \text{out}_{mp} + \text{ret}_{mq}$$
 
 where the outbound leg goes from origin to destination with the skims of period $p$ and the return leg back with those
-of $q$. Congested peaks therefore lose tours to their shoulders.
-
-| Mode, by kind | Leg utility in one period | Unavailable when |
-| --- | --- | --- |
-| Car driver | `car_time`, and `cost` on operating cost and toll | no road path on a leg |
-| Car passenger | `car_passenger_time`, and `cost` on the passenger's share of operating cost and toll | no road path on a leg |
-| Transit | in-vehicle, waiting and walking time on the skims of the mode's transit group, boardings beyond the first, and `cost` on the fare | no boardings |
-| Walk, bike | time at the mode's speed | distance beyond the mode's maximum |
-| Park-and-ride, kiss-and-ride, bike-and-ride | see [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) | no candidate station |
-
-The fare is that of the mode's transit group: a base fare plus an amount per extra boarding and per road kilometre,
-and, where the settings give [fare zones](../files/settings.qmd#fare-zones), a fare between those of the leg's ends;
-fares aren't skimmed. The car driver also pays for [parking](../files/landuse.qmd#parking) at the destination. The
-person and household terms of `person_columns` apply at tour level.
-
-Households without a car have no mode of the kinds car driver and park-and-ride, and neither do persons under the
-driving age.
+of $q$. Congested peaks therefore lose tours to their shoulders. The utility of a leg by the kind of mode, the fares,
+parking and who has no car mode are on the page of [departure time and mode](../files/departure-mode.qmd#leg-utility).
+`cost` can differ by [income band](../files/departure-mode.qmd#utility), whose bands are then the VoT bands of the
+trips.
 
 ## Parking by the hour {#parking}
 

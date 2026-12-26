@@ -22,6 +22,15 @@ periods:
   - {name: pm2, start: 17, capacity_factor: 2.0, transit_period: pm}
   - {name: night, start: 19, capacity_factor: 4.0, transit_period: offpeak}
 transit_periods: [am, midday, pm, offpeak] # shared by the transit groups
+transit_groups:
+  bus: {}
+  light_rail: {}
+  rail:
+    fare:
+      base: 3.40
+      per_extra_boarding: 0.0
+      per_km: 0.11
+      person_type: {retired: {base: 1.70, per_km: 0.055}}
 
 purposes:
   work: {max_tours: 2}
@@ -34,14 +43,14 @@ purposes:
 modes:
   car_driver:    {kind: car_driver, nest: car, assignment: car}
   car_passenger: {kind: car_passenger, nest: car}
-  bus:           {kind: transit, code: 11, skims: bus, nest: transit, assignment: transit}
-  light_rail:    {kind: transit, code: 12, skims: light_rail, nest: rail_based, assignment: transit}
-  rail:          {kind: transit, code: 13, skims: rail, nest: rail_based, assignment: transit}
-  park_and_ride: {kind: park_and_ride, skims: rail, nest: rail_access, candidates: 5,
+  bus:           {kind: transit, code: 11, transit_group: bus, nest: transit, assignment: transit}
+  light_rail:    {kind: transit, code: 12, transit_group: light_rail, nest: rail_based, assignment: transit}
+  rail:          {kind: transit, code: 13, transit_group: rail, nest: rail_based, assignment: transit}
+  park_and_ride: {kind: park_and_ride, transit_group: rail, nest: rail_access, candidates: 5,
                   assignment: transit, access_assignment: car}
-  kiss_and_ride: {kind: kiss_and_ride, skims: rail, nest: rail_access, candidates: 3,
+  kiss_and_ride: {kind: kiss_and_ride, transit_group: rail, nest: rail_access, candidates: 3,
                   assignment: transit, access_assignment: car}
-  bike_and_ride: {kind: bike_and_ride, skims: rail, nest: rail_access, candidates: 3,
+  bike_and_ride: {kind: bike_and_ride, transit_group: rail, nest: rail_access, candidates: 3,
                   capacity: bike_spaces, assignment: transit, access_assignment: bike}
   walk:          {kind: walk, nest: active}
   bike:          {kind: bike, nest: active, assignment: bike}
@@ -67,12 +76,3 @@ skims:
   max_bike_km: 20.0
   parking_cost_column: parking_cost
   fare: {base: 2.80, per_extra_boarding: 0.0, per_km: 0.0} # of the groups without their own
-  transit:
-    bus: {}
-    light_rail: {}
-    rail:
-      fare:
-        base: 3.40
-        per_extra_boarding: 0.0
-        per_km: 0.11
-        person_type: {retired: {base: 1.70, per_km: 0.055}}

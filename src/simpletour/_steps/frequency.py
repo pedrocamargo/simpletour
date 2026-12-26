@@ -94,10 +94,10 @@ def run(
     settings = ctx.settings
     value = utility(ctx, purpose, persons, access, tours_so_far[persons], income[persons])
     constants = ctx.coefficients.tour_frequency[settings.purposes[purpose]]["constant"]
-    code = settings.purpose_codes[purpose]
+    code = settings._purpose_codes[purpose]
     binary = _rng.alt_keys(np.arange(2))
     makers = []
-    for instance in range(1, settings.max_tours[purpose] + 1):
+    for instance in range(1, settings._max_tours[purpose] + 1):
         count = len(persons)
         chooser = _rng.chooser_keys(
             settings.seed,

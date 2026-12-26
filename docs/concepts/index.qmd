@@ -33,7 +33,7 @@ links |= {
     "assignment": "feedback.html",
     "trips": "#trips-and-demand",
 }
-print(f"```{{mermaid}}\n{model_diagram(settings_file(), links)}\n```")
+print(f"```{{mermaid}}\n{model_diagram(settings_file(), links=links)}\n```")
 ```
 
 [`run`](`~simpletour.DemandModel.run`) of [](`~simpletour.DemandModel`) makes the [long-term
@@ -49,35 +49,22 @@ section documents each input.
 | 3 Tour frequency | A chain of binary logits per purpose | [`tour_frequency`](../files/tour-frequency.qmd) | `choose_tours` | `tours` |
 | 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `choose_tours` | destinations of `tours` |
 | 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `choose_departure_and_mode` | mode, periods, hours and stations of `tours` |
-| 7 Detours | MNL: number of stops, their purpose and zone | [`detours`](../files/detours.qmd) | `choose_stops` | stops of `tours` |
+| 7 Stops | MNL: number of stops, their purpose and zone | [`stops`](../files/stops.qmd) | `choose_stops` | stops of `tours` |
 | Trips | None: trips follow from the tours | none | `build_trips` | `trips` |
 
 The [destination logsums](destination-choice.qmd#destination-logsums), the root logsums of departure time and mode
-([`departure_mode`](../files/departure-mode.qmd)), carry congestion, tolls and transit service into steps 1 to 4. A step
-asks for a purpose's logsums when it reaches them, and the model holds those of as many purposes at a time as fit in
-[`logsum_memory`](../files/settings.qmd#top-level), in the order that the steps need them:
-
-| Logsums | Read by |
-| --- | --- |
-| first, of the purposes with a usual location: `work`, then `education` | work and school location, then car ownership and tour frequency at the workers' and students' zones, whose values are kept if the logsums go before these read them |
-| then of `shopping` | its accessibility, kept for car ownership |
-| last, of the purposes without a usual location, in the order of the settings | their accessibility, for tour frequency, and their tours' destinations, chosen before the next purposes' logsums replace theirs |
-
-The results don't depend on how many are held, and each purpose's logsums are computed once in a run, but for two
-cases that cost time only. Where the long-term decisions are simulated, `shopping` and the purposes without a usual
-location before it are held together; when they don't fit, those of `shopping` are computed again for its tours. And
-the first run of a model with no cars yet starts with `shopping`: unless its logsums fit with those of the usual
-purposes, it computes them by themselves first, and again for its tours. [Memory](skims-memory.qmd#memory) has the
-sizes.
-[`destination_logsums`](`~simpletour.DemandModel.destination_logsums`) gives a purpose's logsums on the current skims
-and lot prices.
+([`departure_mode`](../files/departure-mode.qmd)), carry congestion, tolls and transit service into steps 1 to 4. The
+model holds those of as many purposes at a time as fit in [`logsum_memory`](../files/settings.qmd#top-level); the
+results don't depend on how many ([memory](performance.qmd#memory)).
+[`mode_logsums`](`~simpletour.DemandModel.mode_logsums`) gives a purpose's logsums on the current skims and lot
+prices.
 
 ## Long-term and short-term decisions {#long-and-short-term}
 
 Who works from home, where people work and study, and how many cars a household owns are **long-term decisions**:
-steps 1 and 2, which [`long_term_decisions`](`~simpletour.DemandModel.long_term_decisions`) makes. The tours of a day,
-their destinations, times, modes and stops, and so the trips, are **short-term decisions**: steps 3 to 7 and the trips,
-which [`short_term_decisions`](`~simpletour.DemandModel.short_term_decisions`) makes. The long-term decisions can be
+steps 1 and 2, which [`run_long_term`](`~simpletour.DemandModel.run_long_term`) makes. The tours of a day, their
+destinations, times, modes and stops, and so the trips, are **short-term decisions**: steps 3 to 7 and the trips, which
+[`run_short_term`](`~simpletour.DemandModel.run_short_term`) makes. The long-term decisions can be
 taken from another run and kept fixed.
 
 ```{mermaid}
@@ -96,7 +83,7 @@ the network, transit services or prices: the same people then work and study in 
 and only their daily choices respond. Simulate them for changes of land use or population, and for future years.
 
 [`write_outputs`](`~simpletour.DemandModel.write_outputs`) writes a run's long-term decisions as
-`household_choices.parquet` and `person_choices.parquet`, with its suffix, such as `_iter_05`, before `.parquet`.
+`household_choices.parquet` and `person_choices.parquet`, with its `iteration`, such as `_iter_05`, before `.parquet`.
 [`load_long_term_decisions`](`~simpletour.DemandModel.load_long_term_decisions`) loads them into a model of the
 scenario:
 
@@ -108,7 +95,7 @@ model.load_long_term_decisions("base/household_choices.parquet", "base/person_ch
 Or name them in the scenario's settings file, with the [`long_term_decisions`](../files/settings.qmd#long-term-decisions)
 key, and the model loads them itself. The files must hold the model's households and persons, and no zone it doesn't
 have, and Parquet files must be of a run with the same seed. From then on `run` keeps them, in every feedback iteration,
-and [calibration](parameters.qmd#calibration-targets) takes no target of car ownership, of work from home or of the
+and [calibration](../files/calibration-targets.qmd) takes no target of car ownership, of work from home or of the
 distance to work or school.
 
 ### The same draws

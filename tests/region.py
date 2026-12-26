@@ -12,8 +12,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+from aequilibrae.matrix import AequilibraeMatrix
 
 from simpletour import DemandModel
+from simpletour._terms import ACTIVE_FIELDS, ROAD_FIELDS, TRANSIT_FIELDS
 
 FILES = Path(__file__).with_name("region_files")  # settings, coefficients and calibration targets
 MEDIUM_CITY = FILES / "medium_city"  # the medium city's settings, departure_mode.yml and calibration targets
@@ -220,8 +222,9 @@ def write_survey(model: DemandModel, folder: str | Path, n_households: int = 1_5
     households = households.sample(min(n_households, len(households)), random_state=seed)
     households = households.merge(model.households[["household_id", "cars"]], on="household_id")
     persons = pd.read_parquet(settings.persons_path)
-    persons = persons[persons.household_id.isin(households.household_id)].merge(model.persons, on="person_id")
-    columns = ["person_id", "purpose", "instance", "destination_id", "mode", "out_clock_hour", "ret_clock_hour"]
+    choices = model.persons.drop(columns=["household_id", "age", "worker", "student", "industry", "person_type"])
+    persons = persons[persons.household_id.isin(households.household_id)].merge(choices, on="person_id")
+    columns = ["person_id", "purpose", "instance", "destination_id", "mode", "out_hour", "ret_hour"]
     tours = model.tours.loc[lambda t: t.person_id.isin(persons.person_id), columns]
     paths = [folder / f"survey_{name}.parquet" for name in ("households", "persons", "tours")]
     for path, table in zip(paths, (households, persons, tours), strict=True):
@@ -232,15 +235,22 @@ def write_survey(model: DemandModel, folder: str | Path, n_households: int = 1_5
 def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
     """Set the free-flow road skims in every period, the transit skims of every group and the walk and bike distances of
     a supply"""
-    road = supply.free_flow_road()
+    ids, road = model.centroid_ids, supply.free_flow_road()
     for period in model.settings.periods:
-        model.skims.set_road(period.name, time=road[0], distance=road[1], toll=road[2])
+        model.skims.set_road(period.name, matrix(ids, ROAD_FIELDS, road))
     for group in model.skims.transit_groups:
         for tperiod, name in enumerate(model.settings.transit_periods):
-            ivt, wait, walk, boardings = supply.transit_skims(tperiod, group)
-            model.skims.set_transit(name, ivt=ivt, wait=wait, walk=walk, boardings=boardings, group=group)
-    walk, bike = supply.active_distances()
-    model.skims.set_active(walk_distance=walk, bike_distance=bike)
+            model.skims.set_transit(
+                name, matrix(ids, TRANSIT_FIELDS, supply.transit_skims(tperiod, group)), group=group
+            )
+    model.skims.set_active(matrix(ids, ACTIVE_FIELDS, supply.active_distances()))
+
+
+def matrix(ids: np.ndarray, cores: tuple[str, ...], values: np.ndarray) -> AequilibraeMatrix:
+    """An AequilibraeMatrix over `ids` with the arrays of `values`, (len(cores), N, N), as its cores"""
+    result = AequilibraeMatrix(index=ids)
+    result.update(dict(zip(cores, values, strict=True)))
+    return result
 
 
 class SyntheticSupply:

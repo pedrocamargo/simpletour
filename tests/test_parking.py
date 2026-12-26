@@ -10,10 +10,9 @@ from region import SyntheticSupply, price_parking, set_skims
 from test_settings import edit
 
 from simpletour import DemandModel
-from simpletour import _keys as keys
 
 KEYS = ("parking_rate_column", "parking_cap_column", "free_parking_column")
-CAR = keys.KINDS["car_driver"]  # the code of the car driver in the tours
+CAR = "car_driver"
 
 
 def model_of(folder):
@@ -58,7 +57,7 @@ def car_tours(model, zones):
     tours = model.tours
     tours = tours[tours.destination_id.isin(zones)]
     driven = tours[tours["mode"] == CAR]
-    return len(driven) / len(tours), ((driven.ret_clock_hour - driven.out_clock_hour) % 24).mean()
+    return len(driven) / len(tours), ((driven.ret_hour - driven.out_hour) % 24).mean()
 
 
 def test_zero_rate_and_share_are_no_parking(region, tmp_path):
@@ -75,7 +74,7 @@ def test_zero_rate_and_share_are_no_parking(region, tmp_path):
     for name in ("households", "tours", "trips"):
         pd.testing.assert_frame_equal(getattr(with_keys, name), getattr(without, name), check_exact=True)
     for purpose in ("work", "shopping"):
-        np.testing.assert_array_equal(with_keys.destination_logsums(purpose), without.destination_logsums(purpose))
+        np.testing.assert_array_equal(with_keys.mode_logsums(purpose), without.mode_logsums(purpose))
 
 
 def test_pricing_moves_tours_locations_and_cars(priced, runs):
@@ -112,8 +111,8 @@ def test_free_parking(priced, runs, tmp_path):
     path = folder / "landuse.parquet"
     pd.read_parquet(path).assign(free_parking=1.0).to_parquet(path, index=False)
     free, unpriced = model_of(folder), model_of(variant(priced, tmp_path / "unpriced", KEYS))
-    np.testing.assert_allclose(free.destination_logsums("work"), unpriced.destination_logsums("work"), atol=1e-5)
-    other = free.destination_logsums("shopping") - unpriced.destination_logsums("shopping")
+    np.testing.assert_allclose(free.mode_logsums("work"), unpriced.mode_logsums("work"), atol=1e-5)
+    other = free.mode_logsums("shopping") - unpriced.mode_logsums("shopping")
     assert np.nanmin(other) < -1e-3
 
     # A share between: those who park free drive to work more
@@ -121,9 +120,6 @@ def test_free_parking(priced, runs, tmp_path):
     land = pd.read_parquet(priced / "landuse.parquet")
     persons = model.persons[["person_id", "free_parking"]]
     tours = model.tours.merge(persons, on="person_id")
-    tours = tours[
-        (tours.purpose == model.settings.purposes.index("work"))
-        & tours.destination_id.isin(land.zone_id[land.parking_rate > 0])
-    ]
+    tours = tours[(tours.purpose == "work") & tours.destination_id.isin(land.zone_id[land.parking_rate > 0])]
     driven = tours.groupby("free_parking")["mode"].agg(lambda mode: (mode == CAR).mean())
     assert driven[True] > driven[False]

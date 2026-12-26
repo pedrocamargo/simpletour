@@ -220,37 +220,6 @@ def od_rows(index: np.ndarray, matrices: dict, cells: list) -> Markdown:
     return table(["origin", "destination", *matrices], rows, labels=2)
 
 
-def transit_files() -> dict[str, Path]:
-    """The example's transit skim file of each transit period, where it has one"""
-    skims = get(load("assignment.yml"), "transit", "skims") or {}
-    return {period: _model_file(file) for period, file in skims.items() if _model_file(file).is_file()}
-
-
-def transit_samples(period: str) -> tuple[Markdown, Markdown]:
-    """Rows of a transit period's skims to a central zone, and a summary of every period"""
-    files = transit_files()
-    period = period if period in files else next(iter(files))
-    cores = ["ivt", "wait", "walk", "boardings"]
-    zones = input_table("landuse")
-    parked = zones[load()["skims"]["parking_cost_column"]] > 0
-    jobs = zones.filter(like="emp_").sum(axis=1)
-    centre = int(zones.zone_id[parked.idxmax() if parked.any() else jobs.idxmax()])
-    periods = []
-    for name, path in files.items():
-        index, matrices = read_omx(path, cores)
-        served = matrices["boardings"] > 0
-        share = served[~np.eye(len(index), dtype=bool)].mean()
-        periods.append((name, f"{share:.1%}", *(float(matrices[c][served].mean()) if share else None for c in cores)))
-        if name == period:
-            d = int(np.flatnonzero(index == centre)[0])
-            boardings = matrices["boardings"][:, d]
-            origins = [*np.flatnonzero(np.isclose(boardings, 1.0))[:3], *np.flatnonzero(boardings >= 1.5)[:2]]
-            origins += [*np.flatnonzero((boardings == 0) & (index != centre))[:1], d]
-            rows = od_rows(index, matrices, [(o, d) for o in origins])
-    header = ["period", "pairs with transit", *(f"mean {core}" for core in cores)]
-    return rows, table(header, periods)
-
-
 def external_samples() -> tuple[str, Markdown, Markdown]:
     """The busiest period's name, the external vehicles of its stations, and the totals of every period"""
     external = load("external.yml")

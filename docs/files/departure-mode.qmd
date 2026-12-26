@@ -1,6 +1,8 @@
 ---
 title: "Departure time and mode"
 description: "departure_mode.yml: the nested logit of period pairs and modes, and the utilities of every leg."
+aliases:
+  - person-type-departure.html
 jupyter: python3
 execute:
   echo: false
@@ -33,11 +35,11 @@ code("coefficients/departure_mode.yml")
 | [`constants`](#constants) | mode constants by car sufficiency | yes |
 | [`person_columns`](#person-columns) | person and household terms by mode | no |
 | [`departure`](#departure) | hourly and duration terms | yes |
-| `person_type_departure` | `null`, or a [CSV file of shifts](person-type-departure.qmd) | no |
+| `person_type_departure` | `null`, or a [CSV file of shifts](#person-type-departure) | no |
 | [`shadow_pricing`](#shadow_pricing) | convergence of the lot prices; optional | no |
 
 The sections merged by purpose have `all` and purpose entries, [merged key by
-key](../concepts/parameters.qmd#merging-purpose-entries). Terms not listed are zero.
+key](index.qmd#merging-purpose-entries). Terms not listed are zero.
 
 ## The utility of a leaf
 
@@ -77,15 +79,9 @@ the kinds `car_driver` and `park_and_ride`, and neither have persons under the d
 
 ### Parking {#parking}
 
-A car driver pays for [parking](landuse.qmd#parking) at the destination, once a tour:
-
-| Part | Utility | Where |
-| --- | --- | --- |
-| Cost per tour | `cost` × `parking_share` × the zone's parking cost, among the tour terms | always |
-| Charge by the hours away | `cost` × `parking_share` × min(rate × max(hours, 1), cap), in [every hour pair](../concepts/departure-time.qmd#parking) | with `skims.parking_rate_column` |
-
-A tour that [parks free](landuse.qmd#parking) has neither. No coefficient is added: the purpose's `cost`, by income band
-where given so, and `parking_share` price both parts.
+A car driver pays for [parking](landuse.qmd#parking) at the destination, once a tour: the cost per tour among the tour
+terms, and a charge by the hours away in [every hour pair](../concepts/departure-time.qmd#parking). No coefficient is
+added: the purpose's `cost`, by income band where given so, times `parking_share` prices both.
 
 ## `nesting` {#nesting}
 
@@ -127,7 +123,7 @@ Otherwise the bands are value-of-time (VoT) bands. The tours of a household's pe
 every money term: the operating cost and tolls of the car legs, those of the drive to park-and-ride, parking, fares and
 the daily cost of the lots. The walk and bike legs, and the lots' prices, are the same in every band, as are the road
 skims. The [destination logsums](../concepts/destination-choice.qmd#destination-logsums) have the segments of every
-band, which multiplies their [memory](../concepts/skims-memory.qmd#memory), and every choice that reads them takes the
+band, which multiplies their [memory](../concepts/performance.qmd#memory), and every choice that reads them takes the
 band of the person's household. The car matrices come [by band](modes.qmd#assignment-classes), and the
 [welfare](../concepts/welfare.qmd)'s currency is over the `cost` of each person's band.
 
@@ -189,6 +185,31 @@ rows = [
 table(["position", "clock hour", "out_hour", "ret_hour", "hours away", "duration"], rows)
 ```
 
+### Shifts by person type {#person-type-departure}
+
+A CSV table that `person_type_departure` names, relative to the file's folder, can shift the departure terms by person
+type, for example to let part-time workers leave later. Its columns, exactly these, with no row twice and finite
+values:
+
+| Column | Values |
+| --- | --- |
+| `purpose` | a purpose; rows of purposes that the settings leave out are ignored |
+| `person_type` | one of the [person types](persons.qmd#person-types) |
+| `term` | `out_hour`, `ret_hour` or `duration` |
+| `hour` | 0 to 23: for `out_hour` and `ret_hour` the hour counted from `day_start`, not the clock hour; for `duration` the hours away |
+| `value` | added to the purpose's value for that person type |
+
+The shifts apply to tours, not to destination logsums, which don't vary by person type. Calibration of departure and
+return hours moves the purpose's values and every person type's by the same amount. Neither Toowoomba nor the example
+model has shifts; the format:
+
+```{.text filename="person_type_departure.csv (format only)"}
+purpose,person_type,term,hour,value
+work,part_time_worker,out_hour,4,-0.3
+work,part_time_worker,out_hour,6,0.3
+shopping,retired,duration,1,0.2
+```
+
 ## `shadow_pricing` {#shadow_pricing}
 
 The [lot prices](../concepts/park-and-ride.qmd#lot-capacity) are adjusted, and the choices repeated, until the lots of
@@ -220,7 +241,7 @@ print(f"```{{mermaid}}\n{choice_tree(settings_file(), 'work')}\n```")
 
 Each cell is the share of a purpose's tours that would leave home in the hour of its row and start back in the hour of
 its column if travel times and costs were the same all day
-([](`~simpletour.departure_surface`) with `shares=True`). Read the darkest cells as the hours that the departure terms
+([](`~simpletour.departure_shares`)). Read the darkest cells as the hours that the departure terms
 prefer; the colours of each panel run up to its largest share, given in its title.
 
 ```{python}

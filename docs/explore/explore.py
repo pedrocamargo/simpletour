@@ -51,7 +51,7 @@ CHARTS = {
         ("Shares of tours by departure and return hour, from the departure terms alone", charts.departure_hours),
         ("Mode constants by purpose and car sufficiency", charts.mode_constants),
     ],
-    "detours": [
+    "stops": [
         ("Purpose of the stop, by the purpose of the tour", charts.stop_purposes),
         ("Constant of each stop frequency alternative, against no stop", charts.stop_numbers),
     ],
@@ -75,11 +75,11 @@ def model_files(settings_path: str) -> str:
 
 def fare_tables(settings_path: str) -> str:
     """The tables of fares between fare zones, which the settings can't load without, as JSON: of `skims.fare` and of
-    the fare of each transit group, and of their person types"""
+    the fare of each of the `transit_groups`, and of their person types"""
     try:
-        skims = yaml.safe_load(Path(settings_path).read_text(encoding="utf-8"))["skims"]
-        groups = (skims.get("transit") or {}).values()
-        fares = [skims.get("fare") or {}, *((group or {}).get("fare") or {} for group in groups)]
+        data = yaml.safe_load(Path(settings_path).read_text(encoding="utf-8"))
+        groups = (data.get("transit_groups") or {}).values()
+        fares = [data["skims"].get("fare") or {}, *((group or {}).get("fare") or {} for group in groups)]
         entries = [entry for fare in fares for entry in (fare, *(fare.get("person_type") or {}).values())]
         names = [(entry or {}).get("zones") for entry in entries]
     except Exception:  # open_model reports it
@@ -103,7 +103,7 @@ def open_model(settings_path: str) -> str:
         nodes = [*charts.PAGES, "trips"]
         if settings.centroids_path is None:
             nodes.remove("centroids")
-        diagram = model_diagram(path, {node: f"#{node}" for node in nodes})
+        diagram = model_diagram(path, links={node: f"#{node}" for node in nodes})
     except Exception as error:  # any failure means a file needs fixing
         message = str(error) if isinstance(error, ValueError) else f"{type(error).__name__}: {error}"
         return json.dumps({"error": message.replace("/model/", "")})
@@ -127,7 +127,7 @@ def tree(purpose: str) -> str:
 def panel(node: str) -> str:
     """The HTML of a node's panel"""
     node = "departure_mode" if node == "logsums" else node
-    about = f"../files/{charts.PAGES[node]}.html" if node in charts.PAGES else "../examples/trips_demand.html"
+    about = f"../files/{charts.PAGES[node]}.html" if node in charts.PAGES else "../files/outputs.html#trips"
     body = [f"<h2>{TITLES.get(node, node.replace('_', ' ').capitalize())}</h2>"]
     body.append(f'<p><a href="{about}" target="_blank">About this file</a></p>')
     body.append(_warnings([row for row in model["warnings"] if row["node"] == node]))
@@ -269,11 +269,11 @@ def _coefficients(node: str) -> str:
 
 def _settings() -> str:
     s = model["settings"]
-    periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, s.transit_periods[p.transit_period]) for p in s.periods]
-    purposes = list(zip(s.purposes, s.usual_location, s.purpose_codes.tolist(), s.max_tours.tolist(), strict=True))
+    periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, p.transit_period) for p in s.periods]
+    purposes = list(zip(s.purposes, s.usual_location, s._purpose_codes.tolist(), s._max_tours.tolist(), strict=True))
     lines = [
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",
-        _modes(s.mode_table),
+        _modes(s._mode_table),
         "<h3>Purposes</h3>",
         _table(["purpose", "usual_location", "code", "max_tours"], purposes, labels=2),
         "<h3>Person types</h3>",
@@ -319,12 +319,12 @@ def _modes(table) -> str:
 def _person_types(settings) -> str:
     """The person types, and the rules or the persons column that gives them"""
     names = f"<p>{html.escape(', '.join(settings.person_types))}</p>"
-    if settings.person_type_column:
-        column = html.escape(settings.person_type_column)
+    if settings._person_type_column:
+        column = html.escape(settings._person_type_column)
         return f"{names}<p>From the column <code>{column}</code> of the persons.</p>"
     levels = ("none", *settings.school_levels)
     rows = []
-    for rule in settings.person_type_rules:
+    for rule in settings._person_type_rules:
         student = None if rule.student is None else levels[rule.student]
         conditions = {"min_age": rule.min_age, "max_age": rule.max_age, "worker": rule.worker, "student": student}
         rule_text = ", ".join(f"{key} {value}" for key, value in conditions.items() if value is not None)
@@ -344,6 +344,6 @@ def _centroids() -> str:
     if len(table) <= 20:
         return _table(list(table.columns), list(table.itertuples(index=False, name=None)))
     zones = LandUse.read(settings.landuse_sources).zone_ids
-    stations = read_centroids(settings.centroids_path, zones, settings.mode_table, settings.file)[1]
+    stations = read_centroids(settings.centroids_path, zones, settings._mode_table, settings.file)[1]
     counts = ", ".join(f"{serves.sum()} {mode.replace('_', ' ')}" for mode, serves in stations.serves.items())
     return f"<p>{len(table)} centroids besides the zones{f': {counts}' if counts else ''}.</p>"

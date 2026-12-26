@@ -24,7 +24,7 @@ def demand_model(region, tmp_path) -> DemandModel:
 def test_tour_frequency_recovers_the_generating_coefficients(survey):
     pytest.importorskip("biogeme")
     for purpose in ("work", "education"):  # the logsum at the usual zone
-        assert estimation.check(estimation.tour_frequency(survey, purpose)) < 1e-4
+        assert estimation.check_likelihood(estimation.tour_frequency(survey, purpose)) < 1e-4
 
     frequency = survey.model._context.coefficients.tour_frequency
     section = copy.deepcopy(frequency["shopping"])
@@ -43,7 +43,7 @@ def test_tour_frequency_recovers_the_generating_coefficients(survey):
     frequency["shopping"] = section
 
     data = estimation.tour_frequency(survey, "shopping")
-    assert estimation.check(data) < 1e-4
+    assert estimation.check_likelihood(data) < 1e-4
     places = [f"shopping.{place}" for place in FREE]
     spec = estimation.Spec(data)
     spec.free(*places)

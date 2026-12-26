@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
-from pandas.api.types import is_numeric_dtype
 
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
@@ -30,37 +29,41 @@ class Survey:
     ----------
     model : DemandModel
         A model with skims.
-    households : str or Path
-        Parquet or CSV in the population layout: `household_id`, `home_zone_id`, `income`, the observed `cars`, any
-        column that a coefficient file names, and optionally `weight`.
-    persons : str or Path
+    households : pd.DataFrame, str or Path
+        A table, or Parquet or CSV, in the population layout: `household_id`, `home_zone_id`, `income`, the observed
+        `cars`, any column that a coefficient file names, and optionally `weight`.
+    persons : pd.DataFrame, str or Path
         `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry` and any named column; optionally
         `work_zone_id`, `school_zone_id`, `works_from_home` (-1 or null: unknown), `commutes_today` (0 for a hybrid
         worker at home on the day; 1 or null otherwise), `free_parking` (1 parks free at work, 0 pays; -1 or null: drawn
         as in a run) and `weight`.
-    tours : str or Path
-        `person_id`, `purpose`, `destination_id`, `mode`, `out_clock_hour` and `ret_clock_hour`, as in tours.parquet,
-        with -1 or null for unknown; optionally `instance` and `weight`.
+    tours : pd.DataFrame, str or Path
+        `person_id`, `purpose` and `mode` (names), `destination_id`, `out_hour` and `ret_hour` (clock hours), as in
+        `model.tours`, with null (or -1 for the numbers) for unknown; optionally `instance` and `weight`.
 
     Attributes
     ----------
     model : DemandModel
-    tours : Tours
-        The observed tours, sorted by person, purpose and instance: `person_index`, `household_index`, `purpose`,
-        `instance`, `origin`, `destination` (-1 unknown), `mode` (the row in the mode table, -1 unknown), `out_hour` and
-        `ret_hour` (from `day_start`, -1 unknown).
     weights : dict of str to np.ndarray
         float64 `households`, `persons` and `tours`, in the order of the population and of `tours`; 1 by default.
     """
 
     model: DemandModel
-    tours: Tours
     weights: dict[str, np.ndarray]
 
-    def __init__(self, model: DemandModel, households: str | Path, persons: str | Path, tours: str | Path) -> None:
+    def __init__(
+        self,
+        model: DemandModel,
+        households: pd.DataFrame | str | Path,
+        persons: pd.DataFrame | str | Path,
+        tours: pd.DataFrame | str | Path,
+    ) -> None:
         own = model._context
         self.model = model
-        population = Population.read(Path(households), Path(persons), own.landuse, own.settings)
+        households, persons, tours = (
+            t if isinstance(t, pd.DataFrame) else Path(t) for t in (households, persons, tours)
+        )
+        population = Population.read(households, persons, own.landuse, own.settings)
         self._population = population
         # The observed usual locations. Only workers and students have them.
         n, columns = len(population.person_id), population.person_columns
@@ -68,11 +71,12 @@ class Survey:
         self._home_worker = (population.worker > 0) & (columns.get("works_from_home", unknown) == 1)
         self._commutes_today = columns.get("commutes_today", unknown) != 0
         self._zones = {}
+        where = getattr(persons, "name", "persons")
         for usual, has in (("work", population.worker > 0), ("school", population.student > 0)):
             ids = columns.get(f"{usual}_zone_id", unknown)
-            zones = _zone_index(own.landuse.zone_ids, ids, f"{Path(persons).name}: unknown {usual}_zone_id")
+            zones = _zone_index(own.landuse.zone_ids, ids, f"{where}: unknown {usual}_zone_id")
             self._zones[usual] = np.where(has, zones, -1).astype(np.int32)
-        self.tours, tour_weights = self._read_tours(Path(tours))
+        self._tours, tour_weights = self._read_tours(tours)
         hh_weights = population.hh_columns.get("weight", np.ones(len(population.household_id)))
         self.weights = {
             "households": np.nan_to_num(hh_weights, nan=1.0),
@@ -80,26 +84,54 @@ class Survey:
             "tours": tour_weights,
         }
 
-    def _read_tours(self, path: Path) -> tuple[Tours, np.ndarray]:
+    @property
+    def tours(self) -> pd.DataFrame:
+        """The observed tours, sorted by person, purpose and instance
+
+        `tour_id`, `person_id`, `household_id`, `purpose`, `instance`, `destination_id`, `mode`, `out_hour` and
+        `ret_hour`, by name and clock hour as in `model.tours`; unknown values are null, or -1 for the ids and hours.
+        """
+        tours, population, settings = self._tours, self._population, self.model.settings
+        modes = settings._mode_table.names
+        zone_ids = np.append(self.model.zone_ids, -1)  # -1 for an unknown destination
+        clock = [
+            np.where(hour < 0, -1, (hour + settings.day_start) % terms.HOURS)
+            for hour in (tours.out_hour, tours.ret_hour)
+        ]
+        return pd.DataFrame(
+            {
+                "tour_id": tours.tour_id,
+                "person_id": population.person_id[tours.person_index],
+                "household_id": population.household_id[tours.household_index],
+                "purpose": pd.Categorical.from_codes(tours.purpose, settings.purposes),
+                "instance": tours.instance,
+                "destination_id": zone_ids[tours.destination],
+                "mode": pd.Categorical.from_codes(tours.mode, modes),
+                "out_hour": clock[0].astype(np.int8),
+                "ret_hour": clock[1].astype(np.int8),
+            }
+        )
+
+    def _read_tours(self, path: Path | pd.DataFrame) -> tuple[Tours, np.ndarray]:
         """The observed tours in the order of the engine's, and their weights"""
-        own, population, where = self.model._context, self._population, path.name
-        settings, modes = own.settings, own.settings.mode_table
+        own, population, where = self.model._context, self._population, getattr(path, "name", "tours")
+        settings, modes = own.settings, own.settings._mode_table
         table = read_table(path, ("person_id",), "tours")
-        for column in ("purpose", "destination_id", "mode", "out_clock_hour", "ret_clock_hour"):
+        for column in ("purpose", "destination_id", "mode", "out_hour", "ret_hour"):
             if column not in table:
                 raise ValueError(f"{where}: missing column {column!r}")
 
         person = pd.Index(population.person_id).get_indexer(table.person_id)
         if (person < 0).any():
             raise ValueError(f"{where}: unknown person_id {table.person_id[person < 0].iloc[0]}")
-        purpose = _rows(table["purpose"], settings.purposes, np.arange(len(settings.purposes)), where)
+        purpose = _rows(table["purpose"], settings.purposes, where)
         if (purpose < 0).any():
             raise ValueError(f"{where}: every tour needs a purpose")
-        mode = _rows(table["mode"], modes.names, modes.code, where)
+        mode = _rows(table["mode"], modes.names, where)
         destinations = table.destination_id.to_numpy(np.float64, na_value=np.nan)
         destinations = _zone_index(own.landuse.zone_ids, destinations, f"{where}: unknown destination_id")
         hours = []
-        for column in ("out_clock_hour", "ret_clock_hour"):
+        for column in ("out_hour", "ret_hour"):
             clock = table[column].to_numpy(np.float64, na_value=-1)
             clock = np.where(np.isnan(clock), -1, clock)
             if (bad := ~np.isin(clock, np.arange(-1, terms.HOURS))).any():
@@ -121,17 +153,17 @@ class Survey:
         tours.destination[:] = destinations[order]
         tours.mode[:] = mode[order]
         tours.out_hour[:], tours.ret_hour[:] = (hour[order] for hour in hours)
-        code = settings.purpose_codes[tours.purpose]
+        code = settings._purpose_codes[tours.purpose]
         tours.tour_id[:] = population.person_id[tours.person_index] * 100 + code * 10 + tours.instance
         weights = table["weight"].to_numpy(np.float64, na_value=1) if "weight" in table else np.ones(len(table))
         return tours, np.nan_to_num(weights, nan=1.0)[order]
 
-    def context(self, expected_usual: bool = False) -> ModelContext:
+    def _context(self, *, expected_usual: bool = False) -> ModelContext:
         """A new context for the steps, with the survey's population and the model's current coefficients
 
         It holds the model's settings, land use, skims, stations, fare zones and shadow prices, and the observed `cars`
-        with their `segment`. `work_zone` and `school_zone` are the observed zone indices, -1 where unknown, and
-        `wfh_tier` is 0 except for an observed full-time home worker.
+        with their car sufficiency (`segment`). `work_zone` and `school_zone` are the observed zone indices, -1 where
+        unknown, and `wfh_tier` is 0 except for an observed full-time home worker.
 
         Parameters
         ----------
@@ -204,10 +236,10 @@ def _zone_index(zone_ids: np.ndarray, ids: np.ndarray, message: str) -> np.ndarr
     return index
 
 
-def _rows(values: pd.Series, names: tuple[str, ...], codes: np.ndarray, where: str) -> np.ndarray:
-    """The row of each value, which is a name or the output's code; -1 for -1 and for null"""
-    unknown = (values.isna() | values.isin([-1, "-1"])).to_numpy(bool)
-    rows = pd.Index(codes if is_numeric_dtype(values) else names).get_indexer(values)
+def _rows(values: pd.Series, names: tuple[str, ...], where: str) -> np.ndarray:
+    """The row of each name; -1 for null"""
+    unknown = values.isna().to_numpy(bool)
+    rows = pd.Index(names).get_indexer(values)
     if (bad := (rows < 0) & ~unknown).any():
-        raise ValueError(f"{where}: unknown {values.name} {values[bad].iloc[0]!r}")
+        raise ValueError(f"{where}: unknown {values.name} {values[bad].iloc[0]!r}; expected one of {', '.join(names)}")
     return np.where(unknown, -1, rows)

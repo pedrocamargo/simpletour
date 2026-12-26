@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 
 def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
     """The purpose's chain of binary logits, one row per person and instance, with the places of `tour_frequency.yml`"""
-    ctx = survey.context(expected_usual=True)
-    settings, population, tours = ctx.settings, ctx.population, survey.tours
+    ctx = survey._context(expected_usual=True)
+    settings, population, tours = ctx.settings, ctx.population, survey._tours
     index = settings.purposes.index(purpose)
     household = population.household_index
     count = len(population.person_id)
@@ -49,7 +49,7 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
         "persons without a reachable destination": int((~reachable).sum()),
     }
     persons, access = persons[reachable], access[reachable]
-    most = settings.max_tours[index]
+    most = settings._max_tours[index]
     dropped["tours above max_tours"] = int(np.maximum(made[persons] - most, 0).sum())
 
     # Instance i is a row for every person who has made i - 1 tours
@@ -95,4 +95,8 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
         weight / weight.mean(),
         log_probability,
         {reason: n for reason, n in dropped.items() if n},
+        {
+            "household_id": population.household_id[household[persons][row]],
+            "person_id": population.person_id[persons][row],
+        },
     )

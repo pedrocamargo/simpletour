@@ -80,10 +80,10 @@ def test_person_types_of_the_model(tmp_path):
         PersonTypeRule(3, student=3),
         PersonTypeRule(0),
     )
-    settings = replace(SETTINGS, person_types=("adult", "child", "worker", "student"), person_type_rules=rules)
+    settings = replace(SETTINGS, person_types=("adult", "child", "worker", "student"), _person_type_rules=rules)
     assert read(tmp_path, HOUSEHOLDS, persons(), settings).person_type.tolist() == [1, 1, 1, 2, 3, 0, 0, 0]
 
-    settings = replace(SETTINGS, person_types=("adult", "child"), person_type_rules=(), person_type_column="kind")
+    settings = replace(SETTINGS, person_types=("adult", "child"), _person_type_rules=(), _person_type_column="kind")
     people = persons().assign(kind=lambda table: np.where(table.age < 18, "child", "adult"))
     assert read(tmp_path, HOUSEHOLDS, people, settings).person_type.tolist() == [1, 1, 1, 0, 0, 0, 0, 0]
     seniors = people.assign(kind=lambda table: table.kind.where(table.age < 65, "senior"))
@@ -93,7 +93,7 @@ def test_person_types_of_the_model(tmp_path):
 
 def test_person_types_from_activitysim_ptype(tmp_path):
     # ActivitySim's ptype 1 to 8 are the default types in their order: the column gives the types of the rules
-    settings = replace(SETTINGS, person_type_rules=(), person_type_column="ptype")
+    settings = replace(SETTINGS, _person_type_rules=(), _person_type_column="ptype")
     people = persons().assign(ptype=[terms.PERSON_TYPES.index(person[-1]) + 1 for person in PERSONS])
     population = read(tmp_path, HOUSEHOLDS, people, settings)
     assert population.person_type.tolist() == read(tmp_path, HOUSEHOLDS, persons()).person_type.tolist()
@@ -128,7 +128,7 @@ def test_person_ids_from_the_number_in_the_household(tmp_path):
 def test_columns_of_other_names(tmp_path):
     # PopulationSim's: household_id names a column of both tables, and TAZ replaces the file's own home_zone_id
     names = {"household_id": "HH_ID", "home_zone_id": "TAZ", "PNUM": "per_num", "age": "AGEP"}
-    settings = replace(SETTINGS, population_columns=names)
+    settings = replace(SETTINGS, _population_columns=names)
     households, people = HOUSEHOLDS.rename(columns=names).assign(home_zone_id=0), numbered().rename(columns=names)
     population, expected = read(tmp_path, households, people, settings), read(tmp_path, HOUSEHOLDS, numbered())
     assert population.home_zone.tolist() == [0, 1] and population.hh_columns.keys() == expected.hh_columns.keys()
@@ -138,7 +138,7 @@ def test_columns_of_other_names(tmp_path):
     with pytest.raises(ValueError, match="households.parquet: missing column 'TAZ'"):
         read(tmp_path, households.drop(columns="TAZ"), people, settings)
     with pytest.raises(ValueError, match="persons.csv: missing column 'PERID'"):  # nor formed from PNUM
-        read(tmp_path, households, people, replace(settings, population_columns=names | {"person_id": "PERID"}))
+        read(tmp_path, households, people, replace(settings, _population_columns=names | {"person_id": "PERID"}))
 
 
 def test_bad_table(tmp_path):

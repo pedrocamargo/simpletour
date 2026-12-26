@@ -55,6 +55,10 @@ with Project.open(create_example("mount_isa")) as project:  # unpacks the projec
     model = project.run["demand_model"]()
 ```
 
+The [elasticities](elasticities.ipynb) run on a second model, the **medium city**: a generated region with bus, light
+rail and rail, park-and-ride, kiss-and-ride and bike-and-ride, a toll and paid parking, which
+[](`~simpletour.examples.create_medium_city`) unpacks with its skims, so that it needs no AequilibraE project.
+
 ## Data and licences
 
 The road network is © OpenStreetMap contributors, with data from TomTom, through
@@ -72,16 +76,12 @@ Running the model with a given set of coefficients.
 ::: {#full}
 :::
 
+The page [welfare](../concepts/welfare.qmd#example) runs a scenario and its consumer surplus, with the saved state of
+its base.
+
 ### Step by step
 
 ::: {#steps}
-:::
-
-## Synthetic populations
-
-Drawing households and persons from zone totals and tables, with [`simpletour.synthesis`](../synthesis/index.qmd).
-
-::: {#synthesis}
 :::
 
 ## Model parameters
@@ -91,25 +91,11 @@ Drawing a model's settings and coefficient files, without running it.
 ::: {#parameters}
 :::
 
-## Calibration
+## Synthetic populations
 
-Calibration is separate from application. It runs the application steps on fixed skims, without changing them, and only
-adjusts coefficient values until the model matches base-year targets such as tour rates, mode shares, tour distances,
-departure and return hours, stop rates and car ownership.
+Drawing households and persons from zone totals and tables, with [`simpletour.synthesis`](../synthesis/index.qmd).
 
-```{mermaid}
-flowchart LR
-  H[("Household travel<br/>survey")] --> E["Estimation"]
-  E --> F[("Coefficient files")]
-  F --> A["Application:<br/>run the model"]
-  F --> C["Calibration: run the steps<br/>on fixed skims"]
-  S[("Saved skims<br/>of a run")] --> C
-  T[("Targets")] --> C
-  C -->|"adjust values until<br/>targets match"| W[("Calibrated<br/>coefficient files")]
-  W --> A
-```
-
-::: {#calibrate}
+::: {#synthesis}
 :::
 
 ## Estimation
@@ -118,4 +104,12 @@ flowchart LR
 with Biogeme, on data that the model's own code computes ([estimation](../concepts/estimation.qmd)).
 
 ::: {#estimate}
+:::
+
+## Calibration
+
+Adjusting coefficient values on fixed skims until the model matches base-year targets ([calibration
+targets](../files/calibration-targets.qmd)).
+
+::: {#calibrate}
 :::

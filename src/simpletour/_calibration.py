@@ -28,7 +28,7 @@ from simpletour._data.settings import (
     wfh_tiers,
 )
 from simpletour._engine import _rng
-from simpletour._steps import departure_mode, detours, frequency, long_term, tours
+from simpletour._steps import departure_mode, frequency, long_term, stops, tours
 from simpletour._steps.cars import N_CARS
 
 MEASURES = (
@@ -54,7 +54,7 @@ STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 # Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
-OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("detours.yml", "frequency")}
+OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency")}
 MAX_STEP = 2.0  # largest step of one adjustment, in logs of the share, rate or odds
 MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
 
@@ -77,7 +77,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
             long_term.run(ctx)
         tours.run(ctx)
         departure_mode.run(ctx, expected=True)
-        detours.run(ctx)
+        stops.run(ctx)
         history.append(_measure(ctx, targets, zones))
         goal = _goals(targets, history[-1])
         errors = np.abs(history[-1] / goal - 1)
@@ -86,7 +86,11 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
             "calibration iteration %d: largest relative error %.4f, median %.4f", len(history) - 1, error, median
         )
         if error <= tolerance or len(history) > max_iterations:
-            return targets.assign(initial=history[0], final=history[-1])
+            report = targets.assign(initial=history[0], final=history[-1])
+            report.attrs["history"] = pd.DataFrame(np.column_stack(history), index=report.index).rename_axis(
+                columns="iteration"
+            )
+            return report
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
         _adjust(ctx, targets, zones, goal, history[-1], exponent)
@@ -113,7 +117,8 @@ def write_coefficients(ctx: ModelContext, folder: str | Path) -> None:
     """`DemandModel.write_coefficients` of a context"""
     files, changed = _current_files(ctx)
     folder = Path(folder)
-    shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
+    if not folder.exists() or not folder.samefile(ctx.settings.coefficients_folder):
+        shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
     for name in changed:
         text = yaml.safe_dump(files[name], sort_keys=False, default_flow_style=None, width=120)
         (folder / f"{name}.yml").write_text(text, encoding="utf-8")
@@ -138,9 +143,9 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
             for key in ("distance", "zone_constants"):
                 values, before = new.tour_destination[purpose][key], old.tour_destination[purpose][key]
                 compare("tour_destination.yml", (purpose, key), values, before)
-        stops, before = new.detours["frequency"][purpose], old.detours["frequency"][purpose]
-        compare("detours.yml", ("frequency", purpose, "constant"), stops["constant"], before["constant"])
-        for m, mode in enumerate(settings.modes):
+        stops, before = new.stops["frequency"][purpose], old.stops["frequency"][purpose]
+        compare("stops.yml", ("frequency", purpose, "constant"), stops["constant"], before["constant"])
+        for m, mode in enumerate(settings._mode_table.names):
             asc, before = new.departure_mode.asc[r, :, m], old.departure_mode.asc[r, :, m]
             compare("departure_mode.yml", ("constants", purpose, mode), asc.tolist(), before.tolist())
         for term in ("out_hour", "ret_hour", "duration"):
@@ -197,7 +202,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 entries = check_mapping(value, where, ("all", *settings.person_types), what="person type")
                 entries = dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
             elif measure == "mode_shares":
-                entries = check_mapping(value, where, settings.modes, what="mode")
+                entries = check_mapping(value, where, settings._mode_table.names, what="mode")
             elif measure == "tour_distances":
                 entries = {"all": value}
             elif measure == "work_from_home":
@@ -250,8 +255,8 @@ def _read_zone(zone: object, value: object, where: str, ctx: ModelContext) -> tu
     if not isinstance(purposes, list) or not purposes or any(name not in others for name in purposes):
         raise ValueError(f"{where}.purposes: expected a list of purposes among {', '.join(others)}")
     mode, period = value.get("mode"), value.get("period")
-    if mode is not None and mode not in settings.modes:
-        raise ValueError(f"{where}.mode: expected one of {', '.join(settings.modes)}")
+    if mode is not None and mode not in settings._mode_table.names:
+        raise ValueError(f"{where}.mode: expected one of {', '.join(settings._mode_table.names)}")
     periods = [p.name for p in settings.periods]
     if period is not None and period not in periods:
         raise ValueError(f"{where}.period: expected one of {', '.join(periods)}")
@@ -260,7 +265,7 @@ def _read_zone(zone: object, value: object, where: str, ctx: ModelContext) -> tu
         raise ValueError(f"{where}: the zone's size is 0 for {', '.join(purposes)}, so no constant brings tours there")
     counted = (
         purposes,
-        None if mode is None else settings.modes.index(mode),
+        None if mode is None else settings._mode_table.names.index(mode),
         None if period is None else periods.index(period),
     )
     return "+".join(purposes) if "purposes" in value else "all", target, counted
@@ -282,7 +287,7 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
         trips.build(ctx)
     settings, population, tours, cars = ctx.settings, ctx.population, ctx.tours, ctx.cars
     person_type = population.person_type[tours.person_index]
-    road_km = ctx.skims.road[settings.reference_period, terms.ROAD_FIELDS.index("distance")]
+    road_km = ctx.skims._road[settings._reference_index, terms.ROAD_FIELDS.index("distance")]
     distance = road_km[tours.origin, tours.destination]
     values = []
     for measure, purpose, category, _ in targets.itertuples(index=False):
@@ -308,7 +313,7 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
             table = ctx.expected_departure[EXPECTED[measure]]
             sums = table.sum(axis=0) if purpose == "all" else table[settings.purposes.index(purpose)]
             if measure == "mode_shares":
-                column = settings.modes.index(category)
+                column = settings._mode_table.names.index(category)
             elif measure == "tour_durations":
                 column = category
             else:  # a clock hour, counted from day_start in the table
@@ -354,7 +359,7 @@ def _adjust(
     exponent: np.ndarray,
 ) -> None:
     settings, coefficients = ctx.settings, ctx.coefficients
-    departure, table = coefficients.departure_mode, settings.mode_table
+    departure, table = coefficients.departure_mode, settings._mode_table
     # Share of each group's tours or households in the alternatives without a target
     groups = [targets["measure"], targets["purpose"]]
     rest_goal = 1 - pd.Series(goal).groupby(groups).transform("sum").to_numpy()
@@ -414,7 +419,7 @@ def _adjust(
             else:
                 section["person_type"][category] += shift - everyone.get(purpose, 0.0)
         elif measure == "stop_rates":
-            constant = coefficients.detours["frequency"][purpose]["constant"]
+            constant = coefficients.stops["frequency"][purpose]["constant"]
             for alternative in STOP_ALTERNATIVES[category]:
                 constant[alternative] += shift
         else:
@@ -430,7 +435,7 @@ def _adjust(
 
 # Whether a mode parks at lots with a capacity, every open one of which that some zone has as a candidate has a price
 def _lots_full(ctx: ModelContext, m: int) -> bool:
-    table, stations = ctx.settings.mode_table, ctx.stations
+    table, stations = ctx.settings._mode_table, ctx.stations
     if not (table.parked[m] and table.capacity[m]):
         return False
     a = np.flatnonzero(table.parked).tolist().index(m)  # its row of the lots

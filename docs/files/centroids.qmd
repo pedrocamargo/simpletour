@@ -48,8 +48,8 @@ the trip matrices are zero.
   first uses its skims, so set the free-flow road skims, and the walk and bike distances, before the first run.
 - The [road network](network.qmd#centroids) needs each station of park-and-ride and kiss-and-ride as a centroid with car
   connectors, and bike-and-ride needs the bike distances from the zones to its stations and back.
-- The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every station
-  ([`DemandModel.transit_access_ids`](`~simpletour.DemandModel`)). Other centroids may be missing and get no transit.
+- The [transit skims](skims.qmd#transit-omx-files) must cover the zones and every station
+  ([`DemandModel.station_ids`](`~simpletour.DemandModel.station_ids`)). Other centroids may be missing and get no transit.
 - The candidate stations of a mode, and the (outbound, return) pairs of those of kiss-and-ride, are [alternatives of the
   departure time and mode choice](../concepts/error-terms.qmd#lots), with the scale `lot_scale` of
   [`departure_mode.yml`](departure-mode.qmd#nesting): a change to one only moves tours to or from it.
@@ -65,11 +65,11 @@ inputs:
   centroids: centroids.csv
 modes:
   # ... the other modes
-  park_and_ride: {kind: park_and_ride, skims: rail, nest: rail_access, candidates: 5,
+  park_and_ride: {kind: park_and_ride, transit_group: rail, nest: rail_access, candidates: 5,
                   assignment: transit, access_assignment: car} # lots: capacity and daily_cost
-  kiss_and_ride: {kind: kiss_and_ride, skims: rail, nest: rail_access, candidates: 3,
+  kiss_and_ride: {kind: kiss_and_ride, transit_group: rail, nest: rail_access, candidates: 3,
                   assignment: transit, access_assignment: car}
-  bike_and_ride: {kind: bike_and_ride, skims: rail, nest: rail_access, candidates: 3,
+  bike_and_ride: {kind: bike_and_ride, transit_group: rail, nest: rail_access, candidates: 3,
                   capacity: bike_spaces, assignment: transit, access_assignment: bike} # no daily cost
 ```
 

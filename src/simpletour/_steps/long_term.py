@@ -40,9 +40,9 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
             choose(ctx, segment)
 
     def accessibility() -> None:  # of the accessibility purpose, for car ownership
-        if ctx.settings.accessibility_purpose >= 0:
+        if ctx.settings._accessibility_purpose >= 0:
             with timer("logsums"):
-                logsums.accessibility(ctx, ctx.settings.accessibility_purpose)
+                logsums.accessibility(ctx, ctx.settings._accessibility_purpose)
 
     def car_ownership() -> None:
         with timer("cars"):

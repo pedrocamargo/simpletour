@@ -88,8 +88,8 @@ class ModelContext:
         household = self.population.household_index[persons]
         by_person = segment[household]
         under_age = self.population.age[persons] < self.settings.driving_age
-        fare_class = self.settings.fare_class[self.population.person_type[persons]].astype(np.int32)  # wider than int8
+        fare_class = self.settings._fare_class[self.population.person_type[persons]].astype(np.int32)  # wider than int8
         own = fare_class * N_LOGSUM_SEGMENTS + by_person + (N_SEGMENTS - 1) * (under_age & (by_person > 0))
         if (band := self.band(household)) is None:
             return own
-        return own + band.astype(np.int32) * len(self.settings.fares) * N_LOGSUM_SEGMENTS  # wider than int8
+        return own + band.astype(np.int32) * len(self.settings._fares) * N_LOGSUM_SEGMENTS  # wider than int8

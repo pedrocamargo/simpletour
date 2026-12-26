@@ -15,11 +15,11 @@ from simpletour._engine import _choice, _detour, _rng
 from simpletour._steps.common import zone_constants
 
 _LEGS = ("outbound", "return")
-# The impedance of the stops of each kind of mode, its key in detours.yml, and the class of its stop frequency terms:
+# The impedance of the stops of each kind of mode, its key in stops.yml, and the class of its stop frequency terms:
 # 0 car, 1 transit, 2 active. The kinds with station access make no stops
 _IMPEDANCE = {"car_driver": "car", "car_passenger": "car", "transit": "transit", "walk": "walk", "bike": "bike"}
 _FREQUENCY_CLASS = {"car": 0, "transit": 1, "walk": 2, "bike": 2}
-_ACTIVE_FIELD = {"walk": 0, "bike": 1}  # of skims.active
+_ACTIVE_FIELD = {"walk": 0, "bike": 1}  # of skims._active
 
 
 def run(ctx: ModelContext) -> None:
@@ -48,7 +48,7 @@ def run(ctx: ModelContext) -> None:
 # where their skims or ranges are the same; the walk row of the settings' range is there with transit, whose stops
 # within the origin or destination zone are walked to
 def _impedance_rows(settings: Settings) -> tuple[np.ndarray, dict[tuple[str, float], int]]:
-    table = settings.mode_table
+    table = settings._mode_table
     row_of_mode = np.full(len(table.names), -1, np.int32)
     rows: dict[tuple[str, float], int] = {}
     for m, kind in enumerate(table.kind.tolist()):
@@ -64,7 +64,7 @@ def _impedance_rows(settings: Settings) -> tuple[np.ndarray, dict[tuple[str, flo
 
 def _walk(settings: Settings) -> tuple[str, float]:
     """The key of the walk row of the settings' range"""
-    return "walk", float(settings.los_params[terms.LOS_PARAMS.index("max_walk_km")])
+    return "walk", float(settings._los_params[terms.LOS_PARAMS.index("max_walk_km")])
 
 
 def _keys(ctx: ModelContext, tours: Tours, rows: np.ndarray, step: int, leg: np.ndarray | None = None) -> np.ndarray:
@@ -72,7 +72,7 @@ def _keys(ctx: ModelContext, tours: Tours, rows: np.ndarray, step: int, leg: np.
         ctx.settings.seed,
         step,
         ctx.population.person_id[tours.person_index[rows]],
-        ctx.settings.purpose_codes[tours.purpose[rows]],
+        ctx.settings._purpose_codes[tours.purpose[rows]],
         tours.instance[rows],
         None if leg is None else leg + 1,
     )
@@ -84,7 +84,7 @@ def _stop_legs(
 ) -> tuple[np.ndarray, np.ndarray]:
     rows = np.flatnonzero(row_of_mode[tours.mode] >= 0)
     frequency_class = np.array([_FREQUENCY_CLASS[impedance] for impedance, _ in impedance_rows], np.int8)
-    frequency = ctx.coefficients.detours["frequency"]
+    frequency = ctx.coefficients.stops["frequency"]
 
     def term(name: str) -> np.ndarray:  # (purposes, 1, 1, [none, outbound, return, both])
         return np.array([frequency[p][name] for p in ctx.settings.purposes])[:, None, None]
@@ -105,12 +105,12 @@ def _stop_legs(
 
 def _stop_purposes(ctx: ModelContext, tours: Tours, tour: np.ndarray, leg: np.ndarray) -> np.ndarray:
     purposes = ctx.settings.purposes
-    table = ctx.coefficients.detours["purpose"]
+    table = ctx.coefficients.stops["purpose"]
     share = np.array([[[table[t][name].get(s, 0.0) for s in purposes] for name in _LEGS] for t in purposes])
     with np.errstate(divide="ignore"):
         V = np.log(share)[tours.purpose[tour], leg]
     chooser = _keys(ctx, tours, tour, keys.STOP_PURPOSE, leg)
-    return _choice.mnl_choose(V, chooser, _rng.alt_keys(ctx.settings.purpose_codes))
+    return _choice.mnl_choose(V, chooser, _rng.alt_keys(ctx.settings._purpose_codes))
 
 
 # out = exp(beta * impedance) where available and 0 elsewhere, and its transpose; impedance may be out itself
@@ -133,7 +133,7 @@ def _stop_zones(
     impedance_rows: dict[tuple[str, float], int],
 ) -> np.ndarray:
     settings, skims = ctx.settings, ctx.skims
-    location = ctx.coefficients.detours["location"]
+    location = ctx.coefficients.stops["location"]
     beta = location["impedance"]
     n_zones = len(ctx.landuse.zone_ids)
     tour_destination = ctx.coefficients.tour_destination  # whose zone constants also apply to stops of the purpose
@@ -159,7 +159,7 @@ def _stop_zones(
     factors_t = np.empty_like(factors)
     for (impedance, max_km), r in impedance_rows.items():
         if impedance in _ACTIVE_FIELD:
-            distance = skims.active[_ACTIVE_FIELD[impedance]]
+            distance = skims._active[_ACTIVE_FIELD[impedance]]
             within = distance <= np.float32(max_km)  # on each of the two legs, as for a tour
             _fill(factors[r], factors_t[r], distance, beta[impedance], within)
 
@@ -172,11 +172,11 @@ def _stop_zones(
             continue
         for (impedance, group), r in impedance_rows.items():
             if impedance == "car":
-                time = skims.road[p, 0]
+                time = skims._road[p, 0]
                 _fill(factors[r], factors_t[r], time, beta["car"], np.isfinite(time))
             elif impedance == "transit":
-                at = int(group) * len(settings.transit_periods) + settings.transit_period_of[p]
-                ivt, wait, walk, boardings = skims.transit[at]
+                at = int(group) * len(settings.transit_periods) + settings._transit_period_of[p]
+                ivt, wait, walk, boardings = skims._transit[at]
                 total = np.add(ivt, wait, out=factors[r])
                 total += walk
                 _fill(factors[r], factors_t[r], total, beta["transit"], boardings > 0)

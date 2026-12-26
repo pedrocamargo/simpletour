@@ -78,21 +78,22 @@ The measure leaves out:
 
 ```python
 model.person_logsums()  # one row per person
-model.accessibility()  # by home zone, purpose and logsum segment
-model.write_outputs(folder, suffix, logsums=True)  # also writes both tables
-simpletour.consumer_surplus(base, scenario, by=("income_band", "purpose"))
+model.zone_accessibility()  # by home zone, purpose and logsum segment
+model.write_outputs(folder, logsums=True)  # also writes both tables
+consumer_surplus(base, scenario, by=("income_band", "purpose"))
 ```
 
 [`person_logsums`](`~simpletour.DemandModel.person_logsums`) needs the long-term decisions: after
-[`run`](`~simpletour.DemandModel.run`), `long_term_decisions` or `load_long_term_decisions`. It computes each purpose's
+[`run`](`~simpletour.DemandModel.run`), `run_long_term` or `load_long_term_decisions`. It computes each purpose's
 logsums as the steps do, so it costs a pass of the logsums and the chain of tour frequency in NumPy, and nothing when it
-isn't called. A model saved with `save_state` gives it without simulating: `load_state`, `load_long_term_decisions`,
-then `person_logsums`. [`accessibility`](`~simpletour.DemandModel.accessibility`) needs only the skims.
+isn't called. A model saved with `save_state` and `skims.save` gives it without simulating: `skims.load`, `load_state`,
+`load_long_term_decisions`, then `person_logsums`. [`zone_accessibility`](`~simpletour.DemandModel.zone_accessibility`)
+needs only the skims.
 
 | Table | Columns |
 | --- | --- |
-| `person_logsums` (`person_logsums<suffix>.parquet`) | `person_id`, `home_zone_id`, `income_band` (from 1; 1 without [`population.income_bands`](../files/settings.qmd#population)) and, per purpose, `<purpose>_tours`, the expected tours, and $W$ in `<purpose>_minutes` and `<purpose>_currency`, float32. $W$ is NaN for a person who can't make such a tour, without a usual zone or a destination within reach, who makes none. |
-| `zone_accessibility` (`zone_accessibility<suffix>.parquet`) | `zone_id`, `purpose`, `segment` and `minutes`: $W$ by home zone and logsum segment, for the purposes without a usual location |
+| `person_logsums` (`person_logsums.parquet`) | `person_id`, `home_zone_id`, `income_band` (from 1; 1 without [`population.income_bands`](../files/settings.qmd#population)) and, per purpose, `<purpose>_tours`, the expected tours, and $W$ in `<purpose>_minutes` and `<purpose>_currency`, float32. $W$ is NaN for a person who can't make such a tour, without a usual zone or a destination within reach, who makes none. |
+| `zone_accessibility` (`zone_accessibility.parquet`) | `zone_id`, `purpose`, the logsum segment in its parts (`income_band`, `fare_class`, `car_sufficiency` and `under_driving_age`) and `minutes`: $W$ by home zone and logsum segment, for the purposes without a usual location |
 | [`consumer_surplus`](`~simpletour.consumer_surplus`) | One row per group of `by`, any of `income_band`, `purpose` and `home_zone_id`: `tours_base` and `tours_scenario`, the expected tours; `minutes` and `currency`, the surplus of the day, positive for a gain; and `excluded`, the persons left out because their $W$ is finite in one run only: they gain or lose all access to the purpose, which the measure can't value |
 
 Levels of $W$ mean nothing, as they hold every constant of the mode and destination choices. Only its differences
@@ -141,7 +142,8 @@ settings_path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="ut
 
 with Project.open(root) as project:
     base = project.run["demand_model"]()
-base.save_state(folder / "base")  # its skims and shadow prices
+base.skims.save(folder / "base" / "skims")  # its skims
+base.save_state(folder / "base" / "state.npz")  # and shadow prices
 base.write_outputs(folder / "base", logsums=True)  # its choices and person logsums
 ```
 
@@ -154,7 +156,8 @@ settings["skims"]["operating_cost_per_km"] *= 0.8
 cheaper = settings_path.with_name("settings_cheaper.yml")
 cheaper.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
 scenario = DemandModel(cheaper)
-scenario.load_state(folder / "base")
+scenario.skims.load(folder / "base" / "skims")
+scenario.load_state(folder / "base" / "state.npz")
 scenario.load_long_term_decisions(
     folder / "base" / "household_choices.parquet", folder / "base" / "person_choices.parquet"
 )

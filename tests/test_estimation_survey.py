@@ -2,6 +2,7 @@ import shutil
 
 import numpy as np
 import pandas as pd
+import pytest
 from region import SyntheticSupply, price_parking, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
@@ -9,7 +10,7 @@ from simpletour._steps import destination, location, logsums, parking
 
 
 def test_survey_of_a_run_reads_back(demand_model, survey):
-    run, ctx = demand_model._context, survey.context()
+    run, ctx = demand_model._context, survey._context()
     population, full = ctx.population, run.population
     persons = pd.Index(full.person_id).get_indexer(population.person_id)
     households = pd.Index(full.household_id).get_indexer(population.household_id)
@@ -25,11 +26,26 @@ def test_survey_of_a_run_reads_back(demand_model, survey):
     np.testing.assert_array_equal(ctx.wfh_tier == location.FULL_TIME, run.wfh_tier[persons] == location.FULL_TIME)
 
     tours = run.tours.take(np.isin(run.tours.person_index, persons))
-    assert len(survey.tours) == len(tours) > 0
-    np.testing.assert_array_equal(persons[survey.tours.person_index], tours.person_index)
+    assert len(survey._tours) == len(tours) > 0
+    np.testing.assert_array_equal(persons[survey._tours.person_index], tours.person_index)
     for name in ("tour_id", "purpose", "instance", "origin", "destination", "mode", "out_hour", "ret_hour"):
-        np.testing.assert_array_equal(getattr(survey.tours, name), getattr(tours, name))
+        np.testing.assert_array_equal(getattr(survey._tours, name), getattr(tours, name))
     assert all(np.all(weights == 1) for weights in survey.weights.values())
+
+    # The public table: the model's tours, by id, name and clock hour
+    columns = ["tour_id", "person_id", "household_id", "purpose", "instance", "destination_id", "mode"]
+    columns += ["out_hour", "ret_hour"]
+    expected = demand_model.tours.set_index("tour_id").loc[survey.tours.tour_id].reset_index()[columns]
+    pd.testing.assert_frame_equal(survey.tours, expected)
+
+
+def test_survey_of_tables_with_names(demand_model, survey, tmp_path):
+    tables = [pd.read_parquet(path) for path in write_survey(demand_model, tmp_path)]
+    again = estimation.Survey(demand_model, *tables)
+    pd.testing.assert_frame_equal(again.tours, survey.tours)
+    tables[2]["mode"] = tables[2]["mode"].astype(str).where(tables[2].index > 0, "hovercraft")
+    with pytest.raises(ValueError, match="tours: unknown mode 'hovercraft'; expected one of car_driver"):
+        estimation.Survey(demand_model, *tables)
 
 
 def test_survey_free_parking_takes_the_place_of_the_draw(region, tmp_path):
@@ -43,7 +59,7 @@ def test_survey_free_parking_takes_the_place_of_the_draw(region, tmp_path):
     table = pd.read_parquet(persons)
     table.assign(free_parking=~table.free_parking).to_parquet(persons, index=False)
 
-    ctx = estimation.Survey(model, households, persons, tours).context()
+    ctx = estimation.Survey(model, households, persons, tours)._context()
     rows = pd.Index(model._context.population.person_id).get_indexer(ctx.population.person_id)
     drawn = parking.free(model._context)[rows]
     assert drawn.any()
@@ -51,7 +67,7 @@ def test_survey_free_parking_takes_the_place_of_the_draw(region, tmp_path):
 
 
 def test_expected_usual_logsums_are_the_means_of_the_location_model(demand_model, survey):
-    ctx, run = survey.context(expected_usual=True), demand_model._context
+    ctx, run = survey._context(expected_usual=True), demand_model._context
     home = ctx.population.home_zone[ctx.population.household_index]
     for usual, zone, choose in (
         ("work", ctx.work_zone, location.work_choice),

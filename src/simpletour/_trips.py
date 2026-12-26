@@ -45,7 +45,7 @@ def build(ctx: ModelContext) -> Trips:
     """
     tours = ctx.tours
     station_centroid = np.append(ctx.stations.index, np.int32(-1))  # by station index; -1 for none
-    classes = _mode_classes(ctx.settings.mode_table)
+    classes = _mode_classes(ctx.settings._mode_table)
     threads = _rng.get_num_threads()
     # Over chunks of tours, as numpy releases the GIL: several times faster than all at once on one core
     edges = np.linspace(0, len(tours), 4 * threads + 1, dtype=np.int64)
@@ -93,23 +93,26 @@ def _of_tours(tours: Tours, first_tour: int, station_centroid: np.ndarray, class
             tours.stop_ret_purpose,  # -1, home, without a stop
             np.full(n, -1, np.int8),
         ),
-        assign_class=classes[tours.mode][used],
+        assignment_class=classes[tours.mode][used],
     )
 
 
-def demand(ctx: ModelContext, period: int, classes: Sequence[str] | None = None) -> dict[str, np.ndarray]:
+def demand(
+    ctx: ModelContext, period: int, classes: Sequence[str] | None = None, by_band: bool = False
+) -> dict[str, np.ndarray]:
     """float64 (N, N) trips of a period index over the centroids, by assignment class: those of `classes`, or all
 
     A class counts its trips and, for each kiss-and-ride mode whose access class it is, the two trips of the driver of
-    each leg: the passenger's trip between home and the station, and its reverse. In a model with VoT bands, a class
-    that car_driver feeds comes once per band, `<class>_vot1` onwards, with the trips of the travellers of each band.
+    each leg: the passenger's trip between home and the station, and its reverse. With `by_band`, in a model with VoT
+    bands, a class that car_driver feeds comes once per band, `<class>_vot1` onwards, with the trips of the travellers
+    of each band.
     """
-    table, trips = ctx.settings.mode_table, ctx.trips
+    table, trips = ctx.settings._mode_table, ctx.trips
     names = table.classes if classes is None else tuple(classes)
     ids = [_index(table.classes, name, "assignment class") + 1 for name in names]
     n = len(ctx.centroid_ids)
     now = np.flatnonzero(trips.period == period)
-    origin, destination, assign_class = trips.origin[now], trips.destination[now], trips.assign_class[now]
+    origin, destination, assignment_class = trips.origin[now], trips.destination[now], trips.assignment_class[now]
     # The class of the kiss-and-ride driver of each trip's mode, 0 for the other modes
     driver = np.where(table.kind == _KISS_AND_RIDE, table.access_assignment, 0).astype(np.int8)
     driver_class = driver[trips.mode[now]]
@@ -119,9 +122,9 @@ def demand(ctx: ModelContext, period: int, classes: Sequence[str] | None = None)
     driven = driven[(trips.leg[now[driven]] == 0) == (destination[driven] >= len(ctx.landuse.zone_ids))]
     driver_class = driver_class[driven]
     # With VoT bands, the classes that car_driver feeds by the band of each trip's traveller
-    by_band, band = set(), np.empty(0, np.int8)
-    if ctx.bands > 1:
-        by_band = set(table.assignment[table.kind == _CAR_DRIVER].tolist())
+    banded, band = set(), np.empty(0, np.int8)
+    if by_band and ctx.bands > 1:
+        banded = set(table.assignment[table.kind == _CAR_DRIVER].tolist())
         band = ctx.population.income_band[ctx.tours.household_index[trips.tour_index[now]]]
 
     def add(matrix: np.ndarray, rows: np.ndarray, columns: np.ndarray) -> None:
@@ -129,10 +132,10 @@ def demand(ctx: ModelContext, period: int, classes: Sequence[str] | None = None)
 
     matrices = {}
     for name, class_id in zip(names, ids, strict=True):
-        own = assign_class == class_id
+        own = assignment_class == class_id
         drives = driven[driver_class == class_id]  # there and back
         parts = {name: (own, drives)}
-        if class_id in by_band:
+        if class_id in banded:
             parts = {f"{name}_vot{b + 1}": (own & (band == b), drives[band[drives] == b]) for b in range(ctx.bands)}
         for key, (rows, driver_rows) in parts.items():
             matrix = matrices[key] = np.zeros((n, n))

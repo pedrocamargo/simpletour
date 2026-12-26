@@ -8,7 +8,7 @@ demand and supply loop.
 
 - Coefficients [estimated](https://pedrocamargo.github.io/simpletour/concepts/estimation.html) from a household travel
   survey with [Biogeme](https://biogeme.epfl.ch), on data that the model's own code computes.
-- [Calibration](https://pedrocamargo.github.io/simpletour/concepts/parameters.html#calibration-targets) to the base
+- [Calibration](https://pedrocamargo.github.io/simpletour/files/calibration-targets.html) to the base
   year.
 - [Parking priced by the hour](https://pedrocamargo.github.io/simpletour/concepts/departure-time.html#parking), with a
   daily cap and free parking at work, which the long-term choices respond to too.
@@ -31,14 +31,7 @@ Python 3.11 to 3.14. There are wheels for Windows (x86_64), Linux (x86_64 and aa
 (arm64). Elsewhere, and from a checkout with `pip install .`, the kernels are compiled, which needs a C++17 compiler with
 OpenMP.
 
-On x86_64 the kernels are compiled for x86-64-v2 by default, so no AVX2 is needed. On Windows, with a processor that has
-it, building from source for x86-64-v3 makes the destination logsums about 20% faster, with the same results:
-
-```
-pip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3
-```
-
-AequilibraE is not a dependency; the example needs it: `pip install "aequilibrae>=2.0,<3"`.
+simpletour depends on AequilibraE, whose matrices carry the skims and the demand.
 
 On macOS, first run `brew install libomp`: simpletour uses Homebrew's OpenMP runtime, and AequilibraE, which is compiled
 during its installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
@@ -54,18 +47,23 @@ with Project.open(create_example("mount_isa")) as project:  # unpacks the exampl
 ```
 
 The example's run module is the loop between the model and AequilibraE's assignment. The model itself needs no
-AequilibraE: give it skims as arrays over `model.centroid_ids`, the zones, then the other centroids (stations, traffic
-generators, etc.), and run it.
+AequilibraE project: give it skims as AequilibraE matrices whose index holds the centroid ids, the zones, then the other
+centroids (stations, traffic generators, etc.), and run it.
 
 ```python
+from aequilibrae.matrix import AequilibraeMatrix
 from simpletour import DemandModel
 
 model = DemandModel("demand_model/settings.yml")
 for period in model.settings.periods:
-    model.skims.set_road(period.name, time=car_minutes, distance=car_km)
-model.skims.set_active(walk_distance=walk_km, bike_distance=bike_km)  # set_transit too, for the transit modes
+    road = AequilibraeMatrix(index=centroid_ids)  # matched to model.centroid_ids by id
+    road.update({"time": car_minutes[period.name], "distance": car_km[period.name]})
+    model.skims.set_road(period.name, road)
+active = AequilibraeMatrix(index=centroid_ids)
+active.update({"walk_distance": walk_km, "bike_distance": bike_km})
+model.skims.set_active(active)  # set_transit too, for the transit modes
 model.run()
-model.trip_matrices("am1")["car"]  # a period's trips by the assignment classes of the settings
+model.trip_matrices("am1")  # a period's trips, an AequilibraeMatrix with a core per assignment class
 model.write_outputs("demand_results")  # tours, trips, and the household and person choices
 ```
 

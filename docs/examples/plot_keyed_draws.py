@@ -69,13 +69,12 @@ new = landuse.zone_id.iloc[np.argmax(ratio)]
 landuse.loc[landuse.zone_id == new, "emp_retail"] += 500
 landuse.to_parquet(files / "inputs" / "landuse_centre.parquet")
 centre = run("centre", inputs=settings["inputs"] | {"landuse": "inputs/landuse_centre.parquet"})
-shopping = list(base.settings.purposes).index("shopping")
 
 
 def compare(scenario):
     """The shopping tours of both the base and a scenario, and their destinations in each"""
     tours = base.tours.merge(scenario.tours, on="tour_id", suffixes=("_before", "_after"))
-    return tours[tours.purpose_before == shopping]
+    return tours[tours.purpose_before == "shopping"]
 
 
 keyed = compare(centre)
@@ -87,21 +86,21 @@ print(f"of those, {(keyed.destination_id_after[moved] == new).mean():.1%} go to 
 # Better access to shops also adds shopping tours:
 
 # %%
-pd.Series({name: int((m.tours.purpose == shopping).sum()) for name, m in (("base", base), ("new centre", centre))})
+pd.Series({name: int((m.tours.purpose == "shopping").sum()) for name, m in (("base", base), ("new centre", centre))})
 
 # %% [markdown]
 # ## Without fixed errors
 #
 # A model that draws new random numbers in every run is like one with another seed. Run the base with another seed:
 # nothing about the city changes, but most destinations do. `load_state` refuses the state of another seed, as scenarios
-# must share their base's, so this model takes the base's skims array by array.
+# must share their base's, so this model takes only the skims that the run saved, with
+# [`skims.load`](`~simpletour.SkimStore.load`).
 
 # %%
 path = files / "settings_seed.yml"
 path.write_text(yaml.safe_dump(settings | {"seed": settings["seed"] + 1}, sort_keys=False), encoding="utf-8")
 other = DemandModel(path)
-for array in ("road", "road_zs", "road_sz", "transit", "transit_zs", "transit_sz", "active"):
-    getattr(other.skims, array)[:] = getattr(base.skims, array)
+other.skims.load(root / "demand_results" / "skims")
 other.run()
 redrawn = compare(other)
 changed = redrawn.destination_id_before != redrawn.destination_id_after

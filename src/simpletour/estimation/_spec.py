@@ -1,4 +1,4 @@
-"""The data of a likelihood, which of its places are free, its estimation and the files that come back."""
+"""The data of a likelihood, which of its keys are free, its estimation and the files that come back."""
 
 from __future__ import annotations
 
@@ -21,30 +21,52 @@ from simpletour._data.settings import Coefficients, Settings, load_coefficients
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
 
-TOLERANCE = 1e-4  # of `check`, in a log-probability
+TOLERANCE = 1e-4  # of `check_likelihood`, in a log-probability
 
 
 @dataclass
 class EstimationData:
     """What every data function returns.
 
-    A place is a dotted key of the coefficient file, such as `utility.all.walk_time`.
+    A key is a dotted key of the coefficient file, such as `utility.all.walk_time`.
+
+    Attributes
+    ----------
+    name : str
+        The data function, such as `mode_choice`.
+    file : str
+        The coefficient file, such as `departure_mode`.
+    model : DemandModel
+        The model of the survey.
+    table : pandas.DataFrame
+        One row per observation: its `household_id`, and `person_id` and `tour_id` where it is of one, then `choice`,
+        `weight` and the columns that the expression reads.
+    log_probability : numpy.ndarray
+        float64 (n): the engine's ln P of each row's choice at the model's coefficients.
+    dropped : dict
+        The observations left out, by reason.
+    values : dict
+        The file's value at every key that the likelihood reads; keys by purpose for every purpose of the data.
+    loglike : callable
+        The row's log-likelihood as a Biogeme expression of a `Spec`, which reads values only through `spec[key]`.
+    finish : callable or None
+        More keys to write, from the estimated values, such as the hour terms when `time_scale` moves.
+    floors : dict
+        The lowest value of a key that the loader accepts, which `Spec.free` gives its betas as a bound.
     """
 
-    name: str  # such as "mode_choice"
-    file: str  # the coefficient file, such as "departure_mode"
+    name: str
+    file: str
     model: DemandModel
-    table: pd.DataFrame  # one row per observation: `choice`, `weight` and the columns that the expression reads
-    log_probability: np.ndarray  # float64 (n): the engine's ln P of each row's choice at the model's coefficients
-    dropped: dict[str, int]  # the observations left out, by reason
-    # The file's value at every place that the likelihood reads; places by purpose for every purpose of the data
+    table: pd.DataFrame
+    log_probability: np.ndarray
+    dropped: dict[str, int]
     values: dict[str, float | list[float]]
-    # The row's log-likelihood as a Biogeme expression, which reads values only through `spec.at`
     loglike: Callable[[Spec], Any]
-    # More places to write, from the estimated values, such as the hour terms when `time_scale` moves
     finish: Callable[[dict], dict] | None = None
-    # The lowest value of a place that the loader accepts, which `Spec.free` gives its betas as a bound
     floors: dict[str, float] = field(default_factory=dict)
+    # Of `work_location` and `school_location`: the survey and "work" or the school level, for estimate_usual_location
+    _usual: tuple[Any, str] | None = field(default=None, repr=False)
 
 
 def _element(place: str) -> tuple[str, int | None]:
@@ -71,10 +93,11 @@ def _with_purpose(file: str, place: str, purpose: str) -> str | None:
 
 
 class Spec:
-    """What each place of a likelihood holds: the file's number until it is freed or set.
+    """What each key of a likelihood holds: the file's number until it is freed or set.
 
-    A place under `all` sets every purpose, and a later call for one purpose overrides it for that purpose. The places
-    are those of the data: a purpose that it doesn't hold raises a KeyError, and so does `all` in data of one purpose.
+    `spec[key]` is what the key holds now. A key under `all` sets every purpose, and a later call for one purpose
+    overrides it for that purpose. The keys are those of the data: a purpose that it doesn't hold raises a ValueError,
+    and so does `all` in data of one purpose.
 
     Parameters
     ----------
@@ -84,6 +107,8 @@ class Spec:
 
     def __init__(self, data: EstimationData) -> None:
         self._name = data.file
+        self._data_name = data.name
+        self._day_start = data.model.settings.day_start
         self._floors = data.floors
         # Both by element, so that a list and its elements `place[i]` are the same places
         self._file: dict[str, float] = {}
@@ -115,18 +140,21 @@ class Spec:
             if shared and shared not in known:
                 known[shared] = value
 
-    def free(self, *places: str, lower: float | None = None, upper: float | None = None) -> None:
-        """A Beta of its own for each place, named after it, starting at the file's value
+    def free(
+        self, *keys: str, start: float | None = None, lower: float | None = None, upper: float | None = None
+    ) -> None:
+        """A Beta of its own for each key, named after it, starting at `start` or else at the file's value
 
-        A place that holds a list gets one per element, named `place[i]`. A `time_scale` is also bounded below by the
+        A key that holds a list gets one per element, named `key[i]`. A `time_scale` is also bounded below by the
         file's `lot_scale`.
         """
-        for place in places:
-            elements = self._elements(place)
-            floor = self._floors.get(place)
+        for key in keys:
+            elements = self._elements(key)
+            floor = self._floors.get(key)
             low = lower if floor is None else max(floor, lower or floor)
-            betas = [self.beta(e, self._lookup(self._file, e), low, upper) for e in elements]
-            self.set(place, betas if place in self._size else betas[0])
+            starts = [self._lookup(self._file, e) if start is None else start for e in elements]
+            betas = [self.beta(e, value, low, upper) for e, value in zip(elements, starts, strict=True)]
+            self.set(key, betas if key in self._size else betas[0])
 
     def beta(self, name: str, start: float = 0.0, lower: float | None = None, upper: float | None = None) -> Any:
         """A Biogeme Beta to build expressions with"""
@@ -134,10 +162,10 @@ class Spec:
 
         return Beta(name, float(start), lower, upper, 0)
 
-    def set(self, place: str, value: Any) -> None:
-        """Make a place hold a number, an expression of betas, or a list of them"""
-        self[place]  # a KeyError for a place that the data doesn't have
-        elements = self._elements(place)
+    def set(self, key: str, value: Any) -> None:
+        """Make a key hold a number, an expression of betas, or a list of them"""
+        place = key
+        elements = self._elements(place)  # a ValueError for a key that the data doesn't have
         values = value if isinstance(value, list | tuple | np.ndarray) else [value] * len(elements)
         replaced = {place, *elements}
         shared = place.split(".")
@@ -151,37 +179,43 @@ class Spec:
         self._set.update(zip(elements, values, strict=True))
         self._places[place] = None
 
-    def __getitem__(self, place: str) -> Any:
-        """What the place holds now"""
-        return self.at(place)
+    def __getitem__(self, key: str) -> Any:
+        """What the key holds now, a number, an expression or a list of them
 
-    def at(self, place: str) -> Any:
-        """For the likelihoods: what the place holds, a number or an expression
-
-        For a place by purpose, the purpose's own if the specification or the file has one, and that of `all`
-        otherwise, as the loader merges them.
+        For a key by purpose, the purpose's own if the specification or the file has one, and that of `all` otherwise,
+        as the loader merges them.
         """
+        return self._at(key)
+
+    def _at(self, place: str) -> Any:
         elements = self._elements(place)
         values = [self._lookup(self._set if self._is_set(e) else self._file, e) for e in elements]
         return values if elements != [place] else values[0]
 
-    def hours(self, purpose: str, out_hour: np.ndarray, ret_hour: np.ndarray, duration: np.ndarray) -> None:
+    def hours(self, purpose: str, out_hour: HourBasis, ret_hour: HourBasis, duration: HourBasis) -> None:
         """Put the 72 hour terms of a purpose on bases
 
         One beta per column, in units of `time_scale`; the columns that the 300 hour pairs don't identify are fixed at
-        0, and each place is `time_scale` times its basis times the betas.
+        0, and each key is `time_scale` times its basis times the betas.
 
         Parameters
         ----------
         purpose : str
             The purpose of the data; `all` only where the data holds more than one.
-        out_hour, ret_hour, duration : np.ndarray
-            float (24, columns), such as those of `hats` and `steps`.
+        out_hour, ret_hour : HourBasis
+            From `piecewise_linear` or `piecewise_constant`, with clock hours, which wrap at the model's `day_start`:
+            with `day_start` 3, the knots `[6, 12, 20, 1]` go on to 1 after midnight.
+        duration : HourBasis
+            The same, of the hours away, from 0.
         """
         out, ret = np.triu_indices(terms.HOURS)
-        bases = {"out_hour": (out_hour, out), "ret_hour": (ret_hour, ret), "duration": (duration, ret - out)}
+        bases = {
+            "out_hour": (out_hour.values(self._day_start), out),
+            "ret_hour": (ret_hour.values(self._day_start), ret),
+            "duration": (duration.values(), ret - out),
+        }
         used = np.ones((len(out), 1))  # the constant, which no column may repeat
-        time_scale = self.at(f"nesting.{purpose}.time_scale")
+        time_scale = self._at(f"nesting.{purpose}.time_scale")
         for term, (basis, hour) in bases.items():
             betas = {}
             for k in range(basis.shape[1]):
@@ -197,7 +231,8 @@ class Spec:
 
     def _elements(self, place: str) -> list[str]:
         if _element(place)[0] not in self._known:
-            raise KeyError(place)
+            known = ", ".join(sorted(self._known))
+            raise ValueError(f"{place!r} is not a key of the {self._data_name} data, whose keys are: {known}")
         size = self._size.get(place) or self._size.get(_with_purpose(self._name, place, "all") or "")
         return [f"{place}[{i}]" for i in range(size)] if size else [place]
 
@@ -212,34 +247,53 @@ class Spec:
 
 @dataclass
 class Result:
-    """An estimated specification"""
+    """An estimated specification
 
-    estimates: pd.DataFrame  # of the free betas, by name: `value`, `robust_std_err` and `robust_t_stat`
-    values: dict[str, float | list[float]]  # every place that the spec set, at the estimates, and those of `finish`
+    Attributes
+    ----------
+    estimates : pandas.DataFrame
+        The free betas, by name: `value`, `robust_std_err` and `robust_t_stat`.
+    values : dict
+        Every key that the spec set, at the estimates, and those of the data's `finish`.
+    loglike, initial_loglike : float
+        The log-likelihood at the estimates and at the starting values.
+    observations : int
+        The rows of the data.
+    converged : bool
+        Whether the optimiser converged.
+    raw : object
+        Biogeme's own results object, or SciPy's `OptimizeResult` of `estimate_usual_location`.
+    data : EstimationData
+        The data, whose model and file `write` takes.
+    """
+
+    estimates: pd.DataFrame
+    values: dict[str, float | list[float]]
     loglike: float
     initial_loglike: float
     observations: int
     converged: bool
-    biogeme: Any  # Biogeme's own results object, or SciPy's OptimizeResult of estimate_usual_location
-    data: EstimationData  # whose model and file `write` takes
+    raw: Any
+    data: EstimationData
 
     def write(self, folder: str | Path) -> None:
-        """Write the estimates into the coefficient files of `folder`
+        """Write the estimates into the coefficient files of `folder`, and give the model that folder
 
-        Copies the model's coefficient files into `folder` if it has none, then sets each place of `values` in the file
-        of the data, with six significant digits; a place under `all` also removes that key from the purposes' own
-        entries. The files it edits lose their comments. It then loads the folder and compares every written place with
-        the loaded coefficients: a difference raises. A write that raises leaves the file as it was.
+        Copies the model's coefficient files into `folder` if it has none, then sets each key of `values` in the file
+        of the data, with six significant digits; a key under `all` also removes that key from the purposes' own
+        entries. The files it edits lose their comments. It then loads the folder and compares every written key with
+        the loaded coefficients: a difference raises. A write that raises leaves the file as it was. A write that
+        succeeds loads the folder into the model (`load_coefficients`), so that the next data function reads the
+        estimates.
 
         The likelihood held the model's coefficients, and the files must hold the same. It raises before writing where
-        the two differ in what `calibrate` moves. No other difference is checked: after changing the files, such as
-        with an earlier `write`, `read_coefficients` them before building the data.
+        the two differ in what `calibrate` moves.
         """
         ctx, name, folder = self.data.model._context, self.data.file, Path(folder)
         if changed := _calibration._current_files(ctx)[1]:
             raise ValueError(
                 f"calibrated coefficients differ between the model and its files in {', '.join(sorted(changed))}: "
-                "after `calibrate`, `write_coefficients` to a new folder and `read_coefficients` it"
+                "after `calibrate`, `write_coefficients` to a folder and `load_coefficients` it"
             )
         path = folder / f"{name}.yml"
         if not path.is_file():
@@ -302,6 +356,7 @@ class Result:
         except Exception:
             path.write_bytes(original)  # the folder loads again
             raise
+        self.data.model.load_coefficients(folder)
 
 
 def _six(value: Any) -> Any:
@@ -367,30 +422,46 @@ def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: st
     if section == "utility":
         value = departure.mode_terms[r, terms.MODE_TERMS.index(rest[0])]
     elif section == "constants":
-        value = departure.asc[r, :, settings.mode_table.names.index(rest[0])]
+        value = departure.asc[r, :, settings._mode_table.names.index(rest[0])]
     elif rest[0] == "nest_scale":
-        value = departure.nest_scale[r, settings.mode_table.nests.index(rest[1])]
+        value = departure.nest_scale[r, settings._mode_table.nests.index(rest[1])]
     else:  # time_scale, lot_scale and the hour terms
         value = getattr(departure, rest[0])[r]
     return value.tolist()
 
 
-def _increasing(hours: Sequence[int]) -> None:
-    if not (np.all(np.diff(hours) > 0) and hours[0] >= 0 and hours[-1] < terms.HOURS):
-        raise ValueError(f"the hours of a basis must increase within 0 to 23, got {hours}")
+@dataclass(frozen=True)
+class HourBasis:
+    """A basis of 24 hour terms, from `piecewise_linear` or `piecewise_constant`"""
+
+    hours: tuple[int, ...]  # the knots or the starts of the blocks
+    linear: bool
+
+    def values(self, start: int = 0) -> np.ndarray:
+        """float64 (24, columns): row i is hour `(start + i) % 24`; the hours wrap at `start`, and must increase"""
+        hours = (np.asarray(self.hours) - start) % terms.HOURS
+        if not (len(hours) and np.all(np.diff(hours) > 0)):
+            raise ValueError(f"the hours of a basis must increase from {start}, wrapping at 24, got {list(self.hours)}")
+        if self.linear:
+            return np.column_stack([np.interp(np.arange(terms.HOURS), hours, row) for row in np.eye(len(hours))])
+        # hours before the first start are of the last block, which goes around the day
+        return np.eye(len(hours))[np.searchsorted(hours, np.arange(terms.HOURS), side="right") - 1]
 
 
-def hats(knots: Sequence[int]) -> np.ndarray:
-    """A piecewise linear basis of the hour terms with these knots, float64 (24, columns)"""
-    _increasing(knots)
-    return np.column_stack([np.interp(np.arange(terms.HOURS), knots, row) for row in np.eye(len(knots))])
+def piecewise_linear(knots: Sequence[int]) -> HourBasis:
+    """A piecewise linear basis of the hour terms with these knots, for `Spec.hours`
+
+    Flat before the first knot and after the last. The knots of departure and return are clock hours.
+    """
+    return HourBasis(tuple(int(k) for k in knots), linear=True)
 
 
-def steps(starts: Sequence[int]) -> np.ndarray:
-    """A basis of the hour terms by blocks of hours that begin at `starts`, float64 (24, columns)"""
-    _increasing(starts)
-    # hours before the first start are of the last block, which goes around the day
-    return np.eye(len(starts))[np.searchsorted(starts, np.arange(terms.HOURS), side="right") - 1]
+def piecewise_constant(starts: Sequence[int]) -> HourBasis:
+    """A basis of the hour terms by blocks of hours that begin at `starts`, for `Spec.hours`
+
+    The last block goes on to the first start. The starts of departure and return are clock hours.
+    """
+    return HourBasis(tuple(int(k) for k in starts), linear=False)
 
 
 def _biogeme_object(data: EstimationData, formulas: dict[str, Any], table: pd.DataFrame) -> Any:
@@ -412,7 +483,7 @@ def _biogeme_object(data: EstimationData, formulas: dict[str, Any], table: pd.Da
     return estimator
 
 
-def check(data: EstimationData) -> float:
+def check_likelihood(data: EstimationData) -> float:
     """The largest difference between the log-likelihood at the file's values and the engine's `log_probability`
 
     The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4.
@@ -423,7 +494,7 @@ def check(data: EstimationData) -> float:
     return float(np.max(np.abs(simulated["log_like"].to_numpy() - data.log_probability)))
 
 
-def biogeme(data: EstimationData, spec: Spec) -> Any:
+def to_biogeme(data: EstimationData, spec: Spec) -> Any:
     """The `BIOGEME` object of a specification, without running it, for Biogeme's own options"""
     from biogeme.expressions import Variable
 
@@ -444,7 +515,7 @@ def _values(spec: Spec, betas: dict[str, float]) -> dict[str, float | list[float
 
     values: dict[str, float | list[float]] = {}
     for place in spec._places:
-        held = spec.at(place)
+        held = spec._at(place)
         values[place] = [number(v) for v in held] if isinstance(held, list) else number(held)
     return values
 
@@ -452,14 +523,14 @@ def _values(spec: Spec, betas: dict[str, float]) -> dict[str, float | list[float
 def estimate(data: EstimationData, spec: Spec) -> Result:
     """Estimate the free betas with Biogeme, weighted and without writing files
 
-    Runs `check` first, and raises a ValueError above the tolerance.
+    Runs `check_likelihood` first, and raises a ValueError above the tolerance.
     """
-    if not (difference := check(data)) <= TOLERANCE:  # a NaN fails too
+    if not (difference := check_likelihood(data)) <= TOLERANCE:  # a NaN fails too
         raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
 
     from biogeme.results_processing import get_pandas_estimated_parameters
 
-    results = biogeme(data, spec).estimate()
+    results = to_biogeme(data, spec).estimate()
     table = get_pandas_estimated_parameters(estimation_results=results)["Estimated parameters"].set_index("Name")
     values = _values(spec, results.get_beta_values())
     if data.finish:
@@ -472,6 +543,6 @@ def estimate(data: EstimationData, spec: Spec) -> Result:
         initial_loglike=float(results.initial_log_likelihood),
         observations=len(data.table),
         converged=bool(results.algorithm_has_converged),
-        biogeme=results,
+        raw=results,
         data=data,
     )

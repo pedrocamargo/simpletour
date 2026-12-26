@@ -30,7 +30,7 @@ def copy_of(region, folder, change=lambda settings: None, utility=None) -> Deman
 
 def fixed_decisions(model, folder):
     """The long-term decisions of a model as CSV files, which load with any seed"""
-    model.long_term_decisions()
+    model.run_long_term()
     paths = folder / "households.csv", folder / "persons.csv"
     model.households.to_csv(paths[0], index=False)
     model.persons.to_csv(paths[1], index=False)
@@ -45,7 +45,7 @@ def test_a_model_against_itself_gives_zero(demand_model, tmp_path):
     assert not surplus[["minutes", "currency", "excluded"]].to_numpy().any()
     np.testing.assert_array_equal(surplus.tours_base, surplus.tours_scenario)
     zones = pd.read_parquet(tmp_path / "zone_accessibility.parquet")
-    pd.testing.assert_frame_equal(zones, demand_model.accessibility())
+    pd.testing.assert_frame_equal(zones, demand_model.zone_accessibility())
 
 
 def test_a_cheaper_car_gains_in_every_purpose(demand_model, region, tmp_path):
@@ -72,10 +72,10 @@ def test_a_cheaper_car_gains_in_every_purpose(demand_model, region, tmp_path):
     model = models[-1]
     expected = model.person_logsums()
     model.choose_tours()
-    simulated = np.bincount(model.tours.purpose, minlength=len(model.settings.purposes))
+    simulated = np.bincount(model.tours.purpose.cat.codes, minlength=len(model.settings.purposes))
     for purpose, name in enumerate(model.settings.purposes):
         tours = expected[f"{name}_tours"].sum()
-        assert abs(simulated[purpose] - tours) < 4 * np.sqrt(model.settings.max_tours[purpose] * tours)
+        assert abs(simulated[purpose] - tours) < 4 * np.sqrt(model.settings._max_tours[purpose] * tours)
 
 
 # Currency is over the cost of each person's income band: a band with a smaller cost values a gain in minutes at more
@@ -123,7 +123,7 @@ def test_runs_that_compare_otherwise(region, tmp_path, caplog):
     with pytest.raises(ValueError, match="person_logsums needs the long-term decisions"):
         base.person_logsums()
     decisions = fixed_decisions(base, tmp_path)
-    assert base.accessibility().query("purpose == 'escort'").minutes.notna().all()  # the mean logsum
+    assert base.zone_accessibility().query("purpose == 'escort'").minutes.notna().all()  # the mean logsum
 
     # Another land use moves escort tours between zones, whose destinations don't respond to the logsum
     landuse = pd.read_parquet(folder / "landuse.parquet")
@@ -139,7 +139,7 @@ def test_runs_that_compare_otherwise(region, tmp_path, caplog):
     assert "the destination utilities of escort differ" in caplog.text
 
     cheap = copy_of(region, tmp_path / "cheap", lambda settings: settings["skims"].update(operating_cost_per_km=0.05))
-    cheap.long_term_decisions()  # its own, which the cheaper car moves
+    cheap.run_long_term()  # its own, which the cheaper car moves
     with pytest.raises(ValueError, match="the long-term decisions differ"):
         consumer_surplus(base, cheap)
     with pytest.raises(ValueError, match="by: unknown 'district'"):

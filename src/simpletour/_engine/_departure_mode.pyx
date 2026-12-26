@@ -142,27 +142,27 @@ cdef const void* _data(list keep, array, dtype):
 cdef Model _model(list keep, skims, coefficients, stations, candidates, settings, parking_cost, zone_fares,
                   parking=None):
     cdef Model m
-    m.skims.P, _, m.skims.Z, _ = skims.road.shape
-    m.skims.S = skims.road_zs.shape[3]
+    m.skims.P, _, m.skims.Z, _ = skims._road.shape
+    m.skims.S = skims._road_zs.shape[3]
     m.skims.PT = len(skims.transit_periods)
     m.skims.n_transit = len(skims.transit_groups)
-    m.skims.road = <const float*>_data(keep, skims.road, np.float32)
-    m.skims.transit = <const float*>_data(keep, skims.transit, np.float32)
-    m.skims.active = <const float*>_data(keep, skims.active, np.float32)
-    m.skims.road_zs = <const float*>_data(keep, skims.road_zs, np.float32)
-    m.skims.road_sz = <const float*>_data(keep, skims.road_sz, np.float32)
-    m.skims.transit_zs = <const float*>_data(keep, skims.transit_zs, np.float32)
-    m.skims.transit_sz = <const float*>_data(keep, skims.transit_sz, np.float32)
-    m.skims.transit_period = <const int32_t*>_data(keep, skims.transit_period_of, np.int32)
+    m.skims.road = <const float*>_data(keep, skims._road, np.float32)
+    m.skims.transit = <const float*>_data(keep, skims._transit, np.float32)
+    m.skims.active = <const float*>_data(keep, skims._active, np.float32)
+    m.skims.road_zs = <const float*>_data(keep, skims._road_zs, np.float32)
+    m.skims.road_sz = <const float*>_data(keep, skims._road_sz, np.float32)
+    m.skims.transit_zs = <const float*>_data(keep, skims._transit_zs, np.float32)
+    m.skims.transit_sz = <const float*>_data(keep, skims._transit_sz, np.float32)
+    m.skims.transit_period = <const int32_t*>_data(keep, skims._transit_period_of, np.int32)
 
-    table = settings.mode_table
+    table = settings._mode_table
     m.skims.bike_zs = NULL  # read by bike-and-ride only
     m.skims.bike_sz = NULL
     if _BIKE_AND_RIDE in table.kind:
-        if skims.bike_zs is None:
+        if skims._bike_zs is None:
             raise ValueError("bike_and_ride needs the bike distances to the stations: SkimStore(bike_to_stations=True)")
-        m.skims.bike_zs = <const float*>_data(keep, skims.bike_zs, np.float32)
-        m.skims.bike_sz = <const float*>_data(keep, skims.bike_sz, np.float32)
+        m.skims.bike_zs = <const float*>_data(keep, skims._bike_zs, np.float32)
+        m.skims.bike_sz = <const float*>_data(keep, skims._bike_sz, np.float32)
     m.modes.n, m.modes.n_nests = len(table.names), len(table.nests)
     if len(candidates) != m.modes.n:
         raise ValueError(f"expected the candidates of {m.modes.n} modes, got {len(candidates)}")
@@ -191,12 +191,12 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     mode_terms = np.repeat(coefficients.mode_terms[:, None], m.n_bands, axis=1)
     mode_terms[:, :, terms.MODE_TERMS.index("cost")] = coefficients.cost_by_band
     m.mode_terms = <const double*>_data(keep, mode_terms, np.float64)
-    m.los = <const double*>_data(keep, settings.los_params, np.float64)
+    m.los = <const double*>_data(keep, settings._los_params, np.float64)
     # the fare of every fare class on every transit group
-    m.n_fares = settings.fares.shape[0]
-    fares = np.reshape(settings.fares, (m.n_fares, m.skims.n_transit, len(terms.FARE_PARAMS)))
+    m.n_fares = settings._fares.shape[0]
+    fares = np.reshape(settings._fares, (m.n_fares, m.skims.n_transit, len(terms.FARE_PARAMS)))
     m.fares = <const double*>_data(keep, fares, np.float64)
-    m.fare_class = <const int8_t*>_data(keep, settings.fare_class, np.int8)
+    m.fare_class = <const int8_t*>_data(keep, settings._fare_class, np.int8)
     m.n_fare_zones = 0
     if zone_fares is not None:
         m.n_fare_zones = zone_fares.fare.shape[zone_fares.fare.ndim - 1]  # not [-1]: wraparound is off
@@ -208,7 +208,7 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.nest_scale = <const double*>_data(keep, coefficients.nest_scale, np.float64)
     m.time_scale = <const double*>_data(keep, coefficients.time_scale, np.float64)
     m.lot_scale = <const double*>_data(keep, coefficients.lot_scale, np.float64)
-    m.hour_period = <const int8_t*>_data(keep, settings.hour_period, np.int8)
+    m.hour_period = <const int8_t*>_data(keep, settings._hour_period, np.int8)
     m.parking_cost = <const double*>_data(keep, parking_cost, np.float64)
     m.parking_rate = m.parking_cap = m.free_share = NULL
     if parking is not None:  # the hourly rate and the cap of every zone
@@ -384,7 +384,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
           capacity, whose lots are priced, and for the others only with `expected`.
         - `expected_mode`: float64 (NP, modes of the table), with `expected`: the sum of probabilities by purpose and
           mode.
-        - `expected_pair`: float64[NP, n_pairs], with `expected`: by purpose and period pair, as `Settings.pairs`.
+        - `expected_pair`: float64[NP, n_pairs], with `expected`: by purpose and period pair, as `Settings._pairs`.
         - `expected_out_hour`: float64[NP, 24], with `expected`: by purpose and outbound hour, as `out_hour`.
         - `expected_ret_hour`: float64[NP, 24], with `expected`: by purpose and return hour, as `ret_hour`.
         - `expected_duration`: float64[NP, 24], with `expected`: by purpose and hours from `out_hour` to `ret_hour`.
@@ -405,7 +405,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     draws.step_lot = keys.PNR_LOT
     draws.step_knr = keys.KNR_STATION_OUT
     draws.step_hours = keys.DEPARTURE_HOURS
-    draws.purpose_code = <const int64_t*>_data(keep, settings.purpose_codes, np.int64)
+    draws.purpose_code = <const int64_t*>_data(keep, settings._purpose_codes, np.int64)
     draws.station_id = <const int64_t*>_data(keep, stations.centroid_id, np.int64)
     draws.node_base = keys.NODE_BASE
 
@@ -418,7 +418,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     choices.out_station = <int32_t*>_data(keep, result["out_station"], np.int32)
     choices.ret_station = <int32_t*>_data(keep, result["ret_station"], np.int32)
 
-    parked = np.count_nonzero(np.isin(settings.mode_table.kind, _PARKED))
+    parked = np.count_nonzero(np.isin(settings._mode_table.kind, _PARKED))
     result["expected_lot_use"] = np.empty((parked, model.skims.S))
     cdef double* lot_use = <double*>_data(keep, result["expected_lot_use"], np.float64)
     cdef double* sums = NULL
@@ -464,7 +464,7 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
     Returns
     -------
     dict of str to numpy.ndarray
-        Pairs are the period pairs in the order of `Settings.pairs`.
+        Pairs are the period pairs in the order of `Settings._pairs`.
 
         - `terms`: float64 (n, modes, pairs, K), what term `t` multiplies on the mode and period pair: minutes,
           currency, boardings beyond the first. 0 where `offset` is -inf.
@@ -490,7 +490,7 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
                               parking)
     cdef Model probe = _model(keep, skims, probes, stations, candidates, settings, parking_cost, zone_fares)
     # a probe's lot cost is its daily cost alone
-    parked = np.count_nonzero(np.isin(settings.mode_table.kind, _PARKED))
+    parked = np.count_nonzero(np.isin(settings._mode_table.kind, _PARKED))
     probe.shadow_price = <const double*>_data(keep, np.zeros((parked, model.skims.S)), np.float64)
     cdef Tours tours = _tours(keep, person_id, purpose, instance, origin, destination, person_type, segment, can_drive,
                               band, person_terms, free_parking)

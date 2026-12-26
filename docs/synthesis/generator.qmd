@@ -48,15 +48,12 @@ Censuses publish all of them, and we use the Australian Census [@abscensus2021] 
 | `cars` | number of cars of the household | G34 |
 | `income` | household income band | G33 |
 
-The household types are a person alone (`lone`), a couple without children (`couple`), a couple with children of any
-age (`couple_children`), a lone parent with children (`one_parent`) and the rest (`other`), such as group households.
-Any but the first may hold other persons too. 
-
-The relationships are a person alone (`lone`), a partner of a couple
-(`partner`), a lone parent (`parent`), a child of either (`child`) and any other (`other`): other relatives, boarders and
-members of group households. 
-
-Households take the type, and persons the relationship, in the `type` and `relationship` columns of the result.
+The household types are a person alone (`lone`), a couple without children (`couple`), a couple with children of any age
+(`couple_children`), a lone parent with children (`one_parent`) and the rest (`other`), such as group households. Any
+but the first may hold other persons too. The relationships are a person alone (`lone`), a partner of a couple
+(`partner`), a lone parent (`parent`), a child of either (`child`) and any other (`other`): other relatives, boarders
+and members of group households. Households take the type, and persons the relationship, in the `type` and
+`relationship` columns of the result.
 
 The result has the model's [households](../files/households.qmd) and [persons](../files/persons.qmd), with `PNUM`, the
 person's number in the household from 1. `write` saves them with PopulationSim's file names, in Parquet, and the
@@ -67,23 +64,20 @@ settings' `inputs` name them for the model.
 Censuses differ in what they count, and how. The generator takes any age bands, household sizes, income bands and
 codes, with `female` the sex code of women, and does without the relationships and the births:
 
-- **Household types.** Each type that a census counts maps to one of the five. A household of one person is `lone`; of
-  a couple without children, with or without other persons, `couple`; of a couple with children of any age,
-  `couple_children`; of a lone parent with children, `one_parent`; and any other, such as a group household or
-  relatives without a couple or a parent, `other`. A census that types households by the family of a reference person,
-  as the American Community Survey does, maps its married and cohabiting couples with children to `couple_children`,
-  its other families with children to `one_parent`, and its other families without children to `other`. Where it
-  counts only children under 18, couples whose children are all adults count as couples without children.
+- **Household types.** Each type that a census counts maps to one of the five above; relatives without a couple or a
+  parent are `other`. A census that types households by the family of a reference person, as the American Community
+  Survey does, maps its married and cohabiting couples with children to `couple_children`, its other families with
+  children to `one_parent`, and its other families without children to `other`. Where it counts only children under 18,
+  couples whose children are all adults count as couples without children.
 - **Types by size.** Where a census counts households by type and by size in separate tables, split each size between
   the types: each zone's households of each size in the region's shares of the types at that size, as the
   [example](../examples/synthetic_population.ipynb) does, or by a fit to both tables.
-- **Relationships.** Each relationship maps to one of the five: a person alone, a partner, married or not, a lone
-  parent, a child of any age of a couple or a lone parent, and any other. Where a census gives the relationship to a
-  reference person, the reference persons split by their household: alone they are `lone`, with a partner `partner`,
-  with children and no partner `parent`, and otherwise `other`. Without the table, the persons under 18 are the
-  children, as far as the households hold them, and adults take the adults' places alike, whatever their age. In Mount
-  Isa, that leaves no adult children, against a fifth of the children with the table, and makes persons living alone
-  five years younger on average.
+- **Relationships.** Each relationship maps to one of the five above, a partner married or not and a child of any age.
+  Where a census gives the relationship to a reference person, the reference persons split by their household: alone
+  they are `lone`, with a partner `partner`, with children and no partner `parent`, and otherwise `other`. Without the
+  table, the persons under 18 are the children, as far as the households hold them, and adults take the adults' places
+  alike, whatever their age. In Mount Isa, that leaves no adult children, against a fifth of the children with the
+  table, and makes persons living alone five years younger on average.
 - **Births.** Births by the mother's age come from civil registration, as Queensland's do, or from fertility surveys.
   Without them, mothers are 15 to 44 at the birth, all ages alike. In Mount Isa, households hardly change.
 

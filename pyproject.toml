@@ -37,20 +37,18 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
     "Topic :: Scientific/Engineering",
 ]
-dependencies = ["numpy>=2.4.6", "pandas>=3.0", "pyarrow", "pyyaml"]
+dependencies = ["aequilibrae>=2.0,<3", "numpy>=2.4.6", "pandas>=3.0", "pyarrow", "pyyaml"]
 
 [project.urls]
 Documentation = "https://pedrocamargo.github.io/simpletour/"
 Repository = "https://github.com/pedrocamargo/simpletour"
 Issues = "https://github.com/pedrocamargo/simpletour/issues"
-Changelog = "https://github.com/pedrocamargo/simpletour/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest"]
 
 [dependency-groups]
 docs = [
-    "aequilibrae>=2.0,<3",
     "quartodoc>=0.11",
     "griffe<2",
     "jupytext",
@@ -94,7 +92,7 @@ replace-imports-with-any = ["aequilibrae.**", "simpletour._engine.**"]
 
 [tool.cibuildwheel]
 build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
-skip = ["*-musllinux*"]  # AequilibraE, the preferred workflow, has no musllinux wheels
+skip = ["*-musllinux*"]  # AequilibraE, a dependency, has no musllinux wheels
 archs = ["auto64"]
 test-extras = ["test"]
 test-command = "pytest {project}/tests"
@@ -106,7 +104,7 @@ before-build = "pip install delvewheel"
 repair-wheel-command = "delvewheel repair -w {dest_dir} {wheel}"
 
 [tool.cibuildwheel.macos]
-# libomp is not vendored. Users run simpletour and AequilibraE in one process; AequilibraE has no macOS wheels, so it
+# libomp is not vendored. simpletour and AequilibraE run in one process; AequilibraE has no macOS wheels, so it
 # is compiled on their machine against Homebrew's libomp, and a second copy of that runtime aborts the process
 # (OMP: Error #15). The wheel loads Homebrew's copy too, so libomp's own minimum macOS version doesn't limit the
 # wheel's; the linker's warning about it is expected.

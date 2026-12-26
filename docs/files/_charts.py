@@ -15,7 +15,7 @@ from matplotlib.ticker import PercentFormatter
 
 from simpletour import _terms as terms
 from simpletour._checks import DRIVER_KINDS
-from simpletour._views import _read, departure_surface, distance_decay, values_of_time
+from simpletour._views import _read, departure_shares, distance_decay, values_of_time
 
 # The Model files page of each node of `model_diagram`; the trips have none
 PAGES = {
@@ -32,7 +32,7 @@ PAGES = {
     "tour_frequency": "tour-frequency",
     "tour_destination": "tour-destination",
     "departure_mode": "departure-mode",
-    "detours": "detours",
+    "stops": "stops",
     "assignment": "assignment",
 }
 
@@ -208,7 +208,7 @@ def tour_frequency(settings_path: str | Path) -> Figure:
         columns=_spaced(settings.person_types),
     )
     chains = [entry["constant"] for entry in entries.values()]
-    max_tours = settings.max_tours.tolist()
+    max_tours = settings._max_tours.tolist()
     constants = pd.DataFrame(
         [
             [chain[min(k, len(chain) - 1)] if k < most else np.nan for k in range(max(max_tours))]
@@ -252,7 +252,7 @@ def departure_hours(settings_path: str | Path) -> Figure:
     nrows = -(-len(purposes) // 3)
     fig, axes = subplots(nrows, 3, figsize=(8, 2.8 * nrows), sharex=True, sharey=True, squeeze=False)
     for ax, purpose in zip(axes.flat, purposes, strict=False):
-        shares = departure_surface(settings_path, purpose, shares=True)
+        shares = departure_shares(settings_path, purpose)
         ax.imshow(shares, origin="lower", cmap=SEQUENTIAL, vmin=0)
         ax.set_title(f"{purpose.replace('_', ' ')}, up to {np.nanmax(shares):.0%}")
         ax.grid(False)
@@ -288,7 +288,7 @@ def time_values(settings_path: str | Path) -> pd.DataFrame:
 def mode_constants(settings_path: str | Path) -> Figure:
     """The constant of each mode by purpose, a panel for each car sufficiency"""
     settings, _, coefficients = _read(settings_path)
-    table = settings.mode_table
+    table = settings._mode_table
     asc = coefficients.departure_mode.asc  # purpose, sufficiency, mode
     names = _spaced(table.names)
     driven = [name for name, kind in zip(names, table.kind, strict=True) if terms.KINDS[kind] in DRIVER_KINDS]
@@ -310,7 +310,7 @@ def stop_purposes(settings_path: str | Path) -> Figure:
     names = list(settings.purposes)
     fig, axes = subplots(1, 2, figsize=(8, 3.2), sharey=True)
     for ax, leg in zip(axes, ("outbound", "return"), strict=True):
-        shares = [coefficients.detours["purpose"][purpose][leg] for purpose in names]
+        shares = [coefficients.stops["purpose"][purpose][leg] for purpose in names]
         shares = pd.DataFrame(shares, index=_spaced(names), columns=names).fillna(0.0)
         stacked_bars(ax, shares.rename(columns=lambda p: p.replace("_", " ")))
         ax.set_title(leg)
@@ -321,7 +321,7 @@ def stop_purposes(settings_path: str | Path) -> Figure:
 def stop_numbers(settings_path: str | Path) -> Figure:
     """The constant of each stop frequency alternative by tour purpose"""
     _, _, coefficients = _read(settings_path)
-    entries = coefficients.detours["frequency"]
+    entries = coefficients.stops["frequency"]
     constants = pd.DataFrame(
         [entry["constant"] for entry in entries.values()],
         index=_spaced(entries),

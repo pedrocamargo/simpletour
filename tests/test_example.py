@@ -7,7 +7,7 @@ import pandas as pd
 import yaml
 
 from simpletour import DemandModel
-from simpletour.examples import create_example
+from simpletour.examples import create_example, create_medium_city
 
 
 def test_project_periods_are_those_of_the_settings(tmp_path):
@@ -25,7 +25,7 @@ def test_project_periods_are_those_of_the_settings(tmp_path):
 
 def test_the_model_declares_its_four_modes(tmp_path):
     model = DemandModel(create_example(tmp_path) / "demand_model" / "settings.yml")
-    assert model.modes == {1: "car_driver", 2: "car_passenger", 6: "walk", 7: "bike"}  # by code
+    assert model.modes.code.to_dict() == {"car_driver": 1, "car_passenger": 2, "walk": 6, "bike": 7}
 
 
 def test_external_trips_are_of_the_models_stations_and_periods(tmp_path):
@@ -43,3 +43,12 @@ def test_external_trips_are_of_the_models_stations_and_periods(tmp_path):
     for way, end in (("entering", "entry"), ("leaving", "exit")):
         passing = through.groupby([end, "class", "period"]).vehicles.sum()
         assert (passing <= ends[way].reindex(passing.index) + 0.001).all()
+
+
+def test_the_medium_city_runs_on_its_own_skims(tmp_path):
+    settings = create_medium_city(tmp_path)
+    model = DemandModel(settings)
+    model.skims.load(settings.parent / "skims")
+    model.run()
+    modes = set(model.trips["mode"].unique())
+    assert {"bus", "light_rail", "rail", "park_and_ride", "ebike"} <= modes

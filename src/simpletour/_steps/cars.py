@@ -56,9 +56,9 @@ def utility(ctx: ModelContext) -> np.ndarray:
     work = "work" in settings.usual_location
     commuter = np.flatnonzero(ctx.work_zone >= 0)
     household = population.household_index[commuter]
-    shopping = ctx.accessibility[settings.accessibility_purpose] if settings.accessibility_purpose >= 0 else None
+    shopping = ctx.accessibility[settings._accessibility_purpose] if settings._accessibility_purpose >= 0 else None
     band = ctx.band()  # the first segment of the household's VoT band, which the shopping accessibility reads
-    first = 0 if band is None else band.astype(np.int32) * len(settings.fares) * terms.N_LOGSUM_SEGMENTS
+    first = 0 if band is None else band.astype(np.int32) * len(settings._fares) * terms.N_LOGSUM_SEGMENTS
     for cars in range(N_CARS):
         segment = population.car_sufficiency(np.full(n, cars, np.int8))
         access = []

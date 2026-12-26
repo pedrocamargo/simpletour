@@ -24,7 +24,7 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     `Spec.hours` puts them on bases. The hourly parking charge of a tour with an observed car driver mode goes with its
     hour pairs, so the hour terms are estimated net of it.
     """
-    ctx, tours = survey.context(), survey.tours
+    ctx, tours = survey._context(), survey._tours
     coefficients, settings = ctx.coefficients.departure_mode, ctx.settings
     r = settings.purposes.index(purpose)
     of_purpose = tours.purpose == r
@@ -38,8 +38,8 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     # The period pair of every hour pair (h1, h2), in the order of h1 * 24 + h2
     h1, h2 = np.triu_indices(terms.HOURS)
     pair_of = np.zeros((len(settings.periods), len(settings.periods)), np.intp)
-    pair_of[tuple(settings.pairs.T)] = np.arange(len(settings.pairs))
-    pair = pair_of[settings.hour_period[h1], settings.hour_period[h2]]
+    pair_of[tuple(settings._pairs.T)] = np.arange(len(settings._pairs))
+    pair = pair_of[settings._hour_period[h1], settings._hour_period[h2]]
     hour_pair = np.zeros((terms.HOURS, terms.HOURS), np.intp)
     hour_pair[h1, h2] = np.arange(len(h1))
 
@@ -73,7 +73,7 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     shift = out_shift[:, h1] + ret_shift[:, h2] + duration_shift[:, h2 - h1]
     # A car driver's hourly parking charge depends on the hours away, so it doesn't shift the hours of a period pair
     # alike: what it adds to the pair's legs is taken back, and each hour pair takes its own
-    pays = (settings.mode_table.kind[mode] == terms.KINDS.index("car_driver"))[:, None]
+    pays = (settings._mode_table.kind[mode] == terms.KINDS.index("car_driver"))[:, None]
     legs -= np.where(pays, observed["parking_pairs"][own], 0.0)
     shift += np.where(pays, observed["parking_hours"][own][:, h2 - h1], 0.0)
     open_pairs = free & np.isfinite(legs[:, pair])
@@ -81,7 +81,13 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
 
     weight = survey.weights["tours"][rows][own]
     table = pd.DataFrame(
-        {"choice": hour_pair[out_hour, ret_hour], "weight": weight / weight.mean()}
+        {
+            "household_id": ctx.population.household_id[sample.household_index],
+            "person_id": ctx.population.person_id[sample.person_index],
+            "tour_id": sample.tour_id,
+            "choice": hour_pair[out_hour, ret_hour],
+            "weight": weight / weight.mean(),
+        }
         | {f"open{j}": open_pairs[:, j].astype(np.int8) for j in range(len(h1))}
         | {f"offset{j}": data[:, j] for j in range(len(h1))}
     )
@@ -97,11 +103,11 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
         from biogeme import models
         from biogeme.expressions import Variable
 
-        scale = spec.at(scale_place)
+        scale = spec._at(scale_place)
         # It divides the hour terms only here, as the legs are data: an estimate of it would not be the engine's
         if not (isinstance(scale, (int, float)) and scale == values[scale_place]):
             raise ValueError(f"departure_time: {scale_place} is estimated in mode_choice: keep it at the file's value")
-        out, ret, duration = ([value / scale for value in spec.at(place)] for place in places)
+        out, ret, duration = ([value / scale for value in spec._at(place)] for place in places)
         utility = {
             j: out[a] + ret[b] + duration[b - a] + Variable(f"offset{j}")
             for j, (a, b) in enumerate(zip(h1.tolist(), h2.tolist(), strict=True))

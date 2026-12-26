@@ -19,7 +19,7 @@ def model(ctx):
 def utility(ctx, purpose, origin, segment):
     """Brute force utility of every zone for tours of one purpose, float64 [n, Z]"""
     coefficients = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]]
-    distance = ctx.skims.road[ctx.settings.reference_period, ROAD_FIELDS.index("distance")].astype(float)[origin]
+    distance = ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index("distance")].astype(float)[origin]
     with np.errstate(divide="ignore"):
         v = np.tile(np.log(ctx.landuse.size(coefficients["size"])), (len(origin), 1))
     v += coefficients["logsum"] * ctx.logsums[origin, ctx.logsum_purposes.index(purpose), segment].astype(float)
@@ -45,7 +45,7 @@ def test_tour_destinations(model):
     np.testing.assert_array_equal(segment, np.where(non_driver, sufficiency + 2, sufficiency))
     origin = population.home_zone[population.household_index]
     for index, rows in ((shopping, slice(None, n)), (social, slice(n, None))):
-        code = np.full(n, settings.purpose_codes[index])
+        code = np.full(n, settings._purpose_codes[index])
         chooser_keys = _rng.chooser_keys(settings.seed, keys.TOUR_DESTINATION, population.person_id, code, np.ones(n))
         errors = _rng.gumbels(chooser_keys, _rng.alt_keys(model.landuse.zone_ids))
         np.testing.assert_array_equal(chosen[rows], (utility(model, index, origin, segment) + errors).argmax(axis=1))

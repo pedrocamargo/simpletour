@@ -4,9 +4,10 @@ description: "Where the time goes and the techniques that keep it down."
 ---
 
 The target is 4,000 zones, 8 periods and 5 million persons through the whole chain in under a minute per feedback
-iteration on a 24-thread workstation, so that the loop's time is the assignment's. Measured on such a workstation, an
-iteration of the demand model takes 14 s at 5 million persons and 3,000 zones, and 31 s at 10 million persons and
-4,000 zones. The [Benchmarks](../benchmarks.qmd) page measures the time and memory of each component.
+iteration on a 24-thread workstation, so that the loop's time is the assignment's. Measured on such a workstation,
+while other processes used a quarter to a third of its CPU, an iteration of the demand model takes 18 s at 5 million
+persons and 3,000 zones, and 37 s at 10 million persons and 4,000 zones. The [Benchmarks](../benchmarks.qmd) page
+measures the time and memory of each component.
 
 ## Techniques
 

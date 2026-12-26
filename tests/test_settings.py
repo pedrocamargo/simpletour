@@ -458,12 +458,11 @@ def test_bad_parking(folder, keys, columns, message):
 # the modeller adds, and a name of its own; the same settings as those of the YAML list
 def test_periods_from_a_database_table(folder):
     yaml_form = load_settings(folder / "settings.yml")
-    rows = [(1, 0, 86400, "Default time period, whole day", None, None, None)]
-    for period_id, period in enumerate(yaml_form.periods, 2):
-        end = period.end + 24 * (period.end <= yaml_form.day_start)  # past midnight, as in timetables
-        description = f"{period.name} ({period.start}:00 to {period.end}:00)"
-        rows.append((period_id, period.start * 3600, end * 3600, description, period.name, period.capacity_factor))
-        rows[-1] += (period.transit_period,)
+    rows: list[tuple] = [(1, 0, 86400, "Default time period, whole day", None, None, None)]
+    for period_id, p in enumerate(yaml_form.periods, 2):
+        end = p.end + 24 * (p.end <= yaml_form.day_start)  # past midnight, as in timetables
+        description = f"{p.name} ({p.start}:00 to {p.end}:00)"
+        rows.append((period_id, p.start * 3600, end * 3600, description, p.name, p.capacity_factor, p.transit_period))
     path = folder / "project_database.sqlite"
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute(

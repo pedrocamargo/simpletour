@@ -191,8 +191,11 @@ class Spec:
             The same, of the hours away, from 0.
         """
         out, ret = np.triu_indices(terms.HOURS)
-        out_hour, ret_hour = out_hour.values(self._day_start), ret_hour.values(self._day_start)
-        bases = {"out_hour": (out_hour, out), "ret_hour": (ret_hour, ret), "duration": (duration.values(), ret - out)}
+        bases = {
+            "out_hour": (out_hour.values(self._day_start), out),
+            "ret_hour": (ret_hour.values(self._day_start), ret),
+            "duration": (duration.values(), ret - out),
+        }
         used = np.ones((len(out), 1))  # the constant, which no column may repeat
         time_scale = self._at(f"nesting.{purpose}.time_scale")
         for term, (basis, hour) in bases.items():

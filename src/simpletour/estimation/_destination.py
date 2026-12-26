@@ -186,7 +186,7 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
     Returns
     -------
     Result
-        Whose `biogeme` holds SciPy's `OptimizeResult`.
+        Whose `raw` holds SciPy's `OptimizeResult`.
     """
     from scipy.optimize import minimize
 
@@ -419,8 +419,8 @@ def _data(
         values[open_] for values in (person, chosen, weight, kind, origin, segment)
     )
     population = ctx.population
-    ids = {"household_id": population.household_id[population.household_index[person]]}
-    ids |= {"person_id": population.person_id[person]} | ({} if tour_id is None else {"tour_id": tour_id[open_]})
+    keys = {"household_id": population.household_id[population.household_index[person]]}
+    keys |= {"person_id": population.person_id[person]} | ({} if tour_id is None else {"tour_id": tour_id[open_]})
     n = person.size
 
     def utility(rows: np.ndarray, zones: np.ndarray) -> tuple[np.ndarray, dict[str, np.ndarray]]:
@@ -481,7 +481,7 @@ def _data(
         terms["district"] = district[zones]
     terms["offset"] = constants[kind[:, None], zones] + correction
     terms["open"] = is_open.astype(np.float64)
-    table = ids | {"choice": choice.astype(np.int64), "weight": weight / weight.mean(), "kind": kind}
+    table = keys | {"choice": choice.astype(np.int64), "weight": weight / weight.mean(), "kind": kind}
     table |= {f"{key}.{a}": values[:, a] for a in range(width) for key, values in terms.items()}
 
     values = _places(section, coefficients, sizes, zone_columns)

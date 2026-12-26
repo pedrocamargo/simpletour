@@ -336,6 +336,8 @@ def test_the_last_of_three_bands_chooses_as_one_band_of_its_cost(region, tmp_pat
     one.run()
     three.run()
     assert three._context.bands == 3 and (three._context.population.income_band == 2).all()
-    pd.testing.assert_frame_equal(*(model.households.drop(columns="income_band") for model in (three, one)))
+    households = [model.households.drop(columns="income_band") for model in (three, one)]
+    pd.testing.assert_frame_equal(households[0], households[1])
     pd.testing.assert_frame_equal(three.persons, one.persons)
-    pd.testing.assert_frame_equal(*(model.tours.drop(columns="income_band") for model in (three, one)))
+    tours = [model.tours.drop(columns="income_band") for model in (three, one)]
+    pd.testing.assert_frame_equal(tours[0], tours[1])

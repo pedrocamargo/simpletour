@@ -22,7 +22,7 @@ def toy_mode_choice(model):
     purposes = model.settings.purposes[:2]
     ctx = model._context
     departure = ctx.coefficients.departure_mode
-    walk, car = ctx.settings.mode_table.names.index("walk"), ctx.settings.mode_table.nests.index("car")
+    walk, car = ctx.settings._mode_table.names.index("walk"), ctx.settings._mode_table.nests.index("car")
     values: dict = {}
     for r, purpose in enumerate(purposes):
         values[f"utility.{purpose}.walk_time"] = float(departure.mode_terms[r, 7])
@@ -88,7 +88,7 @@ def test_round_trip(demand_model, tmp_path):
 
     demand_model.read_coefficients(tmp_path)
     loaded = demand_model._context.coefficients.departure_mode
-    walk = demand_model.settings.mode_table.names.index("walk")
+    walk = demand_model.settings._mode_table.names.index("walk")
 
     def six(value):
         return [float(f"{v:.6g}") for v in np.atleast_1d(value)]

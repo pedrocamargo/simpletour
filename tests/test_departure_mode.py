@@ -97,12 +97,12 @@ def fill_skims(skims: SkimStore, rng: np.random.Generator) -> None:
         block[:, 3] = rng.integers(1, 4, shape)
         block.transpose(1, 0, 2, 3)[:, rng.random(shape) < 0.25] = 0.0
 
-    for block in (skims.road, skims.road_zs, skims.road_sz):
+    for block in (skims._road, skims._road_zs, skims._road_sz):
         fill_road(block)
-    for block in (skims.transit, skims.transit_zs, skims.transit_sz):
+    for block in (skims._transit, skims._transit_zs, skims._transit_sz):
         fill_transit(block)
-    skims.active[:] = rng.uniform(0.3, 9.0, skims.active.shape)  # some beyond the walk limit
-    for block in (skims.bike_zs, skims.bike_sz):  # to and from the stations, some beyond the ranges of bike-and-ride
+    skims._active[:] = rng.uniform(0.3, 9.0, skims._active.shape)  # some beyond the walk limit
+    for block in (skims._bike_zs, skims._bike_sz):  # to and from the stations, some beyond the ranges of bike-and-ride
         if block is not None:
             block[:] = rng.uniform(0.5, 25.0, block.shape)
             block[rng.random(block.shape) < 0.1] = np.inf  # no bike path
@@ -152,13 +152,13 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
         # one station is kiss-and-ride only, so lot candidates are padded
         serves={"pnr": np.arange(n_stations) != 2, "knr": np.ones(n_stations, bool)},
     )
-    stations.set_mode_candidates(settings.mode_table, skims.road_zs[0, 0])  # all -1 without stations
+    stations.set_mode_candidates(settings._mode_table, skims._road_zs[0, 0])  # all -1 without stations
     return SimpleNamespace(
         settings=SimpleNamespace(**vars(settings)),
         coefficients=coefficients,
         skims=skims,
         stations=stations,
-        candidates=station_candidates(stations, settings.mode_table),
+        candidates=station_candidates(stations, settings._mode_table),
         parking=landuse.column("parking_cost"),
         zone_fares=None,
         hourly=None,  # the hourly parking charge, (rate, cap) by zone
@@ -175,7 +175,7 @@ def empty_skims(settings, n_zones: int, n_stations: int, groups=("transit",), bi
         index,
         names,
         settings.transit_periods,
-        settings.transit_period_of,
+        settings._transit_period_of,
         transit_groups=groups,
         bike_to_stations=bike,
     )
@@ -188,7 +188,7 @@ def make_tree_case(folder, n_zones=6, seed=11):
     case = make_case(folder, n_zones=n_zones, n_stations=5, seed=seed)
     rng = np.random.default_rng(seed)
     layout = yaml.safe_load(TREE)
-    table = load_modes(layout["modes"], layout["nests"], "tree", GROUPS, case.settings.los_params)
+    table = load_modes(layout["modes"], layout["nests"], "tree", GROUPS, case.settings._los_params)
     # fare class, group: base, per extra boarding, per km
     fares = [
         [[2.0, 0.5, 0.05], [2.5, 0.0, 0.08], [3.4, 0.0, 0.11]],
@@ -224,10 +224,10 @@ def make_tree_case(folder, n_zones=6, seed=11):
 def with_zone_fares(case):
     """The case with fares between three fare zones on the two rail groups, by fare class, and none on the bus"""
     rng = np.random.default_rng(3)
-    fare = rng.uniform(0, 6, (len(case.settings.fares), len(GROUPS), 3, 3))
+    fare = rng.uniform(0, 6, (len(case.settings._fares), len(GROUPS), 3, 3))
     fare[:, 0] = 0.0
-    zone = rng.integers(0, 3, case.skims.road.shape[-1]).astype(np.int32)
-    station = rng.integers(0, 3, case.skims.road_zs.shape[-1]).astype(np.int32)
+    zone = rng.integers(0, 3, case.skims._road.shape[-1]).astype(np.int32)
+    station = rng.integers(0, 3, case.skims._road_zs.shape[-1]).astype(np.int32)
     return SimpleNamespace(**vars(case) | {"zone_fares": ZoneFares(fare, zone, station)})
 
 
@@ -235,7 +235,7 @@ def with_parking(case):
     """The case with an hourly charge, with and without a cap, at every zone but one, and free parking for a share of
     the car drivers of two purposes at some zones, all of them at one"""
     rng = np.random.default_rng(8)
-    n_zones = case.skims.road.shape[-1]
+    n_zones = case.skims._road.shape[-1]
     rate = rng.uniform(0.3, 1.5, n_zones)
     cap = np.where(rng.random(n_zones) < 0.5, rng.uniform(1.0, 8.0, n_zones), np.inf)
     rate[1], rate[3], cap[3] = 0.0, 0.8, 5.0  # zone 3, the tours' destination: the cap limits the longest stays
@@ -265,7 +265,7 @@ def parking_charge(case, r, d, band):
 
 def departure_terms(case, r, out, ret, duration, busy=()):
     """D[p, q] over the hour pairs that don't overlap the busy tours, and their utilities / time_scale (24, 24)"""
-    hours, n = case.settings.hour_period, len(case.settings.periods)
+    hours, n = case.settings._hour_period, len(case.settings.periods)
     time_scale = case.coefficients.time_scale[r]
     D = np.full((n, n), -np.inf)
     X = np.full((24, 24), -np.inf)
@@ -278,7 +278,7 @@ def departure_terms(case, r, out, ret, duration, busy=()):
 
 
 def kinds(case):
-    return [terms.KINDS[kind] for kind in case.settings.mode_table.kind]
+    return [terms.KINDS[kind] for kind in case.settings._mode_table.kind]
 
 
 def utility_terms(coefficients, r, band):
@@ -292,21 +292,21 @@ def legs(case, r, o, d, fare_class, band=0):
     """The legs of every mode of the table at the fares of a fare class and the cost of a VoT band, by period: out and
     ret (P,) of a direct mode; a station-access mode's candidate stations from o and its legs through each, (stations,
     P), with the cost of a parked mode's lot on the way back"""
-    table, skims, stations = case.settings.mode_table, case.skims, case.stations
+    table, skims, stations = case.settings._mode_table, case.skims, case.stations
     c = utility_terms(case.coefficients, r, band)
-    operating = dict(zip(terms.LOS_PARAMS, case.settings.los_params, strict=True))["operating_cost_per_km"]
-    n_fares, n_groups = len(case.settings.fares), len(skims.transit_groups)
-    fares = np.reshape(case.settings.fares, (n_fares, n_groups, 3))
+    operating = dict(zip(terms.LOS_PARAMS, case.settings._los_params, strict=True))["operating_cost_per_km"]
+    n_fares, n_groups = len(case.settings._fares), len(skims.transit_groups)
+    fares = np.reshape(case.settings._fares, (n_fares, n_groups, 3))
     if case.zone_fares is None:  # one fare zone, with nothing to pay within it
         between = np.zeros((n_fares, n_groups, 1, 1))
-        zone, station_zone = np.zeros(skims.road.shape[-1], int), np.zeros(skims.road_zs.shape[-1], int)
+        zone, station_zone = np.zeros(skims._road.shape[-1], int), np.zeros(skims._road_zs.shape[-1], int)
     else:
         n = case.zone_fares.fare.shape[-1]
         between = np.reshape(case.zone_fares.fare, (n_fares, n_groups, n, n))
         zone, station_zone = case.zone_fares.zone, case.zone_fares.station
     is_parked = np.isin(table.kind, [terms.KINDS.index(kind) for kind in PARKED])
     parked = np.cumsum(is_parked) - 1  # the row of a mode's lots
-    lots = (int(is_parked.sum()), skims.road_zs.shape[-1])
+    lots = (int(is_parked.sum()), skims._road_zs.shape[-1])
     daily_cost, capacity = np.broadcast_to(stations.daily_cost, lots), np.broadcast_to(stations.capacity, lots)
     shadow_price = np.broadcast_to(stations.shadow_price, lots)
 
@@ -336,17 +336,17 @@ def legs(case, r, o, d, fare_class, band=0):
         t = g * len(skims.transit_periods) + skims.transit_period_of  # the mode's transit skims of each period
         if kind in STATION_ACCESS:
             at = case.candidates[m][o][case.candidates[m][o] >= 0]
-            sz = skims.transit_sz[t][:, :, at, d].transpose(1, 2, 0)  # (skim, station, period)
-            zs = skims.transit_zs[t][:, :, d, at].transpose(1, 2, 0)
-            to_d = transit(sz, skims.road_sz[:, 1, at, d].T, g, station_zone[at, None], zone[d])
-            from_d = transit(zs, skims.road_zs[:, 1, d, at].T, g, zone[d], station_zone[at, None])
+            sz = skims._transit_sz[t][:, :, at, d].transpose(1, 2, 0)  # (skim, station, period)
+            zs = skims._transit_zs[t][:, :, d, at].transpose(1, 2, 0)
+            to_d = transit(sz, skims._road_sz[:, 1, at, d].T, g, station_zone[at, None], zone[d])
+            from_d = transit(zs, skims._road_zs[:, 1, d, at].T, g, zone[d], station_zone[at, None])
             if kind == "bike_and_ride":  # by bike to the station, the same in every period
-                out = active(skims.bike_zs[o, at], "bike", m)[:, None] + to_d
-                ret = active(skims.bike_sz[at, o], "bike", m)[:, None] + from_d
+                out = active(skims._bike_zs[o, at], "bike", m)[:, None] + to_d
+                ret = active(skims._bike_sz[at, o], "bike", m)[:, None] + from_d
             else:
                 money = c["cost"] if kind == "park_and_ride" else 0.0  # the passenger of kiss-and-ride pays nothing
-                out = car(skims.road_zs[:, :, o, at].transpose(1, 2, 0), c["access_car_time"], money) + to_d
-                ret = car(skims.road_sz[:, :, at, o].transpose(1, 2, 0), c["access_car_time"], money) + from_d
+                out = car(skims._road_zs[:, :, o, at].transpose(1, 2, 0), c["access_car_time"], money) + to_d
+                ret = car(skims._road_sz[:, :, at, o].transpose(1, 2, 0), c["access_car_time"], money) + from_d
             if kind in PARKED:
                 a = parked[m]
                 lot = c["cost"] * daily_cost[a, at] + shadow_price[a, at]
@@ -355,15 +355,15 @@ def legs(case, r, o, d, fare_class, band=0):
             continue
         both = []
         for a, b in ((o, d), (d, o)):
-            road = skims.road[:, :, a, b].T
+            road = skims._road[:, :, a, b].T
             if kind == "car_driver":
                 both.append(car(road, c["car_time"], c["cost"]))
             elif kind == "car_passenger":
                 both.append(car(road, c["car_passenger_time"], c["cost"] * c["passenger_cost_share"]))
             elif kind == "transit":
-                both.append(transit(skims.transit[t][:, :, a, b].T, road[1], g, zone[a], zone[b]))
+                both.append(transit(skims._transit[t][:, :, a, b].T, road[1], g, zone[a], zone[b]))
             else:  # walk or bike, at the mode's speed and within its range
-                both.append(active(np.full(len(road[0]), skims.active[int(kind == "bike"), a, b]), kind, m))
+                both.append(active(np.full(len(road[0]), skims._active[int(kind == "bike"), a, b]), kind, m))
         result.append(SimpleNamespace(out=both[0], ret=both[1]))
     return result
 
@@ -382,7 +382,7 @@ def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0, D_ca
         constant[kind == "car_driver"] += c["cost"] * c["parking_share"] * case.parking[d]
     if segment == 0 or not can_drive:
         constant[np.isin(kind, ["car_driver", "park_and_ride"])] = -np.inf
-    p, q = case.settings.pairs.T
+    p, q = case.settings._pairs.T
     V, below = np.empty((len(kind), len(p))), {}
     for m in range(len(kind)):
         base = constant[m] + (D_car if kind[m] == "car_driver" and D_car is not None else D)[p, q]
@@ -399,7 +399,7 @@ def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0, D_ca
 
 def nested(case, r, V):
     """The root logsum and the probability of every leaf, through the nests of the table"""
-    table = case.settings.mode_table
+    table = case.settings._mode_table
     time_scale, n_nests = case.coefficients.time_scale[r], len(table.nests)
     scale = np.append(case.coefficients.nest_scale[r], 1.0)  # of the nests, and of the root last: nest -1
     mode = time_scale * lse(V / time_scale, axis=1)  # each mode's inclusive value
@@ -427,7 +427,7 @@ def reference_logsum(case, r, o, d):
         D_car, _ = departure_terms(
             case, r, c.out_hour[r], c.ret_hour[r], c.duration[r] + parking_charge(case, r, d, band)
         )
-        for fare_class in range(len(case.settings.fares)):
+        for fare_class in range(len(case.settings._fares)):
             leg = legs(case, r, o, d, fare_class, band)
             for segment, can_drive in SEGMENTS:
                 arguments = (case, r, leg, D, d, segment, can_drive)
@@ -440,8 +440,8 @@ def reference_logsum(case, r, o, d):
 
 
 def kernel_logsums(case):
-    n_zones, n_bands = case.skims.road.shape[-1], case.coefficients.cost_by_band.shape[1]
-    shape = (n_zones, len(case.coefficients.time_scale), 5 * len(case.settings.fares) * n_bands, n_zones)
+    n_zones, n_bands = case.skims._road.shape[-1], case.coefficients.cost_by_band.shape[1]
+    shape = (n_zones, len(case.coefficients.time_scale), 5 * len(case.settings._fares) * n_bands, n_zones)
     out = np.empty(shape, np.float32)
     _departure_mode.destination_logsums(
         case.skims,
@@ -506,7 +506,7 @@ def test_a_dear_fare_across_fare_zones_lowers_transit_across_only(tmp_path):
     station = np.zeros(3, np.int32)  # all in the first, so the park-and-ride legs of the second's zones cross
 
     def logsums(cross):
-        table = np.tile([[0.0, cross], [cross, 0.0]], (len(case.settings.fares), 1, 1))
+        table = np.tile([[0.0, cross], [cross, 0.0]], (len(case.settings._fares), 1, 1))
         case.zone_fares = ZoneFares(table, zone, station)
         return kernel_logsums(case)
 
@@ -540,17 +540,17 @@ ORIGIN, DESTINATION, PERSON_TYPE = 0, 3, 2
 def make_choosable(case):
     """Every mode available between the tested zones, through every station"""
     skims = case.skims
-    for road in (skims.road, skims.road_zs, skims.road_sz):
+    for road in (skims._road, skims._road_zs, skims._road_sz):
         road[:, 0] = np.where(np.isfinite(road[:, 0]), road[:, 0], 20)
     for i, j in ((ORIGIN, DESTINATION), (DESTINATION, ORIGIN)):
-        skims.transit[:, :, i, j] = [15, 5, 8, 2]
-        skims.active[:, i, j] = 2.0
-    for p, f in np.ndindex(skims.transit_sz.shape[:2]):
-        skims.transit_sz[p, f, :, DESTINATION] = (10 + 3 * p, 3, 5, 1)[f]
-        skims.transit_zs[p, f, DESTINATION, :] = (12, 4 + p, 5, 1)[f]
-    if skims.bike_zs is not None:  # within the ranges of bike-and-ride
-        skims.bike_zs[ORIGIN] = np.linspace(1.0, 6.0, skims.bike_zs.shape[1])
-        skims.bike_sz[:, ORIGIN] = np.linspace(6.5, 2.0, skims.bike_sz.shape[0])
+        skims._transit[:, :, i, j] = [15, 5, 8, 2]
+        skims._active[:, i, j] = 2.0
+    for p, f in np.ndindex(skims._transit_sz.shape[:2]):
+        skims._transit_sz[p, f, :, DESTINATION] = (10 + 3 * p, 3, 5, 1)[f]
+        skims._transit_zs[p, f, DESTINATION, :] = (12, 4 + p, 5, 1)[f]
+    if skims._bike_zs is not None:  # within the ranges of bike-and-ride
+        skims._bike_zs[ORIGIN] = np.linspace(1.0, 6.0, skims._bike_zs.shape[1])
+        skims._bike_sz[:, ORIGIN] = np.linspace(6.5, 2.0, skims._bike_sz.shape[0])
 
 
 @pytest.fixture(scope="module")
@@ -604,7 +604,7 @@ def analytic(case, r, segment=2, busy=(), extra=None, band=0):
     D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
     duration = c.duration_pt[r, t] + parking_charge(case, r, DESTINATION, band)
     D_car, X_car = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], duration, busy)
-    leg = legs(case, r, ORIGIN, DESTINATION, case.settings.fare_class[t], band)
+    leg = legs(case, r, ORIGIN, DESTINATION, case.settings._fare_class[t], band)
     V, below = leaves(case, r, leg, D, DESTINATION, segment, extra=extra, band=band, D_car=D_car)
     return SimpleNamespace(probabilities=nested(case, r, V)[1], leg=leg, V=V, below=below, X=X, X_car=X_car)
 
@@ -612,7 +612,7 @@ def analytic(case, r, segment=2, busy=(), extra=None, band=0):
 def pair_of(case, result, rows=slice(None)):
     n = len(case.settings.periods)
     index = np.zeros((n, n), int)
-    index[np.triu_indices(n)] = np.arange(len(case.settings.pairs))
+    index[np.triu_indices(n)] = np.arange(len(case.settings._pairs))
     return index[result["out_period"][rows], result["ret_period"][rows]]
 
 
@@ -620,7 +620,7 @@ def leaf_counts(case, result, rows=slice(None)):
     """The tours by (mode of the table, period pair)"""
     mode = result["mode"][rows]
     assert (mode >= 0).all()
-    counts = np.zeros((len(case.settings.mode_table.names), len(case.settings.pairs)))
+    counts = np.zeros((len(case.settings._mode_table.names), len(case.settings._pairs)))
     np.add.at(counts, (mode, pair_of(case, result, rows)), 1)
     return counts
 
@@ -641,7 +641,7 @@ def lot_use(case, tour):
     """The probability of parking at each lot by each parked mode, (parked modes, S), of the analytic tour"""
     lot_scale, probabilities = case.coefficients.lot_scale[0], tour.probabilities
     parked = [m for m, kind in enumerate(kinds(case)) if kind in PARKED]
-    use = np.zeros((len(parked), case.skims.road_zs.shape[-1]))
+    use = np.zeros((len(parked), case.skims._road_zs.shape[-1]))
     for a, m in enumerate(parked):
         for k in np.flatnonzero(probabilities[m] > 0):
             share = np.exp((tour.below[m][:, k] - tour.V[m, k]) / lot_scale)
@@ -661,7 +661,7 @@ def assert_station_draws(case, result, tour):
             assert (out == -1).all() and (ret == -1).all()
             continue
         at = tour.leg[m].stations
-        position = np.full(case.skims.road_zs.shape[-1], -1)  # of each station among the candidates
+        position = np.full(case.skims._road_zs.shape[-1], -1)  # of each station among the candidates
         position[at] = np.arange(len(at))
         first, second = position[out], position[ret]
         assert rows.sum() > 1000 and (first >= 0).all() and (second >= 0).all()
@@ -685,9 +685,9 @@ def test_shares_match_the_nested_logit(case):
     assert_station_draws(case, result, tour)
 
     # Outbound and return hours: the probability of each period pair, shared among its hour pairs
-    hours = case.settings.hour_period
+    hours = case.settings._hour_period
     hour_pairs = np.zeros((24, 24))
-    for k, (i, j) in enumerate(case.settings.pairs):
+    for k, (i, j) in enumerate(case.settings._pairs):
         cell = np.where(np.outer(hours == i, hours == j), tour.X, -np.inf)
         hour_pairs += tour.probabilities[:, k].sum() * np.exp(cell - lse(cell.ravel()))
     np.testing.assert_allclose(result["expected_out_hour"][0] / N, hour_pairs.sum(axis=1), rtol=1e-6)
@@ -707,7 +707,7 @@ def test_shares_match_the_nested_logit(case):
 @pytest.mark.parametrize("zone_fares", [False, True])
 def test_tours_of_any_tree_match_the_nested_logit(tree_tours, zone_fares):
     case = with_zone_fares(tree_tours) if zone_fares else tree_tours
-    extra = np.zeros(len(case.settings.mode_table.names))
+    extra = np.zeros(len(case.settings._mode_table.names))
     extra[[1, 9]] = 0.4, -0.3  # bus and the e-bike
     result = simulate(case, (0,), N, person_terms=np.tile(extra, (N, 1)), expected=True)
     tour = analytic(case, 0, extra=extra)
@@ -720,15 +720,15 @@ def test_tours_of_any_tree_match_the_nested_logit(tree_tours, zone_fares):
 # The bike leg reads the bike skims only: a station that they don't reach, or that lies beyond the mode's range, is
 # never the lot of a bike-and-ride tour, though the car reaches it
 def test_a_station_the_bike_skims_do_not_reach_is_never_chosen(tree_tours):
-    case, table = SimpleNamespace(**vars(tree_tours)), tree_tours.settings.mode_table
+    case, table = SimpleNamespace(**vars(tree_tours)), tree_tours.settings._mode_table
     case.skims = copy.copy(case.skims)
-    case.skims.bike_zs, case.skims.bike_sz = case.skims.bike_zs.copy(), case.skims.bike_sz.copy()
+    case.skims._bike_zs, case.skims._bike_sz = case.skims._bike_zs.copy(), case.skims._bike_sz.copy()
     bike, ebike = table.names.index("bike_and_ride"), table.names.index("ebike_bus")
     unreachable = case.candidates[bike][ORIGIN, 0]
     too_far = next(station for station in case.candidates[ebike][ORIGIN] if station != unreachable)
-    case.skims.bike_zs[ORIGIN, unreachable] = np.inf  # no bike path there
-    case.skims.bike_sz[too_far, ORIGIN] = table.max_km[ebike] + 0.5  # back from there beyond the e-bike's range
-    assert np.isfinite(case.skims.road_zs[:, 0, ORIGIN, [unreachable, too_far]]).all()
+    case.skims._bike_zs[ORIGIN, unreachable] = np.inf  # no bike path there
+    case.skims._bike_sz[too_far, ORIGIN] = table.max_km[ebike] + 0.5  # back from there beyond the e-bike's range
+    assert np.isfinite(case.skims._road_zs[:, 0, ORIGIN, [unreachable, too_far]]).all()
     assert_matches_enumeration(case)
     result = simulate(case, (0,), N, expected=True)
     tour = analytic(case, 0)
@@ -745,7 +745,7 @@ def test_a_station_the_bike_skims_do_not_reach_is_never_chosen(tree_tours):
 # Tours without a car fill the bike parks, whose prices then bring their use, by the reference's probabilities, down to
 # their capacity; the lots without a limit get no price
 def test_bike_parking_over_capacity_is_priced(tree_tours):
-    n, table = 50_000, tree_tours.settings.mode_table
+    n, table = 50_000, tree_tours.settings._mode_table
     parked = [m for m, kind in enumerate(kinds(tree_tours)) if kind in PARKED]
     bike = parked.index(table.names.index("bike_and_ride"))  # the row of its lots
     case = SimpleNamespace(**vars(tree_tours))
@@ -784,7 +784,7 @@ def test_zone_fares_match_enumeration(tmp_path):
     rng = np.random.default_rng(2)
     zone = rng.integers(0, 3, 75, np.int32)
     zone[[ORIGIN, DESTINATION]] = 0, 1
-    tables = rng.uniform(0, 8, (len(case.settings.fares), 3, 3))  # by fare class, and not symmetric
+    tables = rng.uniform(0, 8, (len(case.settings._fares), 3, 3))  # by fare class, and not symmetric
     case.zone_fares = ZoneFares(tables, zone, np.array([2, 1, 0, 1], np.int32))
     out = kernel_logsums(case)
     for o, r, d in rng.integers(0, (75, out.shape[1], 75), (60, 3)):
@@ -827,7 +827,7 @@ def test_period_definition_does_not_change_shares(case, tmp_path, priced):
         case = make_case(tmp_path / str(n), periods=[(f"p{i}", (3 + i * 24 // n) % 24, "peak") for i in range(n)])
         for name in ("road", "road_zs", "road_sz", "transit", "transit_zs", "transit_sz"):
             getattr(case.skims, name)[:] = getattr(source.skims, name)[0]  # the same level of service all day
-        case.skims.active[:] = source.skims.active
+        case.skims._active[:] = source.skims._active
         case.stations, case.candidates, case.coefficients = source.stations, source.candidates, source.coefficients
         case.hourly, case.free_share = source.hourly, source.free_share
         # one tour each: its expected outputs are the probabilities, whatever the draws
@@ -880,10 +880,10 @@ def test_threads_availability_and_consistency(case):
 def test_a_change_at_one_station_moves_only_its_own_tours(case):
     station = 0  # a lot and a drop-off point, as is station 1
     skims, capacity = case.skims, case.stations.capacity
-    ivt = skims.transit_sz[:, 0, station].copy(), skims.transit_zs[:, 0, :, station].copy()
+    ivt = skims._transit_sz[:, 0, station].copy(), skims._transit_zs[:, 0, :, station].copy()
 
     def run(minutes=0, closed=False):
-        skims.transit_sz[:, 0, station], skims.transit_zs[:, 0, :, station] = ivt[0] + minutes, ivt[1] + minutes
+        skims._transit_sz[:, 0, station], skims._transit_zs[:, 0, :, station] = ivt[0] + minutes, ivt[1] + minutes
         capacity[station] = 0 if closed else 100
         result = simulate(case, (0,), 50_000)
         del result["expected_lot_use"]
@@ -934,14 +934,14 @@ def test_priced_tours_match_the_nested_logit(tree_tours):
     assert_station_draws(case, result, tour)
 
     # The hours of the car drivers follow their own utilities, those of the other modes the departure terms
-    hours, driver = case.settings.hour_period, np.array(kinds(case)) == "car_driver"
+    hours, driver = case.settings._hour_period, np.array(kinds(case)) == "car_driver"
     h1, h2, p, q = (result[name] for name in ("out_hour", "ret_hour", "out_period", "ret_period"))
     expected_sums = np.zeros((24, 24))
     for modes, X in ((driver, tour.X_car), (~driver, tour.X)):
         rows = modes[result["mode"]]
         counts, expected = np.zeros((24, 24)), np.zeros((24, 24))
         np.add.at(counts, (h1[rows], h2[rows]), 1)
-        for k, (i, j) in enumerate(case.settings.pairs):
+        for k, (i, j) in enumerate(case.settings._pairs):
             cell = np.where(np.outer(hours == i, hours == j), X, -np.inf)
             within = np.exp(cell - lse(cell.ravel()))
             expected += ((p[rows] == i) & (q[rows] == j)).sum() * within
@@ -955,7 +955,7 @@ def test_priced_tours_match_the_nested_logit(tree_tours):
 
 # A cap of at most one hour's rate is what every tour pays
 def test_a_cap_below_one_hour_is_a_cost_per_tour(tree_tours):
-    amount = np.random.default_rng(4).uniform(1, 6, tree_tours.skims.road.shape[-1])
+    amount = np.random.default_rng(4).uniform(1, 6, tree_tours.skims._road.shape[-1])
     flat = SimpleNamespace(**vars(tree_tours) | {"parking": amount})
     capped = SimpleNamespace(**vars(tree_tours) | {"parking": 0 * amount, "hourly": (amount + 1, amount)})
     np.testing.assert_allclose(kernel_logsums(capped), kernel_logsums(flat), rtol=0, atol=1e-5)
@@ -1001,7 +1001,7 @@ def with_bands(case, factors=(1.6, 1.0, 0.4)):
 @pytest.mark.parametrize("zone_fares", [False, True])
 def test_logsums_by_band_match_the_nested_logit(tree_case, zone_fares):
     out = assert_matches_enumeration(with_bands(with_zone_fares(tree_case) if zone_fares else tree_case))
-    segments = 5 * len(tree_case.settings.fares)  # of a band
+    segments = 5 * len(tree_case.settings._fares)  # of a band
     assert (out[:, :, :segments] < out[:, :, -segments:]).mean() > 0.9  # the dearest band against the cheapest
 
 
@@ -1059,7 +1059,7 @@ def observe(case, mode, out_hour, ret_hour, **tours):
 
 def some_tours(rng, n_persons, purposes, case):
     """Each person makes the tours of the purposes, between random zones, with random attributes"""
-    n, n_zones = n_persons * len(purposes), case.skims.road.shape[-1]
+    n, n_zones = n_persons * len(purposes), case.skims._road.shape[-1]
 
     def by_person(values):
         return np.repeat(values, len(purposes))
@@ -1070,11 +1070,11 @@ def some_tours(rng, n_persons, purposes, case):
         "instance": np.tile([purposes[: i + 1].count(r) for i, r in enumerate(purposes)], n_persons),
         "origin": by_person(rng.integers(0, n_zones, n_persons)),
         "destination": rng.integers(0, n_zones, n),
-        "person_type": by_person(rng.integers(0, len(case.settings.fare_class), n_persons)),
+        "person_type": by_person(rng.integers(0, len(case.settings._fare_class), n_persons)),
         "segment": by_person(rng.integers(0, 3, n_persons)),
         "can_drive": by_person(rng.random(n_persons) < 0.8),
         "band": by_person(rng.integers(0, case.coefficients.cost_by_band.shape[1], n_persons)).astype(np.int8),
-        "person_terms": rng.uniform(-0.5, 0.5, (n, len(case.settings.mode_table.names))),
+        "person_terms": rng.uniform(-0.5, 0.5, (n, len(case.settings._mode_table.names))),
     }
 
 
@@ -1117,14 +1117,14 @@ def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares, priced)
     assert np.isin(data["offset"][~pays][:, direct], [0, -np.inf]).all()
     assert np.isin(data["offset"][:, [m for m in direct if not driver[m]]], [0, -np.inf]).all()
     assert not data["parking_hours"][~pays].any() and not data["parking_pairs"][~pays].any()
-    split, c, pairs = utility_of_legs(case, tours, data), case.coefficients, case.settings.pairs
+    split, c, pairs = utility_of_legs(case, tours, data), case.coefficients, case.settings._pairs
     drives = np.isin(kinds(case), ["car_driver", "park_and_ride"])
     for i in range(len(mode)):
         r, t, segment = tours["purpose"][i], tours["person_type"][i], tours["segment"][i]
         earlier = range(i - i % 3, i)  # of the person
         busy = [(h1[j], h2[j]) for j in earlier if h1[j] >= 0]
         D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
-        leg = legs(case, r, tours["origin"][i], tours["destination"][i], case.settings.fare_class[t], tours["band"][i])
+        leg = legs(case, r, tours["origin"][i], tours["destination"][i], case.settings._fare_class[t], tours["band"][i])
         extra = tours["person_terms"][i]
         arguments = (segment, tours["can_drive"][i], extra, tours["band"][i])
         charge = parking_charge(case, r, tours["destination"][i], tours["band"][i]) * ~free[i]
@@ -1157,7 +1157,7 @@ def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares, priced)
 def test_observed_log_probabilities_are_those_of_the_expected_sums(tree_tours, priced):
     if priced:
         tree_tours = with_parking(tree_tours)
-    n_modes, (h1, h2) = len(tree_tours.settings.mode_table.names), np.triu_indices(24)
+    n_modes, (h1, h2) = len(tree_tours.settings._mode_table.names), np.triu_indices(24)
     mode, h1, h2 = np.repeat(np.arange(n_modes), len(h1)), np.tile(h1, n_modes), np.tile(h2, n_modes)
     n = len(mode)
     expected = simulate(tree_tours, (0,), 1, expected=True)

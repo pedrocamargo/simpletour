@@ -1,9 +1,11 @@
-"""Views of a demand model's parameters, read from its files: diagrams as Mermaid flowcharts, curves as DataFrames."""
+"""Views of a demand model's parameters, of a model or read from its files: diagrams as Mermaid flowcharts, curves as
+DataFrames."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -12,6 +14,9 @@ from simpletour import _terms as terms
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse
 from simpletour._data.settings import Coefficients, Settings, load_coefficients, load_settings
+
+if TYPE_CHECKING:
+    from simpletour._model import DemandModel
 
 # The departure-time and mode terms that are per minute, which `values_of_time` puts over the cost term
 TIME_TERMS = (
@@ -35,9 +40,13 @@ class Mermaid(str):
         return f"```mermaid\n{self}\n```"
 
 
-def _read(settings_path: str | Path, population: bool = False) -> tuple[Settings, LandUse, Coefficients]:
-    """The settings, land use and coefficients of a model; with `population`, also the columns of its population"""
-    settings = load_settings(settings_path)
+def _read(model: DemandModel | str | Path, population: bool = False) -> tuple[Settings, LandUse, Coefficients]:
+    """The settings, land use and coefficients of a model, or of its settings file; with `population`, the file's
+    population columns are checked too"""
+    if not isinstance(model, str | Path):
+        ctx = model._context
+        return ctx.settings, ctx.landuse, ctx.coefficients
+    settings = load_settings(model)
     landuse = LandUse.read(settings.landuse_sources)
     return settings, landuse, load_coefficients(settings, landuse, population)
 
@@ -48,10 +57,10 @@ def _purpose(settings: Settings, purpose: str) -> int:
     return settings.purposes.index(purpose)
 
 
-def choice_tree(settings_path: str | Path, purpose: str) -> Mermaid:
+def choice_tree(model: DemandModel | str | Path, purpose: str) -> Mermaid:
     """The nested logit tree of departure time and mode of one purpose, as a Mermaid flowchart
 
-    Reads the settings file, its land use and coefficient files, but not the population. The tree is the one that the
+    Of a model's current coefficients, or of those of its files. The tree is the one that the
     settings declare, of any depth: under the root and under each nest are its modes, in the order of `modes`, then its
     nests with their scales (`nest_scale`), in the order of `nests`. Under each mode are its period pairs and hour pairs
     with the time scale (`time_scale`); a station-access mode ends in its candidate lots or drop-off points with the lot
@@ -59,8 +68,8 @@ def choice_tree(settings_path: str | Path, purpose: str) -> Mermaid:
 
     Parameters
     ----------
-    settings_path : str or Path
-        The model's settings file.
+    model : DemandModel, str or Path
+        A model, or its settings file, which this reads with the land use and coefficient files.
     purpose : str
         A tour purpose of the settings.
 
@@ -70,12 +79,12 @@ def choice_tree(settings_path: str | Path, purpose: str) -> Mermaid:
         The flowchart's text: a `str` that Jupyter draws, and that Quarto, GitHub and many editors draw in a `mermaid`
         code block.
     """
-    settings, _, coefficients = _read(settings_path)
+    settings, _, coefficients = _read(model)
     r = _purpose(settings, purpose)
     scales = coefficients.departure_mode
-    table = settings.mode_table
-    hours = len(settings.hour_period)
-    time = f"{len(settings.pairs)} period pairs, {hours * (hours + 1) // 2} hour pairs"
+    table = settings._mode_table
+    hours = len(settings._hour_period)
+    time = f"{len(settings._pairs)} period pairs, {hours * (hours + 1) // 2} hour pairs"
     time += f"<br/>time scale {scales.time_scale[r]:g}"
     lines = ["flowchart TD", f'  root(("{purpose} tours"))']
 
@@ -96,20 +105,20 @@ def choice_tree(settings_path: str | Path, purpose: str) -> Mermaid:
     return Mermaid("\n".join(lines))
 
 
-def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = None) -> Mermaid:
+def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] | None = None) -> Mermaid:
     """The steps of a demand model, in the order they run, and the files that feed them, as a Mermaid flowchart
 
-    Reads the settings file, its land use and coefficient files, but not the population. Each node is named after the
+    Of a model's current coefficients, or of those of its files, without the population. Each node is named after the
     file or step it stands for: the inputs `settings`, `landuse`, `households`, `persons`, `centroids` (when the model
     has a centroids table) and `skims`; the steps `logsums`, `work_location`, `school_location`, `car_ownership`,
-    `tour_frequency`, `tour_destination`, `departure_mode`, `detours` and `trips`; and `assignment`, the assignment and
+    `tour_frequency`, `tour_destination`, `departure_mode`, `stops` and `trips`; and `assignment`, the assignment and
     skimming of the code around the model, whose congested skims feed the next iteration. The steps are grouped into
     the long-term and short-term decisions.
 
     Parameters
     ----------
-    settings_path : str or Path
-        The model's settings file.
+    model : DemandModel, str or Path
+        A model, or its settings file, which this reads with the land use and coefficient files.
     links : mapping of str to str, optional
         URLs by node name. Each of these nodes becomes a link, so a page can make the diagram a map of its pages.
 
@@ -118,14 +127,14 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
     Mermaid
         The flowchart's text, as [](`~simpletour.choice_tree`) gives it.
     """
-    settings, landuse, coefficients = _read(settings_path)
-    table = settings.mode_table
+    settings, landuse, coefficients = _read(model)
+    table = settings._mode_table
 
     def names(values: Sequence[str]) -> str:
         return ", ".join(value.replace("_", " ") for value in values)
 
     inputs = {
-        "settings": f"Settings<br/>{len(settings.purposes)} purposes, {len(settings.modes)} modes, "
+        "settings": f"Settings<br/>{len(settings.purposes)} purposes, {len(settings._mode_table.names)} modes, "
         f"{len(settings.periods)} periods",
         "landuse": f"Land use<br/>{len(landuse.zone_ids)} zones",
         "households": "Households",
@@ -141,12 +150,12 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
         "work_location": "Work from home and work zone<br/>work_location.yml",
         "school_location": f"School zone<br/>{names(settings.school_levels)}<br/>school_location.yml",
         "car_ownership": "Car ownership<br/>0, 1, 2, 3+ cars<br/>car_ownership.yml",
-        "tour_frequency": f"Tour frequency<br/>up to {settings.max_tours.max()} tours a purpose<br/>tour_frequency.yml",
+        "tour_frequency": f"Tour frequency<br/>up to {settings._max_tours.max()} tours a purpose<br/>tour_frequency.yml",
         "tour_destination": f"Tour destination<br/>{names(list(coefficients.tour_destination))}"
         "<br/>tour_destination.yml",
-        "departure_mode": f"Departure time and mode<br/>{len(settings.modes)} modes, {len(settings.pairs)} period "
+        "departure_mode": f"Departure time and mode<br/>{len(settings._mode_table.names)} modes, {len(settings._pairs)} period "
         "pairs<br/>departure_mode.yml",
-        "detours": "Stops<br/>number, purpose and zone<br/>detours.yml",
+        "stops": "Stops<br/>number, purpose and zone<br/>stops.yml",
     }
     unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment"}
     if unknown:
@@ -162,7 +171,7 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
     lines += [f'    {name}["{steps[name]}"] --> car_ownership' for name in ("work_location", "school_location")]
     lines += [f'    car_ownership["{steps["car_ownership"]}"]', "  end", "  long --> daily"]
     lines += ['  subgraph daily["Short term: daily, per person"]', "    direction LR"]
-    chain = ("tour_frequency", "tour_destination", "departure_mode", "detours")
+    chain = ("tour_frequency", "tour_destination", "departure_mode", "stops")
     lines += ["    " + " --> ".join(f'{name}["{steps[name]}"]' for name in chain), "  end"]
     lines += [f'  daily --> trips["Trips and demand matrices<br/>{len(settings.periods)} periods"]']
     lines += ['  trips -.-> assignment["Assignment and skimming<br/>around the model"]']
@@ -171,35 +180,60 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
     return Mermaid("\n".join(lines))
 
 
-def departure_surface(
-    settings_path: str | Path, purpose: str, person_type: str | None = None, shares: bool = False
-) -> pd.DataFrame:
+def departure_terms(model: DemandModel | str | Path, purpose: str, person_type: str | None = None) -> pd.DataFrame:
     """The hourly departure terms of a purpose, combined for every pair of outbound and return hours
 
-    Reads the settings file, its land use and coefficient files, but not the population. For outbound hour $h_1$ and
+    Of a model's current coefficients, or of those of its files, without the population. For outbound hour $h_1$ and
     return hour $h_2 \\ge h_1$ the value is `out_hour[h1] + ret_hour[h2] + duration[h2 - h1]` of `departure_mode.yml`,
     with the shifts of a person type's departure table (`person_type_departure`) when one is given; it is NaN
-    where $h_2 < h_1$. With `shares`, the values are instead the shares of tours by hour pair that these terms
-    alone give, as though travel times and costs were the same all day: proportional to
-    $\\exp(X_{h_1 h_2} / \\tau)$ with the purpose's time scale $\\tau$, and summing to 1.
+    where $h_2 < h_1$.
 
     Parameters
     ----------
-    settings_path : str or Path
-        The model's settings file.
+    model : DemandModel, str or Path
+        A model, or its settings file, which this reads with the land use and coefficient files.
     purpose : str
         A tour purpose of the settings.
     person_type : str, optional
         A person type of the settings, whose departure shifts are added.
-    shares : bool, default False
-        Give the shares of tours by hour pair instead of the terms.
 
     Returns
     -------
     pandas.DataFrame
         By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
     """
-    settings, _, coefficients = _read(settings_path)
+    settings, surface, _ = _surface(model, purpose, person_type)
+    return _by_hours(settings, surface)
+
+
+def departure_shares(model: DemandModel | str | Path, purpose: str, person_type: str | None = None) -> pd.DataFrame:
+    """The shares of tours by pair of outbound and return hours that the departure terms of a purpose alone give
+
+    As though travel times and costs were the same all day: proportional to $\\exp(X_{h_1 h_2} / \\tau)$ of the terms
+    $X$ of [](`~simpletour.departure_terms`) and the purpose's time scale $\\tau$, and summing to 1.
+
+    Parameters
+    ----------
+    model : DemandModel, str or Path
+        A model, or its settings file, which this reads with the land use and coefficient files.
+    purpose : str
+        A tour purpose of the settings.
+    person_type : str, optional
+        A person type of the settings, whose departure shifts are added.
+
+    Returns
+    -------
+    pandas.DataFrame
+        By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
+    """
+    settings, surface, time_scale = _surface(model, purpose, person_type)
+    weight = np.exp((surface - np.nanmax(surface)) / time_scale)
+    return _by_hours(settings, weight / np.nansum(weight))
+
+
+def _surface(model: DemandModel | str | Path, purpose: str, person_type: str | None) -> tuple[Settings, np.ndarray, float]:
+    """The departure terms of a purpose by outbound and return hour from day_start, and its time scale"""
+    settings, _, coefficients = _read(model)
     r = _purpose(settings, purpose)
     d = coefficients.departure_mode
     if person_type is None:
@@ -212,17 +246,18 @@ def departure_surface(
     hour = np.arange(terms.HOURS)
     away = hour[None, :] - hour[:, None]
     surface = np.where(away >= 0, out[:, None] + ret[None, :] + duration[np.maximum(away, 0)], np.nan)
-    if shares:
-        weight = np.exp((surface - np.nanmax(surface)) / d.time_scale[r])
-        surface = weight / np.nansum(weight)
-    clock = [f"{(settings.day_start + h) % 24:02d}:00" for h in hour]
+    return settings, surface, d.time_scale[r]
+
+
+def _by_hours(settings: Settings, surface: np.ndarray) -> pd.DataFrame:
+    clock = [f"{(settings.day_start + h) % 24:02d}:00" for h in range(terms.HOURS)]
     return pd.DataFrame(surface, pd.Index(clock, name="outbound hour"), pd.Index(clock, name="return hour"))
 
 
-def values_of_time(settings_path: str | Path) -> pd.DataFrame:
+def values_of_time(model: DemandModel | str | Path) -> pd.DataFrame:
     """The values of time that the departure-time and mode coefficients imply, by purpose and income band
 
-    Reads the settings file, its land use and coefficient files, but not the population. Each per-minute term of
+    Of a model's current coefficients, or of those of its files, without the population. Each per-minute term of
     `utility` in `departure_mode.yml`, over its `cost` term, in currency per hour: `car_time`, `car_passenger_time`,
     `transit_ivt`, `transit_wait`, `transit_walk`, `walk_time`, `bike_time` and `access_car_time`. Then
     `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle time. The terms are by
@@ -231,8 +266,8 @@ def values_of_time(settings_path: str | Path) -> pd.DataFrame:
 
     Parameters
     ----------
-    settings_path : str or Path
-        The model's settings file.
+    model : DemandModel, str or Path
+        A model, or its settings file, which this reads with the land use and coefficient files.
 
     Returns
     -------
@@ -240,7 +275,7 @@ def values_of_time(settings_path: str | Path) -> pd.DataFrame:
         By purpose (index) and term (columns). Where `cost` differs between the bands of `population.income_bands`, by
         purpose and `income_band` (from 1), each band over its own cost.
     """
-    settings, _, coefficients = _read(settings_path)
+    settings, _, coefficients = _read(model)
     d = coefficients.departure_mode
     bands = d.cost_by_band.shape[1]  # 1 where every band has the same cost
     index = pd.Index(settings.purposes, name="purpose")
@@ -253,18 +288,20 @@ def values_of_time(settings_path: str | Path) -> pd.DataFrame:
     return values
 
 
-def distance_decay(settings_path: str | Path, distances: Sequence[float] | np.ndarray | None = None) -> pd.DataFrame:
+def distance_decay(
+    model: DemandModel | str | Path, distances: Sequence[float] | np.ndarray | None = None
+) -> pd.DataFrame:
     """How the pull of a destination falls with distance, for every destination choice of a model
 
-    Reads the settings file, its land use and coefficient files, but not the population. Each value is
+    Of a model's current coefficients, or of those of its files, without the population. Each value is
     $\\exp(\\beta_\\text{linear}\\,d + \\beta_\\text{log} \\ln(1 + d))$ of the choice's `distance` coefficients at road
     distance $d$: 1 at 0 km, and below 1 the factor by which distance multiplies a zone's odds of being chosen against
     an equal zone next door. The logsum, size, intrazonal and zone terms of the choices are left out.
 
     Parameters
     ----------
-    settings_path : str or Path
-        The model's settings file.
+    model : DemandModel, str or Path
+        A model, or its settings file, which this reads with the land use and coefficient files.
     distances : sequence of float, optional
         Road distances in km; by default 0 to 50 km by 0.5 km.
 
@@ -274,7 +311,7 @@ def distance_decay(settings_path: str | Path, distances: Sequence[float] | np.nd
         By distance (index) and choice (columns): `work` from `work_location.yml`, each school level from
         `school_location.yml` and each purpose of `tour_destination.yml`.
     """
-    _, _, coefficients = _read(settings_path)
+    _, _, coefficients = _read(model)
     km = np.arange(0.0, 50.5, 0.5) if distances is None else np.asarray(distances, float)
     choices = {"work": coefficients.work_location["commute"]}
     choices |= coefficients.school_location["levels"]

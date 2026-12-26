@@ -29,7 +29,7 @@ def mode_choice(survey: Survey) -> EstimationData:
     """
     ctx, tours = survey.context(), survey.tours
     coefficients, settings, population = ctx.coefficients.departure_mode, ctx.settings, ctx.population
-    modes = settings.mode_table
+    modes = settings._mode_table
     observed = departure_mode.observed(ctx, tours)
 
     log_probability = observed["log_probability"][:, 0]

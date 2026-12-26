@@ -48,12 +48,12 @@ def test_a_fare_test_changes_no_tour_of_a_person_without_transit(demand_model):
     # Homes without transit: none from or to them on foot, and no car time between them and the stations
     cut = np.arange(0, len(demand_model.zone_ids), 4)
     skims = demand_model.skims
-    skims.transit[:, :, cut] = 0
-    skims.transit[:, :, :, cut] = 0
-    skims.transit_zs[:, :, cut] = 0
-    skims.transit_sz[:, :, :, cut] = 0
-    skims.road_zs[:, 0, cut] = np.inf
-    skims.road_sz[:, 0, :, cut] = np.inf
+    skims._transit[:, :, cut] = 0
+    skims._transit[:, :, :, cut] = 0
+    skims._transit_zs[:, :, cut] = 0
+    skims._transit_sz[:, :, :, cut] = 0
+    skims._road_zs[:, 0, cut] = np.inf
+    skims._road_sz[:, 0, :, cut] = np.inf
     demand_model.run()
     before = demand_model.tours
     with _scenarios._changed(demand_model._context, "transit_fare", 2.0):

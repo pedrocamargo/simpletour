@@ -38,7 +38,7 @@ def expected_choosers(ctx, persons, kind, base, by_kind, purpose, cars):
     population = ctx.population
     household = population.household_index[persons]
     origin, segment = population.home_zone[household], ctx.person_segment(cars)[persons]
-    distance = ctx.skims.road[ctx.settings.reference_period, ROAD_FIELDS.index("distance")].astype(float)[origin]
+    distance = ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index("distance")].astype(float)[origin]
     logsum = ctx.logsums[origin, ctx.logsum_purposes.index(ctx.settings.purposes.index(purpose)), segment]
 
     def of_kind(term):

@@ -38,8 +38,8 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     # The period pair of every hour pair (h1, h2), in the order of h1 * 24 + h2
     h1, h2 = np.triu_indices(terms.HOURS)
     pair_of = np.zeros((len(settings.periods), len(settings.periods)), np.intp)
-    pair_of[tuple(settings.pairs.T)] = np.arange(len(settings.pairs))
-    pair = pair_of[settings.hour_period[h1], settings.hour_period[h2]]
+    pair_of[tuple(settings._pairs.T)] = np.arange(len(settings._pairs))
+    pair = pair_of[settings._hour_period[h1], settings._hour_period[h2]]
     hour_pair = np.zeros((terms.HOURS, terms.HOURS), np.intp)
     hour_pair[h1, h2] = np.arange(len(h1))
 
@@ -73,7 +73,7 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     shift = out_shift[:, h1] + ret_shift[:, h2] + duration_shift[:, h2 - h1]
     # A car driver's hourly parking charge depends on the hours away, so it doesn't shift the hours of a period pair
     # alike: what it adds to the pair's legs is taken back, and each hour pair takes its own
-    pays = (settings.mode_table.kind[mode] == terms.KINDS.index("car_driver"))[:, None]
+    pays = (settings._mode_table.kind[mode] == terms.KINDS.index("car_driver"))[:, None]
     legs -= np.where(pays, observed["parking_pairs"][own], 0.0)
     shift += np.where(pays, observed["parking_hours"][own][:, h2 - h1], 0.0)
     open_pairs = free & np.isfinite(legs[:, pair])

@@ -75,7 +75,7 @@ def test_a_cheaper_car_gains_in_every_purpose(demand_model, region, tmp_path):
     simulated = np.bincount(model.tours.purpose, minlength=len(model.settings.purposes))
     for purpose, name in enumerate(model.settings.purposes):
         tours = expected[f"{name}_tours"].sum()
-        assert abs(simulated[purpose] - tours) < 4 * np.sqrt(model.settings.max_tours[purpose] * tours)
+        assert abs(simulated[purpose] - tours) < 4 * np.sqrt(model.settings._max_tours[purpose] * tours)
 
 
 # Currency is over the cost of each person's income band: a band with a smaller cost values a gain in minutes at more

@@ -270,7 +270,7 @@ def test_other_centroids_have_no_role(demand_model, region, tmp_path):
     other = scenario_of(region, tmp_path / "scenario", add_generator)
     zones, n = len(other.zone_ids), len(other.centroid_ids)
     assert n == len(demand_model.centroid_ids) + 1 and other.centroid_ids[zones] == 500
-    assert other.skims.road_zs.shape == demand_model.skims.road_zs.shape
+    assert other.skims._road_zs.shape == demand_model.skims._road_zs.shape
     np.testing.assert_array_equal(other.transit_access_ids, demand_model.centroid_ids[zones:])  # not the generator
     demand_model.run()
     other.run()
@@ -309,7 +309,7 @@ def test_read_coefficients(demand_model, region, tmp_path):
 def test_saved_state_and_warm_start(demand_model, region, tmp_path):
     base = demand_model
     base.run()
-    for array in (base.skims.road, base.skims.road_zs, base.skims.road_sz):
+    for array in (base.skims._road, base.skims._road_zs, base.skims._road_sz):
         array *= 2  # congested
     ctx = base._context
     ctx.stations.shadow_price[:] = -1.0
@@ -336,13 +336,13 @@ def test_saved_state_and_warm_start(demand_model, region, tmp_path):
     scenario = scenario_of(region, tmp_path / "scenario", renumber_first)
     with pytest.raises(ValueError, match="its stations are not those of this model"):
         scenario.load_state(tmp_path / "base")
-    own = scenario.skims.road_zs.copy()
+    own = scenario.skims._road_zs.copy()
 
     scenario.load_state(tmp_path / "base", warm_start=True)
     # the base's road skims and prices, but the scenario's own skims to the new station, and its own candidates
-    np.testing.assert_array_equal(scenario.skims.road, base.skims.road)
-    np.testing.assert_array_equal(scenario.skims.road_zs[..., 1:], base.skims.road_zs[..., 1:])
-    np.testing.assert_array_equal(scenario.skims.road_zs[..., 0], own[..., 0])
+    np.testing.assert_array_equal(scenario.skims._road, base.skims._road)
+    np.testing.assert_array_equal(scenario.skims._road_zs[..., 1:], base.skims._road_zs[..., 1:])
+    np.testing.assert_array_equal(scenario.skims._road_zs[..., 0], own[..., 0])
     np.testing.assert_array_equal(scenario._context.stations.candidates["pnr"], ctx.stations.candidates["pnr"])
     np.testing.assert_array_equal(scenario._context.stations.shadow_price, [0, -1, -1, -1])
     assert scenario._context.shadow_prices["school"].max() == ctx.shadow_prices["school"].max()
@@ -467,12 +467,12 @@ def test_bike_and_ride(region, tmp_path):
     # By bike to the station and back, in the class bike, which no other trip has; by transit from it
     of_ridden = trips[trips["mode"] == 21]
     assert (of_ridden.groupby("tour_index").size() == 4).all()
-    np.testing.assert_array_equal(of_ridden.assign_class.to_numpy().reshape(-1, 4), [[3, 2, 2, 3]] * ridden.sum())
-    assert (trips.assign_class[trips["mode"] != 21] != 3).all()
+    np.testing.assert_array_equal(of_ridden.assignment_class.to_numpy().reshape(-1, 4), [[3, 2, 2, 3]] * ridden.sum())
+    assert (trips.assignment_class[trips["mode"] != 21] != 3).all()
     for period in model.settings.periods:
         matrices = model.trip_matrices(period.name)
         assert list(matrices) == ["car", "transit", "bike"]
-        now = of_ridden[(of_ridden.period == model.settings.periods.index(period)) & (of_ridden.assign_class == 3)]
+        now = of_ridden[(of_ridden.period == model.settings.periods.index(period)) & (of_ridden.assignment_class == 3)]
         assert matrices["bike"].sum() == len(now)
 
     # The state: the lots of both parked modes and the candidates of the three station-access modes, by mode, and the
@@ -500,10 +500,10 @@ def test_a_scenario_with_bike_and_ride_warm_starts_from_a_base_without(demand_mo
     base._context.stations.shadow_price[:] = -1.0
     base.save_state(tmp_path / "base")  # without bike distances to the stations or bike parks
     scenario = bike_and_ride_model(region, tmp_path / "scenario")
-    own = np.array(scenario.skims.bike_zs, copy=True)
+    own = np.array(scenario.skims._bike_zs, copy=True)
     scenario.load_state(tmp_path / "base", warm_start=True)
-    np.testing.assert_array_equal(scenario.skims.road, base.skims.road)
-    np.testing.assert_array_equal(scenario.skims.bike_zs, own)
+    np.testing.assert_array_equal(scenario.skims._road, base.skims._road)
+    np.testing.assert_array_equal(scenario.skims._bike_zs, own)
     stations = scenario._context.stations
     np.testing.assert_array_equal(stations.shadow_price[0], base._context.stations.shadow_price)  # park-and-ride
     assert not stations.shadow_price[1].any()  # bike parks: new

@@ -45,7 +45,7 @@ def tables(ctx: ModelContext) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     if not ctx.segment.size:
         raise ValueError(
-            "person_logsums needs the long-term decisions: after run, long_term_decisions or load_long_term_decisions"
+            "person_logsums needs the long-term decisions: after run, run_long_term or load_long_term_decisions"
         )
     at_zone, by_zone = _utilities(ctx, usual=True)
     return _persons(ctx, at_zone, by_zone), _zones(ctx, by_zone)
@@ -57,7 +57,9 @@ def accessibility(ctx: ModelContext) -> pd.DataFrame:
 
 
 def consumer_surplus(
-    base: DemandModel | str | Path, scenario: DemandModel | str | Path, by: Sequence[str] = ("income_band", "purpose")
+    base: DemandModel | pd.DataFrame | str | Path,
+    scenario: DemandModel | pd.DataFrame | str | Path,
+    by: Sequence[str] = ("income_band", "purpose"),
 ) -> pd.DataFrame:
     """The consumer surplus of a scenario against its base, by groups of persons
 
@@ -74,8 +76,9 @@ def consumer_surplus(
 
     Parameters
     ----------
-    base, scenario : DemandModel, str or Path
-        A model, whose `person_logsums` this computes, or a person_logsums file of `write_outputs`.
+    base, scenario : DemandModel, pandas.DataFrame, str or Path
+        A model, whose `person_logsums` this computes, the table of `person_logsums`, or a person_logsums file of
+        `write_outputs`.
     by : sequence of str
         Any of `income_band`, `purpose` and `home_zone_id`; none for one row.
 
@@ -157,6 +160,10 @@ def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
     values = [_per_unit(ctx, purpose, by_zone[purpose][1], "minutes") for purpose in purposes]
     minutes = np.stack(values, axis=1) if values else np.empty((len(zone_ids), 0, 0), np.float32)
     _, n_purposes, n_segments = minutes.shape  # by zone, purpose and segment
+    # The parts of a logsum segment: ((band * fare classes + fare class) * 5 + the segment of car sufficiency and age
+    segment = np.tile(np.arange(n_segments), len(zone_ids) * n_purposes)
+    own, fare_classes = segment % terms.N_LOGSUM_SEGMENTS, len(ctx.settings._fares)
+    under_age = own >= terms.N_SEGMENTS
     return pd.DataFrame(
         {
             "zone_id": np.repeat(zone_ids, n_purposes * n_segments),
@@ -164,7 +171,10 @@ def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
                 np.tile(np.repeat(np.arange(n_purposes), n_segments), len(zone_ids)),
                 [ctx.settings.purposes[purpose] for purpose in purposes],
             ),
-            "segment": np.tile(np.arange(n_segments, dtype=np.int16), len(zone_ids) * n_purposes),  # bands pass int8
+            "income_band": (segment // (terms.N_LOGSUM_SEGMENTS * fare_classes) + 1).astype(np.int8),
+            "fare_class": (segment // terms.N_LOGSUM_SEGMENTS % fare_classes).astype(np.int8),
+            "car_sufficiency": (own - (terms.N_SEGMENTS - 1) * under_age).astype(np.int8),
+            "under_driving_age": under_age,
             "minutes": minutes.ravel(),
         }
     )
@@ -179,7 +189,7 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
     columns = {
         "person_id": population.person_id,
         "home_zone_id": ctx.landuse.zone_ids[home],
-        "income_band": population.income_band[household] + 1,  # from 1, as `vot_band`
+        "income_band": population.income_band[household] + 1,  # from 1
     }
     for purpose, name in enumerate(ctx.settings.purposes):
         utility = at_zone[purpose] if purpose in at_zone else by_zone[purpose][1][home, segment]
@@ -217,7 +227,7 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
             value = frequency.utility(ctx, purpose, persons, access, np.zeros(persons.size), income[persons])
             width, beta = so_far.shape[1], section["tours_so_far"]
             steps = np.exp(-beta * np.arange(width if beta else 1))  # exp(-utility) is linear in these, by tours so far
-            constants, most = section["constant"], int(settings.max_tours[purpose])
+            constants, most = section["constant"], int(settings._max_tours[purpose])
             after = np.zeros((persons.size, width + most))
             mass, expected = so_far, np.zeros(persons.size)  # mass: tours so far, and at least k tours of the purpose
             for k in range(most):
@@ -271,8 +281,12 @@ def _digests(ctx: ModelContext) -> dict[str, str]:
     return {"long_term_decisions": decisions.hexdigest(), "destination_utilities": json.dumps(utilities)}
 
 
-def _person_logsums(side: DemandModel | str | Path) -> pd.DataFrame:
-    """The person_logsums of a model, or of a file of `write_outputs`, with their digests in `attrs`"""
+def _person_logsums(side: DemandModel | pd.DataFrame | str | Path) -> pd.DataFrame:
+    """The person_logsums of a model, a table or a file of `write_outputs`, with their digests in `attrs`"""
+    if isinstance(side, pd.DataFrame):
+        if any(key not in side.attrs for key in DIGESTS):
+            raise ValueError("consumer_surplus: not a table of person_logsums: no digests in its attrs")
+        return side
     if not isinstance(side, str | Path):
         return side.person_logsums()
     table = pq.read_table(side)

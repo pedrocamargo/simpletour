@@ -367,9 +367,9 @@ def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: st
     if section == "utility":
         value = departure.mode_terms[r, terms.MODE_TERMS.index(rest[0])]
     elif section == "constants":
-        value = departure.asc[r, :, settings.mode_table.names.index(rest[0])]
+        value = departure.asc[r, :, settings._mode_table.names.index(rest[0])]
     elif rest[0] == "nest_scale":
-        value = departure.nest_scale[r, settings.mode_table.nests.index(rest[1])]
+        value = departure.nest_scale[r, settings._mode_table.nests.index(rest[1])]
     else:  # time_scale, lot_scale and the hour terms
         value = getattr(departure, rest[0])[r]
     return value.tolist()

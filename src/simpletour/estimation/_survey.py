@@ -83,7 +83,7 @@ class Survey:
     def _read_tours(self, path: Path) -> tuple[Tours, np.ndarray]:
         """The observed tours in the order of the engine's, and their weights"""
         own, population, where = self.model._context, self._population, path.name
-        settings, modes = own.settings, own.settings.mode_table
+        settings, modes = own.settings, own.settings._mode_table
         table = read_table(path, ("person_id",), "tours")
         for column in ("purpose", "destination_id", "mode", "out_clock_hour", "ret_clock_hour"):
             if column not in table:
@@ -121,7 +121,7 @@ class Survey:
         tours.destination[:] = destinations[order]
         tours.mode[:] = mode[order]
         tours.out_hour[:], tours.ret_hour[:] = (hour[order] for hour in hours)
-        code = settings.purpose_codes[tours.purpose]
+        code = settings._purpose_codes[tours.purpose]
         tours.tour_id[:] = population.person_id[tours.person_index] * 100 + code * 10 + tours.instance
         weights = table["weight"].to_numpy(np.float64, na_value=1) if "weight" in table else np.ones(len(table))
         return tours, np.nan_to_num(weights, nan=1.0)[order]

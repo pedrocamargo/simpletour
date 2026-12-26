@@ -46,8 +46,8 @@ def test_choices_are_complete_and_consistent(model):
     order = tours.person_index.astype(np.int64) * 100 + tours.purpose * 10 + tours.instance
     assert (np.diff(order) > 0).all()
     assert (tours.out_hour >= 0).all() and (tours.ret_hour >= tours.out_hour).all()
-    np.testing.assert_array_equal(tours.out_period, settings.hour_period[tours.out_hour])
-    np.testing.assert_array_equal(tours.ret_period, settings.hour_period[tours.ret_hour])
+    np.testing.assert_array_equal(tours.out_period, settings._hour_period[tours.out_hour])
+    np.testing.assert_array_equal(tours.ret_period, settings._hour_period[tours.ret_hour])
 
     no_car = model.segment[tours.household_index] == 0
     too_young = population.age[tours.person_index] < settings.driving_age
@@ -168,7 +168,7 @@ def test_person_and_household_columns(model):
 
 def test_tours_without_a_mode_are_dropped(model):
     driver = {"car_driver": {"kind": "car_driver", "nest": "car"}}  # a model of that one mode, the region's first
-    table = load_modes(driver, {"car": {}}, "settings.yml", ("transit",), model.settings.los_params)
+    table = load_modes(driver, {"car": {}}, "settings.yml", ("transit",), model.settings._los_params)
     model.settings = dataclasses.replace(model.settings, mode_table=table)
     coefficients = model.coefficients.departure_mode  # with its constants and its nest's scale only
     coefficients.asc, coefficients.nest_scale = coefficients.asc[..., :1], coefficients.nest_scale[:, :1]
@@ -189,7 +189,7 @@ def bike_and_ride_tours(model):
 # price, which brings their expected use to their capacity, and those within it don't
 def test_bike_and_ride(region, tmp_path, monkeypatch):
     ctx = bike_and_ride_tours(bike_and_ride_model(region, tmp_path / "bike"))
-    table, stations = ctx.settings.mode_table, ctx.stations
+    table, stations = ctx.settings._mode_table, ctx.stations
     bike = table.names.index("bike_and_ride")
     runs, simulate = [], departure_mode._departure_mode.simulate_tours
 
@@ -224,7 +224,7 @@ def test_bike_and_ride(region, tmp_path, monkeypatch):
 # of bike-and-ride, though the car reaches it
 def test_a_station_the_bike_skims_do_not_reach_is_never_a_candidate(region, tmp_path):
     model = bike_and_ride_model(region, tmp_path / "bike")
-    table = model.settings.mode_table
+    table = model.settings._mode_table
     bike_and_ride = table.names.index("bike_and_ride")
     walk, bike = SyntheticSupply(tmp_path / "bike").active_distances()
     zones = len(model.zone_ids)
@@ -258,7 +258,7 @@ def test_observed_tours_of_a_run(region, tmp_path):
     for name, values in departure_mode.observed(ctx, tours, some).items():
         np.testing.assert_array_equal(values, data[name][some], name)
 
-    for m in range(len(ctx.settings.mode_table.names)):
+    for m in range(len(ctx.settings._mode_table.names)):
         forced = dataclasses.replace(tours, mode=np.full(len(tours), m, np.int8))
         probabilities = np.exp(departure_mode.observed(ctx, forced)["log_probability"][:, 0])
         sums = np.bincount(tours.purpose, probabilities, n_purposes)
@@ -314,7 +314,7 @@ def test_three_bands_with_one_cost_choose_as_one_band(region):
     one, three = runs
     assert (one.bands, three.bands) == (1, 3)
     # The segments of a band follow those of the band before it: (band * fare classes + fare class) * 5 + segment
-    per_band = len(one.settings.fares) * terms.N_LOGSUM_SEGMENTS
+    per_band = len(one.settings._fares) * terms.N_LOGSUM_SEGMENTS
     segment, band = three.person_segment(three.segment), three.population.income_band[three.population.household_index]
     np.testing.assert_array_equal(segment, band * per_band + one.person_segment(one.segment))
     for name in ("work_zone", "school_zone", "wfh_tier", "cars"):

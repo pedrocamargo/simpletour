@@ -136,7 +136,7 @@ class Population:
         Parameters
         ----------
         households, persons : Path
-            Parquet or CSV files; `settings.population_columns` gives the names of their columns that differ.
+            Parquet or CSV files; `settings._population_columns` gives the names of their columns that differ.
 
         Returns
         -------
@@ -145,7 +145,7 @@ class Population:
             derived from the persons; `person_columns` every numeric person column. Neither has the keys or the home
             zone.
         """
-        names = settings.population_columns
+        names = settings._population_columns
         hh = read_table(households, ("household_id", "home_zone_id", "income", "cars"), "inputs.households", names)
         pp = read_table(persons, ("household_id", "age", "worker", "student", "industry"), "inputs.persons", names)
         pp["person_id"] = _person_ids(pp, persons.name, names)
@@ -177,7 +177,7 @@ class Population:
 
         hh_size, adults, children, workers = count(age >= 0), count(age >= 18), count(age < 18), count(worker > 0)
 
-        if column := settings.person_type_column:
+        if column := settings._person_type_column:
             if column not in pp:
                 raise ValueError(f"{where}: missing column {column!r}")
             given, names = pp[column], settings.person_types
@@ -188,7 +188,7 @@ class Population:
             _require(known, given, f"{where}: column {column!r}: not a person type's name or number")
             person_type = person_type.astype(np.int8)
         else:  # the first rule that applies
-            *rules, last = settings.person_type_rules
+            *rules, last = settings._person_type_rules
             masks = [_applies(rule, age, worker, student) for rule in rules]
             person_type = np.select(masks, [rule.person_type for rule in rules], last.person_type).astype(np.int8)
 

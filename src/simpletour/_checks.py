@@ -40,7 +40,7 @@ TIME_TERM_KINDS = {
     "walk_time": ("walk",),
     "bike_time": ("bike", "bike_and_ride"),
 }
-# The kinds of mode of the stops that each impedance coefficient of `detours.yml` places; station access makes none
+# The kinds of mode of the stops that each impedance coefficient of `stops.yml` places; station access makes none
 STOP_KINDS = {
     "car": ("car_driver", "car_passenger"),
     "transit": ("transit",),
@@ -58,7 +58,7 @@ SEGMENTS = ("without a car", "with fewer cars than adults", "with a car per adul
 Row = tuple[str, str, object, str]  # file, key, value, message
 
 
-def check_model(settings_path: str | Path, population: bool = True) -> pd.DataFrame:
+def check_model(settings_path: str | Path, *, population: bool = True) -> pd.DataFrame:
     """Warnings on parameters of a model that load but are implausible
 
     Reads the settings file, its land use, centroids and coefficient files. A wrongly specified file raises a ValueError
@@ -81,7 +81,7 @@ def check_model(settings_path: str | Path, population: bool = True) -> pd.DataFr
         them, so one set for `all` purposes gives a row for every purpose.
     """
     settings, landuse, coefficients = _read(settings_path, population)
-    _, stations = read_centroids(settings.centroids_path, landuse.zone_ids, settings.mode_table, settings.file)
+    _, stations = read_centroids(settings.centroids_path, landuse.zone_ids, settings._mode_table, settings.file)
     load_zone_fares(settings, landuse, stations)  # for its errors
     return _warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
 
@@ -108,14 +108,14 @@ def _warnings(
 
 def _modes(settings: Settings) -> dict[str, str]:
     """The kind of each mode of the model, by name in table order"""
-    table = settings.mode_table
+    table = settings._mode_table
     return {name: terms.KINDS[kind] for name, kind in zip(table.names, table.kind, strict=True)}
 
 
 # The scales of the period pairs and, with station access, of the choice of lot or station
 def _scales(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     scales = {"time_scale": coefficients.departure_mode.time_scale}
-    if any(settings.mode_table.stations):
+    if any(settings._mode_table.stations):
         scales["lot_scale"] = coefficients.departure_mode.lot_scale
     for name, values in scales.items():
         for purpose, value in zip(settings.purposes, values.tolist(), strict=True):
@@ -256,14 +256,14 @@ def _frequency(coefficients: Coefficients) -> Iterator[Row]:
 
 def _stops(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     kinds = set(_modes(settings).values())
-    for group, value in coefficients.detours["location"]["impedance"].items():
+    for group, value in coefficients.stops["location"]["impedance"].items():
         if value == 0 and kinds.intersection(STOP_KINDS[group]):  # positive ones don't load
             message = f"the length of the detour doesn't affect where {group} tours stop"
-            yield "detours.yml", f"location.impedance.{group}", value, message
+            yield "stops.yml", f"location.impedance.{group}", value, message
 
 
 def _stations(settings_file: str, settings: Settings, stations: Stations) -> Iterator[Row]:
-    table = settings.mode_table
+    table = settings._mode_table
     for m in np.flatnonzero(table.candidates):  # the station-access modes
         mode, kind, candidates = table.names[m], terms.KINDS[table.kind[m]], int(table.candidates[m])
         count = int(stations.serves[mode].sum())
@@ -272,12 +272,12 @@ def _stations(settings_file: str, settings: Settings, stations: Stations) -> Ite
             yield settings_file, f"modes.{mode}.candidates", candidates, message
 
 
-# The transit groups of `skims.transit` whose skims no mode takes; one group may be that of a model without transit
+# The transit groups of `transit_groups` whose skims no mode takes; one group may be that of a model without transit
 def _transit_groups(settings_file: str, settings: Settings) -> Iterator[Row]:
-    table = settings.mode_table
+    table = settings._mode_table
     for g, group in enumerate(table.transit_groups):
         if len(table.transit_groups) > 1 and g not in table.transit:
-            yield settings_file, "skims.transit", group, "no mode takes its skims, which the model holds all the same"
+            yield settings_file, "transit_groups", group, "no mode takes its skims, which the model holds all the same"
 
 
 # The hourly charge and the free share of skims, where the settings give them

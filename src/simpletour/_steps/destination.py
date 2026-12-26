@@ -182,6 +182,6 @@ def run(ctx: ModelContext, person: np.ndarray, purpose: np.ndarray, instance: np
         coefficients=coefficients,
     )
     chooser_keys = _rng.chooser_keys(
-        settings.seed, keys.TOUR_DESTINATION, population.person_id[person], settings.purpose_codes[purpose], instance
+        settings.seed, keys.TOUR_DESTINATION, population.person_id[person], settings._purpose_codes[purpose], instance
     )
     return choice.choose(np.stack([zone_utility(ctx, c) for c in coefficients]), chooser_keys)

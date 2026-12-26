@@ -88,7 +88,7 @@ def test_calibration_reaches_the_targets_and_is_written(demand_model, tmp_path, 
     demand_model.write_coefficients(tmp_path / "coefficients")
     ctx = demand_model._context
     written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
-    for name in ("tour_frequency", "tour_destination", "work_location", "school_location", "car_ownership", "detours"):
+    for name in ("tour_frequency", "tour_destination", "work_location", "school_location", "car_ownership", "stops"):
         assert getattr(written, name) == getattr(ctx.coefficients, name), name
     for name in ("asc", "out_hour", "out_hour_pt", "ret_hour", "ret_hour_pt"):
         np.testing.assert_allclose(
@@ -117,7 +117,7 @@ def test_tour_rate_recovers_from_a_constant_far_off(demand_model, tmp_path, cons
 
 def test_a_distance_that_overshoots_converges(demand_model, tmp_path):
     # in a region four times as long, the mean distance responds about twice as strongly as the full step assumes
-    demand_model.skims.road[:, terms.ROAD_FIELDS.index("distance")] *= 4
+    demand_model.skims._road[:, terms.ROAD_FIELDS.index("distance")] *= 4
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"tour_distances": {"social": 3.2}}), encoding="utf-8")
     report = demand_model.calibrate(path, max_iterations=10, tolerance=0.02)

@@ -270,10 +270,10 @@ def _coefficients(node: str) -> str:
 def _settings() -> str:
     s = model["settings"]
     periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, s.transit_periods[p.transit_period]) for p in s.periods]
-    purposes = list(zip(s.purposes, s.usual_location, s.purpose_codes.tolist(), s.max_tours.tolist(), strict=True))
+    purposes = list(zip(s.purposes, s.usual_location, s._purpose_codes.tolist(), s._max_tours.tolist(), strict=True))
     lines = [
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",
-        _modes(s.mode_table),
+        _modes(s._mode_table),
         "<h3>Purposes</h3>",
         _table(["purpose", "usual_location", "code", "max_tours"], purposes, labels=2),
         "<h3>Person types</h3>",
@@ -319,12 +319,12 @@ def _modes(table) -> str:
 def _person_types(settings) -> str:
     """The person types, and the rules or the persons column that gives them"""
     names = f"<p>{html.escape(', '.join(settings.person_types))}</p>"
-    if settings.person_type_column:
-        column = html.escape(settings.person_type_column)
+    if settings._person_type_column:
+        column = html.escape(settings._person_type_column)
         return f"{names}<p>From the column <code>{column}</code> of the persons.</p>"
     levels = ("none", *settings.school_levels)
     rows = []
-    for rule in settings.person_type_rules:
+    for rule in settings._person_type_rules:
         student = None if rule.student is None else levels[rule.student]
         conditions = {"min_age": rule.min_age, "max_age": rule.max_age, "worker": rule.worker, "student": student}
         rule_text = ", ".join(f"{key} {value}" for key, value in conditions.items() if value is not None)
@@ -344,6 +344,6 @@ def _centroids() -> str:
     if len(table) <= 20:
         return _table(list(table.columns), list(table.itertuples(index=False, name=None)))
     zones = LandUse.read(settings.landuse_sources).zone_ids
-    stations = read_centroids(settings.centroids_path, zones, settings.mode_table, settings.file)[1]
+    stations = read_centroids(settings.centroids_path, zones, settings._mode_table, settings.file)[1]
     counts = ", ".join(f"{serves.sum()} {mode.replace('_', ' ')}" for mode, serves in stations.serves.items())
     return f"<p>{len(table)} centroids besides the zones{f': {counts}' if counts else ''}.</p>"

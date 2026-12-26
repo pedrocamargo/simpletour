@@ -37,7 +37,7 @@ def plan(ctx: ModelContext) -> list[tuple[int, ...]]:
     settings = ctx.settings
     usual = [[i] for i, role in enumerate(settings.usual_location) if role]
     others = [i for i, role in enumerate(settings.usual_location) if not role]
-    access = settings.accessibility_purpose
+    access = settings._accessibility_purpose
     if ctx.fixed_long_term:
         units = [[i] for i in range(len(settings.usual_location))]
     elif access < 0:
@@ -87,7 +87,7 @@ def need(ctx: ModelContext, purpose: int) -> int:
             ctx.skims,
             dataclasses.replace(coefficients, **arrays),  # the kernel takes the purposes from the coefficients
             ctx.stations,
-            station_candidates(ctx.stations, ctx.settings.mode_table),
+            station_candidates(ctx.stations, ctx.settings._mode_table),
             ctx.settings,
             ctx.landuse.column(ctx.settings.parking_cost_column),
             ctx.logsums,
@@ -158,4 +158,4 @@ def _zones(ctx: ModelContext, usual: str) -> np.ndarray:
 
 
 def _segments(ctx: ModelContext) -> int:
-    return ctx.bands * len(ctx.settings.fares) * terms.N_LOGSUM_SEGMENTS
+    return ctx.bands * len(ctx.settings._fares) * terms.N_LOGSUM_SEGMENTS

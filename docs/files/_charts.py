@@ -208,7 +208,7 @@ def tour_frequency(settings_path: str | Path) -> Figure:
         columns=_spaced(settings.person_types),
     )
     chains = [entry["constant"] for entry in entries.values()]
-    max_tours = settings.max_tours.tolist()
+    max_tours = settings._max_tours.tolist()
     constants = pd.DataFrame(
         [
             [chain[min(k, len(chain) - 1)] if k < most else np.nan for k in range(max(max_tours))]
@@ -288,7 +288,7 @@ def time_values(settings_path: str | Path) -> pd.DataFrame:
 def mode_constants(settings_path: str | Path) -> Figure:
     """The constant of each mode by purpose, a panel for each car sufficiency"""
     settings, _, coefficients = _read(settings_path)
-    table = settings.mode_table
+    table = settings._mode_table
     asc = coefficients.departure_mode.asc  # purpose, sufficiency, mode
     names = _spaced(table.names)
     driven = [name for name, kind in zip(names, table.kind, strict=True) if terms.KINDS[kind] in DRIVER_KINDS]

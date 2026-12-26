@@ -36,7 +36,7 @@ def tours_of_each_kind(ctx) -> Tours:
     tours.tour_id[:] = 100_000 + 11 * np.arange(len(TOURS))
     tours.purpose[:] = np.arange(len(TOURS)) % 6
     tours.out_period[:], tours.ret_period[:] = OUT_PERIOD, RET_PERIOD
-    first_hour = np.searchsorted(ctx.settings.hour_period, np.arange(len(ctx.settings.periods)))
+    first_hour = np.searchsorted(ctx.settings._hour_period, np.arange(len(ctx.settings.periods)))
     tours.out_hour[:], tours.ret_hour[:] = first_hour[OUT_PERIOD], first_hour[RET_PERIOD]
     tours.out_station[4] = tours.ret_station[4] = LOT
     tours.out_station[5], tours.ret_station[5] = OUT_STATION, RET_STATION
@@ -77,7 +77,7 @@ def test_trips_of_every_kind_of_tour(ctx):
             (6, 1, 18, 17, NONE, -1),
         ]
     )
-    columns = (got.tour_index, got.leg, got.origin, got.destination, got.assign_class, got.dest_purpose)
+    columns = (got.tour_index, got.leg, got.origin, got.destination, got.assignment_class, got.dest_purpose)
     np.testing.assert_array_equal(np.column_stack(columns), expected)
 
     tour, outbound = got.tour_index, got.leg == 0
@@ -102,8 +102,8 @@ def test_demand_counts_trips_and_kiss_and_ride_drivers(ctx):
         demand = trips.demand(ctx, period)
         now = got.period == period
         expected = {name: np.zeros((n, n)) for name in ("car", "transit")}
-        for name, assign_class in (("car", CAR), ("transit", TRANSIT)):
-            rows = now & (got.assign_class == assign_class)
+        for name, assignment_class in (("car", CAR), ("transit", TRANSIT)):
+            rows = now & (got.assignment_class == assignment_class)
             np.add.at(expected[name], (got.origin[rows], got.destination[rows]), 1)
         # The kiss-and-ride driver goes from home to the station and back, on each leg
         for leg_period, (home, station) in ((OUT_PERIOD[5], out_knr), (RET_PERIOD[5], ret_knr)):
@@ -139,7 +139,7 @@ def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
     cfg = yaml.safe_load(MEDIUM_CITY)
     del cfg["modes"]["kiss_and_ride"]["assignment"]  # its transit trips aren't assigned, its drivers are
     medium_city_tours(ctx, cfg)
-    table = ctx.settings.mode_table
+    table = ctx.settings._mode_table
     got = trips.build(ctx)
 
     car, transit, bike = 1, 2, 3
@@ -158,7 +158,7 @@ def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
         "ebike": [bike, bike],
     }
     for m, name in enumerate(table.names):
-        np.testing.assert_array_equal(got.assign_class[got.tour_index == m], expected[name], name)
+        np.testing.assert_array_equal(got.assignment_class[got.tour_index == m], expected[name], name)
 
     z = len(ctx.landuse.zone_ids)
     for period, station in ((2, z + 1), (5, z + 2)):
@@ -166,7 +166,7 @@ def test_trips_and_matrices_by_the_classes_of_any_modes(ctx):
         assert list(matrices) == ["car", "transit", "bike"]
         now = got.period == period
         for name, class_id in zip(table.classes, (car, transit, bike), strict=True):
-            rows = now & (got.assign_class == class_id)
+            rows = now & (got.assignment_class == class_id)
             counted = np.zeros_like(matrices[name])
             np.add.at(counted, (got.origin[rows], got.destination[rows]), 1)
             if name == "car":  # the driver of kiss-and-ride, from home to its station on the leg and back

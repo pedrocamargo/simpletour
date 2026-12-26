@@ -45,7 +45,7 @@ CHOICES = (
 
 def summary(ctx: ModelContext) -> pd.DataFrame:
     """The table of `DemandModel.summary`, from one pass over the tours and trips"""
-    table, tours, trips = ctx.settings.mode_table, ctx.tours, ctx.trips
+    table, tours, trips = ctx.settings._mode_table, ctx.tours, ctx.trips
     names = (ctx.settings.purposes, table.names, [period.name for period in ctx.settings.periods])
     shape = tuple(map(len, names))
 
@@ -104,45 +104,8 @@ def compare(
     return groups[keys + [f"{measure}_{side}" for measure in MEASURES for side in ("base", "scenario", "change")]]
 
 
-def elasticities(
-    model: DemandModel, tests: Sequence[str] | None = None, change: float = 0.1, long_term: bool = False
-) -> pd.DataFrame:
-    """The arc elasticities of the model's choices to its level of service and prices, on fixed skims
-
-    Each test changes one input by the factor `1 + change`, runs the short-term steps and takes the summary. The base
-    is the same steps on the unchanged inputs, and every run starts from the same lot prices and long-term decisions,
-    so that only the changed input differs. Where lot prices still move, the base is therefore not exactly the summary
-    of the run before. The skims are fixed: these are the demand model's own responses, without the change of
-    congestion, so a test with feedback is a scenario run and [](`~simpletour.compare`). The model ends as it began:
-    its skims, settings, land use, long-term decisions, shadow and lot prices, tours and trips.
-
-    Parameters
-    ----------
-    model : DemandModel
-        A model that has run.
-    tests : list of str, optional
-        Any of the following, all by default. A test of something that the model doesn't have is skipped.
-
-        - `car_time`: road times, between zones and to and from stations.
-        - `car_cost`: `operating_cost_per_km`.
-        - `toll`: road tolls.
-        - `parking_cost`: the land use's parking cost column, and its hourly rate and cap.
-        - `transit_fare`: every fare, those between fare zones included.
-        - `transit_time`: transit in-vehicle time.
-        - `transit_wait`: transit waiting time, the effect of headways.
-    change : float
-        The relative change of each input.
-    long_term : bool
-        False holds the usual locations, the tiers of work from home and the cars: a short-run elasticity. True makes
-        the long-term decisions again under each change.
-
-    Returns
-    -------
-    pandas.DataFrame
-        One row per test, measure (`tours`, `trips`, `person_km`, `vehicle_km` and, where anything is paid,
-        `parking_paid`) and mode, with `all` for the modes together: `test`, `measure`, `mode`, `base`, `scenario` and
-        `elasticity = ln(scenario / base) / ln(1 + change)`, NaN where the base is 0.
-    """
+def elasticities(model: DemandModel, tests: Sequence[str] | None, change: float, long_term: bool) -> pd.DataFrame:
+    """`DemandModel.elasticities`"""
     tests = TESTS if tests is None else tuple(tests)
     if unknown := [test for test in tests if test not in TESTS]:
         raise ValueError(f"tests: unknown {unknown[0]!r}; expected any of {', '.join(TESTS)}")
@@ -161,8 +124,8 @@ def elasticities(
     def run() -> pd.DataFrame:  # the measures by mode, and of all modes
         restore()
         if long_term:
-            model.long_term_decisions()
-        model.short_term_decisions()
+            model.run_long_term()
+        model.run_short_term()
         by_mode = model.summary().groupby("mode", sort=False)[list(MEASURES)].sum()
         by_mode.loc["all"] = by_mode.sum()
         return by_mode
@@ -195,10 +158,10 @@ def _trip_km(ctx: ModelContext) -> np.ndarray:
     trips = ctx.trips
     origin, destination = trips.origin, trips.destination
     km = _road_km(ctx, trips.period, origin, destination)
-    kind = ctx.settings.mode_table.kind[trips.mode]
+    kind = ctx.settings._mode_table.kind[trips.mode]
     for name in ("walk", "bike"):  # whose trips are all between zones
         at = kind == terms.KINDS.index(name)
-        km[at] = ctx.skims.active[terms.ACTIVE_FIELDS.index(f"{name}_distance"), origin[at], destination[at]]
+        km[at] = ctx.skims._active[terms.ACTIVE_FIELDS.index(f"{name}_distance"), origin[at], destination[at]]
     return km
 
 
@@ -208,10 +171,10 @@ def _vehicle_km(ctx: ModelContext, km: np.ndarray) -> np.ndarray:
     That of the trips in an assignment class that a car_driver mode feeds. A kiss-and-ride trip between home and the
     station has that of its driver instead, there and back, where the mode's access class is such a class.
     """
-    table, trips = ctx.settings.mode_table, ctx.trips
+    table, trips = ctx.settings._mode_table, ctx.trips
     driven = table.assignment[table.kind == terms.KINDS.index("car_driver")]
     driven = driven[driven > 0]
-    vehicle_km = np.where(np.isin(trips.assign_class, driven), km, 0.0)
+    vehicle_km = np.where(np.isin(trips.assignment_class, driven), km, 0.0)
     access = np.where(table.kind == terms.KINDS.index("kiss_and_ride"), table.access_assignment, 0)
     # Towards the station (a centroid after the zones) on the way out, from it on the way back
     at_home_end = (trips.leg == 0) == (trips.destination >= len(ctx.landuse.zone_ids))
@@ -230,18 +193,18 @@ def _road_km(ctx: ModelContext, period: np.ndarray, origin: np.ndarray, destinat
     field = terms.ROAD_FIELDS.index("distance")
     km = np.empty(len(origin))
     at = ~(to_station | from_station)
-    km[at] = skims.road[period[at], field, origin[at], destination[at]]
+    km[at] = skims._road[period[at], field, origin[at], destination[at]]
     at = to_station
-    km[at] = skims.road_zs[period[at], field, origin[at], station[destination[at]]]
+    km[at] = skims._road_zs[period[at], field, origin[at], station[destination[at]]]
     at = from_station
-    km[at] = skims.road_sz[period[at], field, station[origin[at]], destination[at]]
+    km[at] = skims._road_sz[period[at], field, station[origin[at]], destination[at]]
     return km
 
 
 def _applies(ctx: ModelContext, test: str) -> bool:
     """Whether the model has what a test changes"""
     if test.startswith("transit_"):
-        return bool((ctx.settings.mode_table.transit >= 0).any())
+        return bool((ctx.settings._mode_table.transit >= 0).any())
     if test == "parking_cost":
         cost = ctx.landuse.column(ctx.settings.parking_cost_column)
         return bool(cost.any()) or parking.zones(ctx) is not None
@@ -256,7 +219,7 @@ def _fields(ctx: ModelContext, test: str) -> list[tuple[np.ndarray, int]]:
     if test not in SKIM_TESTS:
         return []
     name, field = SKIM_TESTS[test]
-    return [(getattr(ctx.skims, name + block), field) for block in ("", "_zs", "_sz")]
+    return [(getattr(ctx.skims, f"_{name}{block}"), field) for block in ("", "_zs", "_sz")]
 
 
 @contextmanager
@@ -274,13 +237,13 @@ def _changed(ctx: ModelContext, test: str, factor: float) -> Generator[None]:
         for array, field in fields:
             array[:, field] *= factor
         if test == "car_cost":
-            los = settings.los_params.copy()
+            los = settings._los_params.copy()
             los[terms.LOS_PARAMS.index("operating_cost_per_km")] *= factor
-            ctx.settings = dataclasses.replace(settings, los_params=los)
+            ctx.settings = dataclasses.replace(settings, _los_params=los)
         elif test == "parking_cost":
             columns.update({name: price * factor for name, price in prices.items()})
         elif test == "transit_fare":
-            ctx.settings = dataclasses.replace(settings, fares=settings.fares * factor)
+            ctx.settings = dataclasses.replace(settings, _fares=settings._fares * factor)
             if zone_fares is not None:
                 ctx.zone_fares = dataclasses.replace(zone_fares, fare=zone_fares.fare * factor)
         ctx.skims.version += 1

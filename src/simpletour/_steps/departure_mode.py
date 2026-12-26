@@ -125,7 +125,7 @@ def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, t
         _person_terms(ctx, tours),
     )
     parking_cost = ctx.landuse.column(settings.parking_cost_column)
-    candidates = station_candidates(ctx.stations, settings.mode_table)
+    candidates = station_candidates(ctx.stations, settings._mode_table)
     return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours)
 
 
@@ -150,7 +150,7 @@ def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray 
 # float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file add
 # to each mode, None when it names no column
 def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
-    population, modes, coefficients = ctx.population, ctx.settings.modes, ctx.coefficients.departure_mode
+    population, modes, coefficients = ctx.population, ctx.settings._mode_table.names, ctx.coefficients.departure_mode
     if not any(coefficients.person_columns.values()):
         return None
     utility = np.zeros((len(tours), len(modes)))
@@ -166,7 +166,7 @@ def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
 # towards 0 while it doesn't, and the tours that can park then choose again. The step is scaled by the lot scale, as
 # the lot choice responds to price / lot_scale, and is accelerated as that of the usual locations is, mode by mode.
 def _price_lots(ctx: ModelContext, simulate: Callable, expected: bool, candidates: list) -> dict[str, np.ndarray]:
-    stations, coefficients, table = ctx.stations, ctx.coefficients.departure_mode, ctx.settings.mode_table
+    stations, coefficients, table = ctx.stations, ctx.coefficients.departure_mode, ctx.settings._mode_table
     pricing, lot_scale = coefficients.shadow_pricing, coefficients.lot_scale.min()
     # The lots by parked mode, in table order (a row by station: those of the one parked mode)
     capacity, shadow_price = np.atleast_2d(stations.capacity), np.atleast_2d(stations.shadow_price)
@@ -216,7 +216,7 @@ def _price_lots(ctx: ModelContext, simulate: Callable, expected: bool, candidate
 # household and a person of driving age, bike-and-ride neither. All the tours of a person are among them or none, as
 # their time windows depend on one another
 def _tours_that_can_park(ctx: ModelContext, candidates: list, lots: dict[int, np.ndarray]) -> np.ndarray:
-    tours, kind = ctx.tours, ctx.settings.mode_table.kind
+    tours, kind = ctx.tours, ctx.settings._mode_table.kind
     has_car = ctx.segment[tours.household_index] > 0
     drives = has_car & (ctx.population.age[tours.person_index] >= ctx.settings.driving_age)
     can_park = np.zeros(len(tours), bool)

@@ -4,49 +4,47 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+import pandas as pd
 
 from simpletour._engine import _skims
 from simpletour._terms import ACTIVE_FIELDS, ROAD_FIELDS, TRANSIT_FIELDS
 
-_ARRAYS = ("road", "transit", "active", "road_zs", "road_sz", "transit_zs", "transit_sz")
+if TYPE_CHECKING:
+    from aequilibrae.matrix import AequilibraeMatrix
 
 
 class SkimStore:
-    """The skims of a demand model, its `skims` attribute.
+    """The skims of a demand model, its `skims` attribute
 
-    The setters take arrays (N, N) over the model's `centroid_ids`, not finite where unavailable. With `weight` 1 they
-    replace the stored skims; with 1/k they blend the new ones in, as the method of successive averages does in its
-    iteration k. The store keeps float32 blocks: zone to zone, and zone to station and station to zone, where the
-    stations are those of every station-access mode. Road, walk and bike values within a zone are replaced by
-    `intrazonal_ratio` times the smallest value from the zone to another zone. Transit is never available within a zone,
-    nor where boardings are 0 or a value isn't finite.
+    The setters take an AequilibraE `AequilibraeMatrix` whose cores are the fields of the skims, by name, and whose
+    index holds every one of the model's `centroid_ids`: its rows and columns are matched to the centroids by id, and
+    other centroids and cores are ignored. Values are not finite where unavailable. With `weight` 1 a setter replaces
+    the stored skims; with 1/k it blends the new ones in, as the method of successive averages does in its iteration k.
+    The getters return the stored skims in the same form, over `centroid_ids`, so that
+    `skims.set_road(period, skims.get_road(period))` changes nothing.
+
+    The store keeps float32 blocks: zone to zone, and zone to station and station to zone, where the stations are those
+    of every station-access mode. The getters fill the other pairs as unavailable. Road, walk and bike values within a
+    zone are replaced by `intrazonal_ratio` of the settings times the smallest value from the zone to another zone.
+    Transit is never available within a zone, nor where boardings are 0 or a value isn't finite.
 
     Attributes
     ----------
+    centroid_ids : np.ndarray
+        int64[N], the model's centroids.
     periods, transit_periods, transit_groups : tuple of str
-        The names that the setters take.
-    road : np.ndarray
-        float32 (periods, 3, Z, Z): car time in minutes, distance in km and toll; inf where unavailable.
-    transit : np.ndarray
-        float32 (transit groups times transit periods, 4, Z, Z), the transit periods of each group in turn: in-vehicle,
-        waiting and walking minutes, and boardings; all 0 where unavailable.
-    active : np.ndarray
-        float32 (2, Z, Z): walk and bike distance in km; inf where unavailable.
-    road_zs, road_sz, transit_zs, transit_sz : np.ndarray
-        The same from zones to stations and from stations to zones.
-    bike_zs, bike_sz : np.ndarray or None
-        float32 (Z, S) and (S, Z): bike distance in km from zones to stations and from stations to zones, inf where
-        unavailable; None in a model without bike-and-ride.
+        The names that the setters and getters take.
     version : int
-        The number of changes: every call of a setter, and `DemandModel.load_state`, raises it by one.
+        The number of changes: every call of a setter, and of `load`, raises it by one.
     """
 
     def __init__(
         self,
+        centroid_ids: np.ndarray,
         n_zones: int,
-        n_centroids: int,
         station_index: np.ndarray,
         periods: Sequence[str],
         transit_periods: Sequence[str],
@@ -56,11 +54,13 @@ class SkimStore:
         transit_groups: Sequence[str] = ("transit",),
         bike_to_stations: bool = False,
     ) -> None:
+        self.centroid_ids = np.asarray(centroid_ids, np.int64)
         self.periods, self.transit_periods = tuple(periods), tuple(transit_periods)
         self.transit_groups = tuple(transit_groups)
-        self.transit_period_of = np.array(transit_period_of, np.int32)
-        self.intrazonal_ratio = intrazonal_ratio
         self.version = 0
+        self._transit_period_of = np.array(transit_period_of, np.int32)
+        self._ratio = intrazonal_ratio
+        n_centroids = len(self.centroid_ids)
         self._shape = (n_centroids, n_centroids)
         # Where the zone, zone-station and station-zone blocks lie in an (N, N) array, and whether they are intrazonal
         zones = np.arange(n_zones)
@@ -77,26 +77,29 @@ class SkimStore:
             matrices = len(self.transit_groups) * len(self.transit_periods)
             return np.zeros((matrices, len(TRANSIT_FIELDS), rows, cols), np.float32)
 
+        # float32 (periods, 3, ...): car time in minutes, distance in km and toll; inf where unavailable
         n_stations = len(station_index)
-        self.road = road(n_zones, n_zones)
-        self.road_zs = road(n_zones, n_stations)
-        self.road_sz = road(n_stations, n_zones)
-        self.transit = transit(n_zones, n_zones)
-        self.transit_zs = transit(n_zones, n_stations)
-        self.transit_sz = transit(n_stations, n_zones)
-        self.active = np.full((len(ACTIVE_FIELDS), n_zones, n_zones), np.inf, np.float32)
-        self.bike_zs = np.full((n_zones, n_stations), np.inf, np.float32) if bike_to_stations else None
-        self.bike_sz = np.full((n_stations, n_zones), np.inf, np.float32) if bike_to_stations else None
+        self._road = road(n_zones, n_zones)
+        self._road_zs = road(n_zones, n_stations)
+        self._road_sz = road(n_stations, n_zones)
+        # float32 (groups times transit periods, 4, ...), the transit periods of each group in turn: in-vehicle,
+        # waiting and walking minutes, and boardings; all 0 where unavailable
+        self._transit = transit(n_zones, n_zones)
+        self._transit_zs = transit(n_zones, n_stations)
+        self._transit_sz = transit(n_stations, n_zones)
+        # float32 (2, Z, Z): walk and bike distance in km; and in a model with bike-and-ride the bike distances from
+        # zones to stations and back, else None
+        self._active = np.full((len(ACTIVE_FIELDS), n_zones, n_zones), np.inf, np.float32)
+        self._bike_zs = np.full((n_zones, n_stations), np.inf, np.float32) if bike_to_stations else None
+        self._bike_sz = np.full((n_stations, n_zones), np.inf, np.float32) if bike_to_stations else None
 
     def set_road(
         self,
         period: str,
+        matrix: AequilibraeMatrix,
         *,
-        time: np.ndarray,
-        distance: np.ndarray,
-        toll: np.ndarray | None = None,
         weight: float = 1.0,
-        demand: np.ndarray | None = None,
+        demand: AequilibraeMatrix | None = None,
     ) -> float:
         """Set or blend in the road skims of a period
 
@@ -104,14 +107,13 @@ class SkimStore:
         ----------
         period : str
             A period of the settings.
-        time, distance : np.ndarray
-            (N, N) car minutes and km between centroids, not finite where there is no path.
-        toll : np.ndarray, optional
-            (N, N) tolls in currency; none by default.
+        matrix : aequilibrae.matrix.AequilibraeMatrix
+            The cores `time` and `distance`, car minutes and km between centroids, not finite where there is no path,
+            and optionally `toll`, in currency.
         weight : float
             Of the new skims: 1 replaces the stored ones, 1/k averages them in iteration k of a feedback loop.
-        demand : np.ndarray, optional
-            (N, N) car trips that weigh the change.
+        demand : aequilibrae.matrix.AequilibraeMatrix, optional
+            Car trips that weigh the change: the sum of its cores, such as those of `DemandModel.trip_matrices`.
 
         Returns
         -------
@@ -120,22 +122,24 @@ class SkimStore:
             the pairs with a time before and after; 0 without demand.
         """
         p = _index(self.periods, period, "period")
-        if toll is None:
-            toll = np.broadcast_to(0.0, self._shape)
-        fields = [_float64(values, self._shape) for values in (time, distance, toll)]
+        toll = "toll" in matrix
+        fields = self._aligned(matrix, ROAD_FIELDS if toll else ROAD_FIELDS[:2], f"set_road({period!r})")
+        if not toll:
+            fields.append(np.broadcast_to(0.0, self._shape))
+        weights = None
         if demand is not None:
-            demand = _float64(demand, self._shape)
+            weights = sum(self._aligned(demand, tuple(demand), f"set_road({period!r}): demand"), np.zeros(self._shape))
         change = base = 0.0
-        for store, (block, intrazonal) in zip((self.road, self.road_zs, self.road_sz), self._blocks, strict=True):
-            weights = None if demand is None else demand[block]
+        stores = (self._road, self._road_zs, self._road_sz)
+        for store, (block, intrazonal) in zip(stores, self._blocks, strict=True):
             for field, values in enumerate(fields):
                 totals = _skims.blend_road(
                     store[p, field : field + 1],
                     values[block][None],
                     1 / weight,
                     intrazonal,
-                    self.intrazonal_ratio,
-                    weights if field == 0 else None,  # the change is that of the times
+                    self._ratio,
+                    weights[block] if field == 0 and weights is not None else None,  # the change is that of the times
                 )
                 change += totals[0]
                 base += totals[1]
@@ -143,15 +147,7 @@ class SkimStore:
         return change / base if base else 0.0
 
     def set_transit(
-        self,
-        transit_period: str,
-        *,
-        ivt: np.ndarray,
-        wait: np.ndarray,
-        walk: np.ndarray,
-        boardings: np.ndarray,
-        weight: float = 1.0,
-        group: str | None = None,
+        self, transit_period: str, matrix: AequilibraeMatrix, *, weight: float = 1.0, group: str | None = None
     ) -> None:
         """Set or blend in the transit skims of a transit period
 
@@ -159,65 +155,186 @@ class SkimStore:
         ----------
         transit_period : str
             A transit period of the settings.
-        ivt, wait, walk : np.ndarray
-            (N, N) minutes in vehicle, waiting, and walking (access, egress and transfers) between centroids.
-        boardings : np.ndarray
-            (N, N) number of boardings, 0 where there is no transit.
+        matrix : aequilibrae.matrix.AequilibraeMatrix
+            The cores `ivt`, `wait` and `walk`, minutes in vehicle, waiting, and walking (access, egress and
+            transfers), and `boardings`, the number of boardings, 0 where there is no transit.
         weight : float
             As in `set_road`.
         group : str, optional
             The transit group of the skims, one of `transit_groups`; required only where there are several.
         """
-        if group is None and len(self.transit_groups) > 1:
-            raise ValueError(f"give the transit group: one of {', '.join(self.transit_groups)}")
-        g = 0 if group is None else _index(self.transit_groups, group, "transit group")
-        t = g * len(self.transit_periods) + _index(self.transit_periods, transit_period, "transit period")
-        new = np.stack([_float64(values, self._shape) for values in (ivt, wait, walk, boardings)])
-        stores = (self.transit, self.transit_zs, self.transit_sz)
+        t = self._transit_at(transit_period, group)
+        new = np.stack(self._aligned(matrix, TRANSIT_FIELDS, f"set_transit({transit_period!r})"))
+        stores = (self._transit, self._transit_zs, self._transit_sz)
         for store, (block, intrazonal) in zip(stores, self._blocks, strict=True):
             _skims.blend_transit(store[t], new[(slice(None), *block)], 1 / weight, intrazonal)
         self.version += 1
 
-    def set_active(self, *, walk_distance: np.ndarray, bike_distance: np.ndarray) -> None:
+    def set_active(self, matrix: AequilibraeMatrix) -> None:
         """Set the walk and bike distances
 
         Parameters
         ----------
-        walk_distance, bike_distance : np.ndarray
-            (N, N) km between centroids, not finite where there is no path. The store keeps the pairs of zones, and in
-            a model with bike-and-ride the bike distances from zones to stations and back.
+        matrix : aequilibrae.matrix.AequilibraeMatrix
+            The cores `walk_distance` and `bike_distance`, km between centroids, not finite where there is no path. The
+            store keeps the pairs of zones, and in a model with bike-and-ride the bike distances from zones to stations
+            and back.
         """
-        walk, bike = _float64(walk_distance, self._shape), _float64(bike_distance, self._shape)
+        walk, bike = self._aligned(matrix, ACTIVE_FIELDS, "set_active")
         block, intrazonal = self._blocks[0]
         for field, values in enumerate((walk, bike)):
-            _skims.blend_road(self.active[field : field + 1], values[block][None], 1, intrazonal, self.intrazonal_ratio)
-        if self.bike_zs is not None and self.bike_sz is not None:
-            for store, (block, intrazonal) in zip((self.bike_zs, self.bike_sz), self._blocks[1:], strict=True):
-                _skims.blend_road(store[None], bike[block][None], 1, intrazonal, self.intrazonal_ratio)
+            _skims.blend_road(self._active[field : field + 1], values[block][None], 1, intrazonal, self._ratio)
+        if self._bike_zs is not None and self._bike_sz is not None:
+            for store, (block, intrazonal) in zip((self._bike_zs, self._bike_sz), self._blocks[1:], strict=True):
+                _skims.blend_road(store[None], bike[block][None], 1, intrazonal, self._ratio)
         self.version += 1
 
-    def _save(self, folder: Path) -> None:
+    def get_road(self, period: str) -> AequilibraeMatrix:
+        """The road skims of a period, as `set_road` takes them: a copy, which the model doesn't read
+
+        Parameters
+        ----------
+        period : str
+            A period of the settings.
+
+        Returns
+        -------
+        aequilibrae.matrix.AequilibraeMatrix
+            float32 cores `time`, `distance` and `toll` over `centroid_ids`, inf where unavailable.
+        """
+        p = _index(self.periods, period, "period")
+        return self._matrix(ROAD_FIELDS, (self._road[p], self._road_zs[p], self._road_sz[p]), np.inf)
+
+    def get_transit(self, transit_period: str, group: str | None = None) -> AequilibraeMatrix:
+        """The transit skims of a transit period and group, as `set_transit` takes them: a copy, which the model doesn't
+        read
+
+        Parameters
+        ----------
+        transit_period : str
+            A transit period of the settings.
+        group : str, optional
+            One of `transit_groups`; required only where there are several.
+
+        Returns
+        -------
+        aequilibrae.matrix.AequilibraeMatrix
+            float32 cores `ivt`, `wait`, `walk` and `boardings` over `centroid_ids`, all 0 where unavailable.
+        """
+        t = self._transit_at(transit_period, group)
+        return self._matrix(TRANSIT_FIELDS, (self._transit[t], self._transit_zs[t], self._transit_sz[t]), 0.0)
+
+    def get_active(self) -> AequilibraeMatrix:
+        """The walk and bike distances, as `set_active` takes them: a copy, which the model doesn't read
+
+        Returns
+        -------
+        aequilibrae.matrix.AequilibraeMatrix
+            float32 cores `walk_distance` and `bike_distance` over `centroid_ids`, inf where unavailable.
+        """
+        matrix = self._matrix(ACTIVE_FIELDS, (self._active,), np.inf)
+        if self._bike_zs is not None and self._bike_sz is not None:
+            bike = matrix["bike_distance"]  # a view
+            for store, (block, _) in zip((self._bike_zs, self._bike_sz), self._blocks[1:], strict=True):
+                bike[block] = store
+        return matrix
+
+    def save(self, folder: str | Path) -> None:
+        """Write the skims as OMX files, which `load` reads
+
+        Parameters
+        ----------
+        folder : str or Path
+            Created if missing. It gets the matrices of the getters over `centroid_ids`, with the index `main_index`:
+            `road_<period>.omx` of each period, `<group>_<transit period>.omx` of each transit group and period, and
+            `active.omx`. Existing files are replaced.
+        """
+        folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
-        for name in self._saved():
-            np.save(folder / f"{name}.npy", getattr(self, name))
+        for name, fields, stores in self._files():
+            self._matrix(fields, stores, np.inf if fields == ROAD_FIELDS else 0.0).save_as_omx(
+                folder / f"{name}.omx", mode="w"
+            )
+        self.get_active().save_as_omx(folder / "active.omx", mode="w")
 
-    def _read(self, folder: Path) -> dict[str, np.ndarray]:
-        return {name: np.load(folder / f"{name}.npy") for name in self._saved()}
+    def load(self, folder: str | Path) -> None:
+        """Take the skims that `save` wrote, as they were stored
 
-    def _saved(self) -> tuple[str, ...]:
-        # The arrays of a saved state: the bike blocks only where the store keeps them
-        return _ARRAYS if self.bike_zs is None else (*_ARRAYS, "bike_zs", "bike_sz")
+        Parameters
+        ----------
+        folder : str or Path
+            The folder of `save`, of a model whose centroids, periods, transit periods and groups these files cover.
+        """
+        folder = Path(folder)
+        for name, fields, stores in self._files():
+            values = _read_omx(folder, name, fields, self)
+            for store, (block, _) in zip(stores, self._blocks, strict=True):
+                store[:] = np.stack([full[block] for full in values])
+        walk, bike = _read_omx(folder, "active", ACTIVE_FIELDS, self)
+        block = self._blocks[0][0]
+        self._active[:] = walk[block], bike[block]
+        if self._bike_zs is not None and self._bike_sz is not None:
+            self._bike_zs[:], self._bike_sz[:] = bike[self._blocks[1][0]], bike[self._blocks[2][0]]
+        self.version += 1
+
+    def _files(self) -> list[tuple[str, tuple[str, ...], tuple[np.ndarray, ...]]]:
+        # The saved road and transit files: the name, the fields and the views of the blocks of each
+        files = []
+        for p, period in enumerate(self.periods):
+            files.append((f"road_{period}", ROAD_FIELDS, (self._road[p], self._road_zs[p], self._road_sz[p])))
+        for group in self.transit_groups:
+            for transit_period in self.transit_periods:
+                t = self._transit_at(transit_period, group)
+                stores = (self._transit[t], self._transit_zs[t], self._transit_sz[t])
+                files.append((f"{group}_{transit_period}", TRANSIT_FIELDS, stores))
+        return files
+
+    def _transit_at(self, transit_period: str, group: str | None) -> int:
+        # The position of a transit period of a group in the transit blocks
+        if group is None and len(self.transit_groups) > 1:
+            raise ValueError(f"give the transit group: one of {', '.join(self.transit_groups)}")
+        g = 0 if group is None else _index(self.transit_groups, group, "transit group")
+        return g * len(self.transit_periods) + _index(self.transit_periods, transit_period, "transit period")
+
+    def _aligned(self, matrix: AequilibraeMatrix, cores: Sequence[str], what: str) -> list[np.ndarray]:
+        # The cores of a matrix as float64 (N, N) over the centroids, matched by the matrix's index; the kernels don't
+        # check bounds
+        index = pd.Index(np.asarray(matrix.index).astype(np.int64))
+        at = index.get_indexer(self.centroid_ids)
+        if (at < 0).any():
+            missing = self.centroid_ids[at < 0][0]
+            raise ValueError(f"{what}: the matrix's index has no centroid {missing}, which centroid_ids has")
+        for core in cores:
+            if core not in matrix:
+                raise ValueError(f"{what}: the matrix has no core {core!r}; expected {', '.join(cores)}")
+        if len(index) == len(at) and (at == np.arange(len(at))).all():
+            return [np.asarray(matrix[core], np.float64) for core in cores]
+        rows = np.ix_(at, at)
+        return [np.asarray(matrix[core])[rows].astype(np.float64) for core in cores]
+
+    def _matrix(self, fields: Sequence[str], stores: Sequence[np.ndarray], fill: float) -> AequilibraeMatrix:
+        # An AequilibraeMatrix over the centroids of the fields of blocks (fields, rows, columns), in block order
+        from aequilibrae.matrix import AequilibraeMatrix
+
+        matrix = AequilibraeMatrix(index=self.centroid_ids)
+        for field, name in enumerate(fields):
+            full = np.full(self._shape, fill, np.float32)
+            for store, (block, _) in zip(stores, self._blocks, strict=False):
+                full[block] = store[field]
+            matrix[name] = full
+        return matrix
+
+
+def _read_omx(folder: Path, name: str, fields: tuple[str, ...], store: SkimStore) -> list[np.ndarray]:
+    from aequilibrae.matrix import AequilibraeMatrix
+
+    path = folder / f"{name}.omx"
+    if not path.is_file():
+        raise ValueError(f"{folder}: no file {path.name} of the saved skims")
+    return store._aligned(AequilibraeMatrix.from_omx(path), fields, path.name)
 
 
 def _index(names: tuple[str, ...], name: str, what: str) -> int:
     if name not in names:
         raise ValueError(f"unknown {what} {name!r}; expected one of {', '.join(names)}")
     return names.index(name)
-
-
-def _float64(array: np.ndarray, shape: tuple[int, ...]) -> np.ndarray:
-    # The kernels don't check bounds
-    array = np.asarray(array, np.float64)
-    if array.shape != shape:
-        raise ValueError(f"expected an array of shape {shape}, got {array.shape}")
-    return array

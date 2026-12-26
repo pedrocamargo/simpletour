@@ -37,14 +37,14 @@ def test_tours_are_eligible_numbered_and_sorted(model):
         of_purpose = made.purpose == settings.purposes.index(name)
         np.testing.assert_array_equal(made.destination[of_purpose], zone[person[of_purpose]])
     assert (made.destination >= 0).all()
-    assert (made.instance <= settings.max_tours[made.purpose]).all()
+    assert (made.instance <= settings._max_tours[made.purpose]).all()
     assert (made.instance > 1).any()
     # Sorted by person, purpose and instance, and each instance above 1 follows the one before it
     order = person.astype(np.int64) * 100 + made.purpose * 10 + made.instance
     assert (np.diff(order) > 0).all()
     assert made.instance[0] == 1
     assert (np.diff(order)[made.instance[1:] > 1] == 1).all()
-    code = settings.purpose_codes[made.purpose]
+    code = settings._purpose_codes[made.purpose]
     assert (made.tour_id == population.person_id[person] * 100 + code * 10 + made.instance).all()
     assert len(np.unique(made.tour_id)) == len(made)
     assert (made.household_index == population.household_index[person]).all()
@@ -86,7 +86,7 @@ def test_first_tour_of_each_purpose_is_a_keyed_binary_logit(model):
             utility += coefficient * population.hh_columns[name][household]
         for name, coefficient in section["zone_columns"].items():
             utility += coefficient * ctx.landuse.column(name)[home]
-        code = np.full(n, settings.purpose_codes[index])
+        code = np.full(n, settings._purpose_codes[index])
         chooser = _rng.chooser_keys(settings.seed, keys.TOUR_FREQUENCY, population.person_id, code, np.ones(n))
         gumbel = _rng.gumbels(chooser, _rng.alt_keys(np.arange(2)))
         first = np.zeros(n, bool)

@@ -26,7 +26,7 @@ def od_terms(ctx: ModelContext) -> np.ndarray:
     float32 [2, Z, Z]
         Distance in km and ln(1 + distance); pairs without a road path are 10,000 km apart.
     """
-    road = ctx.skims.road[ctx.settings.reference_period, ROAD_FIELDS.index("distance")]
+    road = ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index("distance")]
     terms = np.empty((2, *road.shape), np.float32)
     terms[0] = road
     terms[0][~np.isfinite(road)] = UNREACHABLE_KM

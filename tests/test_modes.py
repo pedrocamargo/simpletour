@@ -115,8 +115,8 @@ def assert_same(table: ModeTable, expected: ModeTable) -> None:
 def test_todays_seven_modes_keep_their_codes_nests_and_classes():
     settings = load_settings(FILES / "settings.yml")  # the tests' region, which declares them as TODAY does
     cfg = yaml.safe_load(TODAY)
-    table = load_modes(cfg["modes"], cfg["nests"], "settings.yml", ("transit",), settings.los_params)
-    assert_same(table, settings.mode_table)
+    table = load_modes(cfg["modes"], cfg["nests"], "settings.yml", ("transit",), settings._los_params)
+    assert_same(table, settings._mode_table)
     assert table.names == MODES and table.kind.tolist() == list(range(7))  # the first seven kinds
     assert table.code.tolist() == [1, 2, 3, 4, 5, 6, 7] and table.nest.tolist() == [0, 0, 1, 1, 1, 2, 2]
     assert table.nests == ("car", "transit", "active") and table.nest_code.tolist() == [0, 1, 2]

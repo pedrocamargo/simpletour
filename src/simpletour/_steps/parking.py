@@ -80,7 +80,7 @@ def paid(ctx: ModelContext, tours: Tours) -> np.ndarray:
     departures, at least one, up to the cap; 0 for a tour that parks free and for the other modes.
     """
     settings = ctx.settings
-    driven = (tours.mode >= 0) & (settings.mode_table.kind[tours.mode] == terms.KINDS.index("car_driver"))
+    driven = (tours.mode >= 0) & (settings._mode_table.kind[tours.mode] == terms.KINDS.index("car_driver"))
     cost = ctx.landuse.column(settings.parking_cost_column)[tours.destination]
     if (priced := zones(ctx)) is not None:
         rate, cap = (values[tours.destination] for values in priced)

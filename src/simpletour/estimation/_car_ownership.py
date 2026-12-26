@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 def car_ownership(survey: Survey) -> EstimationData:
     """One row per household over 0, 1, 2 and 3+ cars, with the places of `car_ownership.yml`"""
     ctx = survey.context(expected_usual=True)
-    if ctx.settings.accessibility_purpose >= 0:
-        logsums.accessibility(ctx, ctx.settings.accessibility_purpose)
+    if ctx.settings._accessibility_purpose >= 0:
+        logsums.accessibility(ctx, ctx.settings._accessibility_purpose)
     coefficients = ctx.coefficients.car_ownership
     choice = ctx.cars.astype(np.int64)  # 3 is 3 or more
     utility = cars.utility(ctx)

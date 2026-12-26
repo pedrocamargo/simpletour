@@ -10,14 +10,14 @@ import numpy as np
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 
-# The keys of a mode of each kind besides kind, nest, code and assignment: the skims of a transit leg, the speed and
+# The keys of a mode of each kind besides kind, nest, code and assignment: the transit group of a transit leg, the speed and
 # range of a walk or bike leg, the stations of station access and the class of the trips to them, and the columns of a
 # parked mode's lots
-_STATION_ACCESS = ("skims", "candidates", "stations", "access_assignment")
+_STATION_ACCESS = ("transit_group", "candidates", "stations", "access_assignment")
 _KEYS = {
     "car_driver": (),
     "car_passenger": (),
-    "transit": ("skims",),
+    "transit": ("transit_group",),
     "park_and_ride": (*_STATION_ACCESS, "capacity", "daily_cost"),
     "kiss_and_ride": _STATION_ACCESS,
     "walk": ("speed_kmh", "max_km"),
@@ -71,7 +71,7 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
     file : str
         The file's name, which errors give.
     transit_groups : tuple of str
-        The transit skim groups: those of `skims.transit`, or the one group of a model without it.
+        The transit skim groups: those of `transit_groups`, or the one group of a model without it.
     los_params : numpy.ndarray
         float64[len(terms.LOS_PARAMS)], whose walk and bike speeds and ranges are the defaults of a mode's.
 
@@ -159,12 +159,12 @@ def load_modes(modes: Any, nests: Any, file: str, transit_groups: tuple[str, ...
             "capacity": "",
             "daily_cost": "",
         }
-        if "skims" in own:
-            if len(transit_groups) > 1 and "skims" not in entry:
-                raise ValueError(f"{at}: missing key 'skims', the model having several transit groups")
-            group = entry.get("skims", transit_groups[0])
+        if "transit_group" in own:
+            if len(transit_groups) > 1 and "transit_group" not in entry:
+                raise ValueError(f"{at}: missing key 'transit_group', the model having several transit groups")
+            group = entry.get("transit_group", transit_groups[0])
             if group not in transit_groups:
-                raise ValueError(f"{at}.skims: expected one of {', '.join(transit_groups)}, got {group!r}")
+                raise ValueError(f"{at}.transit_group: expected one of {', '.join(transit_groups)}, got {group!r}")
             row["transit"] = transit_groups.index(group)
         if "speed_kmh" in own:
             leg = "walk" if kind == "walk" else "bike"

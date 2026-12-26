@@ -10,27 +10,30 @@ execute:
 from _model import code, example
 ```
 
-The targets file is read by [calibration](../concepts/parameters.qmd#calibration-targets) only, never by a model run.
-It gives the values of the base year that the model should reproduce, from a travel survey or counts such as the
-Census.
+The targets file is read by calibration, [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`), only, never
+by a model run. It gives the values of the base year that the model should reproduce, from a travel survey or counts
+such as the Census. Calibration runs the application steps on the current skims, without changing them and without
+assignment, and adjusts coefficient values until the model matches the targets. It leaves the road supply alone: adjust
+that by hand, against counts and travel times, with the [settings by link type](assignment.qmd#link-types) and the
+[intrazonal ratio](skims.qmd#intrazonal).
 
 ## Sections
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive; an unknown
 section, purpose, mode, person type, zone or period is an error.
 
-| Section | By purpose | Entries | Value |
-| --- | --- | --- | --- |
-| `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day |
-| `mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's tours; under `all`, of [all tours](#mode-shares-of-all-tours) |
-| `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) |
-| `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour |
-| `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour |
-| `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure |
-| `stop_rates` | yes | `outbound`, `return` | stops per tour on the leg; a leg has at most one stop, so below 1 |
-| `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households |
-| `work_from_home` | no | `home` and [hybrid tiers](work-location.qmd#hybrid-tiers), or `worked_at_home`, see [work from home](#work-from-home) | share of workers |
-| `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone |
+| Section | By purpose | Entries | Value | Adjusts |
+| --- | --- | --- | --- | --- |
+| `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day | tour frequency constants or person-type terms |
+| `mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's tours; under `all`, of [all tours](#mode-shares-of-all-tours) | mode constants of the purpose; under `all`, of every purpose |
+| `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance terms; for work and education, those of the usual location |
+| `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour | outbound hour terms |
+| `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour | return hour terms |
+| `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure | duration terms |
+| `stop_rates` | yes | `outbound`, `return` | stops per tour on the leg; a leg has at most one stop, so below 1 | stop frequency constants |
+| `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households | car ownership constants, relative to no car |
+| `work_from_home` | no | `home` and [hybrid tiers](work-location.qmd#hybrid-tiers), or `worked_at_home`, see [work from home](#work-from-home) | share of workers | their constants, relative to commuting on every working day |
+| `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone | zone constants of tour destination and stop location |
 
 Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1. The modes, hours, numbers
 of cars or ways of working not listed share what the listed ones leave. Where none of those is available, as when the targets name
@@ -130,6 +133,34 @@ code("development/calibration_targets.yml", example())
 Toowoomba's targets come from its travel survey, with car
 ownership from the Census. Hours and modes with few surveyed tours have no target.
 
+## What calibration adjusts {#adjusts}
+
+Each iteration makes every choice, then adjusts the coefficients of every target:
+
+- tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
+- mode constants by the scale of the mode's nest (1 under the root) times ln(target / model), less the same for the
+  modes without a target; a share of all tours together moves the mode's constants of every purpose;
+- outbound and return hour terms, and the duration terms, likewise, with the time scale in place of the nest scale;
+- car ownership constants by the same logit update, relative to no car, whose constant stays;
+- the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day, and
+  for `worked_at_home` all of them alike, by the change of the log-odds of the share of workers at home on the day;
+- stop frequency constants of a leg by the change of the log-odds of a stop on it;
+- the zone constants of a zone target's purposes by ln(target / model);
+- destination distance terms are multiplied by (model / target) squared, because the mean distance responds weakly to
+  them: the mode logsum also deters distance. In large regions it responds more strongly and the square overshoots, so
+  a purpose's exponent is halved when its mean distance crosses the target, and doubled back up to 2 while it stays on
+  one side.
+
+No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that overshoots. A
+mode or hour share of exactly zero, which no tour can take, is left alone.
+
+The rest stays as estimated or transferred:
+
+- the differences between a mode's constants by car sufficiency, which move together;
+- the split between linear and log distance, and the intrazonal term: the distance terms are scaled together;
+- size weights, logsum coefficients, level-of-service terms, nest scales, `commute_probability` and, but for their
+  rates, the stop models.
+
 ## Running calibration
 
 [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`) runs the model on its current skims, such as those of a
@@ -149,7 +180,9 @@ report = model.calibrate("mount_isa/development/calibration_targets.yml", max_it
 model.write_coefficients("mount_isa/demand_model/calibrated")
 ```
 
-`max_iterations` (default 10) and `tolerance` (default 0.01, relative to each target) set when it stops.
+`max_iterations` (default 10) and `tolerance` (default 0.01, relative to each target) set when it stops. The model keeps
+the calibrated coefficients, and the report's `attrs["history"]` holds the model value of every target at every
+iteration.
 
 The files with calibrated values are rewritten and lose their comments. To run with them, point `coefficients` in the
 [settings file](settings.qmd) at this folder.
@@ -159,5 +192,6 @@ ones, so not every departure-hour profile of theirs can be reached. Nor can a sh
 that needs more spaces than its lots have: the lot prices keep the lots within their capacity. While every open lot of
 such a mode that some zone has as a candidate has a price, calibration doesn't raise its constant, which would only
 lower the prices by as much. A purpose's share may then stay below its target, as other purposes keep their spaces. The
-constant stays where the lots filled, a lower bound of the one that the target needs, whatever `max_iterations`. How
-each target moves the coefficients is in [calibration](../concepts/parameters.qmd#calibration-targets).
+constant stays where the lots filled, a lower bound of the one that the target needs, whatever `max_iterations`.
+
+The [calibration example](../examples/calibration.ipynb) shows it.

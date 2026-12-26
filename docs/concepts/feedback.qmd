@@ -46,7 +46,7 @@ in place:
 $$S_k = S_{k-1} + \frac{S^{new} - S_{k-1}}{k}$$
 
 so the first iteration replaces the free-flow skims and later ones count for less and less. One period is assigned,
-skimmed and blended at a time, which keeps [memory](skims-memory.qmd#memory) down.
+skimmed and blended at a time, which keeps [memory](performance.qmd#memory) down.
 
 ## Convergence
 
@@ -101,20 +101,15 @@ station-access mode (`candidates_<mode>`) and the shadow prices of the usual loc
 module keeps both of its last run in `demand_results/`: `state.npz` and `skims/`.
 
 [`load_state`](`~simpletour.DemandModel.load_state`) reads the state back, with
-[`skims.load`](`~simpletour.SkimStore.load`) for the skims, to [calibrate](parameters.qmd#calibration-targets) on. With
+[`skims.load`](`~simpletour.SkimStore.load`) for the skims, to [calibrate](../files/calibration-targets.qmd) on. With
 `warm_start=True` it takes only the shadow prices and lot prices, as a scenario starts from its base: the scenario sets
-its own free-flow skims first, which fix its candidate stations, and then the base's road skims. The run module does
-the same with a project's files, in `last_run` and with `warm_start`. For a scenario's settings file:
-
-```python
-project.run["demand_model"](settings_path="demand_model/settings_2031.yml", warm_start=".")
-```
-
+its own free-flow skims first, which fix its candidate stations, and then the base's road skims. The run module does the
+same with a project's files, in `last_run` and with `warm_start` ([running the model](../setup.qmd#running-the-model)).
 `warm_start` is the folder of a project or scenario, relative to that of the project or of its active scenario: from an
 AequilibraE scenario, in `scenarios/<name>/`, the base is `../..`. A run replaces the results of the last one in the
-same folder, so a scenario that keeps those of its base runs in [a scenario of its
-own](../setup.qmd#running-the-model). The [scenario example](../examples/long_term_decisions.ipynb) does that, with the
-long-term decisions of the base fixed and simulated.
+same folder, so a scenario that keeps those of its base runs in [a scenario of its own](../setup.qmd#running-the-model).
+The [scenario example](../examples/long_term_decisions.ipynb) does that, with the long-term decisions of the base fixed
+and simulated.
 
 The seed, zones and periods must be the same. Stations are matched by id, and new ones keep their free-flow skims, as
 the lots of a mode that the saved state doesn't have keep their prices. A warm start reads the road skims only, so a
@@ -122,37 +117,8 @@ scenario can add bike-and-ride or a transit group to its base. The first iterati
 assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its base
 starts from the base's prices, so that their differences don't include the non-convergence of the pricing.
 
-## Outputs
+## Outputs {#outputs}
 
-The run module writes in the project folder or in that of its active scenario. `<nn>` is the feedback iteration, from 01.
-To `demand_results/`:
-
-| File | Content | Written by |
-| --- | --- | --- |
-| `tours_iter_<nn>.parquet` | One row per tour, with person, household, zone and centroid ids, clock hours, and its purpose, mode and periods by name; -1 where a tour has no stop or station | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
-| `trips_iter_<nn>.parquet` | One row per trip, with tour, person, household and centroid ids, the clock hour, and its purpose, mode, period and [assignment class](../files/modes.qmd#assignment-classes) by name | `write_outputs` |
-| `household_choices_iter_<nn>.parquet` | The households, with `cars` (3 is 3 or more) and `car_sufficiency`: 0 no car, 1 fewer cars than adults, 2 at least one per adult | `write_outputs` |
-| `person_choices_iter_<nn>.parquet` | The persons, with their `person_type`, the usual `work_zone_id` and `school_zone_id` (-1 none) and `works_from_home` (full time); with [hybrid tiers](../files/work-location.qmd#hybrid-tiers), `wfh_tier` and `commutes_today` too | `write_outputs` |
-| `summary_iter_<nn>.parquet` | Tours, trips, person km and vehicle km by purpose, mode and period, the [`summary`](`~simpletour.DemandModel.summary`) that [`compare`](`~simpletour.compare`) compares between runs | `write_outputs` |
-| `convergence.csv` | Car trips, skim change and demand change of every iteration | the run module |
-| `elasticities.csv` | The [elasticities](scenarios.qmd) of the model on the skims of the last run | the run module's `elasticities` |
-| `state.npz` | [Shadow prices](#saved-state-and-warm-starts) | `save_state` |
-| `skims/` | [Averaged skims](../files/skims.qmd#saved-skims) of the last iteration | `skims.save` |
-
-To `matrices/`, as OMX files that AequilibraE lists with the project's matrices:
-
-| File | Content |
-| --- | --- |
-| `demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of each class of the residents' vehicle trips (`car` in the example), the sum of its VoT bands, and of each class of the [other vehicles](../files/vehicles.qmd), and person trips of the modes `car_passenger`, `walk` and `bike`, those that the model has |
-
-To the results database, `results_database.sqlite`, where AequilibraE, QGIS and its QAequilibraE plugin list them:
-
-| Table | Content |
-| --- | --- |
-| `traffic_<period>_iter_<nn>` | Link flows by class, congested times and volume over capacity |
-| `walk_<period>_iter_<nn>`, `bike_<period>_iter_<nn>` | Pedestrians and cyclists on each link, of the last iteration |
-
-A run first deletes the files and results of the iterations of earlier runs there. With
-[`last_iteration_only`](../files/assignment.qmd#feedback), only those of the last iteration are kept.
-
-The [outputs example](../examples/outputs.ipynb) reads each of them.
+The run module writes the tours, trips and choices of every iteration, the demand matrices and the assignments in the
+folder of the project or of its active scenario, with `_iter_<nn>` in their names; [Outputs](../files/outputs.qmd)
+lists them.

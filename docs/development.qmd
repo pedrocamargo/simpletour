@@ -26,8 +26,13 @@ source .venv/bin/activate
 ```
 
 The extension modules rebuild on import. The meson option `x86_64_baseline` sets the minimum x86_64 instruction set of
-the kernels: `v2` (the default), `v3` (AVX2 and FMA) or `none` for the compiler's default. Pass it with
-`-Csetup-args=-Dx86_64_baseline=v3`.
+the kernels: `v2` (the default, no AVX2 needed), `v3` (AVX2 and FMA) or `none` for the compiler's default. Pass it with
+`-Csetup-args=-Dx86_64_baseline=v3`. On Windows, with a processor that has AVX2, a build for `v3` makes the destination
+logsums about 20% faster, with the same results:
+
+```bash
+pip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3
+```
 
 ## Tests
 
@@ -115,17 +120,16 @@ publishing settings:
 
 ### Cutting a release
 
-1. Set the version in `meson.build`, the only place where it is written, and add its entry to `CHANGELOG.md`. Merge
-   into `main` and wait for the workflows to pass. Running the `Wheels` workflow by hand builds and tests every wheel
-   without publishing.
+1. Set the version in `meson.build`, the only place where it is written. Merge into `main` and wait for the workflows
+   to pass. Running the `Wheels` workflow by hand builds and tests every wheel without publishing.
 2. Tag that commit and push the tag:
 
    ```bash
-   git tag v0.5.0
-   git push origin v0.5.0
+   git tag v<version>
+   git push origin v<version>
    ```
 
-3. Publish a GitHub release for the tag, with the changelog entry as its notes.
+3. Publish a GitHub release for the tag, with the changes of the release as its notes.
 
 Publishing the release runs two workflows:
 

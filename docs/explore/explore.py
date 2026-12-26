@@ -127,7 +127,7 @@ def tree(purpose: str) -> str:
 def panel(node: str) -> str:
     """The HTML of a node's panel"""
     node = "departure_mode" if node == "logsums" else node
-    about = f"../files/{charts.PAGES[node]}.html" if node in charts.PAGES else "../examples/trips_demand.html"
+    about = f"../files/{charts.PAGES[node]}.html" if node in charts.PAGES else "../files/outputs.html#trips"
     body = [f"<h2>{TITLES.get(node, node.replace('_', ' ').capitalize())}</h2>"]
     body.append(f'<p><a href="{about}" target="_blank">About this file</a></p>')
     body.append(_warnings([row for row in model["warnings"] if row["node"] == node]))

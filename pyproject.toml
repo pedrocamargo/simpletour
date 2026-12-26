@@ -43,7 +43,6 @@ dependencies = ["aequilibrae>=2.0,<3", "numpy>=2.4.6", "pandas>=3.0", "pyarrow",
 Documentation = "https://pedrocamargo.github.io/simpletour/"
 Repository = "https://github.com/pedrocamargo/simpletour"
 Issues = "https://github.com/pedrocamargo/simpletour/issues"
-Changelog = "https://github.com/pedrocamargo/simpletour/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest"]

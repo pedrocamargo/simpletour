@@ -84,9 +84,8 @@ its modes in the order of `modes`, then its nests in the order of `nests`. That 
 up the logsums and probabilities of the children, in floating point, so it is part of the results: the same modes in
 another order can give results that differ slightly.
 
-[`nesting`](departure-mode.qmd#nesting) of `departure_mode.yml` gives each nest a scale, with $0 <$ `lot_scale`
-$\le$ `time_scale` $\le$ the scale of every nest that holds a mode, and every nest's scale at most that of its parent.
-The root's scale is 1, so no scale is above 1.
+[`nesting`](departure-mode.qmd#nesting) of `departure_mode.yml` gives each nest a scale, in the order that page
+states. The root's scale is 1, so no scale is above 1.
 
 The terms of `utility` in `departure_mode.yml` are by kind, and the modes of a kind share them: `transit_ivt` weighs
 every transit leg, of a bus and a rail mode alike, and `bike_time` the bike, the e-bike and the bike leg of
@@ -179,28 +178,8 @@ nests:
   active: {} # code 2
 ```
 
-Its `departure_mode.yml` has a scale for each of the two nests, and constants of its modes only:
-
-```{.yaml filename="coefficients/departure_mode.yml (excerpt)"}
-nesting:
-  all:
-    nest_scale: {car: 0.4213, active: 1.0}
-    time_scale: 0.421
-    lot_scale: 0.421
-constants:
-  all:
-    car_driver: [0.0, 0.0, 0.0]
-  work:
-    car_passenger: [-1.1038, -1.1038, -1.496]
-    walk: [1.6832, 0.6751, -0.5041]
-    bike: [-1.2717, -2.2798, -3.459]
-  # and the other purposes
-person_columns:
-  car_driver: {no_licence: -1.7916}
-  bike: {sex: -1.1937}
-```
-
-`trip_matrices` gives one matrix, `car`, of vehicle trips.
+Its [`departure_mode.yml`](departure-mode.qmd) has a scale for each of the two nests, and constants of its modes only.
+`trip_matrices` gives one core, `car`, of vehicle trips.
 
 ### A medium city
 

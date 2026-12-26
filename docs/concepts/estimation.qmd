@@ -32,11 +32,84 @@ result.write("estimated")  # a copy of the coefficient files with the new values
 The package holds no specification: which terms are free, tied or pooled, and the comparisons between specifications,
 are the modeller's script.
 
+## From a survey to coefficient files
+
+```{mermaid}
+flowchart TD
+  survey["Survey tables"] --> run["Run the model with<br/>starting coefficients: skims"]
+  run --> dm["Departure time and mode:<br/>departure_time, mode_choice, twice"]
+  dm --> loc["estimate_usual_location,<br/>tour_destination"]
+  loc --> cars["car_ownership,<br/>tour_frequency"]
+  cars --> calib["Run the model with the estimates,<br/>then calibrate"]
+  calib -- "skims changed much" --> dm
+```
+
+1. Prepare the three tables. Where the survey has no income, impute it.
+2. [Run the model](../setup.qmd) with starting coefficients, so that it has skims. Estimation runs on the skims of a run
+   and never runs an assignment.
+3. Estimate `departure_time` for each purpose, then `mode_choice`, each followed by `write`.
+   Do the pair twice: the hour terms of the first pass change the departure terms of the modes, and its mode terms
+   change the offsets of the hours.
+4. Estimate the usual locations with [`estimate_usual_location`](#destinations-and-usual-locations), then
+   `tour_destination` for each purpose without one. They read the logsums of step 3.
+5. Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4. The hour
+   terms aren't normalised, so estimating the departure time again changes the departure logsums that they read, and
+   both then need estimating again.
+6. Run the model with the estimated files and [calibrate](../files/calibration-targets.qmd) on its skims. Where those
+   differ much from the skims of step 2, repeat from step 3 on them. `calibrate` changes the coefficients of the model
+   but not its files, so before estimating again, write them to a new folder with
+   [`write_coefficients`](`~simpletour.DemandModel.write_coefficients`) and load it with
+   [`load_coefficients`](`~simpletour.DemandModel.load_coefficients`): `write` raises where the two differ.
+
+With `departure_spec` and `mode_spec` the modeller's own functions that fill a `Spec`, step 3 is
+
+```python
+def fit(data, specify, *arguments):
+    spec = estimation.Spec(data)
+    specify(spec, *arguments)
+    result = estimation.estimate(data, spec)
+    result.write("estimated")  # and the model loads it
+    return result
+
+
+for _ in range(2):
+    for purpose in model.settings.purposes:
+        fit(estimation.departure_time(survey, purpose), departure_spec, purpose)
+    fit(estimation.mode_choice(survey), mode_spec)
+```
+
+and, with `work_spec` and `school_spec`, the usual locations of step 4 are
+
+```python
+def fit_usual(data, specify):
+    model.run_long_term()  # the shadow prices of the current coefficients
+    spec = estimation.Spec(data)
+    specify(spec)
+    estimation.estimate_usual_location(data, spec).write("estimated")
+
+
+fit_usual(estimation.work_location(survey), work_spec)
+for level in model.settings.school_levels:
+    fit_usual(estimation.school_location(survey, level), functools.partial(school_spec, level=level))
+model.run_long_term()  # car ownership and tour frequency read the prices too
+```
+
+[`Result`](`~simpletour.estimation.Result`) also has the final and initial log-likelihoods, the number of observations,
+whether it converged and, in `raw`, Biogeme's own results (SciPy's for `estimate_usual_location`). `write` rounds to six
+significant digits, and the files that it edits lose their comments. It then loads the folder, compares what it wrote
+with what the model read, and leaves the model with it.
+
+A likelihood holds the model's coefficients, so the files must hold the same. `write` checks this only for what
+calibration moves: after changing the files in any other way, load them with `load_coefficients` before building the
+data.
+
 ## Installing Biogeme
 
 Biogeme is not a dependency. Only [`Spec`](`~simpletour.estimation.Spec`),
-[`check_likelihood`](`~simpletour.estimation.check_likelihood`), [`to_biogeme`](`~simpletour.estimation.to_biogeme`)
-and [`estimate`](`~simpletour.estimation.estimate`) need it: the survey and the data tables work without it.
+[`check_likelihood`](`~simpletour.estimation.check_likelihood`), [`to_biogeme`](`~simpletour.estimation.to_biogeme`),
+[`estimate`](`~simpletour.estimation.estimate`) and
+[`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) need it, the last also SciPy, which comes
+with Biogeme: the survey and the data tables work without them.
 
 Biogeme 3.3.5, the version tested, needs Python 3.12 or newer and declares `pandas<3`, while simpletour needs pandas 3.
 The two work together, but a resolver refuses the pair, so there is no `simpletour[estimation]` extra. With
@@ -56,7 +129,7 @@ pip has no such override.
 | Tour destination, usual work and school location | Yes | [`tour_destination`](`~simpletour.estimation.tour_destination`), [`work_location`](`~simpletour.estimation.work_location`), [`school_location`](`~simpletour.estimation.school_location`), [`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) |
 | Car ownership | Yes | [`car_ownership`](`~simpletour.estimation.car_ownership`) |
 | Tour frequency | Yes | [`tour_frequency`](`~simpletour.estimation.tour_frequency`) |
-| Work from home | No: transferred, its shares [calibrated](parameters.qmd#calibration-targets). A survey of one day sees few full-time home workers | |
+| Work from home | No: transferred, its shares [calibrated](../files/calibration-targets.qmd). A survey of one day sees few full-time home workers | |
 | Stops: their number, purpose and location | No: transferred, their rates calibrated by `stop_rates` | |
 
 `lot_scale`, `parking_share` and `passenger_cost_share` are imposed values that stay inside the engine's terms, and
@@ -83,14 +156,10 @@ example](../examples/estimation.ipynb) uses.
 
 ## The likelihood is checked
 
-A data function calls the steps' own code on the survey's persons, with the model's skims, lot prices, shadow prices and
-coefficients. Where a utility is linear in its coefficients, it finds what each coefficient multiplies by running that
-code with one coefficient set to 1 and the others to 0. The tree, the scales and the size terms are then written as a
-Biogeme expression.
-
-Evaluated at the files' values, the expression must equal the engine's own log-probability of every observed choice.
+A data function runs the steps' own code on the survey's persons and writes the likelihood as a Biogeme expression.
+Evaluated at the files' values, it must equal the engine's log-probability of every observed choice:
 [`check_likelihood`](`~simpletour.estimation.check_likelihood`) returns the largest difference, and
-[`estimate`](`~simpletour.estimation.estimate`) runs it first, raising above 1e-4.
+[`estimate`](`~simpletour.estimation.estimate`) raises above 1e-4.
 
 Each data function returns an [`EstimationData`](`~simpletour.estimation.EstimationData`): the `table` of
 observations, with the ids of the households, persons and tours, the engine's `log_probability` of each, the file's
@@ -110,7 +179,7 @@ A parameter is a **key** of a coefficient file, dotted, such as `utility.all.wal
 | `spec.hours(purpose, out_hour, ret_hour, duration)` | The 72 hour terms of a purpose on three bases |
 
 A key under `all` sets every purpose, and a later call for one purpose overrides it, as in the
-[files](parameters.qmd#merging-purpose-entries). The keys are those of the data: a purpose that it doesn't hold raises a
+[files](../files/index.qmd#merging-purpose-entries). The keys are those of the data: a purpose that it doesn't hold raises a
 `ValueError`, and so does `all` in data of one purpose, as `write` would give the other purposes values that the
 likelihood never read. Ties and pooling are expressions of betas:
 
@@ -178,15 +247,18 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 | `departure.<purpose>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | $X_{h_1 h_2}$, in `departure_time` |
 | `person_type_departure` | Fixed: data |
 
-The scales must satisfy the [order that the model checks](parameters.qmd#checks-at-load). Biogeme only bounds each one,
+The scales must satisfy the [order that the model checks](../files/checks.qmd). Biogeme only bounds each one,
 so where a result breaks the order, `write` fails: tie or fix a scale. `spec.free` also bounds a `time_scale` below by
 the file's `lot_scale`; a beta of your own that you set there needs that bound.
+
+::: {.callout-note collapse="true"}
+## Station-access modes and parking
 
 **Station-access modes.** The legs of [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) are a log-sum
 over candidate stations, which is not linear in the coefficients. Their data holds each term averaged over the stations
 by the shares of the files' coefficients, plus a fixed remainder: exact in value, and in slope in `cost`, at those coefficients.
 After an estimation moves them, building the data again and estimating again brings the two together, which the order
-of work [below](#from-a-survey-to-coefficient-files) does anyway.
+of work [above](#from-a-survey-to-coefficient-files) does anyway.
 
 [**Parking.**]{#parking} For a car driver who pays an [hourly charge](departure-time.qmd#parking), `departure_time` has
 the charge of each hour pair as data, so that the hour terms are estimated net of it. In `mode_choice`, the charge is
@@ -197,6 +269,7 @@ moved far, estimate again from the written files.
 
 Whether a worker parks free is the persons' `free_parking`. Without it, the model draws it from the zone's share, which
 has the right share of free parkers but not the right persons, and attenuates `cost`: ask the question in the survey.
+:::
 
 ## Destinations and usual locations
 
@@ -209,7 +282,9 @@ coefficient, distance and intrazonal terms, and terms on land-use columns.
 | `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
 | `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.intrazonal` |
 
-Zone constants are [calibration's](parameters.qmd#calibration-targets), and enter as fixed values. So do the shadow
+`districts` names a land-use column of district ids: each district that someone chose gets a constant of its own, but
+the most chosen, estimated at fixed prices and not written to the coefficient files. Zone constants are
+[calibration's](../files/calibration-targets.qmd), and enter as fixed values. So do the shadow
 prices of the usual locations, as an offset to each zone, as in application.
 
 The prices depend on the coefficients that are being estimated, so they must be those of the model's current ones.
@@ -258,9 +333,7 @@ distance coefficient of -0.45:
 | 60,000 persons | 0.68 | -0.43 | 0.049 |
 | 12,000 persons, four samples | 0.60 to 0.84 | -0.18 to -0.54 | 0.06 to 0.12 |
 
-Each estimate was within about two standard errors of the generating values. An earlier version of this function that
-alternated estimates at fixed prices with new prices reached a lower likelihood in every case, ran 2 to 12 times
-slower, and gave logsum coefficients of up to 1.14 with standard errors half as large.
+Each estimate was within about two standard errors of the generating values.
 
 `alternatives=None` takes every zone. With an integer `k`, a row's choice set is the chosen zone and `k` draws from the
 model's own probabilities at the files' coefficients, with the correction for that sampling in the utility
@@ -281,77 +354,6 @@ step of a purpose's chain of binary logits: whether a person with $i - 1$ tours 
 
 Both read the logsum at each worker's and student's usual zone. A survey of one day knows that zone only for those who
 went there, so every worker and student takes instead the expected logsum over the location model's probabilities.
-
-## From a survey to coefficient files
-
-```{mermaid}
-flowchart TD
-  survey["Survey tables"] --> run["Run the model with<br/>starting coefficients: skims"]
-  run --> dm["Departure time and mode:<br/>departure_time, mode_choice, twice"]
-  dm --> loc["estimate_usual_location,<br/>tour_destination"]
-  loc --> cars["car_ownership,<br/>tour_frequency"]
-  cars --> calib["Run the model with the estimates,<br/>then calibrate"]
-  calib -- "skims changed much" --> dm
-```
-
-1. Prepare the three tables. Where the survey has no income, impute it.
-2. [Run the model](../setup.qmd) with starting coefficients, so that it has skims. Estimation runs on the skims of a run
-   and never runs an assignment.
-3. Estimate `departure_time` for each purpose, then `mode_choice`, each followed by `write`.
-   Do the pair twice: the hour terms of the first pass change the departure terms of the modes, and its mode terms
-   change the offsets of the hours.
-4. Estimate the usual locations with [`estimate_usual_location`](#destinations-and-usual-locations), then
-   `tour_destination` for each purpose without one. They read the logsums of step 3.
-5. Estimate car ownership and tour frequency, which read the logsums and accessibilities of steps 3 and 4. The hour
-   terms aren't normalised, so estimating the departure time again changes the departure logsums that they read, and
-   both then need estimating again.
-6. Run the model with the estimated files and [calibrate](parameters.qmd#calibration-targets) on its skims. Where those
-   differ much from the skims of step 2, repeat from step 3 on them. `calibrate` changes the coefficients of the model
-   but not its files, so before estimating again, write them to a new folder with
-   [`write_coefficients`](`~simpletour.DemandModel.write_coefficients`) and load it with
-   [`load_coefficients`](`~simpletour.DemandModel.load_coefficients`): `write` raises where the two differ.
-
-With `departure_spec` and `mode_spec` the modeller's own functions that fill a `Spec`, step 3 is
-
-```python
-def fit(data, specify, *arguments):
-    spec = estimation.Spec(data)
-    specify(spec, *arguments)
-    result = estimation.estimate(data, spec)
-    result.write("estimated")  # and the model loads it
-    return result
-
-
-for _ in range(2):
-    for purpose in model.settings.purposes:
-        fit(estimation.departure_time(survey, purpose), departure_spec, purpose)
-    fit(estimation.mode_choice(survey), mode_spec)
-```
-
-and, with `work_spec` and `school_spec`, the usual locations of step 4 are
-
-```python
-def fit_usual(data, specify):
-    model.run_long_term()  # the shadow prices of the current coefficients
-    spec = estimation.Spec(data)
-    specify(spec)
-    estimation.estimate_usual_location(data, spec).write("estimated")
-
-
-fit_usual(estimation.work_location(survey), work_spec)
-for level in model.settings.school_levels:
-    fit_usual(estimation.school_location(survey, level), functools.partial(school_spec, level=level))
-model.run_long_term()  # car ownership and tour frequency read the prices too
-```
-
-[`Result`](`~simpletour.estimation.Result`) also has the final and initial log-likelihoods, the number of observations,
-whether it converged and, in `raw`, Biogeme's own results (SciPy's for `estimate_usual_location`). `write` rounds to six
-significant digits, and the files that it edits lose their comments. It then loads the folder, compares what it wrote
-with what the model read, and leaves the model with it.
-
-A likelihood holds the model's coefficients, so the files must hold the same. `write` checks this only for what
-calibration moves: after changing the files in any other way, load them with `load_coefficients` before building the
-data.
 
 ## Limits
 

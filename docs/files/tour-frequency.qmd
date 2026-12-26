@@ -15,7 +15,7 @@ order, a person makes at least one tour or none, then another or not, up to `max
 tours are made by commuters only, workers of a [hybrid tier](work-location.qmd#hybrid-tiers) on the days they commute,
 and education tours by students with a usual school.
 
-The file has sections `all` and by purpose, [merged key by key](../concepts/parameters.qmd#merging-purpose-entries).
+The file has sections `all` and by purpose, [merged key by key](index.qmd#merging-purpose-entries).
 
 ## Example
 

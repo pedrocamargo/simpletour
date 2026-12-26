@@ -25,7 +25,7 @@ code("coefficients/stops.yml")
 
 A logit over four alternatives: no stop, a stop on the outbound leg, on the return leg, or both. Each term is a list of
 four coefficients, one per alternative, in sections `all` and by tour purpose, [merged key by
-key](../concepts/parameters.qmd#merging-purpose-entries).
+key](index.qmd#merging-purpose-entries).
 
 $$V_a = \text{constant}_a + \text{duration}_a\,(h_2 - h_1) + \text{transit}_a\,[\text{transit}]
 + \text{active}_a\,[\text{walk or bike}]$$

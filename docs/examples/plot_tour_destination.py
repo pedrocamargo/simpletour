@@ -26,10 +26,8 @@ root = create_example(temporary.name)  # the example's AequilibraE project
 files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
-# ## Coefficients
-
-# %%
-print((files / "coefficients" / "tour_destination.yml").read_text(encoding="utf-8"))
+# The coefficients are those of [`tour_destination.yml`](../files/tour-destination.qmd), whose page prints the
+# example's.
 
 # %% [markdown]
 # ## Run

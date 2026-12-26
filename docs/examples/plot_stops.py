@@ -24,13 +24,9 @@ from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = create_example(temporary.name)  # the example's AequilibraE project
-files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
-# ## Coefficients
-
-# %%
-print((files / "coefficients" / "stops.yml").read_text(encoding="utf-8"))
+# The coefficients are those of [`stops.yml`](../files/stops.qmd), whose page prints the example's.
 
 # %% [markdown]
 # ## Run

@@ -1,6 +1,8 @@
 ---
 title: "Model files"
 description: "Every file a run reads, what it controls, and the example model's as the example."
+aliases:
+  - ../concepts/parameters.html
 jupyter: python3
 execute:
   echo: false
@@ -10,6 +12,11 @@ A demand model is a [settings file](settings.qmd) and the files it names, in the
 AequilibraE project ([setting up a model](../setup.qmd)), with the [run module's settings](assignment.qmd) beside it.
 The pages of this section give the keys or columns of each one, with their types, units and allowed values, say which
 step reads it and how its terms enter the choices, and show the example model's.
+
+The files are YAML, like AequilibraE's `parameters.yml`, with tables in Parquet or CSV where they are large. A
+coefficient file holds values only: each step has a fixed vocabulary of terms implemented in code, so there is no
+expression language. Linear terms on any numeric column of the land-use, household or person tables need no code, and
+are added in the files; new interactions and functional forms are code changes.
 
 ## Map of the model
 
@@ -23,7 +30,7 @@ from _model import PAGES, settings_file
 
 from simpletour import model_diagram
 
-links = {node: f"{page}.html" for node, page in PAGES.items()} | {"trips": "../examples/trips_demand.html"}
+links = {node: f"{page}.html" for node, page in PAGES.items()} | {"trips": "outputs.html#trips"}
 print(f"```{{mermaid}}\n{model_diagram(settings_file(), links=links)}\n```")
 ```
 
@@ -42,8 +49,10 @@ demand_model/
 ```
 
 The example model has no public transport and no toll. Its coefficients were estimated for a model of **Toowoomba**,
-Queensland, from the Queensland Household Travel Survey [@qhts2020], and are not calibrated for Mount Isa. Where Mount Isa has no
-case of a section, such as tolls or transit, the pages show Toowoomba's and say so.
+Queensland, from the Queensland Household Travel Survey [@qhts2020], and are not calibrated for Mount Isa. Where Mount
+Isa has no case of a section, such as tolls or transit, the pages show Toowoomba's or a format and say so. The **medium
+city**, a generated model that [](`~simpletour.examples.create_medium_city`) unpacks with its skims, has bus, light rail
+and rail, the three station-access modes, a toll and paid parking.
 
 ## Data and licences
 
@@ -65,7 +74,7 @@ data were processed from those of the Australian Bureau of Statistics and the St
 | [Other vehicles](vehicles.qmd), optional | external trips and given matrices, assigned with the car trips | run module |
 | [Long-term decisions](settings.qmd#long-term-decisions), optional | cars and usual locations of another run, kept fixed | short-term choices |
 | [`settings.yml`](settings.qmd) | structure of the model, its [modes and nests](modes.qmd), constants and file locations | everything |
-| [`assignment.yml`](assignment.qmd) | road assignment, skims and assignment of the other modes, feedback | run module |
+| [`assignment.yml`](assignment.qmd) | road assignment, other vehicles, walk and bike graphs, feedback | run module |
 
 ## Coefficient files
 
@@ -80,17 +89,43 @@ One per step, in the folder that `coefficients` of the settings names, with thes
 | [`tour_destination.yml`](tour-destination.qmd) | 4, tour destination; also the accessibilities of steps 2 and 3 |
 | [`departure_mode.yml`](departure-mode.qmd) | 5 and 6, departure time and mode; also every destination logsum |
 | [`stops.yml`](stops.qmd) | 7, stops |
-| [CSV shifts by person type](person-type-departure.qmd), optional | 5 and 6, named by `departure_mode.yml` |
+| [CSV shifts by person type](departure-mode.qmd#person-type-departure), optional | 5 and 6, named by `departure_mode.yml` |
 
-The [calibration targets](calibration-targets.qmd) are read by calibration only.
+The [calibration targets](calibration-targets.qmd) are read by calibration only. What a model gives and a run writes is
+on the page [Outputs](outputs.qmd).
 
 ## Rules common to all files
 
 - Paths in a settings file are relative to its folder.
 - Tables are Parquet or CSV, by file extension. The columns that the model reads are numeric and complete.
-- Every file is [checked once, at load](../concepts/parameters.qmd#checks-at-load): an unknown key, purpose, mode or
-  column name is an error.
+- Every file is [checked once, at load](checks.qmd): an unknown key, purpose, mode or column name is an error.
 - Coefficient values are utility per unit of the variable. A term that a file leaves out is zero.
-- Sections with `all` and purpose entries [merge](../concepts/parameters.qmd#merging-purpose-entries) them key by key.
+- Sections with `all` and purpose entries [merge](#merging-purpose-entries) them key by key.
 
 [Checking a model](checks.qmd) lists what else is an error and which implausible values are warned of.
+
+## Merging purpose entries {#merging-purpose-entries}
+
+Sections with an `all` entry and entries by purpose (`tour_frequency.yml`, `tour_destination.yml`, the frequency section
+of `stops.yml` and the sections of `departure_mode.yml`) merge the two: **a purpose's entry replaces values of `all`
+key by key, one level deep**. A mapping such as `distance` merges by key; numbers and lists replace.
+
+In the example model's [departure time and mode](departure-mode.qmd) file, for example, work tours change some of the
+utility coefficients of `all`:
+
+```{python}
+from _model import load, merged, side_by_side, subsection
+
+subsection("coefficients/departure_mode.yml", "utility", "all")
+```
+
+```{python}
+subsection("coefficients/departure_mode.yml", "utility", "work")
+```
+
+so work tours are chosen with
+
+```{python}
+utility = load("coefficients/departure_mode.yml")["utility"]
+side_by_side({"all": utility["all"], "work": utility["work"], "applied to work": merged(utility, "work")}, "term")
+```

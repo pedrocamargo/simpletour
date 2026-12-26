@@ -1,7 +1,7 @@
 # %% [raw]
 # ---
 # title: "Estimating from a survey"
-# description: "Estimate the departure hours, mode and destination of shopping tours, and recover known coefficients."
+# description: "Estimate departure hours, modes, destinations, work locations and cars, and recover known values."
 # categories: [Estimation]
 # order: 14
 # ---
@@ -10,8 +10,8 @@
 # [`simpletour.estimation`](`~simpletour.estimation.Survey`) estimates coefficients from a household travel survey with
 # Biogeme, on data that the model's own code computes ([estimation](../concepts/estimation.qmd)). Mount Isa has no
 # survey, so this example takes a sample of a run of the model as one. The coefficients that generated the choices are
-# then known, and the estimates should be close to them. It goes through shopping tours: their departure hours, their
-# mode and their destination.
+# then known, and the estimates should be close to them. It goes through the departure hours, mode and destination of
+# shopping tours, the usual work location and car ownership.
 
 # %%
 import sys
@@ -170,6 +170,42 @@ truth |= {
 }
 
 # %% [markdown]
+# ## Usual work location
+#
+# The shadow prices of the usual locations depend on the coefficients being estimated, so
+# [`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) prices the zones again at every trial
+# value and takes the likelihood at those prices. It needs the prices of the current coefficients to start from, which
+# `run_long_term` gives. Free are the log of the distance and the intrazonal constant.
+
+# %%
+model.run_long_term()
+data = estimation.work_location(survey)
+spec = estimation.Spec(data)
+spec.free("commute.distance.log", "commute.intrazonal")
+work = estimation.estimate_usual_location(data, spec)
+work.write(estimated)
+
+commute = yaml.safe_load((files / "coefficients" / "work_location.yml").read_text(encoding="utf-8"))["commute"]
+truth |= {"commute.distance.log": commute["distance"]["log"], "commute.intrazonal": commute["intrazonal"]}
+
+# %% [markdown]
+# ## Car ownership
+#
+# [`car_ownership`](`~simpletour.estimation.car_ownership`) has a value of each term for 0, 1, 2 and 3 or more cars,
+# the first of which stays at 0. Free are the workers' values, starting at 0.
+
+# %%
+model.run_long_term()  # the prices of the estimated work location, which the accessibilities read
+data = estimation.car_ownership(survey)
+spec = estimation.Spec(data)
+spec.free("terms.workers[1]", "terms.workers[2]", "terms.workers[3]", start=0.0)
+cars = estimation.estimate(data, spec)
+cars.write(estimated)
+
+workers = yaml.safe_load((files / "coefficients" / "car_ownership.yml").read_text(encoding="utf-8"))["terms"]["workers"]
+truth |= {f"terms.workers[{i}]": workers[i] for i in (1, 2, 3)}
+
+# %% [markdown]
 # ## Estimates against the generating values
 #
 # An estimate from a sample is not the generating value: it should be within about two robust standard errors of it.
@@ -177,7 +213,7 @@ truth |= {
 # destination's, as it and the log of the distance both tell near zones from far ones.
 
 # %%
-results = pd.concat([mode_result.estimates, destination.estimates])
+results = pd.concat([mode_result.estimates, destination.estimates, work.estimates, cars.estimates])
 comparison = results[["value", "robust_std_err"]].assign(generating=pd.Series(truth))
 comparison["errors_away"] = (comparison.value - comparison.generating) / comparison.robust_std_err
 comparison.round(3)

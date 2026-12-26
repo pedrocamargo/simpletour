@@ -37,7 +37,7 @@ with a `toll_field` needs a value of time, its own or the road's.
 
 Each class is a traffic class of the multi-class assignment, with the car's mode and cost field. The link flows have
 `<class>_ab`, `<class>_ba` and `<class>_tot` beside the car's, and `PCE_tot` totals all classes. The demand matrices of a
-[run](../concepts/feedback.qmd#outputs) have a core of each. Skims and convergence measures leave them out.
+[run](outputs.qmd#files) have a core of each. Skims and convergence measures leave them out.
 
 The example model has external trips only:
 

@@ -8,7 +8,7 @@ demand and supply loop.
 
 - Coefficients [estimated](https://pedrocamargo.github.io/simpletour/concepts/estimation.html) from a household travel
   survey with [Biogeme](https://biogeme.epfl.ch), on data that the model's own code computes.
-- [Calibration](https://pedrocamargo.github.io/simpletour/concepts/parameters.html#calibration-targets) to the base
+- [Calibration](https://pedrocamargo.github.io/simpletour/files/calibration-targets.html) to the base
   year.
 - [Parking priced by the hour](https://pedrocamargo.github.io/simpletour/concepts/departure-time.html#parking), with a
   daily cap and free parking at work, which the long-term choices respond to too.
@@ -30,13 +30,6 @@ pip install simpletour
 Python 3.11 to 3.14. There are wheels for Windows (x86_64), Linux (x86_64 and aarch64, glibc 2.28 or newer) and macOS
 (arm64). Elsewhere, and from a checkout with `pip install .`, the kernels are compiled, which needs a C++17 compiler with
 OpenMP.
-
-On x86_64 the kernels are compiled for x86-64-v2 by default, so no AVX2 is needed. On Windows, with a processor that has
-it, building from source for x86-64-v3 makes the destination logsums about 20% faster, with the same results:
-
-```
-pip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3
-```
 
 simpletour depends on AequilibraE, whose matrices carry the skims and the demand.
 

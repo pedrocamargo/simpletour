@@ -30,18 +30,8 @@ sys.path.insert(0, str(root))  # for the run module
 from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 # %% [markdown]
-# ## Coefficients
-#
-# Nesting, level of service and constants (by car sufficiency: no car, fewer cars than adults, one per adult) of the
-# coefficient file, then the hourly constants and duration term of work tours in its `departure` section.
-
-# %%
-coefficients = yaml.safe_load((files / "coefficients" / "departure_mode.yml").read_text(encoding="utf-8"))
-for section in ("nesting", "utility", "constants"):
-    print(yaml.safe_dump({section: coefficients[section]}, sort_keys=False, default_flow_style=None, width=110))
-
-# %%
-print(yaml.safe_dump({"work": coefficients["departure"]["work"]}, sort_keys=False, default_flow_style=None, width=110))
+# The coefficients are those of [`departure_mode.yml`](../files/departure-mode.qmd), whose page prints the example's:
+# nesting, level of service, constants by car sufficiency and the hourly terms of each purpose.
 
 # %% [markdown]
 # ## Run

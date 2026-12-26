@@ -75,11 +75,11 @@ choices](index.qmd#long-and-short-term) draw the same errors whether the long-te
 
 ## Consistency
 
-Improving one alternative only moves choosers to it. In the design benchmark, raising one zone's size term by 0.5 moved
-0.68% of one million choosers with keyed errors, all of them to that zone. Inverse-CDF sampling with the same random
-numbers moved 21%, and 20.3% switched between zones the change never touched. The
-[keyed draws example](../examples/keyed_draws.ipynb) adds a shopping centre to the example model, and compares that with
-redrawing the errors.
+Improving one alternative only moves choosers to it. In a test of one million choosers, raising one zone's size term by
+0.5 moved 0.68% of them with keyed errors, all of them to that zone. Inverse-CDF sampling with the same random numbers
+moved 21%, and 20.3% switched between zones the change never touched. The [keyed draws
+example](../examples/keyed_draws.ipynb) adds a shopping centre to the example model, and compares that with redrawing
+the errors.
 
 ## The bound test {#bound-test}
 
@@ -90,15 +90,15 @@ $$u_j > \exp\left(-e^{V_j - B}\right) \ge 1 - e^{V_j - B}.$$
 
 With $w_j = e^{V_j - V_{max}}$ computed once for a group of choosers with the same utilities, the test
 $u_j > 1 - w_j\,e^{V_{max} - B}$ is one multiplication and one comparison. The exact Gumbel error is computed only for
-the few zones that pass it, about 3.9 of 3,000 per chooser in the design benchmark. The choices are the same as
+the few zones that pass it, about 3.9 of 3,000 per chooser in a test. The choices are the same as
 computing every error.
 
 ## Nested logit
 
 A nested logit is often simulated top down: the nest first, then the alternative within it. That reproduces the
-probabilities, but improving one alternative then moves choosers between untouched ones (3% of them in a test during the
-design review). simpletour instead keeps a single utility maximisation, following McFadden's GEV construction
-[@mcfadden1978; @daly2006]. For leaf $j$,
+probabilities, but improving one alternative then moves choosers between untouched ones (3% of them in a test).
+simpletour instead keeps a single utility maximisation, following McFadden's GEV construction [@mcfadden1978;
+@daly2006]. For leaf $j$,
 
 $$U_j = V_j + \lambda_{p(j)}\,\varepsilon_j + \sum_{m \in \text{ancestors}(j)} \lambda_m \ln S_m,$$
 

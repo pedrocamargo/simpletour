@@ -116,7 +116,7 @@ Each worker's free parking is one keyed draw against the share of their work zon
 seed, so that a higher share only adds free parkers. A [`free_parking` column of the persons](persons.qmd) takes the
 draw's place.
 
-A model that was [calibrated](../concepts/parameters.qmd#calibration-targets) before its parking was priced is
+A model that was [calibrated](calibration-targets.qmd) before its parking was priced is
 calibrated again, as its constants held the missing cost.
 
 ## Example

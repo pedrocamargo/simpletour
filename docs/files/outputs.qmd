@@ -1,0 +1,120 @@
+---
+title: "Outputs"
+description: "What a model gives and a run writes: tours, trips, the households' and persons' choices, the summary, the state, the skims, the demand matrices and the assignments."
+---
+
+A model's results are tables of [](`~simpletour.DemandModel`), which `run` fills:
+[`tours`](`~simpletour.DemandModel.tours`), [`trips`](`~simpletour.DemandModel.trips`),
+[`households`](`~simpletour.DemandModel.households`) and [`persons`](`~simpletour.DemandModel.persons`).
+[`write_outputs`](`~simpletour.DemandModel.write_outputs`) writes them as Parquet files of the same columns, with the
+seed of the settings in their metadata. They carry ids, names and clock hours, never positions: purposes, modes,
+periods and assignment classes are categoricals in the order of the settings (dictionary columns in Parquet), missing
+where there is none, and zone, centroid and station ids are -1 where there is none.
+
+## Files of a run {#files}
+
+The example's [run module](../setup.qmd#run-module) writes in the project folder or in that of its active scenario.
+`<nn>` is the [feedback](../concepts/feedback.qmd) iteration, from 01. A run first deletes the files and results of the
+iterations of earlier runs there, and with [`last_iteration_only`](assignment.qmd#feedback) keeps only those of the
+last iteration.
+
+| File | Content | Written by |
+| --- | --- | --- |
+| `demand_results/tours_iter_<nn>.parquet` | [Tours](#tours) | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
+| `demand_results/trips_iter_<nn>.parquet` | [Trips](#trips) | `write_outputs` |
+| `demand_results/household_choices_iter_<nn>.parquet` | [Households](#households) and their cars | `write_outputs` |
+| `demand_results/person_choices_iter_<nn>.parquet` | [Persons](#persons) and their usual locations | `write_outputs` |
+| `demand_results/summary_iter_<nn>.parquet` | Tours, trips, person km, vehicle km and parking paid by purpose, mode and period, the [summary](../concepts/scenarios.qmd#summary-of-a-run) that [`compare`](`~simpletour.compare`) compares between runs | `write_outputs` |
+| `demand_results/convergence.csv` | Car trips, skim change and demand change of every iteration | the run module |
+| `demand_results/elasticities.csv` | The [elasticities](../concepts/scenarios.qmd#elasticities) on the skims of the last run | the run module's `elasticities` |
+| `demand_results/state.npz` | The [state](#state) of the last iteration | [`save_state`](`~simpletour.DemandModel.save_state`) |
+| `demand_results/skims/` | The [averaged skims](skims.qmd#saved-skims) of the last iteration | [`skims.save`](`~simpletour.SkimStore.save`) |
+| `matrices/demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of each class of the residents' vehicle trips (`car` in the example), the sum of its VoT bands, and of each class of the [other vehicles](vehicles.qmd), and person trips of the modes `car_passenger`, `walk` and `bike`, those that the model has | the run module |
+| `traffic_<period>_iter_<nn>` in `results_database.sqlite` | Link flows by class, congested times and volume over capacity | the run module |
+| `walk_<period>_iter_<nn>`, `bike_<period>_iter_<nn>` in `results_database.sqlite` | Pedestrians and cyclists on each link, of the last iteration | the run module |
+
+AequilibraE, QGIS and its QAequilibraE plugin list the matrices and the tables of the results database. With
+`logsums=True`, `write_outputs` also writes the [person logsums and zone accessibility](../concepts/welfare.qmd#outputs), which
+the run module doesn't. The [outputs example](../examples/outputs.ipynb) reads each file.
+
+## Tours {#tours}
+
+One row per tour, in the order of the persons, then of their tours.
+
+| Column | Type | Content |
+| --- | --- | --- |
+| `tour_id` | int | the tour, unique in the run |
+| `person_id`, `household_id` | int | its person and household, as in the population files |
+| `purpose` | category | the tour's purpose |
+| `instance` | int | from 1, of the person's tours of the purpose |
+| `mode` | category | the tour's mode |
+| `origin_id`, `destination_id` | int | home zone and destination zone |
+| `out_period`, `ret_period` | category | periods of the departures from home and back |
+| `out_hour`, `ret_hour` | int | their clock hours, 0 to 23 |
+| `out_station_id`, `ret_station_id` | int | the station of a [station-access mode](../concepts/park-and-ride.qmd) on each leg, the lot both ways where the mode parks |
+| `stop_out_purpose`, `stop_ret_purpose` | category | the purpose of the [stop](stops.qmd) on each leg |
+| `stop_out_zone_id`, `stop_ret_zone_id` | int | its zone |
+| `income_band` | int | the household's [income band](departure-mode.qmd#utility), from 1 |
+
+## Trips {#trips}
+
+One row per trip, in tour order, then travel order. A leg is one trip, or two through its stop or station, so a tour
+has two to four.
+
+| Column | Type | Content |
+| --- | --- | --- |
+| `trip_id` | int | from 1 within the tour |
+| `tour_id` | int | its tour in [tours](#tours) |
+| `person_id`, `household_id` | int | its person and household |
+| `purpose`, `mode` | category | the tour's purpose and mode |
+| `leg` | int | 0 outbound, 1 return |
+| `origin_id`, `destination_id` | int | centroids: zones, or a station's where the trip ends or starts at one |
+| `dest_purpose` | category | the purpose at the trip's destination, `home` on the way back |
+| `period`, `hour` | category, int | period and clock hour of the leg's departure from home or back |
+| `assignment_class` | category | its [assignment class](modes.qmd#assignment-classes), missing where it is not assigned |
+| `income_band` | int | the household's, from 1 |
+
+[`trip_matrices`](`~simpletour.DemandModel.trip_matrices`) sums the trips of a period by assignment class into matrices
+over the centroids.
+
+## Households {#households}
+
+The households of the population, `household_choices.parquet`:
+
+| Column | Type | Content |
+| --- | --- | --- |
+| `household_id`, `home_zone_id` | int | as in the [households file](households.qmd) |
+| `income` | float | as in that file |
+| `income_band` | int | from 1 |
+| `cars` | int | the [cars](car-ownership.qmd) of the household, 0 to 3, 3 for three or more |
+| `car_sufficiency` | int | 0 no car, 1 fewer cars than adults, 2 at least one car per adult |
+
+## Persons {#persons}
+
+The persons of the population, `person_choices.parquet`:
+
+| Column | Type | Content |
+| --- | --- | --- |
+| `person_id`, `household_id` | int | as in the [persons file](persons.qmd) |
+| `age`, `worker`, `student`, `industry` | int | as in that file |
+| `person_type` | category | the person's [type](settings.qmd#person-types) |
+| `work_zone_id`, `school_zone_id` | int | the [usual locations](work-location.qmd), -1 for none |
+| `works_from_home` | bool | who works from home full time |
+| `wfh_tier` | int | with [hybrid tiers](work-location.qmd#hybrid-tiers) only: 1 full time, 2 onwards the hybrid tiers in their order, 0 everyone else |
+| `commutes_today` | bool | with hybrid tiers only: who goes to their work zone on the simulated day |
+| `free_parking` | bool | with `skims.free_parking_column` only: who pays no parking at work |
+
+`cars`, `car_sufficiency` and the columns from `work_zone_id` on come with the long-term decisions: after `run`,
+[`run_long_term`](`~simpletour.DemandModel.run_long_term`) or
+[`load_long_term_decisions`](`~simpletour.DemandModel.load_long_term_decisions`). A scenario that keeps them fixed
+[reads these two files back](settings.qmd#long-term-decisions).
+
+## State {#state}
+
+[`save_state`](`~simpletour.DemandModel.save_state`) writes what a model carries from one run to the next, besides the
+skims, as a NumPy `.npz` file: the `seed`; the `zone_id` and `station_id` arrays; the shadow prices of the usual
+locations, `work` and `school`, by sector or school level and zone; `lot_price_<mode>` of each mode that parks and has a
+capacity; and `candidates_<mode>`, the candidate stations of each station-access mode.
+[`load_state`](`~simpletour.DemandModel.load_state`) reads it back ([saved
+state](../concepts/feedback.qmd#saved-state-and-warm-starts)), and
+[`shadow_prices`](`~simpletour.DemandModel.shadow_prices`) gives the shadow prices as a table.

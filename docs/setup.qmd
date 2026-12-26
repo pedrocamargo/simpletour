@@ -23,7 +23,7 @@ That of the example model of Mount Isa, which [](`~simpletour.examples.create_ex
 
 ```text
 mount_isa/                          the AequilibraE project
-├── project_database.sqlite         network and centroids
+├── project_database.sqlite         network, centroids and, optionally, the zonal data
 ├── results_database.sqlite         assignment results, written by a run
 ├── parameters.yml                  AequilibraE's parameters; `run` lists the model's functions
 ├── run/
@@ -133,22 +133,44 @@ these print and write.
 
 ## Outputs
 
-A run writes in the project folder or in that of its active scenario: to `demand_results/` the tours, trips and long-term
-choices of every feedback iteration, such as `trips_iter_01.parquet`, with a summary of its tours, trips and distances
-(`summary_iter_01.parquet`), the convergence measures, the shadow prices and the skims of the last iteration, and to
-`matrices/` the demand matrices of every iteration. It saves each period's traffic of every iteration in
-the results database of the same folder, as `traffic_<period>_iter_<nn>`, and the pedestrians and cyclists of
-the last one ([file by file](concepts/feedback.qmd#outputs)). With
-[`last_iteration_only`](files/assignment.qmd#feedback), only the last iteration is kept. Calibration writes the
-calibrated coefficient files and `calibration_report.csv` to `demand_model/calibrated/`, and `elasticities` writes
-`elasticities.csv` to `demand_results/`. None of them writes to the project's network.
+A run writes the tours, trips and choices of every feedback iteration, the convergence measures, the state and skims of
+the last iteration to `demand_results/`, the demand matrices to `matrices/` and the assignments to the results
+database, all in the folder of the project or of its active scenario. [Outputs](files/outputs.qmd) lists them file by
+file and column by column. None of them is written to the project's network.
 
-## Your own model
+## Your own model {#your-own-model}
 
-1. Build or open the AequilibraE project, with the [network and centroids](files/network.qmd) that the model reads.
-2. Put the [model's files](files/index.qmd) in `demand_model/`.
-3. Copy the example's `run/` folder and list its functions under `run` in `parameters.yml`. A project without a
-   `parameters.yml` gets AequilibraE's defaults with `project.project_parameters.write_back()`.
+From data to a calibrated model, a line and a link each:
+
+1. **Zones, network and centroids** in an AequilibraE project ([road network](files/network.qmd),
+   [centroids](files/centroids.qmd)).
+2. **Land use** by zone ([land use](files/landuse.qmd)).
+3. **Population**: households and persons from PopulationSim ([households](files/households.qmd)) or from
+   [`simpletour.synthesis`](synthesis/index.qmd).
+4. **Settings**: periods, purposes, modes and nests ([settings](files/settings.qmd), [modes](files/modes.qmd)).
+5. **Starting coefficients**: the example's, in `demand_model/coefficients/`, checked with
+   [`check_model`](`~simpletour.check_model`) or the [Explore](explore/index.qmd) page.
+6. **The run module and a first run**: copy the example's `run/` folder, list its functions under `run` in
+   `parameters.yml` (a project without one gets AequilibraE's defaults with
+   `project.project_parameters.write_back()`), and run `demand_model`.
+7. **Estimation**, where there is a household travel survey ([estimation](concepts/estimation.qmd)).
+8. **Calibration** to base-year targets ([calibration targets](files/calibration-targets.qmd)).
+9. **The road against counts**, by hand, with the [link types](files/assignment.qmd#link-types) and the [intrazonal
+   ratio](files/skims.qmd#intrazonal).
+10. **Scenarios**, with [`compare`](`~simpletour.compare`) and
+    [`consumer_surplus`](`~simpletour.consumer_surplus`) ([scenarios](concepts/scenarios.qmd)).
+
+```{mermaid}
+flowchart LR
+  H[("Household travel<br/>survey")] --> E["Estimation"]
+  E --> F[("Coefficient files")]
+  F --> A["Application:<br/>run the model"]
+  F --> C["Calibration: run the steps<br/>on fixed skims"]
+  S[("Saved skims<br/>of a run")] --> C
+  T[("Targets")] --> C
+  C -->|"adjust values until<br/>targets match"| W[("Calibrated<br/>coefficient files")]
+  W --> A
+```
 
 ## Without a project {#without-a-project}
 

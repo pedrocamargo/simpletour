@@ -53,22 +53,9 @@ section documents each input.
 | Trips | None: trips follow from the tours | none | `build_trips` | `trips` |
 
 The [destination logsums](destination-choice.qmd#destination-logsums), the root logsums of departure time and mode
-([`departure_mode`](../files/departure-mode.qmd)), carry congestion, tolls and transit service into steps 1 to 4. A step
-asks for a purpose's logsums when it reaches them, and the model holds those of as many purposes at a time as fit in
-[`logsum_memory`](../files/settings.qmd#top-level), in the order that the steps need them:
-
-| Logsums | Read by |
-| --- | --- |
-| first, of the purposes with a usual location: `work`, then `education` | work and school location, then car ownership and tour frequency at the workers' and students' zones, whose values are kept if the logsums go before these read them |
-| then of `shopping` | its accessibility, kept for car ownership |
-| last, of the purposes without a usual location, in the order of the settings | their accessibility, for tour frequency, and their tours' destinations, chosen before the next purposes' logsums replace theirs |
-
-The results don't depend on how many are held, and each purpose's logsums are computed once in a run, but for two
-cases that cost time only. Where the long-term decisions are simulated, `shopping` and the purposes without a usual
-location before it are held together; when they don't fit, those of `shopping` are computed again for its tours. And
-the first run of a model with no cars yet starts with `shopping`: unless its logsums fit with those of the usual
-purposes, it computes them by themselves first, and again for its tours. [Memory](skims-memory.qmd#memory) has the
-sizes.
+([`departure_mode`](../files/departure-mode.qmd)), carry congestion, tolls and transit service into steps 1 to 4. The
+model holds those of as many purposes at a time as fit in [`logsum_memory`](../files/settings.qmd#top-level); the
+results don't depend on how many ([memory](performance.qmd#memory)).
 [`mode_logsums`](`~simpletour.DemandModel.mode_logsums`) gives a purpose's logsums on the current skims and lot
 prices.
 
@@ -108,7 +95,7 @@ model.load_long_term_decisions("base/household_choices.parquet", "base/person_ch
 Or name them in the scenario's settings file, with the [`long_term_decisions`](../files/settings.qmd#long-term-decisions)
 key, and the model loads them itself. The files must hold the model's households and persons, and no zone it doesn't
 have, and Parquet files must be of a run with the same seed. From then on `run` keeps them, in every feedback iteration,
-and [calibration](parameters.qmd#calibration-targets) takes no target of car ownership, of work from home or of the
+and [calibration](../files/calibration-targets.qmd) takes no target of car ownership, of work from home or of the
 distance to work or school.
 
 ### The same draws

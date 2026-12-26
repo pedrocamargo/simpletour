@@ -23,6 +23,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from aequilibrae.project.project import Project
 
+from simpletour import compare, consumer_surplus
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -190,6 +191,25 @@ change = shares[["fixed", "simulated"]].sub(shares.base, axis=0)
 ax = change.plot.bar(figsize=(8, 4), rot=0)
 ax.axhline(0, color="grey", linewidth=0.8)
 _ = ax.set(title="Change of the mode shares from the base", ylabel="percentage points")
+
+# %% [markdown]
+# ## Compared with the base
+#
+# [](`~simpletour.compare`) gives tours, trips, distances and parking payments of a scenario against its base, by
+# purpose, mode or period. With the long-term decisions fixed, the vehicle km by purpose:
+
+# %%
+table = compare(base, models["fixed"], by=["purpose"])
+table[["purpose", "vehicle_km_base", "vehicle_km_scenario", "vehicle_km_change"]].round(0)
+
+# %% [markdown]
+# [](`~simpletour.consumer_surplus`) values the change for the persons, from the logsums of the two runs, which need
+# the same persons and long-term decisions: those of the scenario with them fixed. The surplus is in currency per day,
+# negative for a loss ([welfare](../concepts/welfare.qmd)). The destinations of escort and social tours don't read the
+# logsums here, so their surplus includes the moves between zones, as the warning says:
+
+# %%
+consumer_surplus(base, models["fixed"], by=["purpose"]).round(0)
 
 # %% [markdown]
 # ## Run times

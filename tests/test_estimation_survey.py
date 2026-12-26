@@ -47,7 +47,7 @@ def test_survey_free_parking_takes_the_place_of_the_draw(region, tmp_path):
     rows = pd.Index(model._context.population.person_id).get_indexer(ctx.population.person_id)
     drawn = parking.free(model._context)[rows]
     assert drawn.any()
-    np.testing.assert_array_equal(parking.free(ctx), (ctx.work_zone >= 0) & ~drawn)
+    np.testing.assert_array_equal(parking.free(ctx), (ctx.population.worker > 0) & ~drawn)  # every worker who answered
 
 
 def test_expected_usual_logsums_are_the_means_of_the_location_model(demand_model, survey):

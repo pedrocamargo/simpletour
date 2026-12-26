@@ -161,6 +161,8 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
         candidates=station_candidates(stations, settings.mode_table),
         parking=landuse.column("parking_cost"),
         zone_fares=None,
+        hourly=None,  # the hourly parking charge, (rate, cap) by zone
+        free_share=None,  # (purposes, zones), who parks free
     )
 
 
@@ -229,12 +231,36 @@ def with_zone_fares(case):
     return SimpleNamespace(**vars(case) | {"zone_fares": ZoneFares(fare, zone, station)})
 
 
+def with_parking(case):
+    """The case with an hourly charge, with and without a cap, at every zone but one, and free parking for a share of
+    the car drivers of two purposes at some zones, all of them at one"""
+    rng = np.random.default_rng(8)
+    n_zones = case.skims.road.shape[-1]
+    rate = rng.uniform(0.3, 1.5, n_zones)
+    cap = np.where(rng.random(n_zones) < 0.5, rng.uniform(1.0, 8.0, n_zones), np.inf)
+    rate[1], rate[3], cap[3] = 0.0, 0.8, 5.0  # zone 3, the tours' destination: the cap limits the longest stays
+    free_share = np.zeros((len(case.coefficients.time_scale), n_zones))
+    free_share[:2] = rng.uniform(0, 1, (2, n_zones))
+    free_share[0, 0], free_share[0, 2] = 0.0, 1.0
+    return SimpleNamespace(**vars(case) | {"hourly": (rate, cap), "free_share": free_share})
+
+
 # ---- Reference: one (purpose, origin, destination) at a time, every alternative enumerated ----
 
 
 def lse(x, axis=None):
     x = np.asarray(x, float)
     return np.logaddexp.reduce(x, axis=axis) if x.size else -np.inf  # ty: ignore[no-matching-overload]
+
+
+def parking_charge(case, r, d, band):
+    """The utility of the hourly charge of zone d by the hours from the outbound to the return departure, (24,); 0
+    where there is none"""
+    if case.hourly is None:
+        return np.zeros(24)
+    c = utility_terms(case.coefficients, r, band)
+    rate, cap = case.hourly
+    return c["cost"] * c["parking_share"] * np.minimum(rate[d] * np.maximum(np.arange(24), 1), cap[d])
 
 
 def departure_terms(case, r, out, ret, duration, busy=()):
@@ -342,22 +368,24 @@ def legs(case, r, o, d, fare_class, band=0):
     return result
 
 
-def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0):
+def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0, D_car=None, free=False):
     """The utility of every (mode, period pair) leaf, (M, pairs), and below the leaves of a station-access mode, by
     mode, the utilities of its alternatives, (alternatives, pairs): each lot of a parked mode, each (outbound, return)
-    station pair of a kiss-and-ride mode. extra: utility by mode, from person terms"""
+    station pair of a kiss-and-ride mode. extra: utility by mode, from person terms. D_car: the departure terms of a
+    car driver with an hourly charge. free: the car driver pays no parking"""
     coefficients = case.coefficients
     lot_scale = coefficients.lot_scale[r]
     c = utility_terms(coefficients, r, band)
     constant = coefficients.asc[r, segment] + (0.0 if extra is None else extra)
     kind = np.array(kinds(case))
-    constant[kind == "car_driver"] += c["cost"] * c["parking_share"] * case.parking[d]
+    if not free:
+        constant[kind == "car_driver"] += c["cost"] * c["parking_share"] * case.parking[d]
     if segment == 0 or not can_drive:
         constant[np.isin(kind, ["car_driver", "park_and_ride"])] = -np.inf
     p, q = case.settings.pairs.T
     V, below = np.empty((len(kind), len(p))), {}
     for m in range(len(kind)):
-        base = constant[m] + D[p, q]
+        base = constant[m] + (D_car if kind[m] == "car_driver" and D_car is not None else D)[p, q]
         if kind[m] in PARKED:
             below[m] = base + leg[m].out[:, p] + leg[m].ret[:, q]
         elif kind[m] == "kiss_and_ride":
@@ -393,12 +421,21 @@ def reference_logsum(case, r, o, d):
     fare class"""
     c = case.coefficients
     D, _ = departure_terms(case, r, c.out_hour[r], c.ret_hour[r], c.duration[r])
+    share = 0.0 if case.free_share is None else case.free_share[r, d]
     values = []
     for band in range(c.cost_by_band.shape[1]):
+        D_car, _ = departure_terms(
+            case, r, c.out_hour[r], c.ret_hour[r], c.duration[r] + parking_charge(case, r, d, band)
+        )
         for fare_class in range(len(case.settings.fares)):
             leg = legs(case, r, o, d, fare_class, band)
             for segment, can_drive in SEGMENTS:
-                values.append(nested(case, r, leaves(case, r, leg, D, d, segment, can_drive, band=band)[0])[0])
+                arguments = (case, r, leg, D, d, segment, can_drive)
+                value = nested(case, r, leaves(*arguments, band=band, D_car=D_car)[0])[0]
+                if share > 0:
+                    free = nested(case, r, leaves(*arguments, band=band, free=True)[0])[0]
+                    value = share * free + (1 - share) * value
+                values.append(value)
     return values
 
 
@@ -407,7 +444,16 @@ def kernel_logsums(case):
     shape = (n_zones, len(case.coefficients.time_scale), 5 * len(case.settings.fares) * n_bands, n_zones)
     out = np.empty(shape, np.float32)
     _departure_mode.destination_logsums(
-        case.skims, case.coefficients, case.stations, case.candidates, case.settings, case.parking, out, case.zone_fares
+        case.skims,
+        case.coefficients,
+        case.stations,
+        case.candidates,
+        case.settings,
+        case.parking,
+        out,
+        case.zone_fares,
+        case.hourly,
+        case.free_share,
     )
     return out
 
@@ -545,18 +591,22 @@ def simulate(case, purposes, n_persons, origin=ORIGIN, destination=DESTINATION, 
         segment=np.full(n, segment),
         can_drive=kwargs.pop("can_drive", np.ones(n, bool)),
         zone_fares=case.zone_fares,
+        parking=case.hourly,
         **kwargs,
     )
 
 
 def analytic(case, r, segment=2, busy=(), extra=None, band=0):
     """A tour of the tested zones and person type: the probabilities of its leaves, (modes, pairs), and its legs, the
-    utilities of its leaves and of the stations below them, and its hour pairs' utilities / time_scale"""
+    utilities of its leaves and of the stations below them, and its hour pairs' utilities / time_scale, those of a car
+    driver in X_car"""
     c, t = case.coefficients, PERSON_TYPE
     D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
+    duration = c.duration_pt[r, t] + parking_charge(case, r, DESTINATION, band)
+    D_car, X_car = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], duration, busy)
     leg = legs(case, r, ORIGIN, DESTINATION, case.settings.fare_class[t], band)
-    V, below = leaves(case, r, leg, D, DESTINATION, segment, extra=extra, band=band)
-    return SimpleNamespace(probabilities=nested(case, r, V)[1], leg=leg, V=V, below=below, X=X)
+    V, below = leaves(case, r, leg, D, DESTINATION, segment, extra=extra, band=band, D_car=D_car)
+    return SimpleNamespace(probabilities=nested(case, r, V)[1], leg=leg, V=V, below=below, X=X, X_car=X_car)
 
 
 def pair_of(case, result, rows=slice(None)):
@@ -770,14 +820,16 @@ def test_tours_of_a_person_do_not_overlap(case):
         np.testing.assert_allclose(result[f"expected_{name}"].sum(axis=0) / len(result["mode"]), share, atol=0.004)
 
 
-def test_period_definition_does_not_change_shares(case, tmp_path):
-    source, results = case, []
+@pytest.mark.parametrize("priced", [False, True])
+def test_period_definition_does_not_change_shares(case, tmp_path, priced):
+    source, results = with_parking(case) if priced else case, []
     for n in (1, 8, 24):
         case = make_case(tmp_path / str(n), periods=[(f"p{i}", (3 + i * 24 // n) % 24, "peak") for i in range(n)])
         for name in ("road", "road_zs", "road_sz", "transit", "transit_zs", "transit_sz"):
             getattr(case.skims, name)[:] = getattr(source.skims, name)[0]  # the same level of service all day
         case.skims.active[:] = source.skims.active
         case.stations, case.candidates, case.coefficients = source.stations, source.candidates, source.coefficients
+        case.hourly, case.free_share = source.hourly, source.free_share
         # one tour each: its expected outputs are the probabilities, whatever the draws
         tours = [simulate(case, (r,), 1, expected=True) for r in range(len(case.settings.purposes))]
         sums = {name: np.sum([t[name] for t in tours], axis=0) for name in tours[0] if name.startswith("expected")}
@@ -860,6 +912,81 @@ def test_no_available_mode(case):
         assert np.all(values == (0 if name.startswith("expected") else -1)), name
 
 
+# ---- Hourly and free parking ----
+
+
+# With bands, fare zones and stations: the hourly charge alone, and free parking with a flat cost alone and with both
+@pytest.mark.parametrize("hourly", [False, True])
+def test_priced_logsums_match_the_nested_logit(tree_case, hourly):
+    case = with_parking(with_bands(with_zone_fares(tree_case)))
+    if not hourly:
+        case.hourly = None
+    assert_matches_enumeration(case)
+
+
+def test_priced_tours_match_the_nested_logit(tree_tours):
+    case = with_parking(with_bands(with_zone_fares(tree_tours)))
+    result = simulate(case, (0,), N, expected=True)
+    tour = analytic(case, 0)
+    assert np.all(tour.probabilities.sum(axis=1) > 0.005)
+    assert_shares(leaf_counts(case, result), tour.probabilities)
+    assert_expected(case, result, tour, N)
+    assert_station_draws(case, result, tour)
+
+    # The hours of the car drivers follow their own utilities, those of the other modes the departure terms
+    hours, driver = case.settings.hour_period, np.array(kinds(case)) == "car_driver"
+    h1, h2, p, q = (result[name] for name in ("out_hour", "ret_hour", "out_period", "ret_period"))
+    expected_sums = np.zeros((24, 24))
+    for modes, X in ((driver, tour.X_car), (~driver, tour.X)):
+        rows = modes[result["mode"]]
+        counts, expected = np.zeros((24, 24)), np.zeros((24, 24))
+        np.add.at(counts, (h1[rows], h2[rows]), 1)
+        for k, (i, j) in enumerate(case.settings.pairs):
+            cell = np.where(np.outer(hours == i, hours == j), X, -np.inf)
+            within = np.exp(cell - lse(cell.ravel()))
+            expected += ((p[rows] == i) & (q[rows] == j)).sum() * within
+            expected_sums += tour.probabilities[modes, k].sum() * within
+        assert_shares(counts, expected / rows.sum())
+    np.testing.assert_allclose(result["expected_out_hour"][0] / N, expected_sums.sum(axis=1), rtol=1e-6)
+    np.testing.assert_allclose(result["expected_ret_hour"][0] / N, expected_sums.sum(axis=0), rtol=1e-6)
+    duration = [np.trace(expected_sums, offset=n) for n in range(24)]
+    np.testing.assert_allclose(result["expected_duration"][0] / N, duration, rtol=1e-6)
+
+
+# A cap of at most one hour's rate is what every tour pays
+def test_a_cap_below_one_hour_is_a_cost_per_tour(tree_tours):
+    amount = np.random.default_rng(4).uniform(1, 6, tree_tours.skims.road.shape[-1])
+    flat = SimpleNamespace(**vars(tree_tours) | {"parking": amount})
+    capped = SimpleNamespace(**vars(tree_tours) | {"parking": 0 * amount, "hourly": (amount + 1, amount)})
+    np.testing.assert_allclose(kernel_logsums(capped), kernel_logsums(flat), rtol=0, atol=1e-5)
+    expected, result = (simulate(case, (0, 3), 20_000, expected=True) for case in (flat, capped))
+    for name, values in expected.items():
+        rtol = 1e-10 if name.startswith("expected") else 0
+        np.testing.assert_allclose(result[name], values, rtol=rtol, atol=0, err_msg=name)
+
+
+def test_free_parking(tree_tours):
+    case = with_parking(tree_tours)
+    unpriced = SimpleNamespace(**vars(tree_tours) | {"parking": 0 * tree_tours.parking})
+    n = 20_000
+    result = simulate(case, (0, 3), n, free_parking=np.ones(2 * n, bool), expected=True)
+    for name, values in simulate(unpriced, (0, 3), n, expected=True).items():
+        np.testing.assert_array_equal(result[name], values, err_msg=name)
+
+    def logsums(share, **changes):
+        shares = np.full(case.free_share.shape, share)
+        return kernel_logsums(SimpleNamespace(**vars(case) | {"free_share": shares} | changes))
+
+    mode_terms = case.coefficients.mode_terms.copy()
+    mode_terms[:, terms.MODE_TERMS.index("parking_share")] = 0.0
+    nothing_to_pay = dataclasses.replace(case.coefficients, mode_terms=mode_terms)
+    paid, free = logsums(0.0), logsums(0.0, coefficients=nothing_to_pay)
+    np.testing.assert_array_equal(paid, kernel_logsums(SimpleNamespace(**vars(case) | {"free_share": None})))
+    assert (free - paid).max() > 0.1
+    np.testing.assert_allclose(logsums(1.0), free, rtol=0, atol=1e-5)
+    np.testing.assert_allclose(logsums(0.3), 0.3 * free + 0.7 * paid, rtol=0, atol=1e-5)
+
+
 # ---- VoT bands ----
 
 
@@ -925,6 +1052,8 @@ def observe(case, mode, out_hour, ret_hour, **tours):
         out_hour,
         ret_hour,
         case.zone_fares,
+        case.hourly,
+        tours.get("free_parking"),
     )
 
 
@@ -959,10 +1088,13 @@ def utility_of_legs(case, tours, data):
 
 # Every tour of a run fed back as observed: the constant, the departure term, the coefficients times the terms and the
 # offset give the utility of every leaf, and the probabilities of the observed mode and hours follow
-@pytest.mark.parametrize("zone_fares", [False, True])
-def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares):
+@pytest.mark.parametrize(("zone_fares", "priced"), [(False, False), (True, False), (True, True)])
+def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares, priced):
     case = with_bands(with_zone_fares(tree_tours) if zone_fares else tree_tours)
     tours = some_tours(np.random.default_rng(5), 100, (0, 3, 3), case)
+    free = np.zeros(300, bool)
+    if priced:
+        case, free = with_parking(case), np.random.default_rng(9).random(300) < 0.3
     drawn = _departure_mode.simulate_tours(
         case.skims,
         case.coefficients,
@@ -972,12 +1104,19 @@ def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares):
         case.parking,
         *(tours[name] for name in TOUR_ARRAYS),
         zone_fares=case.zone_fares,
+        parking=case.hourly,
+        free_parking=free,
     )
     mode, h1, h2 = drawn["mode"], drawn["out_hour"], drawn["ret_hour"]
-    data = observe(case, mode, h1, h2, **tours)
+    data = observe(case, mode, h1, h2, free_parking=free, **tours)
 
+    pays = ~free & (case.hourly[0][tours["destination"]] > 0) if priced else free
+    assert pays.sum() > 100 or not priced
     direct = [m for m, kind in enumerate(kinds(case)) if kind not in STATION_ACCESS]
-    assert np.isin(data["offset"][:, direct], [0, -np.inf]).all()
+    driver = np.array(kinds(case)) == "car_driver"
+    assert np.isin(data["offset"][~pays][:, direct], [0, -np.inf]).all()
+    assert np.isin(data["offset"][:, [m for m in direct if not driver[m]]], [0, -np.inf]).all()
+    assert not data["parking_hours"][~pays].any() and not data["parking_pairs"][~pays].any()
     split, c, pairs = utility_of_legs(case, tours, data), case.coefficients, case.settings.pairs
     drives = np.isin(kinds(case), ["car_driver", "park_and_ride"])
     for i in range(len(mode)):
@@ -988,7 +1127,10 @@ def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares):
         leg = legs(case, r, tours["origin"][i], tours["destination"][i], case.settings.fare_class[t], tours["band"][i])
         extra = tours["person_terms"][i]
         arguments = (segment, tours["can_drive"][i], extra, tours["band"][i])
-        V = leaves(case, r, leg, D, tours["destination"][i], *arguments)[0]
+        charge = parking_charge(case, r, tours["destination"][i], tours["band"][i]) * ~free[i]
+        duration = c.duration_pt[r, t] + charge
+        D_car, X_car = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], duration, busy)
+        V = leaves(case, r, leg, D, tours["destination"][i], *arguments, D_car=D_car, free=free[i])[0]
         constant = c.asc[r, segment] + extra
         constant[drives & (segment == 0 or not tours["can_drive"][i])] = -np.inf
 
@@ -996,17 +1138,25 @@ def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares):
         np.testing.assert_allclose(data["departure"][i], D[p, q], rtol=0, atol=1e-10)
         np.testing.assert_allclose(constant[:, None] + data["departure"][i] + split[i], V, rtol=0, atol=1e-5)
         np.testing.assert_array_equal(data["window"][i], np.isfinite(X))
+        np.testing.assert_allclose(data["parking_hours"][i], charge, rtol=0, atol=1e-10)
+        added = np.where(np.isfinite(D[p, q]), D_car[p, q], 0) - np.where(np.isfinite(D[p, q]), D[p, q], 0)
+        np.testing.assert_allclose(data["parking_pairs"][i], added, rtol=0, atol=1e-10)
         if mode[i] >= 0:
+            departure, hour = (D_car, X_car) if driver[mode[i]] else (D, X)
             probabilities = nested(case, r, V)[1][mode[i]]
             np.testing.assert_allclose(data["log_probability"][i, 0], np.log(probabilities.sum()), atol=2e-5)
             k = np.flatnonzero((p == drawn["out_period"][i]) & (q == drawn["ret_period"][i]))[0]
-            hours = np.log(probabilities[k] / probabilities.sum()) + X[h1[i], h2[i]] - D[p[k], q[k]] / c.time_scale[r]
+            within = hour[h1[i], h2[i]] - departure[p[k], q[k]] / c.time_scale[r]
+            hours = np.log(probabilities[k] / probabilities.sum()) + within
             np.testing.assert_allclose(data["log_probability"][i, 1], hours, atol=2e-5)
     assert {kinds(case)[m] for m in mode if m >= 0} == set(kinds(case))  # every kind was chosen
 
 
 # A single tour observed with every mode and hour pair: its probabilities are its expected sums
-def test_observed_log_probabilities_are_those_of_the_expected_sums(tree_tours):
+@pytest.mark.parametrize("priced", [False, True])
+def test_observed_log_probabilities_are_those_of_the_expected_sums(tree_tours, priced):
+    if priced:
+        tree_tours = with_parking(tree_tours)
     n_modes, (h1, h2) = len(tree_tours.settings.mode_table.names), np.triu_indices(24)
     mode, h1, h2 = np.repeat(np.arange(n_modes), len(h1)), np.tile(h1, n_modes), np.tile(h2, n_modes)
     n = len(mode)
@@ -1032,9 +1182,15 @@ def test_observed_log_probabilities_are_those_of_the_expected_sums(tree_tours):
         np.testing.assert_allclose(np.bincount(hour, joint, 24), expected[f"expected_{name}"][0], rtol=1e-12)
 
 
-# A coefficient moved by 1% moves the legs of the station-access modes by what their terms predict, to the second order
-@pytest.mark.parametrize("term", ["access_car_time", "cost", "transit_ivt", "bike_time"])
-def test_observed_terms_give_the_slope_of_station_access(tree_tours, term):
+# A coefficient moved by 1% moves the legs of the station-access modes, and those of a car driver who pays by the hour,
+# by what their terms predict, to the second order
+@pytest.mark.parametrize(
+    ("term", "priced"),
+    [("access_car_time", False), ("cost", False), ("transit_ivt", False), ("bike_time", False), ("cost", True)],
+)
+def test_observed_terms_give_the_slope_of_station_access(tree_tours, term, priced):
+    if priced:
+        tree_tours = with_parking(tree_tours)
     tours = some_tours(np.random.default_rng(6), 100, (0,), tree_tours)
     unknown = np.full(100, -1)
     base = observe(tree_tours, unknown, unknown, unknown, **tours)
@@ -1044,7 +1200,8 @@ def test_observed_terms_give_the_slope_of_station_access(tree_tours, term):
     values[:] += step
     moved = observe(case, unknown, unknown, unknown, **tours)
 
-    stations = [m for m, kind in enumerate(kinds(case)) if kind in STATION_ACCESS]
+    slope = ("car_driver",) if priced else STATION_ACCESS
+    stations = [m for m, kind in enumerate(kinds(case)) if kind in slope]
     before = utility_of_legs(tree_tours, tours, base)[:, stations]
     after = utility_of_legs(case, tours, moved)[:, stations]
     made = np.isfinite(before)

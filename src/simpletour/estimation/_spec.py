@@ -232,7 +232,7 @@ class Result:
         settings = dataclasses.replace(ctx.settings, coefficients_folder=folder)
         before = load_coefficients(settings, ctx.landuse, population=False)
         purposes = list(before.tour_destination) if name == "tour_destination" else settings.purposes
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        raw = _unshared(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
         sizes: dict[str, int] = {}  # the elements of each list that the data reads one by one
         for stem, i in map(_element, self.data.values):
             if i is not None:
@@ -287,6 +287,13 @@ class Result:
 def _six(value: Any) -> Any:
     """A number or a list of numbers with six significant digits"""
     return [_six(v) for v in value] if isinstance(value, list) else float(f"{value:.6g}")
+
+
+def _unshared(node: Any) -> Any:
+    """A copy in which no two places share a dict or list, as YAML aliases make them: writing one changes no other"""
+    if isinstance(node, dict):
+        return {key: _unshared(value) for key, value in node.items()}
+    return [_unshared(value) for value in node] if isinstance(node, list) else node
 
 
 def _key(key: str) -> str | int:

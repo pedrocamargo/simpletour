@@ -43,12 +43,13 @@ with Project.open(root) as project:
 # | Measure | Meaning | Adjusts |
 # | --- | --- | --- |
 # | `tour_rates` | tours per person and day, overall or by person type | frequency constants or person-type terms |
-# | `mode_shares` | share of a purpose's tours by mode | mode constants |
+# | `mode_shares` | share of a purpose's tours by mode; under `all`, of all tours | mode constants |
 # | `tour_distances` | mean road km to the primary destination | destination distance terms |
 # | `departure_hours`, `return_hours` | share of a purpose's departures and returns by clock hour | hour terms |
 # | `stop_rates` | stops per tour on the way out and back | stop frequency constants |
 # | `car_ownership` | share of households with 0, 1, 2 and 3 or more cars | car ownership constants |
 # | `zone_arrivals` | trips per day arriving at a zone (special generators) | destination and stop zone constants |
+# | `work_from_home` | share of workers at home, full time, by hybrid tier or on the day | work-from-home constants |
 #
 # Targets are positive, and shares add up to at most 1; the modes, hours or numbers of cars not listed share the rest.
 
@@ -64,17 +65,23 @@ print(targets.read_text(encoding="utf-8"))
 #
 # The run module's `calibrate` takes the model with the skims and shadow prices of the last run, calls
 # [`DemandModel.calibrate`](`~simpletour.DemandModel.calibrate`) and writes the calibrated coefficients and the report
-# to `demand_model/calibrated/`:
+# to `demand_model/calibrated/`. The calibrated model makes other tours than the one the skims came from, so its
+# congestion differs. With more than one round, `calibrate` runs the model with the new coefficients and calibrates
+# them again on its skims:
 #
 # ```python
-# model = last_run(folder, settings_path)
-# report = model.calibrate(folder / targets_path, max_iterations=max_iterations)
-# model.write_coefficients(folder / output_path)
-# report.to_csv(folder / output_path / "calibration_report.csv", index=False)
+# for number in range(rounds):
+#     model = last_run(folder, settings_path)
+#     if number:
+#         model.read_coefficients(previous)  # a copy of those of the round before
+#     report = model.calibrate(folder / targets_path, max_iterations=max_iterations)
+#     model.write_coefficients(folder / output_path)
+#     if rounds > 1:
+#         demand_model(project, settings_path, warm_start=".", coefficients=output_path)
 # ```
 #
-# Calibration iterates until every value is within 1% of its target, at most `max_iterations` times (30 in
-# `parameters.yml`), and logs the errors of each iteration.
+# Each calibration iterates until every value is within 1% of its target, at most `max_iterations` times (30 in
+# `parameters.yml`), and logs the errors of each iteration. Here with two rounds:
 
 
 # %%
@@ -96,18 +103,20 @@ log.setLevel(logging.INFO)
 log.addHandler(errors)
 
 with Project.open(root) as project:
-    report = project.run["calibrate"]()
+    report = project.run["calibrate"](rounds=2)
 
 # %%
-trajectory = pd.DataFrame(errors.rows, columns=["iteration", "largest", "median"]).set_index("iteration")
-ax = trajectory.plot(logy=True, figsize=(8, 4), marker="o")
+trajectory = pd.DataFrame(errors.rows, columns=["iteration", "largest", "median"])
+ax = trajectory[["largest", "median"]].plot(logy=True, figsize=(8, 4), marker="o")
 ax.axhline(0.01, color="grey", linestyle=":")
-_ = ax.set(title="Relative error over all targets", xlabel="iteration", ylabel="|model / target - 1|")
+for start in trajectory.index[trajectory.iteration.diff() < 0]:  # where the next round starts
+    ax.axvline(start - 0.5, color="grey", linewidth=0.8)
+_ = ax.set(title="Relative error over all targets", xlabel="iteration of both rounds", ylabel="|model / target - 1|")
 
 # %% [markdown]
 # ## The report
 #
-# One row per target, with the model value before and after.
+# One row per target, with the model value before the first round and after the last.
 
 # %%
 report.round(4)
@@ -142,31 +151,24 @@ for name, folder in (("before", "coefficients"), ("after", "calibrated")):
 pd.DataFrame(constants).T.round(3)
 
 # %% [markdown]
-# ## Running with them
+# ## The calibrated run
 #
-# A copy of the settings points at the calibrated coefficients, and the run starts from the road skims and shadow prices
-# of the base run, whose results it replaces. The calibrated model makes other tours than the one the skims came from,
-# so its congestion differs. Running it with the feedback, and calibrating again on the new skims, closes that gap.
-
-# %%
-settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
-_ = (files / "settings_calibrated.yml").write_text(
-    yaml.safe_dump(settings | {"coefficients": "calibrated"}, sort_keys=False),
-    encoding="utf-8",
-)
-with Project.open(root) as project:
-    model = project.run["demand_model"](settings_path="demand_model/settings_calibrated.yml", warm_start=".")
+# The last round ran the model with the calibrated coefficients, so the project holds its results. To run it again, as
+# for a scenario, `demand_model` takes their folder:
+#
+# ```python
+# project.run["demand_model"](coefficients="demand_model/calibrated", warm_start=".")
+# ```
 
 # %% [markdown]
-# Mode shares of the run's tours, for the purposes with targets:
+# Mode shares of its tours, from the summary of its last iteration, for the purposes with targets:
 
 # %%
 goals = yaml.safe_load(targets.read_text(encoding="utf-8"))["mode_shares"]
-tours = model.tours
-purpose = pd.Series(model.settings.purposes).to_numpy()[tours.purpose]
-shares = pd.crosstab(purpose, tours["mode"].map(model.modes), normalize="index")
-shares = shares.reindex(columns=list(model.modes.values()), fill_value=0)
-both = pd.DataFrame({"run": shares.stack(), "target": pd.DataFrame(goals).T.stack()}).dropna()
+summary = pd.read_parquet(sorted((root / "demand_results").glob("summary_iter_*.parquet"))[-1])
+tours = summary.groupby(["purpose", "mode"]).tours.sum()
+shares = tours / tours.groupby("purpose").transform("sum")
+both = pd.DataFrame({"run": shares, "target": pd.DataFrame(goals).T.stack()}).dropna()
 both.index = both.index.map(": ".join)
 both.round(3)
 

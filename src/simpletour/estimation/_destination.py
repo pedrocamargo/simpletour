@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 
 from simpletour._steps import destination, location, logsums
-from simpletour._steps.common import accelerate
-from simpletour.estimation._spec import EstimationData, Result, Spec, _unshared, _values, estimate
+from simpletour.estimation._spec import EstimationData, Result, Spec, _unshared, _values
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -19,6 +18,11 @@ if TYPE_CHECKING:
 
 # Utilities held at once while the choosers' utilities over all zones are computed
 BLOCK = 1_000_000
+# How `estimate_usual_location` solves the prices, and its steps for the gradient and the observations' scores
+PRICE_TOLERANCE = 1e-7
+PRICE_ITERATIONS = 2000
+GRADIENT_STEP = 1e-5
+SCORE_STEP = 1e-4
 
 logger = logging.getLogger(__name__)
 
@@ -67,43 +71,46 @@ def work_location(survey: Survey, alternatives: int | None = None, districts: st
 
     The shadow prices of the model enter as an offset, as in application, and must be those of its current
     coefficients: call `long_term_decisions` before the first estimate and after each `read_coefficients` or
-    `load_state`, or this raises. One pass is not an estimate, as the estimates move the prices: repeat until they
-    settle (`estimate_usual_location` does that). `alternatives` as in `tour_destination`.
+    `load_state`, or this raises. One pass is not an estimate, as the estimates move the prices:
+    `estimate_usual_location` solves the prices at every value of the coefficients. `alternatives` as in
+    `tour_destination`.
 
     `districts` names a land-use column of district ids, which gives each district a constant of its own, a free beta
     `commute.district.<id>`, but for the most chosen one, held at 0. They stand in for the zone effects that shadow
     prices capture in application: `estimate` reports them and `Result.write` writes none of them.
     """
     _require_prices(survey, "work_location")
-    ctx = survey.context()
+    return _data(**_work_inputs(survey, survey.context()), alternatives=alternatives, districts=districts)
+
+
+def _work_inputs(survey: Survey, ctx: ModelContext) -> dict[str, Any]:
+    """What `_data` takes for the usual work zones of the survey's workers in `ctx`"""
     choice = location.work_choice(ctx)
     prices = np.broadcast_to(ctx.shadow_prices.get("work", 0.0), choice.base.shape)
     commute = ctx.coefficients.work_location["commute"]
     zone = ctx.work_zone[choice.persons]
     known = zone >= 0
     persons = choice.persons[known]
-    return _data(
-        survey.model,
-        ctx,
-        "work_location",
-        ctx.settings.usual_location.index("work"),
-        person=persons,
-        chosen=zone[known],
-        weight=survey.weights["persons"][persons],
-        kind=choice.kind[known].astype(np.int64),
-        base=choice.base + prices,
-        section="commute",
-        coefficients=commute,
-        sizes={f"commute.sector_size.{sector}": commute["sector_size"][sector] for sector in ctx.settings.sectors},
-        zone_columns=commute["zone_columns"],
-        constants=prices,
-        dropped={
+    return {
+        "model": survey.model,
+        "ctx": ctx,
+        "name": "work_location",
+        "purpose": ctx.settings.usual_location.index("work"),
+        "person": persons,
+        "chosen": zone[known],
+        "weight": survey.weights["persons"][persons],
+        "kind": choice.kind[known].astype(np.int64),
+        "base": choice.base + prices,
+        "section": "commute",
+        "coefficients": commute,
+        "sizes": {f"commute.sector_size.{sector}": commute["sector_size"][sector] for sector in ctx.settings.sectors},
+        "zone_columns": commute["zone_columns"],
+        "constants": prices,
+        "dropped": {
             "no work zone": int(np.count_nonzero(zone == -1)),
             "works from home": int(np.count_nonzero(zone == location.HOME)),
         },
-        alternatives=alternatives,
-        districts=districts,
-    )
+    }
 
 
 def school_location(
@@ -115,7 +122,11 @@ def school_location(
     `levels.<level>.district.<id>`.
     """
     _require_prices(survey, "school_location")
-    ctx = survey.context()
+    return _data(**_school_inputs(survey, survey.context(), level), alternatives=alternatives, districts=districts)
+
+
+def _school_inputs(survey: Survey, ctx: ModelContext, level: str) -> dict[str, Any]:
+    """What `_data` takes for the usual school zones of the survey's students of the level in `ctx`"""
     row = ctx.settings.school_levels.index(level)
     choice = location.school_choice(ctx)
     students = choice.persons[choice.kind == row]
@@ -124,42 +135,37 @@ def school_location(
     persons = students[known]
     entry = choice.coefficients[row]
     prices = np.broadcast_to(ctx.shadow_prices.get("school", 0.0), choice.base.shape)[[row]]
-    return _data(
-        survey.model,
-        ctx,
-        "school_location",
-        ctx.settings.usual_location.index("school"),
-        person=persons,
-        chosen=zone[known],
-        weight=survey.weights["persons"][persons],
-        kind=np.zeros(persons.size, np.int64),
-        base=choice.base[[row]] + prices,
-        section=f"levels.{level}",
-        coefficients=entry,
-        sizes={f"levels.{level}.size": entry["size"]},
-        zone_columns={},
-        constants=prices,
-        dropped={"no school zone": int(np.count_nonzero(~known))},
-        alternatives=alternatives,
-        districts=districts,
-    )
+    return {
+        "model": survey.model,
+        "ctx": ctx,
+        "name": "school_location",
+        "purpose": ctx.settings.usual_location.index("school"),
+        "person": persons,
+        "chosen": zone[known],
+        "weight": survey.weights["persons"][persons],
+        "kind": np.zeros(persons.size, np.int64),
+        "base": choice.base[[row]] + prices,
+        "section": f"levels.{level}",
+        "coefficients": entry,
+        "sizes": {f"levels.{level}.size": entry["size"]},
+        "zone_columns": {},
+        "constants": prices,
+        "dropped": {"no school zone": int(np.count_nonzero(~known))},
+    }
 
 
-def estimate_usual_location(
-    survey: Survey,
-    usual: str,
-    specify: Callable[[Spec], None],
-    alternatives: int | None = None,
-    districts: str | None = None,
-    tolerance: float = 0.1,
-    rounds: int = 20,
-) -> tuple[Result, pd.DataFrame]:
-    """Estimate a usual location until its estimates and the shadow prices agree
+def estimate_usual_location(survey: Survey, usual: str, specify: Callable[[Spec], None]) -> Result:
+    """Estimate a usual location with its shadow prices solved at every value of the coefficients
 
-    Each round builds the data with the current shadow prices, estimates, puts the estimates into the model's
-    coefficients and makes the location choice again, shadow priced with the model's settings of it, on the same skims,
-    logsums and cars. The coefficients put in are extrapolated from the estimates of the last rounds, as they would
-    otherwise settle slowly. The skims must be those of a converged run.
+    The likelihood of the observed zones is maximised over the free betas (with SciPy's L-BFGS-B), each of its values
+    taken at the shadow prices that the model's location choice gives with those coefficients, on the same skims,
+    logsums and cars: a profile likelihood, whose estimates and prices agree. The skims must be those of a converged
+    run. The prices are solved more tightly than the model's settings ask, so that the likelihood is smooth.
+
+    The shadow prices match every zone's capacity, so they take up whatever depends on the zone alone: the size
+    weights and zone columns can't be estimated here and keep the file's values, and district constants have no place.
+    The robust standard errors are from the observations' scores, by central differences, so they count the response
+    of the prices.
 
     The model keeps the zones and shadow prices of the last of these choices, but its own coefficients: `write` the
     result and `read_coefficients` it, and call `long_term_decisions` before what reads the shadow prices.
@@ -171,78 +177,199 @@ def estimate_usual_location(
     usual : str
         "work" for `work_location`, or a school level for `school_location`.
     specify : callable
-        Fills the `Spec` of each round's data.
-    alternatives, districts : optional
-        As in `work_location`.
-    tolerance : float, default 0.1
-        Stops once no estimate differs from the value that the round's shadow prices are of by more than this share of
-        its robust standard error.
-    rounds : int, default 20
-        The largest number of estimations.
+        Fills the `Spec` of the data.
 
     Returns
     -------
     Result
-        Of the last round.
-    pandas.DataFrame
-        The estimates of every round, a row each.
+        Whose `biogeme` holds SciPy's `OptimizeResult`.
     """
+    from scipy.optimize import minimize
+
     model, ctx = survey.model, survey.model._context
     work = usual == "work"
     name = "work_location" if work else "school_location"
     choose = location.work if work else location.school
+    observed = survey.context()  # once: its logsums are computed on the first call
+
+    def inputs() -> dict[str, Any]:
+        return _work_inputs(survey, observed) if work else _school_inputs(survey, observed, usual)
+
+    first = inputs()
+    data = EstimationData(
+        name=name,
+        file=name,
+        model=model,
+        table=pd.DataFrame(),
+        log_probability=np.empty(0),
+        dropped={},
+        values=_places(first["section"], first["coefficients"], first["sizes"], first["zone_columns"]),
+        loglike=lambda spec: None,
+    )
+    spec = Spec(data)
+    specify(spec)
+    betas = {beta.name: beta for place in spec._places for beta in _betas(spec.at(place))}
+    if zonal := [p for p in spec._places if ("size." in p or ".zone_columns." in p) and any(_betas(spec.at(p)))]:
+        raise ValueError(
+            f"{name}: {', '.join(zonal)} depend on the zone alone, which the shadow prices take up: they can't be "
+            "estimated with them"
+        )
+    names = list(betas)
     original = getattr(ctx.coefficients, name)
     current = _unshared(original)  # so that a place is set without those that share it in the file
-    history: list[pd.Series] = []
-    updates: list = []  # of the betas, to extrapolate from
-    held = None  # the betas that the shadow prices are of, in units of `unit`, the first standard errors
+    current["shadow_pricing"] = current["shadow_pricing"] | {
+        "tolerance": PRICE_TOLERANCE,
+        "max_iterations": PRICE_ITERATIONS,
+    }
+    purpose = ctx.settings.usual_location.index("work" if work else "school")
+
+    def log_probability(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        for place, value in _values(spec, dict(zip(names, x, strict=True))).items():
+            *keys, last = place.split(".")
+            node = current
+            for key in keys:
+                node = node[key]
+            node[last] = value
+        logsums.need(ctx, purpose)
+        model._step("location", lambda c: choose(c, c.segment))
+        observed.shadow_prices = dict(ctx.shadow_prices)
+        return _log_probability(**inputs())
+
+    def negative(x: np.ndarray) -> float:
+        probability, weight = log_probability(x)
+        return -float(weight @ probability)
+
     try:
         setattr(ctx.coefficients, name, current)
-        while True:
-            if work:
-                data = work_location(survey, alternatives, districts)
-            else:
-                data = school_location(survey, usual, alternatives, districts)
-            spec = Spec(data)
-            specify(spec)
-            result = estimate(data, spec)
-            history.append(result.estimates["value"])
-            # the district constants aren't put into the model, and so move no price
-            moving = result.estimates[~result.estimates.index.str.contains(".district.", regex=False)]
-            if held is None:
-                unit = moving["robust_std_err"].to_numpy()
-                held = moving["value"].to_numpy() / unit
-            else:
-                change = moving["value"].to_numpy() / unit - held
-                if np.abs(change * unit / moving["robust_std_err"]).max() <= tolerance:
-                    break
-                accelerate(held[None], change[None], updates)
-            if len(history) == rounds:
-                logger.warning("%s: the estimates haven't settled after %d rounds", name, rounds)
-                break
-            values = _values(spec, result.biogeme.get_beta_values() | dict(zip(moving.index, held * unit, strict=True)))
-            for place, value in values.items():
-                *keys, last = place.split(".")
-                node = current
-                for key in keys:
-                    node = node[key]
-                # the extrapolation may not take a size weight below 0
-                node[last] = result.values[place] if "size." in place and np.less(value, 0) else value
-            logsums.need(ctx, ctx.settings.usual_location.index("work" if work else "school"))
-            model._step("location", lambda c: choose(c, c.segment))
-            ctx.fixed_long_term = False  # the zones are no longer loaded ones
+        start = np.array([betas[n].init_value for n in names], float)
+        initial = -negative(start)
+        bounds = [(betas[n].lower_bound, betas[n].upper_bound) for n in names]
+        fit = minimize(negative, start, method="L-BFGS-B", bounds=bounds, options={"eps": GRADIENT_STEP})
+        steps = SCORE_STEP * np.maximum(1.0, np.abs(fit.x))
+        scores = np.stack(
+            [
+                (log_probability(fit.x + step)[0] - log_probability(fit.x - step)[0]) / (2 * h)
+                for step, h in zip(np.diag(steps), steps, strict=True)
+            ],
+            axis=1,
+        )
+        probability, weight = log_probability(fit.x)  # the model is left at the estimates' prices
+        bread = np.linalg.inv((weight[:, None] * scores).T @ scores)
+        meat = (weight[:, None] ** 2 * scores).T @ scores
+        error = np.sqrt(np.diag(bread @ meat @ bread))
     finally:
         setattr(ctx.coefficients, name, original)
-        if history:
-            ctx.current_shadow_prices = False  # of the estimates, not of the model's coefficients
-    return result, pd.DataFrame(history).reset_index(drop=True).rename_axis("round")
+        ctx.current_shadow_prices = False  # of the estimates, not of the model's coefficients
+        ctx.fixed_long_term = False  # the zones are no longer loaded ones
+    estimates = pd.DataFrame(
+        {"value": fit.x, "robust_std_err": error, "robust_t_stat": fit.x / error},
+        index=pd.Index(names, name="name"),
+    )
+    return Result(
+        estimates=estimates,
+        values=_values(spec, dict(zip(names, fit.x, strict=True))),
+        loglike=float(weight @ probability),
+        initial_loglike=initial,
+        observations=probability.size,
+        converged=bool(fit.success),
+        biogeme=fit,
+        data=data,
+    )
+
+
+def _betas(node: Any) -> Iterator[Any]:
+    """The Biogeme Betas in what a place holds"""
+    from biogeme.expressions import Beta
+
+    if isinstance(node, list):
+        for value in node:
+            yield from _betas(value)
+    elif isinstance(node, Beta):
+        yield node
+    elif hasattr(node, "get_children"):
+        for child in node.get_children():
+            yield from _betas(child)
+
+
+def _places(section: str, coefficients: dict, sizes: dict, zone_columns: dict) -> dict[str, Any]:
+    """The places of a destination choice and the file's values"""
+    values = {
+        f"{section}.logsum": coefficients["logsum"],
+        f"{section}.distance.linear": coefficients["distance"]["linear"],
+        f"{section}.distance.log": coefficients["distance"]["log"],
+        f"{section}.intrazonal": coefficients["intrazonal"],
+    }
+    values |= {f"{section}.zone_columns.{column}": value for column, value in zone_columns.items()}
+    return values | {f"{place}.{column}": value for place, size in sizes.items() for column, value in size.items()}
+
+
+def _log_probability(
+    ctx: ModelContext,
+    purpose: int,
+    person: np.ndarray,
+    chosen: np.ndarray,
+    weight: np.ndarray,
+    kind: np.ndarray,
+    base: np.ndarray,
+    coefficients: dict,
+    **_: Any,
+) -> tuple[np.ndarray, np.ndarray]:
+    """The engine's ln P of each available chooser's zone over all zones, and the weights, of mean 1"""
+    position = logsums.need(ctx, purpose)
+    od = destination.distance_terms(ctx)
+    origin = ctx.population.home_zone[ctx.population.household_index[person]]
+    segment = ctx.person_segment(ctx.segment, person)
+    open_ = np.isfinite(base[kind, chosen]) & np.isfinite(ctx.logsums[origin, position, segment, chosen])
+    origin, segment, kind, chosen, weight = (values[open_] for values in (origin, segment, kind, chosen, weight))
+    n_zones = len(ctx.landuse.zone_ids)
+    zones = np.arange(n_zones)
+    result = np.empty(chosen.size)
+    block = max(1, BLOCK // n_zones)
+    for start in range(0, chosen.size, block):
+        rows = slice(start, start + block)
+        v = _utility(ctx, position, od, origin[rows], segment[rows], kind[rows], base, coefficients, zones)[0]
+        result[rows] = v[np.arange(v.shape[0]), chosen[rows]] - _log_sum(v)
+    return result, weight / weight.mean()
+
+
+def _utility(
+    ctx: ModelContext,
+    position: int,
+    od: Any,
+    origin: np.ndarray,
+    segment: np.ndarray,
+    kind: np.ndarray,
+    base: np.ndarray,
+    coefficients: dict,
+    zones: np.ndarray,
+) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """V and its distance and logsum terms of choosers at `zones`, int (choosers, alternatives) or (zones)"""
+    o = origin[:, None]
+    terms = {
+        "logsum": ctx.logsums[o, position, segment[:, None], zones].astype(np.float64),
+        "km": od[0][o, zones].astype(np.float64),
+        "logkm": od[1][o, zones].astype(np.float64),
+        "intra": (zones == o).astype(np.float64),
+    }
+    by_term = (
+        coefficients["logsum"],
+        coefficients["distance"]["linear"],
+        coefficients["distance"]["log"],
+        coefficients["intrazonal"],
+    )
+    v = base[kind[:, None], zones]
+    with np.errstate(invalid="ignore"):  # an unreachable zone's logsum is -inf
+        for coefficient, values in zip(by_term, terms.values(), strict=True):
+            v += coefficient * values
+    v[~np.isfinite(v)] = -np.inf
+    return v, terms
 
 
 def _require_prices(survey: Survey, name: str) -> None:
     if not survey.model._context.current_shadow_prices:
         raise ValueError(
             f"{name}: the shadow prices are not of the model's coefficients: call `long_term_decisions()` first, and "
-            "after each `read_coefficients` or `load_state`; `estimate_usual_location` repeats until they settle"
+            "after each `read_coefficients` or `load_state`; `estimate_usual_location` solves them with the estimates"
         )
 
 
@@ -298,25 +425,7 @@ def _data(
 
     def utility(rows: np.ndarray, zones: np.ndarray) -> tuple[np.ndarray, dict[str, np.ndarray]]:
         """V and its distance and logsum terms of the choosers `rows` at `zones`, int (rows, alternatives)"""
-        o = origin[rows, None]
-        terms = {
-            "logsum": ctx.logsums[o, position, segment[rows, None], zones].astype(np.float64),
-            "km": od[0][o, zones].astype(np.float64),
-            "logkm": od[1][o, zones].astype(np.float64),
-            "intra": (zones == o).astype(np.float64),
-        }
-        by_term = (
-            coefficients["logsum"],
-            coefficients["distance"]["linear"],
-            coefficients["distance"]["log"],
-            coefficients["intrazonal"],
-        )
-        v = base[kind[rows, None], zones]
-        with np.errstate(invalid="ignore"):  # an unreachable zone's logsum is -inf
-            for coefficient, values in zip(by_term, terms.values(), strict=True):
-                v += coefficient * values
-        v[~np.isfinite(v)] = -np.inf
-        return v, terms
+        return _utility(ctx, position, od, origin[rows], segment[rows], kind[rows], base, coefficients, zones)
 
     # The log-sum over all zones, and the sampled choice sets: the chosen zone first, then the others drawn
     total = np.empty(n)
@@ -375,14 +484,7 @@ def _data(
     table = {"choice": choice.astype(np.int64), "weight": weight / weight.mean(), "kind": kind}
     table |= {f"{key}.{a}": values[:, a] for a in range(width) for key, values in terms.items()}
 
-    values = {
-        f"{section}.logsum": coefficients["logsum"],
-        f"{section}.distance.linear": coefficients["distance"]["linear"],
-        f"{section}.distance.log": coefficients["distance"]["log"],
-        f"{section}.intrazonal": coefficients["intrazonal"],
-    }
-    values |= {f"{section}.zone_columns.{column}": value for column, value in zone_columns.items()}
-    values |= {f"{place}.{column}": value for place, size in sizes.items() for column, value in size.items()}
+    values = _places(section, coefficients, sizes, zone_columns)
 
     def loglike(spec: Spec) -> Any:
         from biogeme.expressions import Elem, Variable, log

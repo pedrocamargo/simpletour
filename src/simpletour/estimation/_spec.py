@@ -220,7 +220,7 @@ class Result:
     initial_loglike: float
     observations: int
     converged: bool
-    biogeme: Any  # Biogeme's own results object
+    biogeme: Any  # Biogeme's own results object, or SciPy's OptimizeResult of estimate_usual_location
     data: EstimationData  # whose model and file `write` takes
 
     def write(self, folder: str | Path) -> None:

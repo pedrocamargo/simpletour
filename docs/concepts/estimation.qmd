@@ -205,55 +205,48 @@ Call [`long_term_decisions`](`~simpletour.DemandModel.long_term_decisions`) befo
 `read_coefficients` or `load_state`: `work_location` and `school_location` raise otherwise. One pass is not an
 estimate, as new coefficients call for new prices.
 
-[`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) repeats until the two agree. **It assumes
-well-converged skims**, those of a demand-supply feedback loop that has settled: it holds the skims, logsums and cars
-fixed, and each round
-
-1. builds the data with the current shadow prices;
-2. estimates the specification, which a function of yours fills;
-3. puts the estimates into the model's coefficients, from the second round on extrapolated from those of the last
-   rounds, without which they settle slowly;
-4. makes the location choice again, shadow priced with the `tolerance` and `max_iterations` of the model's
-   `shadow_pricing`.
-
-It stops once no estimate moves by more than `tolerance` (0.1) of its robust standard error from one round to the next,
-and warns if that takes more than `rounds` (20).
+[`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) estimates the coefficients and the
+prices together. It maximises a profile likelihood: at each value of the free betas it makes the location choice
+again with those coefficients, shadow priced to convergence (more tightly than the model's `shadow_pricing` asks, so
+that the likelihood is smooth), and takes the likelihood of the observed zones at the prices that gives. SciPy's
+L-BFGS-B does the maximising. **It assumes well-converged skims**, those of a demand-supply feedback loop that has
+settled: it holds the skims, logsums and cars fixed.
 
 ```python
 def work_spec(spec):
     spec.free("commute.logsum", "commute.distance.log", "commute.intrazonal")
 
 
-model.long_term_decisions()  # the cars, and the shadow prices of the current coefficients
-result, rounds = estimation.estimate_usual_location(survey, "work", work_spec, districts="district")
-rounds  # the estimates of each round
+model.long_term_decisions()  # the cars
+result = estimation.estimate_usual_location(survey, "work", work_spec)
 result.write("estimated")
 model.read_coefficients("estimated")
 ```
 
 The second argument is `"work"` or a school level. The model keeps its own coefficients, and the zones and shadow prices
-of the last round: write the result, and call `long_term_decisions` again before what reads the prices.
+of the last choice made: write the result, and call `long_term_decisions` again before what reads the prices.
 
-**District constants.** With `districts`, the name of a land-use column of district ids, each district gets a constant
-of its own, the beta `commute.district.<id>` or `levels.<level>.district.<id>`. The most chosen district, and any that
-nobody chose, are held at 0. The constants stand in for the zone effects that shadow prices capture in application:
-`result.estimates` reports them and `write` writes none of them, and application keeps calibrating shadow prices. The
-shadow prices stay in the likelihood as the offset. `work_location` and `school_location` take `districts` too.
+**What it can't estimate.** The shadow prices match every zone's capacity, so they take up whatever depends on the zone
+alone: the size weights and zone columns keep the file's values (freeing one raises), and district constants have no
+place in it. Those terms only matter where shadow pricing is off or hasn't converged. `work_location` and
+`school_location` still take `districts`, for a single estimate at fixed prices.
 
-**How well it recovers.** In tests on synthetic regions, generated with a commute logsum coefficient of 0.70:
+**Standard errors.** The robust standard errors are from each observation's score, by central differences of the
+profile likelihood, so they count the response of the prices. They are about twice those of an estimate that takes the
+prices as known, above all for the logsum coefficient: the observed zones differ from employment by chance, and the
+prices, which match employment, pass much of that on to the terms that they can stand in for.
 
-- At 60,000 persons one pass gave 0.47 and the loop 0.67, in 5 rounds; with district constants, 0.56.
-- District constants without the prices in the likelihood were strongly biased, at 0.29: they don't replace the prices.
-- District constants did not bring the estimates closer to the generating values than the prices alone, in regions
-  that have no district effects to find.
-- Over four samples of 12,000 persons the loop's logsum coefficient ran from 0.69 to 1.14, while the estimates with the
-  generating prices, which no survey has, ran from 0.70 to 0.75.
+**How well it recovers.** In tests on synthetic regions generated with a commute logsum coefficient of 0.70 and a log
+distance coefficient of -0.45:
 
-The standard errors take the prices as known, so they are far too small, above all for the logsum coefficient and the
-distance terms: about 0.05 on the logsum coefficient of those four samples. The observed zones differ from employment by
-chance, and the prices, which match employment, pass much of that on to the terms that they can stand in for. With
-sampled `alternatives`, the choice sets are drawn again in each round and the estimates vary with them, so that they may
-not settle within a small `tolerance`.
+| Region | Logsum | Log distance | Logsum standard error |
+| --- | --- | --- | --- |
+| 60,000 persons | 0.68 | -0.43 | 0.049 |
+| 12,000 persons, four samples | 0.55 to 0.84 | -0.18 to -0.65 | 0.07 to 0.10 |
+
+Each estimate was within about two standard errors of the generating values. An earlier version of this function that
+alternated estimates at fixed prices with new prices reached a lower likelihood in every case, ran 2 to 12 times
+slower, and gave logsum coefficients of up to 1.14 with standard errors half as large.
 
 `alternatives=None` takes every zone. With an integer `k`, a row's choice set is the chosen zone and `k` draws from the
 model's own probabilities at the files' coefficients, with the correction for that sampling in the utility
@@ -327,7 +320,7 @@ and, with `work_spec` and `school_spec`, the usual locations of step 4 are
 ```python
 def fit_usual(usual, specify):
     model.long_term_decisions()  # the shadow prices of the current coefficients
-    result, _ = estimation.estimate_usual_location(survey, usual, specify, districts="district")
+    result = estimation.estimate_usual_location(survey, usual, specify)
     result.write("estimated")
     model.read_coefficients("estimated")
 
@@ -339,7 +332,7 @@ model.long_term_decisions()  # car ownership and tour frequency read the prices 
 ```
 
 [`Result`](`~simpletour.estimation.Result`) also has the final and initial log-likelihoods, the number of observations,
-whether it converged and Biogeme's own results. `write` rounds to six significant digits, and the files that it edits
+whether it converged and Biogeme's own results (SciPy's for `estimate_usual_location`). `write` rounds to six significant digits, and the files that it edits
 lose their comments. It then loads the folder and compares what it wrote with what the model read.
 
 A likelihood holds the model's coefficients, so the files must hold the same. `write` checks this only for what

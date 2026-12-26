@@ -1,7 +1,6 @@
 import shutil
 
 import numpy as np
-import pandas as pd
 import pytest
 import yaml
 from region import SyntheticSupply, make_region, set_skims, write_survey
@@ -103,24 +102,18 @@ def test_school_location_recovery(survey):
     assert_recovers(data, spec, truth)
 
 
-def test_usual_location_loop_recovery_with_district_constants(tmp_path):
+def test_usual_location_profile_recovery(tmp_path):
     settings = make_region(tmp_path, n_zones=30, n_persons=12_000, n_stations=4, seed=7)
-    land = pd.read_parquet(tmp_path / "landuse.parquet")
-    land["district"] = 1 + (land.x > land.x.median()) + 2 * (land.y > land.y.median())
-    land.to_parquet(tmp_path / "landuse.parquet", index=False)
     model = DemandModel(settings)
     set_skims(model, SyntheticSupply(tmp_path))
     model.run()
     survey = estimation.Survey(model, *write_survey(model, tmp_path, n_households=12_000))
     truth = perturb(model._context.coefficients.work_location["commute"], "commute")
-    model.long_term_decisions()  # the shadow prices of the wrong coefficients, where the loop starts
+    model.long_term_decisions()  # the shadow prices of the wrong coefficients
 
-    result, history = estimation.estimate_usual_location(
-        survey, "work", lambda spec: spec.free(*truth), districts="district"
-    )
-    assert len(history) <= 8
+    result = estimation.estimate_usual_location(survey, "work", lambda spec: spec.free(*truth))
+    assert result.converged
     estimates = result.estimates.loc[list(truth)]
     error = np.abs(estimates["value"] - list(truth.values()))
     assert (error <= 3 * estimates["robust_std_err"]).all(), estimates
-    assert result.estimates.index.str.startswith("commute.district.").sum() == 3
-    assert set(result.values) == set(truth)  # `write` gets no district constant
+    assert set(result.values) == set(truth)

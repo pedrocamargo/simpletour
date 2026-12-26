@@ -20,10 +20,12 @@ folder in place of those of the settings.
 The usual locations are estimated with the model's shadow prices as a fixed offset, so `work_location` and
 `school_location` raise unless the long-term decisions have been made since the last `read_coefficients` or
 `load_state`. The prices depend on the coefficients that are estimated, so `estimation.estimate_usual_location`
-repeats the estimation and the shadow pricing of the location, extrapolating the coefficients between rounds, until
-the two agree; it assumes well-converged skims. With `districts`, a land-use column of district ids, the two data
-functions and the loop also estimate a constant per district, which stands in for the zone effects that shadow prices
-capture in application and is not written to the coefficient files.
+maximises a profile likelihood with SciPy: at every value of the coefficients the location choice is shadow priced to
+convergence, and the robust standard errors count the response of the prices; it assumes well-converged skims. The
+prices take up the terms of the zone alone, size weights and zone columns, which it refuses to estimate. With
+`districts`, a land-use column of district ids, the two data functions estimate a constant per district at fixed
+prices, which stands in for the zone effects that shadow prices capture in application and is not written to the
+coefficient files.
 
 Estimation also refuses a place that the data doesn't hold, `all` in data of one purpose, which would write over the
 other purposes, a `time_scale` moved in `departure_time`, or in `mode_choice` for a purpose with

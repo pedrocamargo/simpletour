@@ -19,7 +19,6 @@ import tempfile
 import geopandas as gpd
 import maps
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
@@ -131,16 +130,13 @@ sorted(path.name for path in [*results.iterdir(), *(root / "matrices").iterdir()
 
 # %%
 tours, trips = model.tours, model.trips
-purposes, modes = np.array(model.settings.purposes), model.modes  # the modes' names by code
 print(f"{len(model.persons):,} persons: {len(tours):,} tours, {len(trips):,} trips")
-shares = pd.crosstab(
-    purposes[tours.purpose], tours["mode"].map(modes), normalize="index", margins=True, margins_name="all"
-)
-(100 * shares).reindex([*purposes, "all"]).round(1).rename_axis(index="purpose", columns="mode")
+shares = pd.crosstab(tours.purpose, tours["mode"], normalize="index", margins=True, margins_name="all")
+(100 * shares).round(1)
 
 # %%
-names = np.array([period.name for period in model.settings.periods])
-by_period = pd.crosstab(names[trips.period], trips["mode"].map(modes)).reindex(names)
+names = [period.name for period in model.settings.periods]
+by_period = pd.crosstab(trips.period, trips["mode"])
 ax = by_period.plot.bar(stacked=True, figsize=(9, 4), width=0.8, colormap="tab10")
 ax.set(title="Trips by period and mode", xlabel="", ylabel="trips")
 _ = ax.legend(title="", fontsize=8)

@@ -79,7 +79,7 @@ check_model(settings_file())
 | `accessibility` of tour frequency | negative | easier travel should not mean fewer tours |
 | `location.impedance` of stops | zero, for the stops of a kind of mode of the model (station access makes none) | stops would ignore how far out of the way they are (positive values are errors) |
 | `candidates` of a station-access mode | above its lots or stations | every zone has them all, so the number limits nothing |
-| a transit group of `skims.transit` | no mode takes its skims | a mode may name the wrong group, and the model holds the group's skims all the same |
+| a group of `transit_groups` | no mode takes its skims | a mode may name the wrong group, and the model holds the group's skims all the same |
 | `skims.parking_cap_column` | zones with a cap above 0 and below one hour's rate | every tour there pays the cap, whatever its hours |
 | `skims.free_parking_column` | the work purpose's `parking_share` is below 1 | the share and the multiplier both stand for the employer's part, which is counted twice |
 | `skims.free_parking_column` | no purpose's usual location is work | nobody parks free |

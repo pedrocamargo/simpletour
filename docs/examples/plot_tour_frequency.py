@@ -20,7 +20,6 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour import PERSON_TYPES, read_person_types
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -46,27 +45,20 @@ with Project.open(root) as project:
     model = project.run["demand_model"]()
 
 tours = model.tours
-purposes = np.array(model.settings.purposes)
 print(f"{len(tours):,} tours, {len(tours) / len(model.persons):.2f} per person")
-tours.assign(purpose=purposes[tours.purpose])[["tour_id", "person_id", "purpose", "instance"]].head(8)
+tours[["tour_id", "person_id", "purpose", "instance"]].head(8)
 
 # %% [markdown]
 # ## Rates by person type
 #
-# Tours per person and day. [`read_person_types`](`~simpletour.read_person_types`) gives the type that the model gives
-# each person.
+# Tours per person and day, by the `person_type` that the model gives each person in `model.persons`.
 
 # %%
-types = read_person_types(
-    files / "settings.yml",
-    files / "inputs" / "households.parquet",
-    files / "inputs" / "persons.parquet",
-    model.zone_ids,
-).astype(str)
+types = model.persons.set_index("person_id").person_type
 kind = types.loc[tours.person_id].to_numpy()
-persons = types.value_counts()
-rates = pd.crosstab(kind, purposes[tours.purpose]).div(persons, axis=0)
-rates = rates.reindex(index=list(PERSON_TYPES), columns=list(purposes)).fillna(0)
+persons = types.value_counts(sort=False)
+rates = pd.crosstab(kind, tours.purpose.to_numpy()).div(persons, axis=0)
+rates = rates.reindex(index=persons.index, columns=model.settings.purposes).fillna(0)
 rates = rates.rename_axis(index="person type", columns="purpose")
 rates.assign(persons=persons).round(3)
 
@@ -81,7 +73,7 @@ _ = ax.legend(title="", fontsize=8)
 
 # %%
 count = tours.person_id.value_counts().reindex(types.index, fill_value=0)
-daily = pd.crosstab(types.to_numpy(), np.minimum(count.to_numpy(), 4), normalize="index").reindex(list(PERSON_TYPES))
+daily = pd.crosstab(types.to_numpy(), np.minimum(count.to_numpy(), 4), normalize="index").reindex(persons.index)
 daily = daily.rename(columns={4: "4+"})
 ax = daily.plot.barh(stacked=True, figsize=(9, 4.5), width=0.8, colormap="viridis")
 ax.invert_yaxis()

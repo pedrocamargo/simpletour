@@ -24,7 +24,7 @@ from _model import PAGES, settings_file
 from simpletour import model_diagram
 
 links = {node: f"{page}.html" for node, page in PAGES.items()} | {"trips": "../examples/trips_demand.html"}
-print(f"```{{mermaid}}\n{model_diagram(settings_file(), links)}\n```")
+print(f"```{{mermaid}}\n{model_diagram(settings_file(), links=links)}\n```")
 ```
 
 ## The example models
@@ -79,7 +79,7 @@ One per step, in the folder that `coefficients` of the settings names, with thes
 | [`tour_frequency.yml`](tour-frequency.qmd) | 3, tour frequency |
 | [`tour_destination.yml`](tour-destination.qmd) | 4, tour destination; also the accessibilities of steps 2 and 3 |
 | [`departure_mode.yml`](departure-mode.qmd) | 5 and 6, departure time and mode; also every destination logsum |
-| [`detours.yml`](detours.qmd) | 7, stops |
+| [`stops.yml`](stops.qmd) | 7, stops |
 | [CSV shifts by person type](person-type-departure.qmd), optional | 5 and 6, named by `departure_mode.yml` |
 
 The [calibration targets](calibration-targets.qmd) are read by calibration only.

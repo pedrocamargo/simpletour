@@ -26,7 +26,7 @@ STEPS = {  # the parts of a feedback iteration, in the order they run
     "frequency": "Tour frequency",
     "destination": "Tour destination",
     "departure_mode": "Departure time and mode",
-    "detours": "Detours",
+    "stops": "Stops",
     "trips": "Trips",
     "demand": "Demand matrices",
     "skim averaging": "Skim averaging",
@@ -262,7 +262,7 @@ SHARES = {
     "frequency": ("Tour frequency", "#00b894"),
     "destination": ("Tour destination", "#f2a600"),
     "departure_mode": ("Departure time and mode", "#ee7fac"),
-    "detours": ("Detours", "#008a17"),
+    "stops": ("Stops", "#008a17"),
     "trips": ("Trips and demand matrices", "#6a4ce2"),
     "other": ("Car ownership and skim averaging", "#c2c2c2"),
 }
@@ -536,7 +536,7 @@ if threaded:
     counts = [run["threads"] for run in threaded]
     times = {part: np.array([run["iterations"][-1]["seconds"][part] for run in threaded]) for part in [*STEPS, SUPPLY]}
     times = {"total": sum(times[part] for part in STEPS), **times}
-    main = ["total", "logsums", "location", "frequency", "destination", "departure_mode", "detours", "trips"]
+    main = ["total", "logsums", "location", "frequency", "destination", "departure_mode", "stops", "trips"]
 
     fig, axes = plt.subplots(2, 4, figsize=(8, 4.6), sharex=True, sharey=True)
     for ax, part in zip(axes.flat, main, strict=True):

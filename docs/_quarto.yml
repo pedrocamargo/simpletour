@@ -94,7 +94,7 @@ website:
                 - files/tour-frequency.qmd
                 - files/tour-destination.qmd
                 - files/departure-mode.qmd
-                - files/detours.qmd
+                - files/stops.qmd
                 - files/person-type-departure.qmd
             - files/calibration-targets.qmd
             - files/checks.qmd
@@ -129,7 +129,7 @@ website:
             - examples/tour_frequency.ipynb
             - examples/tour_destination.ipynb
             - examples/departure_mode.ipynb
-            - examples/detours.ipynb
+            - examples/stops.ipynb
             - examples/trips_demand.ipynb
             - examples/skim_averaging.ipynb
             - examples/keyed_draws.ipynb
@@ -179,12 +179,14 @@ quartodoc:
       contents:
         - DemandModel
         - SkimStore
+        - Settings
+        - Period
     - title: "Scenarios and welfare"
       desc: "The differences between a scenario and its base, the model's elasticities and the consumer surplus."
       contents:
         - DemandModel.summary
         - compare
-        - elasticities
+        - DemandModel.elasticities
         - consumer_surplus
     - title: "Estimation"
       desc: "Coefficients estimated from a household travel survey with Biogeme, on the data that the engine computes."
@@ -201,10 +203,11 @@ quartodoc:
         - tour_frequency
         - EstimationData
         - Spec
-        - hats
-        - steps
-        - check
-        - biogeme
+        - piecewise_linear
+        - piecewise_constant
+        - HourBasis
+        - check_likelihood
+        - to_biogeme
         - estimate
         - Result
     - title: "Inspecting a model"
@@ -213,13 +216,13 @@ quartodoc:
         - check_model
         - choice_tree
         - model_diagram
-        - departure_surface
+        - departure_terms
+        - departure_shares
         - values_of_time
         - distance_decay
     - title: "Population"
-      desc: "The default person types, and the person types of a population before there is a model."
+      desc: "The person types of a population before there is a model."
       contents:
-        - PERSON_TYPES
         - read_person_types
     - title: "Synthetic populations"
       desc: "Households and persons drawn from zone totals and tables, without a sample."
@@ -227,8 +230,8 @@ quartodoc:
       contents:
         - synthesise_population
         - SyntheticPopulation
-        - TYPES
-        - ROLES
+        - HOUSEHOLD_TYPES
+        - RELATIONSHIPS
     - title: "Example model"
       desc: "The small model of Mount Isa that ships with the package."
       package: simpletour.examples

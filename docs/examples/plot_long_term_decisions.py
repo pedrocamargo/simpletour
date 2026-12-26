@@ -20,7 +20,6 @@ import time
 
 import maps
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
@@ -152,9 +151,7 @@ pd.DataFrame({name: changed(models[name]) for name in ("fixed", "simulated")})
 # Tours of each purpose a day:
 
 # %%
-purposes = np.array(base.settings.purposes)
-tours = pd.DataFrame({name: pd.Series(purposes[model.tours.purpose]).value_counts() for name, model in models.items()})
-tours = tours.reindex(purposes)
+tours = pd.DataFrame({name: model.tours.purpose.value_counts(sort=False) for name, model in models.items()})
 tours.loc["all"] = tours.sum()
 tours
 
@@ -183,9 +180,9 @@ pd.DataFrame({name: response(models[name]) for name in ("fixed", "simulated")})
 
 # %%
 shares = pd.DataFrame(
-    {name: model.tours["mode"].map(model.modes).value_counts(normalize=True) for name, model in models.items()}
+    {name: model.tours["mode"].value_counts(normalize=True, sort=False) for name, model in models.items()}
 )
-shares = 100 * shares.reindex(list(base.modes.values()))
+shares = 100 * shares
 shares.round(2)
 
 # %%

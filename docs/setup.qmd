@@ -39,8 +39,8 @@ mount_isa/                          the AequilibraE project
 │   ├── coefficients/               one file per model step
 │   └── inputs/                     land use, households, persons, centroids and external vehicles
 ├── development/                    what the model is made with: its calibration targets
-├── demand_results/                 tours, trips, choices and convergence, written by a run
-├── matrices/                       demand matrices and skims, written by a run
+├── demand_results/                 tours, trips, choices, convergence, skims and state, written by a run
+├── matrices/                       demand matrices, written by a run
 └── README.md                       sources and licences of the data
 ```
 
@@ -138,8 +138,8 @@ these print and write.
 
 A run writes in the project folder or in that of its active scenario: to `demand_results/` the tours, trips and long-term
 choices of every feedback iteration, such as `trips_iter_01.parquet`, with a summary of its tours, trips and distances
-(`summary_iter_01.parquet`), the convergence measures and the shadow prices, and
-to `matrices/` the demand matrices of every iteration and the skims. It saves each period's traffic of every iteration in
+(`summary_iter_01.parquet`), the convergence measures, the shadow prices and the skims of the last iteration, and to
+`matrices/` the demand matrices of every iteration. It saves each period's traffic of every iteration in
 the results database of the same folder, as `traffic_<period>_iter_<nn>`, and the pedestrians, cyclists and passengers of
 the last one ([file by file](concepts/feedback.qmd#outputs)). With
 [`last_iteration_only`](files/assignment.qmd#feedback), only the last iteration is kept. Calibration writes the
@@ -153,19 +153,24 @@ calibrated coefficient files and `calibration_report.csv` to `demand_model/calib
 3. Copy the example's `run/` folder and list its functions under `run` in `parameters.yml`. A project without a
    `parameters.yml` gets AequilibraE's defaults with `project.project_parameters.write_back()`.
 
-## Without AequilibraE {#without-aequilibrae}
+## Without a project {#without-a-project}
 
-The demand model needs no project. Give it skims as arrays over `model.centroid_ids`, the zones, then the other
-[centroids](files/centroids.qmd) (stations, traffic generators, etc.), and run it:
+The demand model needs no AequilibraE project. Give it skims as AequilibraE matrices whose index holds the centroid ids,
+the zones, then the other [centroids](files/centroids.qmd) (stations, traffic generators, etc.), and run it:
 
 ```python
+from aequilibrae.matrix import AequilibraeMatrix
 from simpletour import DemandModel
 
 model = DemandModel("demand_model/settings.yml")
 for period in model.settings.periods:
-    model.skims.set_road(period.name, time=car_minutes, distance=car_km)
-model.skims.set_active(walk_distance=walk_km, bike_distance=bike_km)  # set_transit too, for the transit modes
+    road = AequilibraeMatrix(index=centroid_ids)  # matched to model.centroid_ids by id
+    road.update({"time": car_minutes[period.name], "distance": car_km[period.name]})
+    model.skims.set_road(period.name, road)
+active = AequilibraeMatrix(index=centroid_ids)
+active.update({"walk_distance": walk_km, "bike_distance": bike_km})
+model.skims.set_active(active)  # set_transit too, for the transit modes
 model.run()
-model.trip_matrices("am1")["car"]  # the class car, for the assignment of a period
+model.trip_matrices("am1")  # a period's trips, a core per assignment class, for its assignment
 model.write_outputs("demand_results")
 ```

@@ -51,7 +51,7 @@ CHARTS = {
         ("Shares of tours by departure and return hour, from the departure terms alone", charts.departure_hours),
         ("Mode constants by purpose and car sufficiency", charts.mode_constants),
     ],
-    "detours": [
+    "stops": [
         ("Purpose of the stop, by the purpose of the tour", charts.stop_purposes),
         ("Constant of each stop frequency alternative, against no stop", charts.stop_numbers),
     ],
@@ -75,11 +75,11 @@ def model_files(settings_path: str) -> str:
 
 def fare_tables(settings_path: str) -> str:
     """The tables of fares between fare zones, which the settings can't load without, as JSON: of `skims.fare` and of
-    the fare of each transit group, and of their person types"""
+    the fare of each of the `transit_groups`, and of their person types"""
     try:
-        skims = yaml.safe_load(Path(settings_path).read_text(encoding="utf-8"))["skims"]
-        groups = (skims.get("transit") or {}).values()
-        fares = [skims.get("fare") or {}, *((group or {}).get("fare") or {} for group in groups)]
+        data = yaml.safe_load(Path(settings_path).read_text(encoding="utf-8"))
+        groups = (data.get("transit_groups") or {}).values()
+        fares = [data["skims"].get("fare") or {}, *((group or {}).get("fare") or {} for group in groups)]
         entries = [entry for fare in fares for entry in (fare, *(fare.get("person_type") or {}).values())]
         names = [(entry or {}).get("zones") for entry in entries]
     except Exception:  # open_model reports it
@@ -103,7 +103,7 @@ def open_model(settings_path: str) -> str:
         nodes = [*charts.PAGES, "trips"]
         if settings.centroids_path is None:
             nodes.remove("centroids")
-        diagram = model_diagram(path, {node: f"#{node}" for node in nodes})
+        diagram = model_diagram(path, links={node: f"#{node}" for node in nodes})
     except Exception as error:  # any failure means a file needs fixing
         message = str(error) if isinstance(error, ValueError) else f"{type(error).__name__}: {error}"
         return json.dumps({"error": message.replace("/model/", "")})
@@ -269,7 +269,7 @@ def _coefficients(node: str) -> str:
 
 def _settings() -> str:
     s = model["settings"]
-    periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, s.transit_periods[p.transit_period]) for p in s.periods]
+    periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, p.transit_period) for p in s.periods]
     purposes = list(zip(s.purposes, s.usual_location, s._purpose_codes.tolist(), s._max_tours.tolist(), strict=True))
     lines = [
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",

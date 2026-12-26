@@ -19,7 +19,7 @@ import pandas as pd
 import yaml
 from matplotlib.ticker import PercentFormatter
 
-from simpletour import departure_surface, distance_decay, model_diagram, values_of_time
+from simpletour import departure_shares, distance_decay, model_diagram, values_of_time
 from simpletour.examples import create_example
 
 settings = create_example(tempfile.mkdtemp()) / "demand_model" / "settings.yml"
@@ -35,12 +35,12 @@ model_diagram(settings)
 # %% [markdown]
 # ## Departure and return hours
 #
-# With `shares=True`, [](`~simpletour.departure_surface`) gives the shares of tours by outbound and return hour that
+# [](`~simpletour.departure_shares`) gives the shares of tours by outbound and return hour that
 # the departure terms alone imply, as though travel times and costs were the same all day. A return is never earlier
 # than the outbound leg, so half of the square is empty.
 
 # %%
-shares = departure_surface(settings, "work", shares=True)
+shares = departure_shares(settings, "work")
 
 fig, ax = plt.subplots(figsize=(7, 5.5), layout="constrained")
 image = ax.imshow(shares, origin="lower", cmap="viridis")

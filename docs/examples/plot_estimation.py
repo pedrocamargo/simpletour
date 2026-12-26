@@ -17,7 +17,6 @@
 import sys
 import tempfile
 import warnings
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -58,55 +57,45 @@ model.run()
 households = pd.read_parquet(model.settings.households_path).drop(columns="cars").sample(4_000, random_state=1)
 households = households.merge(model.households[["household_id", "cars"]], on="household_id")
 persons = pd.read_parquet(model.settings.persons_path)
-persons = persons[persons.household_id.isin(households.household_id)].merge(model.persons, on="person_id")
-columns = ["person_id", "purpose", "instance", "destination_id", "mode", "out_clock_hour", "ret_clock_hour"]
+usual = model.persons[["person_id", "work_zone_id", "school_zone_id", "works_from_home"]]
+persons = persons[persons.household_id.isin(households.household_id)].merge(usual, on="person_id")
+columns = ["person_id", "purpose", "instance", "destination_id", "mode", "out_hour", "ret_hour"]
 tours = model.tours.loc[model.tours.person_id.isin(persons.person_id), columns]
 
-paths = []
-for name, table in {"households": households, "persons": persons, "tours": tours}.items():
-    paths.append(Path(temporary.name) / f"survey_{name}.parquet")
-    table.to_parquet(paths[-1], index=False)
-survey = estimation.Survey(model, *paths)
+survey = estimation.Survey(model, households, persons, tours)  # tables, or the paths of Parquet or CSV files
 tours.head()
 
 # %% [markdown]
 # ## Departure hours
 #
 # [`departure_time`](`~simpletour.estimation.departure_time`) returns one row per shopping tour, a choice among the 300
-# pairs of departure and return hours. [`check`](`~simpletour.estimation.check`) evaluates its likelihood at the
-# coefficients of the files and returns the largest difference from the engine's log-probability of the observed
-# choices, which should be rounding error.
+# pairs of departure and return hours. [`check_likelihood`](`~simpletour.estimation.check_likelihood`) evaluates its
+# likelihood at the coefficients of the files and returns the largest difference from the engine's log-probability of
+# the observed choices, which should be rounding error.
 
 # %%
 data = estimation.departure_time(survey, "shopping")
-print(f"{len(data.table)} tours, largest difference {estimation.check(data):.1e}")
+print(f"{len(data.table)} tours, largest difference {estimation.check_likelihood(data):.1e}")
 
 # %% [markdown]
-# The specification puts the 24 hourly constants of departure, of return and of duration on piecewise linear bases, with
-# knots at a few hours. The hours of departure and return count from `day_start`, the durations from 0.
-# [`estimate`](`~simpletour.estimation.estimate`) checks again, then runs Biogeme.
-# [`write`](`~simpletour.estimation.Result.write`) puts the estimates in a copy of the coefficient files, and
-# `read_coefficients` gives them to the model, so that the next data function reads them.
-
+# The specification puts the 24 hourly constants of departure, of return and of duration on
+# [piecewise linear](`~simpletour.estimation.piecewise_linear`) bases, with knots at a few clock hours, and the
+# durations at a few hours from 0. [`estimate`](`~simpletour.estimation.estimate`) checks again, then runs Biogeme.
+# [`write`](`~simpletour.estimation.Result.write`) puts the estimates in a copy of the coefficient files and gives them
+# to the model, so that the next data function reads them.
 
 # %%
-def hats(*clock_hours):
-    """A piecewise linear basis with knots at these clock hours"""
-    return estimation.hats([hour - model.settings.day_start for hour in clock_hours])
-
-
 spec = estimation.Spec(data)
 spec.hours(
     "shopping",
-    out_hour=hats(6, 8, 12, 16, 20),
-    ret_hour=hats(8, 12, 15, 18, 21),
-    duration=estimation.hats([0, 1, 3, 6]),
+    out_hour=estimation.piecewise_linear([6, 8, 12, 16, 20]),
+    ret_hour=estimation.piecewise_linear([8, 12, 15, 18, 21]),
+    duration=estimation.piecewise_linear([0, 1, 3, 6]),
 )
 departure = estimation.estimate(data, spec)
 
 estimated = files / "estimated"
 departure.write(estimated)
-model.read_coefficients(estimated)
 
 # %% [markdown]
 # The hours don't identify each of the three curves, only their sum for a pair of departure and return, and that up to a
@@ -148,13 +137,12 @@ for term in ("walk_time", "bike_time"):
     spec.set(f"utility.all.{term}", spec.beta(term))
     truth[term] = generating["utility"]["all"][term]
 for mode in ("car_passenger", "walk", "bike"):
-    place = f"constants.shopping.{mode}"
+    key = f"constants.shopping.{mode}"
     names = [f"{mode}, fewer cars", f"{mode}, car per adult"]
-    spec.set(place, [spec[place][0], *(spec.beta(name) for name in names)])
+    spec.set(key, [spec[key][0], *(spec.beta(name) for name in names)])
     truth.update(zip(names, generating["constants"]["shopping"][mode][1:], strict=True))
 mode_result = estimation.estimate(data, spec)
 mode_result.write(estimated)
-model.read_coefficients(estimated)
 
 # %% [markdown]
 # With real data, estimate the departure hours and the modes once more, as each reads the other's coefficients. Here the
@@ -173,7 +161,6 @@ spec.set("shopping.distance.log", spec.beta("log of distance"))
 spec.set("shopping.intrazonal", spec.beta("intrazonal"))
 destination = estimation.estimate(data, spec)
 destination.write(estimated)
-model.read_coefficients(estimated)
 
 shopping = yaml.safe_load((files / "coefficients" / "tour_destination.yml").read_text(encoding="utf-8"))["shopping"]
 truth |= {
@@ -218,9 +205,8 @@ print(yaml.safe_dump({"shopping": written["shopping"]}, sort_keys=False, default
 
 # %%
 model.run()
-purpose = model.settings.purposes.index("shopping")
 shares = {
-    name: table["mode"][table.purpose == purpose].map(model.modes).value_counts(normalize=True)
+    name: table["mode"][table.purpose == "shopping"].value_counts(normalize=True)
     for name, table in (("survey", tours), ("estimated model", model.tours))
 }
 pd.DataFrame(shares).round(3)

@@ -40,7 +40,7 @@ print((files / "coefficients" / "car_ownership.yml").read_text(encoding="utf-8")
 # ## Run
 #
 # The model runs from the run module of its project ([setting up a model](../setup.qmd)), which returns the
-# `DemandModel`. Its `households` are each household's cars and car sufficiency segment.
+# `DemandModel`. Its `households` are the synthetic households with their cars and car sufficiency.
 
 # %%
 with Project.open(root) as project:

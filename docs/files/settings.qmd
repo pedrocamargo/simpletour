@@ -14,8 +14,8 @@ settings = load()
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
 `demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder.
-Every top-level key is required except `nests`, `transit_periods`, `long_term_decisions` and `logsum_memory`, and
-unknown keys are errors.
+Every top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions` and
+`logsum_memory`, and unknown keys are errors.
 [](`~simpletour.DemandModel`) reads it. The settings of assignment and of the feedback loop are in
 [`assignment.yml`](assignment.qmd), which the run module reads.
 
@@ -32,7 +32,7 @@ code("settings.yml")
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `seed` | integer | seed of all [error terms](../concepts/error-terms.qmd), the same in a base and its scenarios |
-| `threads` | integer | OpenMP threads; 0 is all cores. Results don't depend on it |
+| `threads` | integer | OpenMP threads; 0 is all cores; `DemandModel(settings_path, threads=...)` overrides it. Results don't depend on it |
 | `coefficients` | path | folder of the coefficient files |
 | `day_start` | hour, 0 to 23 | first hour of the model day; hourly coefficients count from it |
 | `logsum_memory` | GiB, 0 or more; 2 if omitted | memory of the [destination logsums](../concepts/destination-choice.qmd#destination-logsums) held at once: those of as many purposes as fit are computed together, of one purpose at least ([memory](../concepts/skims-memory.qmd)). Results don't depend on it |
@@ -102,6 +102,19 @@ table(["period", "hours", "capacity factor", "transit period"], rows, labels=2)
 
 Departure time is chosen over [pairs of periods](../concepts/departure-time.qmd), so $P$ periods make $P(P+1)/2$
 alternatives per mode.
+
+`periods` can also be a table of a SQLite database, such as the `periods` table of the AequilibraE project, read only:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+periods: {database: ../project_database.sqlite, table: periods}
+```
+
+The table has a row per period, in `period_id` order, with `period_start` and `period_end` in seconds from midnight,
+past 86,400 for one that ends on the next day, as AequilibraE writes them. A row from 0 to 86,400, the project's default
+whole day, is skipped. The period's name is the column `name`, which you add, or else `period_description`, and
+`capacity_factor` and `transit_period` are columns of those names, which you add too; `transit_period` is optional, as
+above. The periods must start and end on whole hours, each where the one before it ends, and cover the day from
+`day_start`, as in the list.
 
 ### `purposes` {#purposes}
 
@@ -230,7 +243,7 @@ population:
 
 ### `skims` {#skims}
 
-All keys are required except `intrazonal_ratio`, `transit`, the three of [parking](landuse.qmd#parking) by the hour
+All keys are required except `intrazonal_ratio`, the three of [parking](landuse.qmd#parking) by the hour
 and free parking, and `fare` where no transit group pays it: in a model without a mode with transit legs, or where every
 [transit group](#transit-groups) has a fare of its own. A fare needs `base`, `per_extra_boarding` and `per_km`.
 
@@ -246,7 +259,6 @@ and free parking, and `fare` where no transit group pays it: in a model without 
 | `fare.zones` | currency | optional: the fare from one [fare zone](#fare-zones) to another, added to the leg's fare; a `{from: {to: fare}}` mapping or the path of a table |
 | `fare.person_type.<type>` | the keys above | fare of a [person type](persons.qmd#person-types) that pays another one, such as a concession; the keys it leaves out are those of `fare` |
 | `fare.person_type.<type>.zones` | currency | the type's own table between fare zones; left out, the one of `fare.zones` |
-| `transit` | | optional: the [transit groups](#transit-groups) by name, each with an optional `fare` of the keys above |
 | `parking_cost_column` | land-use column | parking cost per tour at the destination, before the purpose's `parking_share` |
 | `parking_rate_column` | land-use column | optional: currency per hour parked at the destination, added to the cost per tour ([parking](landuse.qmd#parking)) |
 | `parking_cap_column` | land-use column | optional, needs `parking_rate_column`: the most a tour pays of the hourly charge; 0 is no cap |
@@ -268,34 +280,6 @@ skims:
 A type's fare applies wherever its persons weigh transit: in the mode of their tours, and through their [destination
 logsums](../concepts/destination-choice.qmd#destination-logsums) in their usual locations, the commute term of car
 ownership, tour frequency and destinations.
-
-#### Transit groups {#transit-groups}
-
-`transit` names the groups of transit skims, each with skims of its own in every transit period, such as one per
-network of buses, light rail and rail. Without it the model has one group. A mode with transit legs names its group in
-`skims` ([modes and nests](modes.qmd#transit-groups)), and [`set_transit`](`~simpletour.SkimStore.set_transit`) takes
-the group of the skims it sets.
-
-A group may have a `fare` of its own, and it is complete: `base`, `per_extra_boarding` and `per_km` are required,
-`zones` and `person_type` optional, and it takes nothing from `skims.fare`. Within it, a person type's entry takes the
-keys it leaves out from the group's fare. A group without a fare pays `skims.fare` whole, its person types included.
-
-```{.yaml filename="settings.yml (excerpt, format only)"}
-skims:
-  fare: {base: 2.80, per_extra_boarding: 0.0, per_km: 0.0} # of the groups without their own
-  transit:
-    bus: {}
-    light_rail: {}
-    rail:
-      fare:
-        base: 3.40
-        per_extra_boarding: 0.0
-        per_km: 0.11
-        person_type: {retired: {base: 1.70, per_km: 0.055}} # and per_extra_boarding 0.0
-```
-
-A leg rides one group, and pays that group's fare on its own boardings and road distance: no fare runs through from one
-group to another.
 
 #### Fare classes {#fare-classes}
 
@@ -355,3 +339,31 @@ from,to,fare
 
 A person type without `zones` of its own pays the table of its fare, whatever its other keys: a type that rides free
 needs a table of zeros. A transit group's own fare has a table of its own, or none.
+
+### `transit_groups` {#transit-groups}
+
+Optional. `transit_groups` names the groups of transit skims, each with skims of its own in every transit period, such
+as one per network of buses, light rail and rail. Without it the model has one group, `transit`. A mode with transit
+legs names its group in `transit_group` ([modes and nests](modes.qmd#transit-groups)), and
+[`set_transit`](`~simpletour.SkimStore.set_transit`) takes the group of the skims it sets.
+
+A group may have a `fare` of its own, and it is complete: `base`, `per_extra_boarding` and `per_km` are required,
+`zones` and `person_type` optional, and it takes nothing from `skims.fare`. Within it, a person type's entry takes the
+keys it leaves out from the group's fare. A group without a fare pays `skims.fare` whole, its person types included.
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+skims:
+  fare: {base: 2.80, per_extra_boarding: 0.0, per_km: 0.0} # of the groups without their own
+transit_groups:
+  bus: {}
+  light_rail: {}
+  rail:
+    fare:
+      base: 3.40
+      per_extra_boarding: 0.0
+      per_km: 0.11
+      person_type: {retired: {base: 1.70, per_km: 0.055}} # and per_extra_boarding 0.0
+```
+
+A leg rides one group, and pays that group's fare on its own boardings and road distance: no fare runs through from one
+group to another.

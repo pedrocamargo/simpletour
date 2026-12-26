@@ -220,7 +220,7 @@ print(f"```{{mermaid}}\n{choice_tree(settings_file(), 'work')}\n```")
 
 Each cell is the share of a purpose's tours that would leave home in the hour of its row and start back in the hour of
 its column if travel times and costs were the same all day
-([](`~simpletour.departure_surface`) with `shares=True`). Read the darkest cells as the hours that the departure terms
+([](`~simpletour.departure_shares`)). Read the darkest cells as the hours that the departure terms
 prefer; the colours of each panel run up to its largest share, given in its title.
 
 ```{python}

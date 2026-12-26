@@ -7,8 +7,8 @@
 # ---
 
 # %% [markdown]
-# [`simpletour.elasticities`](`~simpletour.elasticities`) changes one input of a model that has run by 10%, makes the
-# short-term choices again and reports the arc elasticity of the tours, trips and distances of each mode,
+# [`DemandModel.elasticities`](`~simpletour.DemandModel.elasticities`) changes one input of a model that has run by
+# 10%, makes the short-term choices again and reports the arc elasticity of the tours, trips and distances of each mode,
 # `ln(scenario / base) / ln(1.1)`. The skims stay fixed, so these are the demand model's own responses, without the
 # change of congestion. A test with feedback is a scenario run and [`compare`](`~simpletour.compare`)
 # ([scenarios](../concepts/scenarios.qmd)).
@@ -19,7 +19,6 @@ import tempfile
 import pandas as pd
 from aequilibrae.project.project import Project
 
-import simpletour
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -41,7 +40,7 @@ with Project.open(root) as project:
 # ```python
 # model = last_run(folder, settings_path)
 # model.run()
-# table = simpletour.elasticities(model)
+# table = model.elasticities()
 # ```
 #
 # The usual locations, work from home and the cars are held. The example has no public transport, tolls or parking
@@ -74,7 +73,7 @@ _ = ax.set(title="Elasticity of trips", xlabel="elasticity", ylabel="")
 # (`commute.logsum` is 0), so the two runs are close:
 
 # %%
-long_run = simpletour.elasticities(model, long_term=True)
+long_run = model.elasticities(long_term=True)
 both = pd.concat([table.assign(run="short"), long_run.assign(run="long")])
 trips = both[both.measure == "trips"].pivot(index=["test", "mode"], columns="run", values="elasticity")
 trips[["short", "long"]].round(3)

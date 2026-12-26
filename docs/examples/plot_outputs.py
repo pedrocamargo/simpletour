@@ -31,8 +31,7 @@ root = create_example(temporary.name)  # the example's AequilibraE project
 with Project.open(root) as project:
     model = project.run["demand_model"]()
     links = project.tables.links.data.set_index("link_id")
-config = model.settings
-periods = [period.name for period in config.periods]
+periods = [period.name for period in model.settings.periods]
 results, matrices = root / "demand_results", root / "matrices"
 sorted(path.name for path in [*results.iterdir(), *matrices.iterdir()])
 
@@ -49,31 +48,25 @@ convergence.round(5)
 # %% [markdown]
 # ## Tours
 #
-# One row per tour, the columns of `model.tours`. Besides the indices the model works with, the file carries person,
-# household, zone and centroid ids (-1 where there is no stop, lot or station) and clock hours.
+# One row per tour, the columns of `model.tours`: person, household, zone and centroid ids (-1 where there is no stop,
+# lot or station), clock hours, and purposes, modes and periods by name, as categoricals in the order of the settings.
 
 # %%
 tours = pd.read_parquet(results / f"tours{last}.parquet")
-tours[["tour_id", "person_id", "purpose", "origin_id", "destination_id", "mode", "out_clock_hour"]].head()
+tours[["tour_id", "person_id", "purpose", "origin_id", "destination_id", "mode", "out_hour"]].head()
 
 # %%
 tours[["stop_out_zone_id", "stop_ret_zone_id", "out_station_id", "ret_station_id"]].head()
 
-# %% [markdown]
-# Purposes and periods are positions in the settings, and modes the codes of the settings' modes, whose names
-# `model.modes` gives:
-
 # %%
-purpose = np.array(config.purposes)[tours.purpose]
-mode = tours["mode"].map(model.modes)
-pd.crosstab(purpose, mode).rename_axis(index="purpose", columns="mode")
+pd.crosstab(tours.purpose, tours["mode"])
 
 # %% [markdown]
 # ## Trips
 
 # %%
 trips = pd.read_parquet(results / f"trips{last}.parquet")
-trips[["trip_id", "person_id", "origin_id", "destination_id", "period", "clock_hour", "assign_class"]].head()
+trips[["trip_id", "tour_id", "origin_id", "destination_id", "period", "hour", "assignment_class"]].head()
 
 # %% [markdown]
 # ## Households and persons
@@ -122,13 +115,14 @@ named[["name", "link_type", "vehicles", "max V/C"]].head(10).round(2)
 # %% [markdown]
 # ## Skims and shadow prices
 #
-# The averaged skims of the last iteration and the shadow prices, which the run module's `last_run` reads back: a
+# The averaged skims of the last iteration, as [`skims.save`](`~simpletour.SkimStore.save`) writes them in
+# `demand_results/skims/`, and the shadow prices of `save_state`, which the run module's `last_run` reads back: a
 # calibration runs on them and a scenario can start from them (`warm_start`).
 
 # %%
-peak = periods[trips.period.value_counts().idxmax()]
-skims = AequilibraeMatrix.from_omx(matrices / f"skims_road_{peak}.omx")
-print(f"road skims, {peak}: {list(skims)} between {len(skims.index)} zones")
+peak = trips.period.value_counts().idxmax()
+skims = AequilibraeMatrix.from_omx(results / "skims" / f"road_{peak}.omx")
+print(f"road skims, {peak}: {list(skims)} between {len(skims.index)} centroids")
 with np.load(results / "state.npz") as state:
     for name in state.files:
         print(f"{name}: {state[name].shape}")
@@ -138,6 +132,6 @@ time = skims["time"]
 fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4))
 left.hist(time[np.isfinite(time)], bins=30)
 left.set(title=f"Car times between zones, {peak}", xlabel="minutes", ylabel="pairs")
-right.bar(range(24), np.bincount(trips.clock_hour, minlength=24))
+right.bar(range(24), np.bincount(trips.hour, minlength=24))
 right.set(title="Trips by hour of day", xlabel="hour of day", ylabel="trips")
 fig.tight_layout()

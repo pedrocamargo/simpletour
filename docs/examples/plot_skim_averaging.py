@@ -29,7 +29,7 @@ temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed w
 root = create_example(temporary.name)  # the example's AequilibraE project
 files = root / "demand_model"  # the demand model's files
 sys.path.insert(0, str(root))  # for the run module
-from run.simpletour_aequilibrae import RoadNetwork, read_assignment, set_initial_skims  # noqa: E402  # ty: ignore
+from run.simpletour_aequilibrae import RoadNetwork, matrix, read_assignment, set_initial_skims  # noqa: E402  # ty: ignore
 from run.vehicles import OtherVehicles  # noqa: E402  # ty: ignore
 
 # %% [markdown]
@@ -57,8 +57,16 @@ road = RoadNetwork(project, assignment["road"], model.centroid_ids, vehicles["cl
 skims = set_initial_skims(model, road, None, assignment, files)
 others = OtherVehicles(model, vehicles, files, skims["time"])
 periods = [period.name for period in model.settings.periods]
-free_flow = model.skims.road[:, 0].copy()  # car minutes between zones, by period
-model.skims.road.shape, model.skims.transit.shape, model.skims.active.shape
+n_zones = len(model.zone_ids)
+
+
+def car_times():
+    """The stored car minutes between zones, by period"""
+    return np.stack([model.skims.get_road(period)["time"][:n_zones, :n_zones] for period in periods])
+
+
+free_flow = car_times()
+list(model.skims.get_road(periods[0])), free_flow.shape
 
 # %% [markdown]
 # ## The loop
@@ -68,19 +76,18 @@ model.skims.road.shape, model.skims.transit.shape, model.skims.active.shape
 # demand. The times that each assignment returned are kept as well.
 
 # %%
-n_zones = len(model.zone_ids)
 changes, assigned, averaged = [], [], []
 for iteration in range(1, 5):
     model.run()
     change, times = {}, []
     for i, period in enumerate(periods):
-        demand = model.trip_matrices(period, classes=["car"])["car"]
-        new = road.assign(model.settings.periods[i], {"car": demand, **others.trips(i)})
-        change[period] = model.skims.set_road(period, **new, weight=1 / iteration, demand=demand)
+        demand = model.trip_matrices(period, classes=["car"])
+        new = road.assign(model.settings.periods[i], {"car": demand["car"], **others.trips(i)})
+        change[period] = model.skims.set_road(period, matrix(model, new), weight=1 / iteration, demand=demand)
         times.append(new["time"][:n_zones, :n_zones].astype(np.float32))
     changes.append(change)
     assigned.append(times)
-    averaged.append(model.skims.road[:, 0].copy())
+    averaged.append(car_times())
 project.close()
 
 changes = pd.DataFrame(changes, index=pd.Index(range(1, 5), name="iteration"))

@@ -41,7 +41,7 @@ The [Model files](../files/index.qmd) section documents every file, key by key, 
 ## Merging purpose entries
 
 Sections with an `all` entry and entries by purpose (`tour_frequency.yml`, `tour_destination.yml`, the frequency section
-of `detours.yml` and the sections of `departure_mode.yml`) merge the two: **a purpose's entry replaces values of `all`
+of `stops.yml` and the sections of `departure_mode.yml`) merge the two: **a purpose's entry replaces values of `all`
 key by key, one level deep**. A mapping such as `distance` merges by key; numbers and lists replace.
 
 In the example model's [departure time and mode](../files/departure-mode.qmd) file, for example, work tours change some
@@ -106,7 +106,8 @@ The skims are those of a run's [saved state](feedback.qmd#saved-state-and-warm-s
 
 ```python
 model = DemandModel("demand_model/settings.yml")
-model.load_state("state")  # a folder of save_state; last_run of the run module for those of a project's last run
+model.skims.load("demand_results/skims")  # last_run of the run module does both for a project's last run
+model.load_state("demand_results/state.npz")
 report = model.calibrate("development/calibration_targets.yml", max_iterations=30)
 model.write_coefficients("demand_model/calibrated")
 ```

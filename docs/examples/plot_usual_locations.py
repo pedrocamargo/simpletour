@@ -97,7 +97,7 @@ trajectory.groupby(["pass", "location"]).iteration.max().unstack()
 
 # %%
 config = model.settings
-persons = pd.read_parquet(files / "inputs" / "persons.parquet").merge(model.persons, on="person_id")
+persons = model.persons
 workers = persons[persons.worker > 0]
 by_sector = workers.works_from_home.groupby(np.array(config.sectors)[workers.industry]).mean()
 print(f"{len(workers):,} workers, {workers.works_from_home.mean():.1%} from home")
@@ -135,17 +135,18 @@ fig.tight_layout()
 # %% [markdown]
 # ## Prices on a map
 #
-# The run saves the shadow prices in `state.npz`. For the two sectors with most jobs: a positive price makes a zone more
-# attractive than its jobs alone would, a negative one less.
+# [`model.shadow_prices`](`~simpletour.DemandModel.shadow_prices`) holds them, and the run saves them in `state.npz`.
+# For the two sectors with most jobs: a positive price makes a zone more attractive than its jobs alone would, a
+# negative one less.
 
 # %%
-with np.load(root / "demand_results" / "state.npz") as state:
-    prices = state["work"]  # (sectors, zones)
+prices = model.shadow_prices.query("usual_location == 'work'").pivot(index="zone_id", columns="category")
+prices = prices.shadow_price.loc[model.zone_ids]
 jobs = {sector: landuse[f"emp_{sector}"].to_numpy() for sector in config.sectors}
 largest = sorted(config.sectors, key=lambda sector: -jobs[sector].sum())[:2]
 fig, axes = plt.subplots(1, 2, figsize=(11, 5.5), layout="constrained")
 for ax, sector in zip(axes, largest, strict=True):
-    price = np.where(jobs[sector] > 0, prices[config.sectors.index(sector)], np.nan)
+    price = np.where(jobs[sector] > 0, prices[sector], np.nan)
     limit = np.nanmax(np.abs(price))
     maps.zone_map(ax, root, model.zone_ids, price, f"Shadow price, {sector}", cmap="RdBu_r", vmin=-limit, vmax=limit)
 
@@ -155,13 +156,13 @@ for ax, sector in zip(axes, largest, strict=True):
 # Road distance of the reference period from home to the usual location.
 
 # %%
-road_km = model.skims.road[config.reference_period, 1]
-households = pd.read_parquet(files / "inputs" / "households.parquet").set_index("household_id")
-zone_index = pd.Index(model.zone_ids)
+skim = model.skims.get_road(config.reference_period)
+road_km, at = skim["distance"], pd.Index(skim.index)  # over the centroid ids
+home_zone = model.households.set_index("household_id").home_zone_id
 distances = {}
 for purpose, chosen, zone in (("work", commuters, "work_zone_id"), ("education", students, "school_zone_id")):
-    home = zone_index.get_indexer(households.home_zone_id.loc[chosen.household_id])
-    distances[purpose] = road_km[home, zone_index.get_indexer(chosen[zone])]
+    home = at.get_indexer(home_zone.loc[chosen.household_id])
+    distances[purpose] = road_km[home, at.get_indexer(chosen[zone])]
 fig, ax = plt.subplots(figsize=(8, 4))
 upper = np.quantile(np.concatenate(list(distances.values())), 0.99)
 for purpose, distance in distances.items():

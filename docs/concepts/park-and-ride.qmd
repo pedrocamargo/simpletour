@@ -102,5 +102,5 @@ bike-and-ride mode without `capacity` are, has no price. Kiss-and-ride ignores c
 - **Transit:** the [OMX skims](../files/skims.qmd#transit-omx-files) cover the stations too, so whatever builds them
   connects each one to its stops.
 
-Tours of the station-access modes make no detours. A model without stations, such as Toowoomba's, which has no rail,
+Tours of the station-access modes make no stops. A model without stations, such as Toowoomba's, which has no rail,
 has no station-access mode.

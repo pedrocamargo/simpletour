@@ -1,6 +1,6 @@
 ---
-title: "Detours"
-description: "detours.yml: stops on the way out and back, their number, purpose and location."
+title: "Stops"
+description: "stops.yml: stops on the way out and back, their number, purpose and location."
 jupyter: python3
 execute:
   echo: false
@@ -9,16 +9,16 @@ execute:
 ```{python}
 from _model import code, load, merged, purposes, side_by_side, table
 
-f = load("coefficients/detours.yml")
+f = load("coefficients/stops.yml")
 ```
 
-`detours.yml` is read by [step 7](../concepts/index.qmd#daily-per-person), for every tour but those of the
+`stops.yml` is read by [step 7](../concepts/index.qmd#daily-per-person), for every tour but those of the
 station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, which make no stops.
 
 ## Example
 
 ```{python}
-code("coefficients/detours.yml")
+code("coefficients/stops.yml")
 ```
 
 ## `frequency`

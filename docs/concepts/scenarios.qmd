@@ -15,8 +15,8 @@ description: "A run's summary, the differences between a scenario and its base, 
 | `vehicle_km` | The `person_km` of the trips in an assignment class that a car driver mode feeds, and for kiss-and-ride the drive of its driver there and back |
 | `parking_paid` | What those tours pay to [park](../files/landuse.qmd#parking) at their destinations, in currency: after `parking_share`, 0 for those who park free; the lots of station access are not in it |
 
-[`write_outputs`](`~simpletour.DemandModel.write_outputs`) with `summary=True` also writes it, as
-`summary<suffix>.parquet`.
+[`write_outputs`](`~simpletour.DemandModel.write_outputs`) with `summary=True` also writes it, as `summary.parquet`, or
+`summary_iter_<nn>.parquet` with an `iteration`.
 
 ## Comparing a scenario with its base
 
@@ -25,11 +25,11 @@ file, and gives one row per group of `by`, any of `purpose`, `mode` and `period`
 `<measure>_scenario` and `<measure>_change` for the five measures:
 
 ```python
-import simpletour
+from simpletour import compare
 
-simpletour.compare(base, scenario)  # by mode
-simpletour.compare("base_results/summary.parquet", scenario, by=("purpose", "period"))
-simpletour.compare(base, scenario, by=())  # one row
+compare(base, scenario)  # by mode
+compare("base_results/summary.parquet", scenario, by=("purpose", "period"))
+compare(base, scenario, by=())  # one row
 ```
 
 A scenario with the base's seed and [long-term decisions](index.qmd#long-and-short-term) differs from it only where its
@@ -40,17 +40,19 @@ The benefit to travellers is their [consumer surplus](welfare.qmd), under its ow
 changes of demand:
 
 ```python
-simpletour.consumer_surplus(base, scenario, by=("purpose",))
+from simpletour import consumer_surplus
+
+consumer_surplus(base, scenario, by=("purpose",))
 ```
 
 ## Elasticities
 
-[`elasticities`](`~simpletour.elasticities`) takes a model that has run, changes one input at a time by 10%, or by
+[`DemandModel.elasticities`](`~simpletour.DemandModel.elasticities`) takes a model that has run, changes one input at a time by 10%, or by
 `change`, runs the short-term steps again on the model's skims and compares the summaries:
 
 ```python
-result = simpletour.elasticities(model)  # every test
-result = simpletour.elasticities(model, tests=["car_cost", "transit_fare"], long_term=True)
+result = model.elasticities()  # every test
+result = model.elasticities(["car_cost", "transit_fare"], long_term=True)
 ```
 
 | Test | Changes | Skipped where |
@@ -129,6 +131,6 @@ np.log(rows.scenario.sum() / rows.base.sum()) / np.log(1.1)
 and for a scenario with feedback, from [`compare`](`~simpletour.compare`), here of a 10% higher car cost:
 
 ```python
-table = simpletour.compare("demand_results/summary.parquet", "scenario_results/summary.parquet", by=())
+table = compare("demand_results/summary.parquet", "scenario_results/summary.parquet", by=())
 np.log(table.vehicle_km_scenario / table.vehicle_km_base) / np.log(1.1)
 ```

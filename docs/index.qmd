@@ -15,7 +15,7 @@ estimate and calibrate, and to serve the planning needs of most cities.
 A pragmatic take on demand modelling.
 
 Its structure is not too dissimilar from that of the Dutch LMS and Sydney's STM:
-home-based tours with one primary destination, plus detours, but it also borrows more sophisticated
+home-based tours with one primary destination, plus stops, but it also borrows more sophisticated
 components from frameworks such as [ActivitySim](https://activitysim.github.io/activitysim).
 
 The model is micro-simulated and operates on a synthetic population that can easily
@@ -82,11 +82,7 @@ pip install simpletour
 
 There are wheels for Windows (x86_64), Linux (x86_64 and aarch64, glibc 2.28 or newer) and macOS (arm64).
 
-AequilibraE is not a dependency; the example model needs it:
-
-```bash
-pip install "aequilibrae>=2.0,<3"
-```
+simpletour depends on AequilibraE, whose matrices carry the skims and the demand.
 
 On macOS, first run `brew install libomp`: simpletour uses Homebrew's OpenMP runtime, and AequilibraE, which is compiled
 during its installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
@@ -121,7 +117,7 @@ model.tours, model.trips  # also written to mount_isa/demand_results
 ```
 
 [Setting up a model](setup.qmd) shows how the project holds the model, how to set up your own, and how to run the demand
-model [without AequilibraE](setup.qmd#without-aequilibrae). [Model files](files/index.qmd) explains each of its files.
+model [without a project](setup.qmd#without-a-project). [Model files](files/index.qmd) explains each of its files.
 
 ## Where next
 

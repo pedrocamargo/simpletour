@@ -217,6 +217,10 @@ def mode_choice(survey: Survey) -> EstimationData:
         logits = [node_logit(n_modes + n, by_purpose(f"nesting.{{}}.nest_scale.{modes.nests[n]}")) for n in nests]
         return MultipleSum([node_logit(_ROOT, 1.0), *logits])
 
+    # The loader needs lot_scale <= time_scale
+    floors = {f"nesting.{p}.time_scale": float(coefficients.lot_scale[r]) for r, p in enumerate(settings.purposes)}
+    floors["nesting.all.time_scale"] = float(coefficients.lot_scale.max())
+
     # The hour terms are held in units of time_scale, so they move with it
     def finish(estimates: dict) -> dict:
         more = {}
@@ -238,4 +242,5 @@ def mode_choice(survey: Survey) -> EstimationData:
         values=values,
         loglike=loglike,
         finish=finish,
+        floors=floors,
     )

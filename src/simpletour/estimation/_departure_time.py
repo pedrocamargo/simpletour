@@ -92,6 +92,9 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
         from biogeme.expressions import Variable
 
         scale = spec.at(scale_place)
+        # It divides the hour terms only here, as the legs are data: an estimate of it would not be the engine's
+        if not (isinstance(scale, (int, float)) and scale == values[scale_place]):
+            raise ValueError(f"departure_time: {scale_place} is estimated in mode_choice: keep it at the file's value")
         out, ret, duration = ([value / scale for value in spec.at(place)] for place in places)
         utility = {
             j: out[a] + ret[b] + duration[b - a] + Variable(f"offset{j}")

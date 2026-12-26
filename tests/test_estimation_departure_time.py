@@ -1,6 +1,7 @@
 import shutil
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from region import SyntheticSupply, set_skims, write_survey
@@ -19,21 +20,19 @@ def bases() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 # The generating values of their columns, in units of time_scale
-TRUTH = np.array([-2.0, -1.0, -2.5, -1.5, -1.2, -2.0, -1.5])
+TRUTH = {"out_hour": [-2.0, -1.0, -2.5], "ret_hour": [-1.5, -1.2], "duration": [-2.0, -1.5]}
 SHIFTS = "purpose,person_type,term,hour,value\n" + "".join(
     f"work,part_time_worker,out_hour,{hour},0.6\n" for hour in range(5, 10)
 )
 
 
-# The work tours' hour terms of the files are `values` times the bases and time_scale
-def set_hour_terms(folder, values: np.ndarray) -> None:
+# The work tours' hour terms of the files are `share` of the generating values on the bases, times time_scale
+def set_hour_terms(folder, share: float) -> None:
     path = folder / "coefficients" / "departure_mode.yml"
     entries = yaml.safe_load(path.read_text())
-    scale, start = entries["nesting"]["all"]["time_scale"], 0
-    for term, basis in zip(("out_hour", "ret_hour", "duration"), bases(), strict=True):
-        stop = start + basis.shape[1]
-        entries["departure"]["work"][term] = (scale * basis @ values[start:stop]).tolist()
-        start = stop
+    scale = share * entries["nesting"]["all"]["time_scale"]
+    for (term, values), basis in zip(TRUTH.items(), bases(), strict=True):
+        entries["departure"]["work"][term] = (scale * basis @ values).tolist()
     path.write_text(yaml.safe_dump(entries, sort_keys=False))
 
 
@@ -54,13 +53,13 @@ def survey(region, tmp_path_factory):
     entries["person_type_departure"] = "shifts.csv"
     (coefficients / "shifts.csv").write_text(SHIFTS)
     (coefficients / "departure_mode.yml").write_text(yaml.safe_dump(entries, sort_keys=False))
-    set_hour_terms(folder, TRUTH)
+    set_hour_terms(folder, 1.0)
 
     model = DemandModel(folder / region.name)
     set_skims(model, SyntheticSupply(folder))
     model.run()
     survey = estimation.Survey(model, *write_survey(model, folder))
-    set_hour_terms(folder, 0.5 * TRUTH)
+    set_hour_terms(folder, 0.5)
     model.read_coefficients(coefficients)
     return survey
 
@@ -75,5 +74,6 @@ def test_estimation_recovers_the_hour_terms(survey):
     spec = estimation.Spec(data)
     spec.hours("work", *bases())
     result = estimation.estimate(data, spec)
-    error = (result.estimates["value"].to_numpy() - TRUTH) / result.estimates["robust_std_err"].to_numpy()
-    assert result.converged and np.abs(error).max() < 3
+    truth = {f"departure.work.{term}.{k}": value for term, values in TRUTH.items() for k, value in enumerate(values)}
+    error = (result.estimates["value"] - pd.Series(truth)) / result.estimates["robust_std_err"]
+    assert result.converged and len(error) == len(truth) and error.abs().max() < 3

@@ -1,5 +1,5 @@
 py.install_sources(
     ['__init__.py', 'common.py', 'logsums.py', 'location.py', 'cars.py', 'frequency.py', 'destination.py',
-     'long_term.py', 'tours.py', 'departure_mode.py', 'detours.py'],
+     'long_term.py', 'tours.py', 'departure_mode.py', 'detours.py', 'parking.py'],
     subdir: 'simpletour/_steps',
 )

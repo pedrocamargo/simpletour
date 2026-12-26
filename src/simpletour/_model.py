@@ -28,7 +28,7 @@ from simpletour._data.population import Population
 from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
-from simpletour._steps import cars, departure_mode, detours, location, logsums, long_term, tours
+from simpletour._steps import cars, departure_mode, detours, location, logsums, long_term, parking, tours
 
 logger = logging.getLogger("simpletour")
 
@@ -315,7 +315,8 @@ class DemandModel:
 
         Where the model has hybrid tiers of work from home, also `wfh_tier`, 1 for full time, 2 onwards the hybrid tiers
         in the order of `work_location.yml` and 0 for everyone else, and `commutes_today`, who goes to their work zone
-        on the simulated day. Filled by `run()` or `load_long_term_decisions`.
+        on the simulated day. Where `skims.free_parking_column` is set, also `free_parking`, who pays no parking at
+        work. Filled by `run()` or `load_long_term_decisions`.
         """
         ctx, zone_ids = self._context, self.zone_ids
         columns = {
@@ -326,6 +327,8 @@ class DemandModel:
         }
         if ctx.coefficients.work_location["work_from_home"]["hybrid"]:
             columns |= {"wfh_tier": ctx.wfh_tier, "commutes_today": location.commutes_today(ctx)}
+        if ctx.settings.free_parking_column:
+            columns["free_parking"] = parking.free(ctx)
         return pd.DataFrame(columns)
 
     def trip_matrices(self, period: str, classes: Sequence[str] | None = None) -> dict[str, np.ndarray]:

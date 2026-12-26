@@ -1,7 +1,7 @@
 """Calibration of a base year on fixed skims, behind `DemandModel.calibrate` and `DemandModel.write_coefficients`.
 
-Mode and departure and return hour shares are expected values, from the tours' probabilities. The other measures are
-simulated; the keyed errors make them deterministic, so they serve as their own expectations.
+Shares of mode, departure hour and return hour are expected values, from the tours' probabilities. The
+other measures are simulated; the keyed errors make them deterministic, so they serve as their own expectations.
 """
 
 from __future__ import annotations
@@ -44,7 +44,8 @@ MEASURES = (
 )
 # Of alternatives that exclude each other
 SHARES = ("mode_shares", "departure_hours", "return_hours", "car_ownership", "work_from_home")
-# The measures from expected values, and their tables in ModelContext.expected_departure
+# The measures from expected values, and their tables in ModelContext.expected_departure, which for the hours are also
+# the names of the coefficients that they move
 EXPECTED = {"mode_shares": "mode", "departure_hours": "out_hour", "return_hours": "ret_hour"}
 # The stop frequency alternatives [none, outbound, return, both] with a stop on each leg
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
@@ -184,7 +185,9 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         if measure in ("car_ownership", "work_from_home"):  # of households or workers, not by purpose
             section = {"all": section}
         else:
-            section = check_mapping(section, f"{file}: {measure}", settings.purposes, what="purpose")
+            # Mode shares also of the tours of every purpose together, under `all`
+            allowed = (*settings.purposes, "all") if measure == "mode_shares" else settings.purposes
+            section = check_mapping(section, f"{file}: {measure}", allowed, what="purpose")
         for purpose, value in section.items():
             where = f"{file}: {measure}.{purpose}"
             if measure == "tour_rates":
@@ -196,13 +199,16 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             elif measure == "tour_distances":
                 entries = {"all": value}
             elif measure == "work_from_home":
-                tiers = tuple(wfh_tiers(ctx.coefficients.work_location["work_from_home"]))
+                tiers = (*wfh_tiers(ctx.coefficients.work_location["work_from_home"]), "worked_at_home")
                 entries = check_mapping(value, where, tiers, what="tier")
+                if "worked_at_home" in entries and len(entries) > 1:
+                    raise ValueError(f"{where}: worked_at_home is of every tier, so no tier can have a target too")
             elif measure == "stop_rates":
                 entries = check_mapping(value, where, tuple(STOP_ALTERNATIVES), what="leg")
             else:  # by clock hour or number of cars
-                cars = measure == "car_ownership"
-                allowed, what = (range(N_CARS), "number of cars") if cars else (range(terms.HOURS), "clock hour")
+                allowed, what = range(terms.HOURS), "clock hour"
+                if measure == "car_ownership":
+                    allowed, what = range(N_CARS), "number of cars"
                 entries = check_mapping(value, where)
                 for key in entries:
                     if key not in allowed:
@@ -217,6 +223,11 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             rows += [(measure, purpose, category, target) for category, target in entries.items()]
     if not rows:
         raise ValueError(f"{file}: no targets")
+    shares = raw.get("mode_shares", {})
+    by_purpose = [mode for purpose, entries in shares.items() if purpose != "all" for mode in entries]
+    if both := [mode for mode in shares.get("all", {}) if mode in by_purpose]:
+        where = f"{file}: mode_shares: {', '.join(both)}"
+        raise ValueError(f"{where}: under `all` and under a purpose, which would fight each other")
     return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones
 
 
@@ -278,19 +289,27 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
             values.append(np.count_nonzero(cars == category) / len(cars))
             continue
         if measure == "work_from_home":
-            code = list(wfh_tiers(ctx.coefficients.work_location["work_from_home"])).index(category) + 1
+            tiers = wfh_tiers(ctx.coefficients.work_location["work_from_home"])
             tier = ctx.wfh_tier[population.worker > 0]
-            values.append(np.count_nonzero(tier == code) / max(tier.size, 1))
+            found = 0.0
+            for code, (name, section) in enumerate(tiers.items(), 1):
+                if category == name:
+                    found = np.count_nonzero(tier == code)
+                elif category == "worked_at_home":
+                    # A hybrid tier's workers are at home on the days they don't commute, full-time ones on every day
+                    found += np.count_nonzero(tier == code) * (1 - section.get("commute_probability", 0.0))
+            values.append(found / max(tier.size, 1))
             continue
-        r = settings.purposes.index(purpose)
         if measure in EXPECTED:
-            sums = ctx.expected_departure[EXPECTED[measure]][r]
+            table = ctx.expected_departure[EXPECTED[measure]]
+            sums = table.sum(axis=0) if purpose == "all" else table[settings.purposes.index(purpose)]
             if measure == "mode_shares":
                 column = settings.modes.index(category)
             else:  # a clock hour, counted from day_start in the table
                 column = (category - settings.day_start) % terms.HOURS
             values.append(sums[column] / sums.sum() if sums.any() else 0.0)
             continue
+        r = settings.purposes.index(purpose)
         of_purpose = tours.purpose == r
         if measure == "tour_rates":
             persons = len(population.person_id)
@@ -356,12 +375,25 @@ def _adjust(
             car_shift[category] = shift
             continue
         if measure == "work_from_home":
-            wfh_tiers(coefficients.work_location["work_from_home"])[category]["constant"] += shift
+            tiers = wfh_tiers(coefficients.work_location["work_from_home"])
+            # The same shift keeps the odds of the tiers against each other, which worked_at_home can't tell apart
+            for name in tiers if category == "worked_at_home" else [category]:
+                tiers[name]["constant"] += shift
             continue
         if measure == "zone_arrivals":
             for name in zones[category][0]:
                 constants = coefficients.tour_destination[name]["zone_constants"]
                 constants[category] = constants.get(category, 0.0) + shift
+            continue
+        if measure == "mode_shares":
+            m = table.names.index(category)
+            if shift > 0 and _lots_full(ctx, m):
+                continue  # its lots hold its tours: a higher constant would only lower their prices by as much
+            nest = table.nest[m]
+            for r, name in enumerate(settings.purposes):
+                if purpose in ("all", name):
+                    # A mode constant enters the choice as asc / the scale of its nest, which is 1 under the root
+                    departure.asc[r, :, m] += shift * (departure.nest_scale[r, nest] if nest >= 0 else 1.0)
             continue
         r = settings.purposes.index(purpose)
         if measure == "tour_distances":
@@ -379,23 +411,12 @@ def _adjust(
             constant = coefficients.detours["frequency"][purpose]["constant"]
             for alternative in STOP_ALTERNATIVES[category]:
                 constant[alternative] += shift
-        elif measure == "mode_shares":
-            # A mode constant enters the choice as asc / the scale of the mode's nest, which is 1 under the root
-            m = table.names.index(category)
-            if shift > 0 and _lots_full(ctx, m):
-                continue  # its lots hold its tours: a higher constant would only lower their prices by as much
-            nest = table.nest[m]
-            scale = departure.nest_scale[r, nest] if nest >= 0 else 1.0
-            departure.asc[r, :, m] += shift * scale
         else:
             # Hour terms enter as term / time_scale, so time_scale * ln(target / model) is the Newton step
             shift *= departure.time_scale[r]
             h = (category - settings.day_start) % terms.HOURS
-            of_purpose, of_type = departure.out_hour, departure.out_hour_pt
-            if measure == "return_hours":
-                of_purpose, of_type = departure.ret_hour, departure.ret_hour_pt
-            of_purpose[r, h] += shift
-            of_type[r, :, h] += shift
+            getattr(departure, EXPECTED[measure])[r, h] += shift
+            getattr(departure, f"{EXPECTED[measure]}_pt")[r, :, h] += shift
     # Relative to the base alternative, no car
     constant = coefficients.car_ownership["terms"]["constant"]
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()

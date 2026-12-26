@@ -55,16 +55,18 @@ zones all leave it unchanged.
 ### Keys
 
 Step ids are fixed integers that are never renumbered. Chooser keys come from the population's own ids, and
-alternative keys are zone and centroid ids (not indices) or fixed codes.
+alternative keys are zone and centroid ids (not indices) or codes: fixed ones, or those that the settings give the
+purposes, [modes and nests](../files/modes.qmd#codes).
 
 | Step | Chooser | Alternatives |
 | --- | --- | --- |
-| Work from home, work location, school location | person | 0/1; zone id |
+| Work from home, work location, school location | person | the code of commuting, home or a [hybrid tier](../files/work-location.qmd#hybrid-tiers); zone id |
+| Commuting on the day, for a hybrid tier | person | 0 |
 | Car ownership | household | 0 to 3 cars |
 | Tour frequency | person, purpose, instance | 0/1 |
 | Tour destination | person, purpose, instance | zone id |
-| Departure time and mode, hours | person, purpose, instance | leaf of (mode, period pair); hour pair |
-| Lot, stations | person, purpose, instance, leaf | lot's centroid id; centroid ids of the outbound and return station |
+| Departure time and mode, hours | person, purpose, instance | leaf of (mode code, period pair), node of a mode or nest by its code; hour pair |
+| Stations | person, purpose, instance, leaf | the station's centroid id, of park-and-ride and bike-and-ride; those of the outbound and return station, of kiss-and-ride |
 | Stop frequency | person, purpose, instance | 0 to 3 |
 | Stop purpose and location | person, purpose, instance, leg | purpose code; zone id |
 
@@ -124,9 +126,9 @@ Nest keys and alternative keys don't collide, so every draw in a tree is indepen
 
 ### Lots and stations {#lots}
 
-Lots and stations are leaves of the same maximisation. Each period pair $j$ of park-and-ride is a nest of scale
-$\lambda$ = `lot_scale` whose leaves are the candidate lots $l$, and each one of kiss-and-ride a nest whose leaves are
-the (outbound, return) pairs of candidate stations:
+Lots and stations are leaves of the same maximisation. Each period pair $j$ of park-and-ride and bike-and-ride is a
+nest of scale $\lambda$ = `lot_scale` whose leaves are the candidate stations $l$, and each one of kiss-and-ride a nest
+whose leaves are the (outbound, return) pairs of candidate stations:
 
 $$U_{jl} = V_{jl} + \lambda\,(\varepsilon_{jl} + \ln S_j) + \sum_{m \in \text{ancestors}(j)} \lambda_m \ln S_m,$$
 

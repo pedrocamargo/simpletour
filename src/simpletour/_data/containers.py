@@ -30,9 +30,11 @@ class _Columns:
         """The rows selected by integer indices or a boolean mask, in that order; views for a slice."""
         return type(self)(**{f.name: getattr(self, f.name)[index] for f in fields(self)})
 
-    def to_parquet(self, path: Path, **columns: np.ndarray) -> None:
-        """Write the fields, then any further `columns`, as the columns of a Parquet file."""
-        pq.write_table(pa.table({f.name: getattr(self, f.name) for f in fields(self)} | columns), path)
+    def to_parquet(self, path: Path, metadata: dict[bytes, bytes] | None = None, **columns: np.ndarray) -> None:
+        """Write the fields, then any further `columns`, as the columns of a Parquet file, with the schema `metadata`.
+        A field of `columns` replaces its values."""
+        table = pa.table({f.name: getattr(self, f.name) for f in fields(self)} | columns, metadata=metadata)
+        pq.write_table(table, path)
 
 
 @dataclass
@@ -53,19 +55,12 @@ class Tours(_Columns):
     ret_period: np.ndarray = field(metadata=_INT8)
     out_hour: np.ndarray = field(metadata=_INT8)
     ret_hour: np.ndarray = field(metadata=_INT8)
-    pnr_lot: np.ndarray = field(metadata=_INT32)
-    knr_out_station: np.ndarray = field(metadata=_INT32)
-    knr_ret_station: np.ndarray = field(metadata=_INT32)
+    out_station: np.ndarray = field(metadata=_INT32)  # of station access: the lot, or where the traveller is dropped
+    ret_station: np.ndarray = field(metadata=_INT32)  # the lot again, or where the traveller is met
     stop_out_purpose: np.ndarray = field(metadata=_INT8)  # -1 no stop
     stop_out_zone: np.ndarray = field(metadata=_INT32)
     stop_ret_purpose: np.ndarray = field(metadata=_INT8)
     stop_ret_zone: np.ndarray = field(metadata=_INT32)
-
-    @classmethod
-    def from_parquet(cls, path: Path) -> Self:
-        """Read the tours written by `to_parquet`."""
-        table = pq.read_table(path)
-        return cls(**{f.name: table[f.name].to_numpy().astype(f.metadata["dtype"]) for f in fields(cls)})
 
 
 @dataclass
@@ -82,4 +77,4 @@ class Trips(_Columns):
     mode: np.ndarray = field(metadata=_INT8)  # tour mode
     purpose: np.ndarray = field(metadata=_INT8)  # tour purpose
     dest_purpose: np.ndarray = field(metadata=_INT8)  # purpose at the trip's destination, -1 home
-    assign_class: np.ndarray = field(metadata=_INT8)  # terms.NOT_ASSIGNED, CAR_CLASS or TRANSIT_CLASS
+    assign_class: np.ndarray = field(metadata=_INT8)  # position in the mode table's classes from 1, 0 not assigned

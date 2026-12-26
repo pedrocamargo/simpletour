@@ -1,0 +1,311 @@
+---
+title: "Modes and nests"
+description: "settings.yml: the modes and their kinds, the nests above them, codes, transit skims, stations and classes."
+---
+
+A model's modes and the tree of nests above them are its own: `modes` and `nests` of the [settings](settings.qmd)
+declare them, and [departure time and mode](../concepts/departure-time.qmd) is one nested logit over them. Each mode is
+a named instance of one of eight **kinds**, whose utility formulas are in the code, so a model can have several modes of
+a kind: a bus and a rail mode of the transit kind, say, or a bike and an e-bike. Only the declared modes exist, and the
+coefficient files name no other.
+
+## Kinds
+
+| Kind | Code | A tour of the kind | Who can use it |
+| --- | --- | --- | --- |
+| `car_driver` | 1 | drives, and pays for parking at the destination | persons of driving age in households with a car |
+| `car_passenger` | 2 | rides in a car | everyone |
+| `transit` | 3 | walks to transit, rides it and walks from it | everyone |
+| `park_and_ride` | 4 | drives to a lot, parks and rides transit beyond it, from the same lot both ways | persons of driving age in households with a car |
+| `kiss_and_ride` | 5 | is driven to a station, rides transit beyond it, and is met at a station on the way back | everyone |
+| `walk` | 6 | walks | everyone |
+| `bike` | 7 | cycles | everyone |
+| `bike_and_ride` | 8 | cycles to a station, parks the bike and rides transit beyond it, from the same station both ways | everyone |
+
+The code of a kind is that of a mode named after it, unless the mode gives another ([codes](#codes)). The utility of
+each kind's legs is in [`departure_mode.yml`](departure-mode.qmd#leg-utility). Park-and-ride, kiss-and-ride and
+bike-and-ride are the **station-access** kinds: they choose their stations among candidates
+([park-and-ride, kiss-and-ride and bike-and-ride](../concepts/park-and-ride.qmd)), and their tours make no stops.
+
+## `modes`
+
+A mapping of each mode's name to its keys. A mode takes the keys of its kind only: any other is an error.
+
+| Key | Kinds | Meaning |
+| --- | --- | --- |
+| `kind` | all | one of the eight; required |
+| `nest` | all | a nest of `nests`, or `root` for none; required |
+| `code` | all | 1 to 99, of no other mode; required unless the mode is named after its kind, which then has the kind's code |
+| `assignment` | all | the [assignment class](#assignment-classes) of the mode's trips, or for a station-access mode of its transit trips; without it, they are not assigned |
+| `skims` | `transit` and the station-access kinds | the [transit skim group](#transit-groups) of its transit legs; required where the model has several groups |
+| `speed_kmh`, `max_km` | `walk`, `bike`, `bike_and_ride` | the speed and longest leg of the mode, or of the bike leg of bike-and-ride, positive; without them, `walk_speed_kmh` and `max_walk_km` of the settings' [`skims`](settings.qmd#skims) for a walk mode, and the bike ones for the others |
+| `candidates` | station-access | the number of its stations that each home zone chooses from, 1 or more; required |
+| `stations` | station-access | the column of the [centroids table](centroids.qmd) that marks its stations with 1; the mode's name if left out |
+| `access_assignment` | station-access | the class of the trips between home and the station: the car or bike trip of a mode that parks there, and the two trips of the driver of kiss-and-ride; without it, they are not assigned |
+| `capacity`, `daily_cost` | `park_and_ride`, `bike_and_ride` | the columns of the centroids table with the spaces of the mode's lots and their cost per tour; `capacity` and `daily_cost` if left out for park-and-ride, and none for bike-and-ride, whose lots then have no limit and no cost |
+
+An e-bike is a `bike` mode with a speed and range of its own, on the same bike distances:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+modes:
+  bike: {kind: bike, nest: active, assignment: bike} # code 7, at the speed and range of skims
+  ebike: {kind: bike, code: 14, nest: active, speed_kmh: 22.0, max_km: 30.0, assignment: bike}
+```
+
+## `nests`
+
+An optional mapping of each nest's name to its keys, parents before their children:
+
+| Key | Meaning |
+| --- | --- |
+| `parent` | a nest declared before it; the root if left out |
+| `code` | 0 to 99, of no other nest; required unless the nest is `car`, `transit` or `active`, which have 0, 1 and 2 |
+
+Every nest holds a mode, itself or in a nest below it. `root` is the top of the tree and can't name a nest. Without
+`nests`, every mode hangs from the root, with `nest: root`.
+
+## Codes {#codes}
+
+The codes are the modeller's: 1 to 99 for a mode and 0 to 99 for a nest, each of no other mode, or of no other nest. A
+mode named after its kind has the kind's code, and the nests `car`, `transit` and `active` have 0, 1 and 2, unless they
+give another; any other mode or nest gives its own. A mode and a nest can have the same code, as `park_and_ride` and
+`rail_access` have in the [medium city](#a-medium-city).
+
+A code keys the [error terms](../concepts/error-terms.qmd#keys) of its mode or nest: of the mode's node and leaves, its
+period pairs, or of the nest's node. So a mode added to a model moves no other mode's draws, and two station-access
+modes draw their stations independently. A code must never change once a model has results: a new code gives its mode
+or nest new error terms, which moves choices all over the model. The tours and trips give their mode by its code
+([outputs](#outputs)).
+
+## The tree {#tree}
+
+Each mode hangs from its nest or from the root, and each nest from its parent or the root. The children of a node are
+its modes in the order of `modes`, then its nests in the order of `nests`. That is the order in which the kernels add
+up the logsums and probabilities of the children, in floating point, so it is part of the results: the same modes in
+another order can give results that differ slightly.
+
+[`nesting`](departure-mode.qmd#nesting) of `departure_mode.yml` gives each nest a scale, with $0 <$ `lot_scale`
+$\le$ `time_scale` $\le$ the scale of every nest that holds a mode, and every nest's scale at most that of its parent.
+The root's scale is 1, so no scale is above 1.
+
+The terms of `utility` in `departure_mode.yml` are by kind, and the modes of a kind share them: `transit_ivt` weighs
+every transit leg, of a bus and a rail mode alike, and `bike_time` the bike, the e-bike and the bike leg of
+bike-and-ride. Two modes of a kind differ by their constants and `person_columns`, which are by mode, and by their
+transit skims and fares, speed and range, nest and stations. The file names the model's modes and nests only:
+`nest_scale` has a scale for every nest, and `constants` and `person_columns` are keyed by mode.
+
+## Transit skim groups {#transit-groups}
+
+The transit skims come in groups, each with skims of its own in every transit period: one group, unless
+[`skims.transit`](settings.qmd#transit-groups) of the settings names several, such as one per network of buses, light
+rail and rail. A mode with transit legs, of the kind `transit` or a station-access kind, rides the group of its
+`skims`, which [`set_transit`](`~simpletour.SkimStore.set_transit`) fills with its `group`. A group can have a fare of
+its own: a leg pays the fare of its group on its boardings and its road distance, and there is no fare through from one
+group to another.
+
+## Stations
+
+A station-access mode's stations are the centroids that have 1 in its `stations` column of the
+[centroids table](centroids.qmd), and each home zone considers the nearest `candidates` of them that the mode reaches:
+by free-flow car time for park-and-ride and kiss-and-ride, and by bike distance within the mode's `max_km` for
+bike-and-ride. A mode that parks has the lots of its own `capacity` and `daily_cost` columns, [priced for
+capacity](../concepts/park-and-ride.qmd#lot-capacity) apart from those of any other mode. Two modes can name the same
+column, and then have the same stations.
+
+## Assignment classes {#assignment-classes}
+
+A class is a name that a mode gives in `assignment` or `access_assignment`. The classes are numbered from 1 in the
+order in which the modes first name them, a mode's `assignment` before its `access_assignment`, and a trip that is not
+assigned has 0. The trips of a tour go to the classes of its mode:
+
+| Kind | The trips of a leg, out or back |
+| --- | --- |
+| `car_driver`, `car_passenger`, `transit`, `walk`, `bike` | one trip, or two through a stop, in `assignment` |
+| `park_and_ride`, `bike_and_ride` | between home and the station in `access_assignment`, and between the station and the destination in `assignment` |
+| `kiss_and_ride` | between home and the station unassigned, being the passenger's ride, and between the station and the destination in `assignment`; with an `access_assignment`, the driver's two trips, from home to the station and back, in its matrices |
+
+The driver of kiss-and-ride is not simulated, so the driver's trips are in the matrices only, not among the trips. The
+trips of car drivers are vehicle trips, as are those to and from a park-and-ride lot and those of the kiss-and-ride
+driver; the trips of the other kinds are person trips. Keep the two in different classes: car passengers, for one,
+ride in cars that the car drivers' trips already count.
+
+[`trip_matrices`](`~simpletour.DemandModel.trip_matrices`) gives a period's trips by class, one matrix each, by name:
+
+```python
+matrices = model.trip_matrices("am1")  # every class, in the order of their numbers
+car = model.trip_matrices("am1", classes=["car"])["car"]  # the class car only, for the road assignment
+```
+
+In a model with [VoT bands](departure-mode.qmd#utility), a class that `car_driver` feeds comes once per band, as
+`<class>_vot1`, `<class>_vot2` and, with three bands, `<class>_vot3`, so that the road assignment can give each band
+its own value of time. Each holds the trips of the travellers of its band, with their trips to and from the
+park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole, and
+`classes=["car"]` gives the matrices of `car` by band.
+
+The example's [run module](../setup.qmd#run-module) assigns by class only in part, as
+[`assignment.yml`](assignment.qmd#what-the-run-module-assigns) says: the classes of the vehicle trips, those of the
+`car_driver` modes and the `access_assignment` of park-and-ride and kiss-and-ride, to the road, each as the sum of its
+bands; the class `transit` to a transit service; and, by mode and whatever their classes, the trips of the modes named
+`walk` and `bike` to the walk and bike networks.
+
+## Outputs {#outputs}
+
+The `mode` of the tours and trips, in [`tours`](`~simpletour.DemandModel.tours`),
+[`trips`](`~simpletour.DemandModel.trips`) and the files of [`write_outputs`](`~simpletour.DemandModel.write_outputs`),
+is the mode's code. [`DemandModel.modes`](`~simpletour.DemandModel.modes`) gives the names of the modes by code, and
+`tours.parquet` and `trips.parquet` carry the same in their metadata, as JSON under `modes`, so that a file reads
+without its settings:
+
+```python
+import json
+
+import pyarrow.parquet as pq
+
+modes = {int(code): name for code, name in json.loads(pq.read_schema("tours.parquet").metadata[b"modes"]).items()}
+tours = pq.read_table("tours.parquet").to_pandas()
+tours["mode_name"] = tours["mode"].map(modes)
+```
+
+A tour of a station-access mode has the station of each leg in `out_station` and `ret_station`, by index among the
+stations, the same one both ways for a mode that parks, and their centroid ids in `out_station_id` and
+`ret_station_id`; the other tours have -1 there. The trips' `assign_class` is the number of their
+[class](#assignment-classes), 0 where they are not assigned. In a model with [VoT bands](departure-mode.qmd#utility),
+the tours and trips also have `vot_band`, the band of the traveller's household from 1, as in the names of the car
+matrices.
+
+## Examples
+
+### Mount Isa
+
+The example model has four modes, under the nests `car` and `active`, and no public transport:
+
+```{.yaml filename="settings.yml (excerpt)"}
+modes: # no public transport in the open timetables
+  car_driver: {kind: car_driver, nest: car, assignment: car} # code 1; vehicle trips, in the class car
+  car_passenger: {kind: car_passenger, nest: car} # code 2; not assigned
+  walk: {kind: walk, nest: active} # code 6; 4.8 km/h up to 5 km, the speed and range of skims
+  bike: {kind: bike, nest: active} # code 7; 15 km/h up to 20 km
+nests:
+  car: {} # code 0
+  active: {} # code 2
+```
+
+Its `departure_mode.yml` has a scale for each of the two nests, and constants of its modes only:
+
+```{.yaml filename="coefficients/departure_mode.yml (excerpt)"}
+nesting:
+  all:
+    nest_scale: {car: 0.4213, active: 1.0}
+    time_scale: 0.421
+    lot_scale: 0.421
+constants:
+  all:
+    car_driver: [0.0, 0.0, 0.0]
+  work:
+    car_passenger: [-1.1038, -1.1038, -1.496]
+    walk: [1.6832, 0.6751, -0.5041]
+    bike: [-1.2717, -2.2798, -3.459]
+  # and the other purposes
+person_columns:
+  car_driver: {no_licence: -1.7916}
+  bike: {sex: -1.1937}
+```
+
+`trip_matrices` gives one matrix, `car`, of vehicle trips.
+
+### A medium city
+
+A city with buses, light rail and rail, three ways to reach the rail stations, by car, dropped off and by bike, and an
+e-bike beside the bike:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+skims:
+  reference_period: midday
+  operating_cost_per_km: 0.18
+  walk_speed_kmh: 4.8
+  bike_speed_kmh: 15.0
+  max_walk_km: 5.0
+  max_bike_km: 20.0
+  parking_cost_column: parking_cost
+  fare: {base: 2.80, per_extra_boarding: 0.0, per_km: 0.0} # of the groups without their own
+  transit:
+    bus: {}
+    light_rail: {}
+    rail:
+      fare:
+        base: 3.40
+        per_extra_boarding: 0.0
+        per_km: 0.11
+        person_type: {retired: {base: 1.70, per_km: 0.055}}
+
+modes:
+  car_driver: {kind: car_driver, nest: car, assignment: car} # code 1
+  car_passenger: {kind: car_passenger, nest: car} # code 2
+  bus: {kind: transit, code: 11, skims: bus, nest: transit, assignment: transit}
+  light_rail: {kind: transit, code: 12, skims: light_rail, nest: rail_based, assignment: transit}
+  rail: {kind: transit, code: 13, skims: rail, nest: rail_based, assignment: transit}
+  park_and_ride: {kind: park_and_ride, skims: rail, nest: rail_access, candidates: 5,
+                  assignment: transit, access_assignment: car} # code 4; lots: capacity, daily_cost
+  kiss_and_ride: {kind: kiss_and_ride, skims: rail, nest: rail_access, candidates: 3,
+                  assignment: transit, access_assignment: car} # code 5
+  bike_and_ride: {kind: bike_and_ride, skims: rail, nest: rail_access, candidates: 3,
+                  capacity: bike_spaces, assignment: transit, access_assignment: bike} # code 8; no daily cost
+  walk: {kind: walk, nest: active} # code 6
+  bike: {kind: bike, nest: active, assignment: bike} # code 7
+  ebike: {kind: bike, code: 14, nest: active, speed_kmh: 22.0, max_km: 30.0, assignment: bike}
+nests:
+  car: {} # code 0
+  transit: {} # code 1
+  rail_based: {parent: transit, code: 3}
+  rail_access: {parent: rail_based, code: 4}
+  active: {} # code 2
+```
+
+The tree has three levels of nests under the root, with each mode's code and each nest's code and scale:
+
+```{mermaid}
+flowchart TD
+  root(("root"))
+  root --> car["car nest<br/>code 0, scale 0.6"]
+  car --> car_driver["car_driver<br/>code 1"]
+  car --> car_passenger["car_passenger<br/>code 2"]
+  root --> transit["transit nest<br/>code 1, scale 0.8"]
+  transit --> bus["bus<br/>code 11"]
+  transit --> rail_based["rail_based nest<br/>code 3, scale 0.7"]
+  rail_based --> light_rail["light_rail<br/>code 12"]
+  rail_based --> rail["rail<br/>code 13"]
+  rail_based --> rail_access["rail_access nest<br/>code 4, scale 0.6"]
+  rail_access --> park_and_ride["park_and_ride<br/>code 4"]
+  rail_access --> kiss_and_ride["kiss_and_ride<br/>code 5"]
+  rail_access --> bike_and_ride["bike_and_ride<br/>code 8"]
+  root --> active["active nest<br/>code 2, scale 0.9"]
+  active --> walk["walk<br/>code 6"]
+  active --> bike["bike<br/>code 7"]
+  active --> ebike["ebike<br/>code 14"]
+```
+
+with the scales of its `departure_mode.yml`, and constants and `person_columns` keyed by the eleven modes:
+
+```{.yaml filename="coefficients/departure_mode.yml (excerpt, format only)"}
+nesting:
+  all:
+    nest_scale: {car: 0.6, transit: 0.8, rail_based: 0.7, rail_access: 0.6, active: 0.9}
+    time_scale: 0.4
+    lot_scale: 0.3
+```
+
+- **Skims.** The three transit groups each have their skims in every transit period, which
+  `skims.set_transit(period, ..., group="rail")` sets for rail, and likewise for the others. Bike-and-ride also needs
+  the bike distances from the zones to the stations and back, from the arrays of `set_active`.
+- **Fares.** Buses and light rail charge the fare of `skims.fare`, and rail its own, at half for the retired. The
+  retired are a [fare class](settings.qmd#fare-classes) of their own, so the destination logsums have two sets of their
+  five segments.
+- **Stations.** The centroids table has the columns `park_and_ride`, `kiss_and_ride` and `bike_and_ride`, 1 at the
+  stations of each mode, `capacity` and `daily_cost` where `park_and_ride` is 1, and `bike_spaces` where `bike_and_ride`
+  is 1. The bike parks have no daily cost.
+- **Classes.** `car` 1, `transit` 2 and `bike` 3, in the order in which the modes first name them. `trip_matrices`
+  gives a matrix of each: car vehicle trips, with the trips to and from the park-and-ride lots and those of the
+  kiss-and-ride drivers; transit riders, by bus, light rail and rail and beyond the stations; and cyclists, by bike and
+  e-bike and to and from the bike parks.
+
+The layout says nothing of the periods: the same modes and nests serve any `periods`.

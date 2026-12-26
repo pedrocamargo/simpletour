@@ -51,10 +51,11 @@ def _purpose(settings: Settings, purpose: str) -> int:
 def choice_tree(settings_path: str | Path, purpose: str) -> Mermaid:
     """The nested logit tree of departure time and mode of one purpose, as a Mermaid flowchart
 
-    Reads the settings file, its land use and coefficient files, but not the population. Under the root are the nests
-    with their scales (`nest_scale`), under each nest its enabled modes, and under each mode its period pairs and hour
-    pairs with the time scale (`time_scale`); park-and-ride and kiss-and-ride end in their candidate lots and drop-off
-    points with the lot scale (`lot_scale`). A nest with scale 1 adds no correlation between its modes.
+    Reads the settings file, its land use and coefficient files, but not the population. The tree is the one that the
+    settings declare, of any depth: under the root and under each nest are its modes, in the order of `modes`, then its
+    nests with their scales (`nest_scale`), in the order of `nests`. Under each mode are its period pairs and hour pairs
+    with the time scale (`time_scale`); a station-access mode ends in its candidate lots or drop-off points with the lot
+    scale (`lot_scale`). A nest with scale 1 adds no correlation between its children.
 
     Parameters
     ----------
@@ -72,22 +73,26 @@ def choice_tree(settings_path: str | Path, purpose: str) -> Mermaid:
     settings, _, coefficients = _read(settings_path)
     r = _purpose(settings, purpose)
     scales = coefficients.departure_mode
+    table = settings.mode_table
     hours = len(settings.hour_period)
     time = f"{len(settings.pairs)} period pairs, {hours * (hours + 1) // 2} hour pairs"
     time += f"<br/>time scale {scales.time_scale[r]:g}"
-    lots = {
-        "pnr": f"{settings.pnr_candidates} candidate lots<br/>lot scale {scales.lot_scale[r]:g}",
-        "knr": f"{settings.knr_candidates} drop-off points a leg<br/>lot scale {scales.lot_scale[r]:g}",
-    }
     lines = ["flowchart TD", f'  root(("{purpose} tours"))']
-    for n, nest in enumerate(terms.NESTS):
-        modes = [m for m, k in zip(terms.MODES, terms.MODE_NEST, strict=True) if k == n and m in settings.modes]
-        if modes:
-            lines.append(f'  root --> {nest}["{nest} nest<br/>scale {scales.nest_scale[r, n]:g}"]')
-        for mode in modes:
-            lines.append(f'  {nest} --> {mode}["{mode}"] --> {mode}_time["{time}"]')
-            if mode in lots:
-                lines.append(f'  {mode}_time --> {mode}_lots{{{{"{lots[mode]}"}}}}')
+
+    # Node ids m<mode> and n<nest>: a mode and a nest may share a name, which may be a word of Mermaid's
+    def children(nest: int, node: str) -> None:
+        for m in np.flatnonzero(table.nest == nest):
+            lines.append(f'  {node} --> m{m}["{table.names[m]}"] --> m{m}_time["{time}"]')
+            if table.candidates[m]:
+                lots = "drop-off points a leg" if terms.KINDS[table.kind[m]] == "kiss_and_ride" else "candidate lots"
+                label = f"{table.candidates[m]} {lots}<br/>lot scale {scales.lot_scale[r]:g}"
+                lines.append(f'  m{m}_time --> m{m}_lots{{{{"{label}"}}}}')
+        for n in np.flatnonzero(table.nest_parent == nest).tolist():
+            scale = scales.nest_scale[r, n]
+            lines.append(f'  {node} --> n{n}["{table.nests[n]} nest<br/>scale {scale:g}"]')
+            children(n, f"n{n}")
+
+    children(-1, "root")
     return Mermaid("\n".join(lines))
 
 
@@ -114,11 +119,11 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
         The flowchart's text, as [](`~simpletour.choice_tree`) gives it.
     """
     settings, landuse, coefficients = _read(settings_path)
+    table = settings.mode_table
 
     def names(values: Sequence[str]) -> str:
         return ", ".join(value.replace("_", " ") for value in values)
 
-    transit = any(mode in terms.TRANSIT_MODES for mode in settings.modes)
     inputs = {
         "settings": f"Settings<br/>{len(settings.purposes)} purposes, {len(settings.modes)} modes, "
         f"{len(settings.periods)} periods",
@@ -127,12 +132,10 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
         "persons": "Persons",
     }
     if settings.centroids_path is not None:
-        centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids)
+        centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table, settings.file)
         others = len(centroid_ids) - len(landuse.zone_ids)
-        lots = (
-            f"<br/>{stations.pnr.sum()} park and ride, {stations.knr.sum()} kiss and ride" if len(stations.pnr) else ""
-        )
-        inputs["centroids"] = f"Centroids<br/>{others} besides the zones{lots}"
+        served = ", ".join(f"{serves.sum()} {names([mode])}" for mode, serves in stations.serves.items())
+        inputs["centroids"] = f"Centroids<br/>{others} besides the zones" + (f"<br/>{served}" if served else "")
     steps = {
         "logsums": "Destination logsums<br/>departure_mode.yml",
         "work_location": "Work from home and work zone<br/>work_location.yml",
@@ -149,7 +152,9 @@ def model_diagram(settings_path: str | Path, links: Mapping[str, str] | None = N
     if unknown:
         raise ValueError(f"no nodes named {', '.join(sorted(unknown))}")
 
-    skims = "road, transit, walk and bike" if transit else "road, walk and bike"
+    groups = table.transit_groups
+    transit = "transit" if len(groups) == 1 else f"transit ({names(groups)})"
+    skims = f"road, {transit}, walk and bike" if (table.transit >= 0).any() else "road, walk and bike"
     lines = ["flowchart TD", '  subgraph inputs["Inputs"]', "    direction TB"]
     lines += [f'    {name}[("{label}")]' for name, label in inputs.items()]
     lines += ["  end", f'  skims[("Skims<br/>{skims}")]', f'  inputs --> logsums["{steps["logsums"]}"]']
@@ -185,7 +190,7 @@ def departure_surface(
     purpose : str
         A tour purpose of the settings.
     person_type : str, optional
-        One of [](`~simpletour.PERSON_TYPES`), whose departure shifts are added.
+        A person type of the settings, whose departure shifts are added.
     shares : bool, default False
         Give the shares of tours by hour pair instead of the terms.
 
@@ -199,11 +204,11 @@ def departure_surface(
     d = coefficients.departure_mode
     if person_type is None:
         out, ret, duration = d.out_hour[r], d.ret_hour[r], d.duration[r]
-    elif person_type in terms.PERSON_TYPES:
-        t = terms.PERSON_TYPES.index(person_type)
+    elif person_type in settings.person_types:
+        t = settings.person_types.index(person_type)
         out, ret, duration = d.out_hour_pt[r, t], d.ret_hour_pt[r, t], d.duration_pt[r, t]
     else:
-        raise ValueError(f"unknown person type {person_type!r}; expected one of {', '.join(terms.PERSON_TYPES)}")
+        raise ValueError(f"unknown person type {person_type!r}; the settings have {', '.join(settings.person_types)}")
     hour = np.arange(terms.HOURS)
     away = hour[None, :] - hour[:, None]
     surface = np.where(away >= 0, out[:, None] + ret[None, :] + duration[np.maximum(away, 0)], np.nan)
@@ -215,12 +220,14 @@ def departure_surface(
 
 
 def values_of_time(settings_path: str | Path) -> pd.DataFrame:
-    """The values of time that the departure-time and mode coefficients imply, by purpose
+    """The values of time that the departure-time and mode coefficients imply, by purpose and income band
 
     Reads the settings file, its land use and coefficient files, but not the population. Each per-minute term of
     `utility` in `departure_mode.yml`, over its `cost` term, in currency per hour: `car_time`, `car_passenger_time`,
     `transit_ivt`, `transit_wait`, `transit_walk`, `walk_time`, `bike_time` and `access_car_time`. Then
-    `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle time.
+    `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle time. The terms are by
+    kind of mode, shared by the modes of a kind: `bike_time` is that of a bike, of an e-bike and of the bike leg of
+    bike-and-ride.
 
     Parameters
     ----------
@@ -230,12 +237,17 @@ def values_of_time(settings_path: str | Path) -> pd.DataFrame:
     Returns
     -------
     pandas.DataFrame
-        By purpose (index) and term (columns).
+        By purpose (index) and term (columns). Where `cost` differs between the bands of `population.income_bands`, by
+        purpose and `income_band` (from 1), each band over its own cost.
     """
     settings, _, coefficients = _read(settings_path)
-    utility = pd.DataFrame(
-        coefficients.departure_mode.mode_terms, pd.Index(settings.purposes, name="purpose"), terms.MODE_TERMS
-    )
+    d = coefficients.departure_mode
+    bands = d.cost_by_band.shape[1]  # 1 where every band has the same cost
+    index = pd.Index(settings.purposes, name="purpose")
+    if bands > 1:
+        index = pd.MultiIndex.from_product([settings.purposes, range(1, bands + 1)], names=["purpose", "income_band"])
+    utility = pd.DataFrame(np.repeat(d.mode_terms, bands, axis=0), index, terms.MODE_TERMS)
+    utility["cost"] = d.cost_by_band.ravel()
     values = utility[list(TIME_TERMS)].div(utility["cost"], axis=0) * 60
     values["transit_boarding_minutes"] = utility["transit_boarding"] / utility["transit_ivt"]
     return values

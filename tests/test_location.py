@@ -1,26 +1,45 @@
-import numpy as np
-import pytest
+import shutil
+from dataclasses import replace
 
-from simpletour._steps import location
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+from region import SyntheticSupply, assert_shares, set_skims
+
+from simpletour import DemandModel
+from simpletour._data.settings import load_coefficients
+from simpletour._steps import location, logsums
 from simpletour._steps.common import update_shadow_prices
-from simpletour._terms import ROAD_FIELDS
+from simpletour._terms import N_SEGMENTS, ROAD_FIELDS
 
 
 @pytest.fixture
 def model(ctx):
-    n_zones, n_purposes = len(ctx.landuse.zone_ids), len(ctx.settings.purposes)
-    shape = (n_zones, n_purposes, 5, n_zones)
-    ctx.logsums = np.random.default_rng(1).uniform(-2, 2, shape).astype(np.float32)
+    n_zones, purposes = len(ctx.landuse.zone_ids), ctx.settings.purposes
+    ctx.logsums = np.random.default_rng(1).uniform(-2, 2, (n_zones, 2, 5, n_zones)).astype(np.float32)
+    ctx.logsum_purposes = (purposes.index("work"), purposes.index("education"))  # held for the two
     return ctx
 
 
-def expected_choosers(ctx, persons, kind, base, by_kind, purpose):
-    """Brute force expected choosers per (kind, zone), float64 [K, Z]"""
+def synthetic(ctx):
+    """The car sufficiency of every household from its synthetic cars, which the first location choices read"""
+    return ctx.population.car_sufficiency(ctx.population.cars_synthetic)
+
+
+def locate(ctx):
+    """Both usual locations, on the synthetic cars"""
+    location.work(ctx, synthetic(ctx))
+    location.school(ctx, synthetic(ctx))
+
+
+def expected_choosers(ctx, persons, kind, base, by_kind, purpose, cars):
+    """Brute force expected choosers per (kind, zone), float64 [K, Z], with the car sufficiency `cars`"""
     population = ctx.population
     household = population.household_index[persons]
-    origin, segment = population.home_zone[household], ctx.person_segment(ctx.location_segment())[persons]
+    origin, segment = population.home_zone[household], ctx.person_segment(cars)[persons]
     distance = ctx.skims.road[ctx.settings.reference_period, ROAD_FIELDS.index("distance")].astype(float)[origin]
-    logsum = ctx.logsums[origin, ctx.settings.purposes.index(purpose), segment]
+    logsum = ctx.logsums[origin, ctx.logsum_purposes.index(ctx.settings.purposes.index(purpose)), segment]
 
     def of_kind(term):
         return np.array([term(c) for c in by_kind])[kind][:, None]
@@ -44,7 +63,7 @@ def assert_balanced(expected, capacity, tolerance):
 
 
 def test_shadow_pricing_reaches_the_tolerance(model):
-    location.run(model)
+    locate(model)
     population, settings = model.population, model.settings
 
     work = model.coefficients.work_location
@@ -52,8 +71,9 @@ def test_shadow_pricing_reaches_the_tolerance(model):
     employment = np.stack([model.landuse.column(f"emp_{sector}") for sector in settings.sectors])
     with np.errstate(divide="ignore"):
         base = np.log(employment) + model.shadow_prices["work"]
+    by_sector = [work["commute"]] * len(employment)
     expected = expected_choosers(
-        model, commuters, population.industry[commuters], base, [work["commute"]] * len(employment), "work"
+        model, commuters, population.industry[commuters], base, by_sector, "work", synthetic(model)
     )
     assert_balanced(expected, employment, work["shadow_pricing"]["tolerance"])
 
@@ -63,14 +83,15 @@ def test_shadow_pricing_reaches_the_tolerance(model):
     with np.errstate(divide="ignore"):
         base = np.log(enrolment) + model.shadow_prices["school"]
     by_level = [school["levels"][level] for level in settings.school_levels]
-    expected = expected_choosers(model, students, population.student[students] - 1, base, by_level, "education")
+    kind = population.student[students] - 1
+    expected = expected_choosers(model, students, kind, base, by_level, "education", synthetic(model))
     assert_balanced(expected, enrolment, school["shadow_pricing"]["tolerance"])
 
 
 def test_zones_only_where_there_is_size(model):
     retail = model.landuse.column("emp_retail")
     model.landuse.columns["emp_retail"] = np.where(np.arange(retail.size) % 2, retail, 0.0)
-    location.run(model)
+    locate(model)
     population = model.population
     for i, sector in enumerate(model.settings.sectors):
         zones = model.work_zone[(population.industry == i) & (model.work_zone >= 0)]
@@ -89,7 +110,7 @@ def test_zones_without_capacity_are_unavailable(model, caplog):
     for sector in model.settings.sectors:
         sector_size[sector] = sector_size[sector] | {"households": 0.05}
     with caplog.at_level("INFO"):
-        location.run(model)
+        locate(model)
     population = model.population
     for i, sector in enumerate(model.settings.sectors):
         zones = model.work_zone[(population.industry == i) & (model.work_zone >= 0)]
@@ -105,7 +126,7 @@ def test_zones_without_capacity_are_unavailable(model, caplog):
 def test_persons_who_reach_no_zone_are_reported(model, caplog):
     model.landuse.columns["emp_retail"] = np.zeros_like(model.landuse.column("emp_retail"))
     model.landuse.columns["enrol_tertiary"] = np.zeros_like(model.landuse.column("enrol_tertiary"))
-    location.run(model)
+    locate(model)
     population, settings = model.population, model.settings
     retail = (population.worker > 0) & (population.industry == settings.sectors.index("retail"))
     tertiary = population.student == settings.school_levels.index("tertiary") + 1
@@ -124,12 +145,93 @@ def test_work_from_home_responds_to_its_constant(model):
     for constant in (-30.0, -2.8, 0.0, 30.0):
         model.coefficients.work_location["work_from_home"]["constant"] = constant
         model.shadow_prices.clear()
-        location.run(model)
+        location.work(model, synthetic(model))
         home.append(model.work_zone == location.HOME)
     assert not home[0].any()
     assert 0 < home[1].sum() < home[2].sum()
     assert (home[1] <= home[2]).all()  # the same errors: a higher constant only sends more workers home
     np.testing.assert_array_equal(home[3], model.population.worker > 0)
+
+
+def test_hybrid_tiers(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    path = folder / "coefficients" / "work_location.yml"
+    data = yaml.safe_load(path.read_text())
+    data["work_from_home"] = {  # the terms not given are 0
+        "constant": -2.0,
+        "hybrid": {
+            "days_1_2": {"commute_probability": 0.7, "constant": -1.0, "sector": {"office": 30.0}},
+            "days_3_4": {"commute_probability": 0.3, "constant": -1.5},
+        },
+    }
+    path.write_text(yaml.safe_dump(data))
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    model.run()
+    ctx, population = model._context, model._context.population
+    tier, workers = ctx.wfh_tier, population.worker > 0
+    office = workers & (population.industry == ctx.settings.sectors.index("office"))
+
+    # The shares of the tiers follow from their constants, and every office worker takes the first hybrid tier
+    share = np.exp([0.0, -2.0, -1.0, -1.5])
+    assert_shares(np.bincount(tier[workers & ~office], minlength=4), share / share.sum())
+    assert (tier[office] == 2).all() and (tier[~workers] == 0).all()
+
+    # On the simulated day a hybrid worker commutes with the tier's probability, and makes work tours only then
+    commutes = location.commutes_today(ctx)
+    for code, probability in ((2, 0.7), (3, 0.3)):
+        assert_shares(np.bincount(commutes[tier == code], minlength=2), np.array([1 - probability, probability]))
+    np.testing.assert_array_equal(commutes[tier < 2], ctx.work_zone[tier < 2] >= 0)
+    work = ctx.tours.person_index[ctx.tours.purpose == ctx.settings.purposes.index("work")]
+    assert commutes[work].all() and (tier[work] > location.FULL_TIME).any()
+
+    # The tiers are written and loaded back
+    model.write_outputs(tmp_path / "base")
+    loaded = DemandModel(folder / region.name)
+    loaded.load_long_term_decisions(
+        tmp_path / "base/household_choices.parquet", tmp_path / "base/person_choices.parquet"
+    )
+    pd.testing.assert_frame_equal(loaded.persons, model.persons)
+
+    # Hybrid workers count against employment: the office jobs, which only they take, are shadow priced to it
+    logsums.need(ctx, ctx.settings.purposes.index("work"))
+    location.work(ctx, ctx.segment)  # again, on the car sufficiency the run chose, which expected_choosers uses
+    commuters = np.flatnonzero(ctx.work_zone >= 0)
+    employment = np.stack([ctx.landuse.column(f"emp_{sector}") for sector in ctx.settings.sectors])
+    with np.errstate(divide="ignore"):
+        base = np.log(employment) + ctx.shadow_prices["work"]
+    work_location = ctx.coefficients.work_location
+    by_sector = [work_location["commute"]] * len(employment)
+    expected = expected_choosers(ctx, commuters, population.industry[commuters], base, by_sector, "work", ctx.segment)
+    assert_balanced(expected, employment, work_location["shadow_pricing"]["tolerance"])
+
+    # Their shares are calibrated, and the constants written
+    targets = tmp_path / "targets.yml"
+    targets.write_text(yaml.safe_dump({"work_from_home": {"home": 0.1, "days_3_4": 0.15}}))
+    report = model.calibrate(targets, tolerance=0.02)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.02, report
+    model.write_coefficients(tmp_path / "calibrated")
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "calibrated"), ctx.landuse)
+    assert written.work_location == work_location
+
+
+def test_logsums_at_the_usual_zones_are_kept_before_they_go(model):
+    model.settings = replace(model.settings, driving_age=18)  # so that some workers can't drive
+    locate(model)
+    held = model.logsums.copy()
+    assert model.usual_logsum == {"work": None, "school": None}
+    logsums.need(model, model.settings.purposes.index("shopping"))  # computes the group of shopping in their place
+    population = model.population
+    for usual, zone, position in (("work", model.work_zone, 0), ("school", model.school_zone, 1)):
+        persons = np.flatnonzero(zone >= 0)
+        home = population.home_zone[population.household_index[persons]]
+        under_age = population.age[persons] < model.settings.driving_age
+        assert under_age.any() and not under_age.all()
+        for sufficiency in range(N_SEGMENTS):
+            segment = sufficiency + 2 * (under_age & (sufficiency > 0))  # one fare class
+            np.testing.assert_array_equal(
+                model.usual_logsum[usual][:, sufficiency], held[home, position, segment, zone[persons]]
+            )
 
 
 def test_shadow_prices_of_competing_zones_are_accelerated():

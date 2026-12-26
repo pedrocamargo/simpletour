@@ -15,9 +15,22 @@ STOP_FREQUENCY = 11
 STOP_PURPOSE = 12
 STOP_LOCATION = 13
 WORK_FROM_HOME = 14
+COMMUTES_TODAY = 15  # whether a worker of a hybrid tier of work from home commutes on the simulated day
 
 PURPOSES = {"work": 1, "education": 2, "escort": 3, "shopping": 4, "personal_business": 5, "social": 6}
-MODES = {"car_driver": 1, "car_passenger": 2, "walk_transit": 3, "pnr": 4, "knr": 5, "walk": 6, "bike": 7}
+# The code of a mode named after its kind, unless it gives another
+KINDS = {
+    "car_driver": 1,
+    "car_passenger": 2,
+    "transit": 3,
+    "park_and_ride": 4,
+    "kiss_and_ride": 5,
+    "walk": 6,
+    "bike": 7,
+    "bike_and_ride": 8,
+}
+# The code of a nest of one of these names, unless it gives another: its node's is NODE_BASE + 100 + code
+NESTS = {"car": 0, "transit": 1, "active": 2}
 
 # Internal nodes of a choice tree use NODE_BASE + a code, so they never collide with zone, station or leaf ids
 NODE_BASE = 1 << 40

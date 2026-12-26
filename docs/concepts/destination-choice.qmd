@@ -51,7 +51,7 @@ computed once per feedback iteration for every origin, purpose, logsum segment a
 
 The logsum segments follow the modes that a person can use:
 
-| Segment | Households | Persons | Car driver and park-and-ride |
+| Segment | Households | Persons | Car driver and park-and-ride modes |
 | --- | --- | --- | --- |
 | 0 | no car | all | no |
 | 1 | fewer cars than adults | of driving age | yes |
@@ -65,8 +65,14 @@ frequency and tour destinations. The shopping accessibility of car ownership is 
 2. The five segments share each mode's sum over period pairs; only the sums over modes and nests are repeated.
 
 Where the settings give some [person types their own transit fare](../files/settings.qmd#skims), the five segments are
-repeated for every distinct fare, and a person takes those of the type's fare. Only the transit modes, and the sums over
-modes and nests, are computed again.
+repeated for every [fare class](../files/settings.qmd#fare-classes), and a person takes those of the type's class. Only
+the modes with transit legs, and the sums over modes and nests, are computed again.
+
+Where `cost` differs between [VoT bands](../files/departure-mode.qmd#utility), the segments of the fare classes are
+repeated for every band, segment ((band − 1) × fare classes + fare class) × 5 + $s$ with the bands from 1 and the
+classes from 0, and a person takes those of the household's band, as the shopping accessibility of car ownership does.
+The walk and bike modes are computed once; the car modes, the modes with transit legs and the sums over modes and nests
+again for every band.
 
 ## Grouped enumeration
 
@@ -85,8 +91,9 @@ passes, and each chooser's choice needs only the [bound test](error-terms.qmd#bo
 ## Usual locations
 
 Workers choose first whether to work from home full time, a binary logit against commuting with the logsum of their
-commute destination choice as one of its terms. Commuters then choose a zone with size terms by their employment sector;
-students with size terms by their school level.
+commute destination choice as one of its terms. A model can add [hybrid tiers](../files/work-location.qmd#hybrid-tiers),
+of some days a week at home, which make the choice a multinomial logit. Commuters, and the workers of hybrid tiers, then
+choose a zone with size terms by their employment sector; students with size terms by their school level.
 
 ### Shadow pricing
 
@@ -108,10 +115,10 @@ flowchart TD
   D -- "yes" --> F["Simulate each choice once"]
 ```
 
-For work, the targets are the employment of each sector scaled to the workers who don't work from home, so shadow prices
-and telework are solved together. The prices are kept between feedback iterations. Persons who reach no open zone are
-logged in a warning: workers then make no work tours, as if they worked from home full time, and students make no
-education tours.
+For work, the targets are the employment of each sector scaled to the workers who don't work from home full time, those
+of the hybrid tiers included, so shadow prices and telework are solved together. The prices are kept between feedback
+iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked
+from home full time, and students make no education tours.
 
 ## Tour destinations
 
@@ -128,9 +135,9 @@ too many to group. Because the utility is linear in one impedance per mode, the 
 
 $$w_j = S_j\, X_{Oj}\, X_{jD}, \qquad X = \exp(\beta \cdot \text{impedance})$$
 
-with $S_j$ the size of the stop's purpose. $X$ is built once per mode and period and kept with its transpose, so a zone
-costs two multiplications and no exponential. The same bound test picks the stop.
+with $S_j$ the size of the stop's purpose. $X$ is built once per impedance and period, for the car, each transit
+group, and walking and cycling within each range that the modes have, and kept with its transpose, so a zone costs two
+multiplications and no exponential. The same bound test picks the stop.
 
-The walk and bike limits (`max_walk_km`, `max_bike_km`) apply to each of the two legs, as to a tour. There is no
-intrazonal transit, so a transit tour reaches a stop in its own origin or destination zone on foot, with the walk
-impedance.
+The range of a walk or bike mode applies to each of the two legs, as to a tour. There is no intrazonal transit, so a
+transit tour reaches a stop in its own origin or destination zone on foot, with the walk impedance.

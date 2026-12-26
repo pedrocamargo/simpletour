@@ -1,6 +1,6 @@
 ---
 title: "Settings"
-description: "settings.yml: periods, purposes, modes, constants and the locations of the other files."
+description: "settings.yml: periods, purposes, modes and nests, constants and the locations of the other files."
 jupyter: python3
 execute:
   echo: false
@@ -14,8 +14,8 @@ settings = load()
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
 `demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder.
-Every top-level key is required except `transit_periods`, `transit_access` and `long_term_decisions`, and unknown keys
-are errors.
+Every top-level key is required except `nests`, `transit_periods`, `long_term_decisions` and `logsum_memory`, and
+unknown keys are errors.
 [](`~simpletour.DemandModel`) reads it. The settings of assignment and of the feedback loop are in
 [`assignment.yml`](assignment.qmd), which the run module reads.
 
@@ -35,6 +35,7 @@ code("settings.yml")
 | `threads` | integer | OpenMP threads; 0 is all cores. Results don't depend on it |
 | `coefficients` | path | folder of the coefficient files |
 | `day_start` | hour, 0 to 23 | first hour of the model day; hourly coefficients count from it |
+| `logsum_memory` | GiB, 0 or more; 2 if omitted | memory of the [destination logsums](../concepts/destination-choice.qmd#destination-logsums) held at once: those of as many purposes as fit are computed together, of one purpose at least ([memory](../concepts/skims-memory.qmd)). Results don't depend on it |
 
 ### `inputs` {#inputs}
 
@@ -56,12 +57,13 @@ choices only. Both keys are required, each the path of a Parquet or CSV file as
 | Key | File | Columns read |
 | --- | --- | --- |
 | `households` | `household_choices` | `household_id`, `cars` |
-| `persons` | `person_choices` | `person_id`, `work_zone_id` and `school_zone_id` (-1 none), `works_from_home` |
+| `persons` | `person_choices` | `person_id`, `work_zone_id` and `school_zone_id` (-1 none), `works_from_home`; `wfh_tier` with [hybrid tiers](work-location.qmd#hybrid-tiers) |
 
 The files must hold the households and persons of the model, each once, with cars from 0 to 3 and only zones it has.
 Only workers may have a work zone or work from home, and where work is a purpose every worker must; only students may
-have a school zone. Car sufficiency follows from the cars. The Parquet files carry the seed of their run, which must be
-that of these settings; files without one, such as CSV files, load as they are.
+have a school zone. `wfh_tier`, where read, is 1 where `works_from_home`, a hybrid tier only with a work zone, and 0
+otherwise. Car sufficiency follows from the cars. The Parquet files carry the seed of their run, which must be that of
+these settings; files without one, such as CSV files, load as they are.
 
 Take them from another scenario's results: the run module clears the `_iter_` files of a run's own `demand_results` when
 the run starts. A scenario of the AequilibraE project keeps its own `demand_model/` and `demand_results/` in
@@ -101,41 +103,150 @@ table(["period", "hours", "capacity factor", "transit period"], rows, labels=2)
 Departure time is chosen over [pairs of periods](../concepts/departure-time.qmd), so $P$ periods make $P(P+1)/2$
 alternatives per mode.
 
-### `purposes` and `modes` {#purposes}
+### `purposes` {#purposes}
 
-`purposes` maps each purpose to `max_tours`, the largest number of tours a person makes of it, 1 to 9. The names are
-among `work`, `education`, `escort`, `shopping`, `personal_business` and `social`; work and education tours go to the
-usual locations. Their order is the order of [tour frequency](tour-frequency.qmd) and of scheduling the tours in the
-day.
+`purposes` maps each purpose to its keys. Their order is the order of [tour frequency](tour-frequency.qmd) and of
+scheduling the tours in the day.
 
-`modes` lists the enabled modes, among `car_driver`, `car_passenger`, `walk_transit`, `pnr`, `knr`, `walk` and `bike`,
-which are fixed in the code.
+| Key | Meaning |
+| --- | --- |
+| `max_tours` | the largest number of tours a person makes of it, 1 to 9 |
+| `code` | 1 to 9, of no other purpose of the model. It keys the purpose's [error terms](../concepts/error-terms.qmd#keys) and is its digit in the tour ids, `person_id` × 100 + `code` × 10 + instance, so a model has at most nine purposes. Required for a purpose that isn't one of the six below |
+| `usual_location` | `work` or `school`: the purpose's tours go to the zone of [work](work-location.qmd) or [school location](school-location.qmd), and not by [tour destination](tour-destination.qmd). At most one purpose has each |
+
+Six purposes have their code and usual location, and can't be given others:
+
+| Purpose | `code` | `usual_location` |
+| --- | --- | --- |
+| `work` | 1 | `work` |
+| `education` | 2 | `school` |
+| `escort` | 3 | none |
+| `shopping` | 4 | none |
+| `personal_business` | 5 | none |
+| `social` | 6 | none |
+
+A purpose of another name gives its own `code`, which must never change: a new code changes every error term of the
+purpose. The coefficient files name the model's purposes. Their entries of the six purposes above that a model leaves out
+are checked and ignored, and those of any other purpose are errors. `shopping` alone has a role besides its tours: its
+accessibility is the `shopping_accessibility` term of [car ownership](car-ownership.qmd), which a model without it
+doesn't have.
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+purposes:
+  work: {max_tours: 2}
+  education: {max_tours: 1}
+  shopping: {max_tours: 3}
+  recreation: {max_tours: 2, code: 7} # destinations by tour_destination.yml
+```
+
+### `modes` and `nests` {#modes}
+
+`modes` maps each mode of the model to its keys: its kind, one of eight, its nest, its code and the keys of its kind.
+The optional `nests` maps each nest to its parent and code. [Modes and nests](modes.qmd) has their keys and rules, with
+two examples.
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+modes:
+  car_driver: {kind: car_driver, nest: car, assignment: car} # code 1
+  car_passenger: {kind: car_passenger, nest: car} # code 2
+  bus: {kind: transit, code: 11, nest: transit, assignment: transit}
+  walk: {kind: walk, nest: active} # code 6
+  bike: {kind: bike, nest: active} # code 7
+nests:
+  car: {} # code 0
+  transit: {} # code 1
+  active: {} # code 2
+```
 
 ### `population` {#population}
 
 | Key | Meaning |
 | --- | --- |
-| `driving_age` | years; younger persons have no car driver or park-and-ride |
+| `driving_age` | years; younger persons have no mode of the kinds `car_driver` and `park_and_ride` |
 | `sectors` | employment sectors: `industry` in the [persons](persons.qmd) counts them from 0, and the land use has `emp_<sector>` |
-| `school_levels` | `student` counts them from 1, and the land use has `enrol_<level>`; the level named `tertiary` defines university students |
+| `school_levels` | `student` counts them from 1, and the land use has `enrol_<level>`; in the default person types, the level named `tertiary` defines university students |
+| `person_types` | optional: the model's own [person types](#person-types) |
+| `income_bands` | optional: one or two limits of household `income`, in its unit and in increasing order. A household's income band is one more than the number of limits that its income reaches, 1 to 3; without the key, every household is in band 1. `cost` of [`departure_mode.yml`](departure-mode.qmd#utility) can have a value for each band, and the [welfare](../concepts/welfare.qmd) tables report by it |
+| `columns` | optional: the names in the population files of [columns](#population-columns) that the model names otherwise |
+
+#### Person types {#person-types}
+
+Tour frequency has terms by person type, and so can the transit fares and the departure time shifts. `names` lists the
+types, the eight default ones if left out; the coefficient files, the fares and the calibration targets name them. A
+person's type comes from one of:
+
+- `rules`: the first rule that applies. A rule has a `type`, one of the names, and conditions that must all hold:
+  `min_age` and `max_age` (years, both included), `worker` (0, 1 or 2, as in the [persons](persons.qmd)) and `student`
+  (a school level, or `none`). Every rule but the last has a condition, and the last has none.
+- `column`: a column of the persons with every person's type, as one of the names or its number in them from 1. The
+  eight default types are in the order of the person types 1 to 8 of ActivitySim, so `person_types: {column: ptype}`
+  reads its `ptype` column as it is.
+
+Without `person_types`, the types and rules are the eight of the [persons](persons.qmd#person-types) page, which written
+out are:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+population:
+  person_types:
+    names: [full_time_worker, part_time_worker, university_student, non_worker, retired, driving_age_student,
+            school_child, preschool]
+    rules: # the first that applies
+      - {type: preschool, max_age: 5}
+      - {type: school_child, max_age: 15}
+      - {type: driving_age_student, max_age: 17}
+      - {type: full_time_worker, worker: 1}
+      - {type: university_student, student: tertiary} # left out without a level named tertiary
+      - {type: part_time_worker, worker: 2}
+      - {type: retired, min_age: 65}
+      - {type: non_worker}
+```
+
+The types of a synthetic population that has them:
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+population:
+  person_types:
+    names: [worker, student, child, other]
+    column: person_type
+```
+
+Entries of the eight default types that a model doesn't have are checked and ignored, in the coefficient files and the
+fares; those of any other type are errors.
+
+#### Column names {#population-columns}
+
+`columns` maps a column of the [households](households.qmd) or [persons](persons.qmd), by the model's name, to its name
+in the files, such as those of [PopulationSim](households.qmd#populationsim). It covers the columns of those pages:
+`household_id`, `home_zone_id`, `income` and `cars`, and `person_id`, `PNUM`, `age`, `worker`, `student` and
+`industry`. One mapping serves both tables, as `household_id` is in both. The files' columns are renamed as they are
+read, so the coefficient files name them by the model's names, and a mapped column is read under its name in the files
+only: in either file, a column of the model's name is dropped. Any other column has the name of the files, where the
+settings or a coefficient file name it.
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+population:
+  columns: {home_zone_id: TAZ, PNUM: per_num, age: AGEP}
+```
 
 ### `skims` {#skims}
 
-All keys are required except `intrazonal_ratio`, and `fare` when `modes` has no transit mode (`walk_transit`, `pnr` or
-`knr`). A `fare` needs `base`, `per_extra_boarding` and `per_km`.
+All keys are required except `intrazonal_ratio`, `transit`, and `fare` where no transit group pays it: in a model
+without a mode with transit legs, or where every [transit group](#transit-groups) has a fare of its own. A fare needs
+`base`, `per_extra_boarding` and `per_km`.
 
 | Key | Units | Meaning |
 | --- | --- | --- |
 | `reference_period` | period name | period whose road distance the distance terms of the location choices and calibration read |
 | `operating_cost_per_km` | currency/km | car operating cost, on top of tolls |
-| `walk_speed_kmh`, `bike_speed_kmh` | km/h, positive | walk and bike times from their distances |
-| `max_walk_km`, `max_bike_km` | km | longest leg by walk and bike |
+| `walk_speed_kmh`, `bike_speed_kmh` | km/h, positive | walk and bike times from their distances, for the modes without a speed of their own |
+| `max_walk_km`, `max_bike_km` | km | longest leg by walk and bike, for the modes without a range of their own |
 | `fare.base` | currency | transit fare of a one-way leg |
 | `fare.per_extra_boarding` | currency | added for each boarding beyond the first |
 | `fare.per_km` | currency/km | added per km of road distance, so nothing where there is no road path |
 | `fare.zones` | currency | optional: the fare from one [fare zone](#fare-zones) to another, added to the leg's fare; a `{from: {to: fare}}` mapping or the path of a table |
 | `fare.person_type.<type>` | the keys above | fare of a [person type](persons.qmd#person-types) that pays another one, such as a concession; the keys it leaves out are those of `fare` |
 | `fare.person_type.<type>.zones` | currency | the type's own table between fare zones; left out, the one of `fare.zones` |
+| `transit` | | optional: the [transit groups](#transit-groups) by name, each with an optional `fare` of the keys above |
 | `parking_cost_column` | land-use column | parking cost per tour at the destination, before the purpose's `parking_share` |
 | `intrazonal_ratio` | positive, 0.5 | [intrazonal](skims.qmd#intrazonal) road time and distance, and walk and bike distance, as a share of those to the nearest zone |
 
@@ -153,22 +264,59 @@ skims:
 
 A type's fare applies wherever its persons weigh transit: in the mode of their tours, and through their [destination
 logsums](../concepts/destination-choice.qmd#destination-logsums) in their usual locations, the commute term of car
-ownership, tour frequency and destinations. With a transit mode in `modes`, every distinct fare adds a set of logsums,
-with [its memory](../concepts/skims-memory.qmd). The shopping accessibility of car ownership is a household's, and has
-the fare of `fare` itself.
+ownership, tour frequency and destinations.
+
+#### Transit groups {#transit-groups}
+
+`transit` names the groups of transit skims, each with skims of its own in every transit period, such as one per
+network of buses, light rail and rail. Without it the model has one group. A mode with transit legs names its group in
+`skims` ([modes and nests](modes.qmd#transit-groups)), and [`set_transit`](`~simpletour.SkimStore.set_transit`) takes
+the group of the skims it sets.
+
+A group may have a `fare` of its own, and it is complete: `base`, `per_extra_boarding` and `per_km` are required,
+`zones` and `person_type` optional, and it takes nothing from `skims.fare`. Within it, a person type's entry takes the
+keys it leaves out from the group's fare. A group without a fare pays `skims.fare` whole, its person types included.
+
+```{.yaml filename="settings.yml (excerpt, format only)"}
+skims:
+  fare: {base: 2.80, per_extra_boarding: 0.0, per_km: 0.0} # of the groups without their own
+  transit:
+    bus: {}
+    light_rail: {}
+    rail:
+      fare:
+        base: 3.40
+        per_extra_boarding: 0.0
+        per_km: 0.11
+        person_type: {retired: {base: 1.70, per_km: 0.055}} # and per_extra_boarding 0.0
+```
+
+A leg rides one group, and pays that group's fare on its own boardings and road distance: no fare runs through from one
+group to another.
+
+#### Fare classes {#fare-classes}
+
+A person type's fare class is the list of its fares on the transit groups, and the types with the same fares on every
+group share a class. The first class is that of the fares themselves, which the types without a fare of their own pay;
+the others follow in the order of the types' first entries, group by group. With one group, a class is a distinct fare.
+Above, the retired pay their own fare on rail and are the second class, and everyone else the first.
+
+In a model with a mode with transit legs, every fare class adds a set of [destination
+logsums](../concepts/destination-choice.qmd#destination-logsums), with [its memory](../concepts/skims-memory.qmd); a
+model without one has a single class, whatever its fares. The shopping accessibility of car ownership is a household's,
+and has the fares of the first class.
 
 #### Fare zones {#fare-zones}
 
-With `fare.zones`, the fare of a transit leg also depends on the fare zones at its two ends:
+With `zones` in a fare, the fare of a transit leg also depends on the fare zones at its two ends:
 
 $$\text{fare} = \text{base} + \text{zones}_{\text{from},\,\text{to}} + \text{per\_extra\_boarding} \times
 (\text{boardings} - 1) + \text{per\_km} \times \text{road km}$$
 
-The ends of a leg are its origin and destination zones, or the park-and-ride lot or kiss-and-ride station where it
-starts or ends. Their fare zones are the integer codes of the `fare_zone` column of the [land use](landuse.qmd) and of
-the [centroids](centroids.qmd). Every pair of the fare zones that these use needs a fare, each direction and each zone
-to itself included, and no fare may be negative. `base` is 0 where the table holds the whole fare. A system of two fare
-zones:
+The ends of a leg are its origin and destination zones, or the station where it starts or ends. Their fare zones are
+the integer codes of the `fare_zone` column of the [land use](landuse.qmd) and of the [centroids](centroids.qmd).
+Every pair of the fare zones that these use needs a fare, each direction and each zone to itself included, and no fare
+may be negative. `base` is 0 where the table holds the whole fare. A system of two fare zones:
 
 ```{.yaml filename="settings.yml (excerpt, format only)"}
 skims:
@@ -202,12 +350,5 @@ from,to,fare
 2,2,2.0
 ```
 
-A person type without `zones` of its own pays the general table, whatever its other keys: a type that rides free needs a
-table of zeros.
-
-### `transit_access` {#transit-access}
-
-`pnr_candidates` and `knr_candidates`: the number of lots and drop-off points that each home zone chooses from, the
-nearest by free-flow car time, fixed once the model has skims ([centroids](centroids.qmd)). Each is required, and at
-least 1, where `modes` has `pnr` or `knr`; it may be 0 for a mode that isn't enabled. Without either mode the section may
-be left out.
+A person type without `zones` of its own pays the table of its fare, whatever its other keys: a type that rides free
+needs a table of zeros. A transit group's own fare has a table of its own, or none.

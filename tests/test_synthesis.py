@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 from region import FILES
 
 from simpletour import read_person_types
@@ -47,17 +48,20 @@ def test_households_persons_and_rules(tmp_path):
     population = synthesise_population(ZONES, **tables(), seed=3)
     households, persons = population.households, population.persons
 
-    home = persons.household_id.map(households.set_index("household_id").home_zone)
+    home = persons.household_id.map(households.set_index("household_id").home_zone_id)
     pd.testing.assert_series_equal(
-        households.home_zone.value_counts().sort_index(), ZONES.households[ZONES.households > 0], check_names=False
+        households.home_zone_id.value_counts().sort_index(), ZONES.households[ZONES.households > 0], check_names=False
     )
     pd.testing.assert_series_equal(
         home.value_counts().sort_index(), ZONES.persons[ZONES.persons > 0], check_names=False
     )
+    assert persons.PNUM.eq(persons.groupby("household_id").cumcount() + 1).all()
     assert persons.groupby("household_id").age.max().ge(18).all()
     assert ((persons.worker > 0) == (persons.industry >= 0)).all()
     assert not persons.licence[persons.age < 16].any()
     assert persons.student[persons.age.between(5, 11)].eq(1).all()
+    assert households.cars.dtype == np.int8  # codes that fit in int8 stay int8
+    assert set(persons.columns[persons.dtypes == np.int8]) == {"sex", "worker", "student", "industry", "licence"}
 
     # each household holds the relationships of its type, the heads adults and the couples a man and a woman
     roles = pd.crosstab(persons.household_id, persons.relationship).reindex(columns=list(ROLES), fill_value=0)
@@ -83,17 +87,18 @@ def test_households_persons_and_rules(tmp_path):
     # within one in each zone, age band and sex
     assert (fit.loc["worker"].synthetic - fit.loc["worker"].target).abs().max() < 3 * 3 * 2
 
-    population.write(tmp_path)
-    types = read_person_types(
-        FILES / "settings.yml", tmp_path / "households.parquet", tmp_path / "persons.parquet", ZONES.index.to_numpy()
-    )
+    population.write(tmp_path)  # PopulationSim's file names, in the layout that the model reads
+    households_path, persons_path = tmp_path / "synthetic_households.parquet", tmp_path / "synthetic_persons.parquet"
+    types = read_person_types(FILES / "settings.yml", households_path, persons_path, ZONES.index.to_numpy())
     assert len(types) == len(persons)
 
 
 def test_without_relationships_or_births():
     inputs = {name: table for name, table in tables().items() if name not in ("relationship", "birth_age")}
+    inputs["industry"] = pd.Series([2, 3, 2, 1, 1], index=[11, 45, 62, 311, 722])  # codes beyond int8
     population = synthesise_population(ZONES, **inputs, female=0, seed=3)
     persons = population.persons
+    assert set(persons.industry) == {-1, 11, 45, 62, 311, 722}
 
     assert persons.groupby("household_id").age.max().ge(18).all()
     assert persons.age[persons.relationship.isin(["lone", "partner", "parent"])].ge(18).all()
@@ -105,6 +110,17 @@ def test_without_relationships_or_births():
     assert gap.between(15, 44).mean() > 0.9
     assert children.age.lt(18).mean() > 0.9
     assert "relationship" not in population.fit.index.get_level_values("table")
+
+    # the sexes of every table are those of age_sex, and a table by zone has every zone
+    with pytest.raises(ValueError, match="female: 2 is not a sex code of age_sex: 0, 1"):
+        synthesise_population(ZONES, **inputs, female=2)
+    worker = inputs["worker"].rename(index={0: 1, 1: 2}, level="sex")
+    with pytest.raises(ValueError, match="worker: sex codes 1, 2, where age_sex has 0, 1"):
+        synthesise_population(ZONES, **(inputs | {"worker": worker}))
+    with pytest.raises(ValueError, match="student: 1 missing zones, such as 12"):
+        synthesise_population(ZONES, **(inputs | {"student": inputs["student"].drop(12, level="zone")}))
+    with pytest.raises(ValueError, match="cars: 1 missing zones, such as 12"):
+        synthesise_population(ZONES, **(inputs | {"cars": inputs["cars"].drop(12)}))
 
 
 def test_keyed_draws():
@@ -118,7 +134,7 @@ def test_keyed_draws():
     other = synthesise_population(zones, **tables(zones), seed=3)
 
     def but_zone_12(population):
-        households = population.households[population.households.home_zone != 12]
+        households = population.households[population.households.home_zone_id != 12]
         persons = population.persons[population.persons.household_id.isin(households.household_id)]
         return households.reset_index(drop=True), persons.reset_index(drop=True)
 

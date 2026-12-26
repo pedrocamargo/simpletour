@@ -1,6 +1,6 @@
 ---
 title: "Centroids"
-description: "The centroids table: the centroids beyond the zones (P&R stations, traffic generators, etc.)."
+description: "The centroids table: the centroids beyond the zones (stations, traffic generators, etc.)."
 jupyter: python3
 execute:
   echo: false
@@ -12,67 +12,78 @@ from _model import frame_table, input_table, summary
 table = input_table("centroids")
 ```
 
-The model works over centroids: the zones, then the other centroids of the network (P&R stations, traffic generators,
+The model works over centroids: the zones, then the other centroids of the network (stations, traffic generators,
 external stations, etc.), in the order of their table. [`DemandModel.centroid_ids`](`~simpletour.DemandModel`) holds
 their ids, and skim arrays and trip matrices are over them.
 
-The centroids table, `inputs.centroids` in the [settings](settings.qmd), is optional, Parquet or CSV, with one row per
-centroid beyond the zones.
+The centroids table, `inputs.centroids` in the [settings](settings.qmd), is Parquet or CSV, with one row per centroid
+beyond the zones. A model with a station-access mode needs it, for the mode's stations; others may leave it out.
 
 ## Columns
 
 | Column | Type and units | Meaning |
 | --- | --- | --- |
-| `centroid_id` | integer, unique, unlike any zone id | its centroid node in the network; keys the lot and station error terms |
-| `pnr` | 0 or 1, optional (0) | serves park-and-ride |
-| `knr` | 0 or 1, optional (0) | serves kiss-and-ride |
-| `capacity` | park-and-ride spaces, required where `pnr` is 1 | [lot capacity](../concepts/park-and-ride.qmd#lot-capacity); 0 closes the lot |
-| `daily_cost` | currency per tour, required where `pnr` is 1 | parking at the lot, times the `cost` coefficient |
-| `fare_zone` | integer code, required where `pnr` or `knr` is 1 and the settings give [`skims.fare.zones`](settings.qmd#fare-zones) | fare zone of the transit legs that start or end at the station |
+| `centroid_id` | integer, unique, unlike any zone id | its centroid node in the network; keys the station error terms |
+| a station-access mode's `stations` column, by default the mode's name | 0 or 1; an empty cell is 0 | 1 at the mode's stations |
+| a mode's `capacity` column, by default `capacity` for park-and-ride | spaces, required where the mode's `stations` column is 1 | [lot capacity](../concepts/park-and-ride.qmd#lot-capacity); 0 closes the lot to the mode |
+| a mode's `daily_cost` column, by default `daily_cost` for park-and-ride | currency per tour, required where the mode's `stations` column is 1 | parking at the lot, times the `cost` coefficient |
+| `fare_zone` | integer code, required at every station where the settings give [fares between fare zones](settings.qmd#fare-zones) | fare zone of the transit legs that start or end at the station |
 
-Other columns are ignored.
+Other columns are ignored. The [modes](modes.qmd) name the columns of each station-access mode, and a station is a
+centroid with 1 in the column of one or more of them. Two modes can name the same column, and then share their
+stations, such as a rail station with a car park and a drop-off point.
 
-Centroids that serve neither mode, such as traffic generators and external stations, have no role in the demand model.
+Centroids that aren't stations, such as traffic generators and external stations, have no role in the demand model.
 They are listed so that skims and trip matrices share one index with the network's centroids; their rows and columns of
 the trip matrices are zero.
 
-## Park-and-ride and kiss-and-ride
+## Stations
 
-- `pnr` or `knr` in the settings' `modes` needs at least one centroid with that flag.
-- Each home zone's candidates are its `pnr_candidates` nearest lots and `knr_candidates` nearest drop-off points by
-  free-flow car time ([settings](settings.qmd#transit-access)). They are fixed when the model first has skims.
-- The [road network](network.qmd#centroids) needs each of them as a centroid with car connectors.
-- The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every centroid with `pnr` or `knr`
+- Every station-access mode of the settings needs at least one station.
+- The modes that park, park-and-ride and bike-and-ride, have the capacities and daily costs of their own columns. A
+  bike-and-ride mode without `capacity` has no limit, and without `daily_cost` no cost; park-and-ride has both, the
+  columns `capacity` and `daily_cost` unless it names others.
+- Each home zone considers the nearest `candidates` stations of a mode: by free-flow car time for park-and-ride and
+  kiss-and-ride, and by bike distance, within the mode's `max_km`, for bike-and-ride. They are fixed when the model
+  first uses its skims, so set the free-flow road skims, and the walk and bike distances, before the first run.
+- The [road network](network.qmd#centroids) needs each station of park-and-ride and kiss-and-ride as a centroid with car
+  connectors, and bike-and-ride needs the bike distances from the zones to its stations and back.
+- The transit [OMX files](skims.qmd#transit-omx-files) must cover the zones and every station
   ([`DemandModel.transit_access_ids`](`~simpletour.DemandModel`)). Other centroids may be missing and get no transit.
-- The candidate lots, and the (outbound, return) pairs of candidate stations, are [alternatives of the departure
-  time and mode choice](../concepts/error-terms.qmd#lots), with the scale `lot_scale` of
+- The candidate stations of a mode, and the (outbound, return) pairs of those of kiss-and-ride, are [alternatives of the
+  departure time and mode choice](../concepts/error-terms.qmd#lots), with the scale `lot_scale` of
   [`departure_mode.yml`](departure-mode.qmd#nesting): a change to one only moves tours to or from it.
 
-A model with park-and-ride or kiss-and-ride:
+The stations of a medium city's rail, which its tours reach by car, dropped off or by bike, with car parks at some and
+bike parks at all:
 
-```{.yaml filename="settings.yml (format only)"}
+```{.yaml filename="settings.yml (excerpt, format only)"}
 inputs:
   landuse: landuse.parquet
   households: households.parquet
   persons: persons.parquet
   centroids: centroids.csv
-modes: [car_driver, car_passenger, walk_transit, pnr, knr, walk, bike]
-transit_access:
-  pnr_candidates: 5 # lots per home zone, nearest by free-flow car time
-  knr_candidates: 3
+modes:
+  # ... the other modes
+  park_and_ride: {kind: park_and_ride, skims: rail, nest: rail_access, candidates: 5,
+                  assignment: transit, access_assignment: car} # lots: capacity and daily_cost
+  kiss_and_ride: {kind: kiss_and_ride, skims: rail, nest: rail_access, candidates: 3,
+                  assignment: transit, access_assignment: car}
+  bike_and_ride: {kind: bike_and_ride, skims: rail, nest: rail_access, candidates: 3,
+                  capacity: bike_spaces, assignment: transit, access_assignment: bike} # no daily cost
 ```
 
 ```{.text filename="centroids.csv (format only)"}
-centroid_id,pnr,knr,capacity,daily_cost,fare_zone,kind
-2001,1,1,200,0.0,2,station
-2002,0,1,,,1,station
-3001,0,0,,,,external station
+centroid_id,park_and_ride,kiss_and_ride,bike_and_ride,capacity,daily_cost,bike_spaces,kind
+2001,1,1,1,200,4.0,40,station
+2002,0,1,1,,,20,station
+3001,0,0,0,,,,external station
 ```
 
 ## Example
 
 The example model's centroids beyond its zones are the external stations of its [external
-trips](vehicles.qmd#external), with neither park-and-ride nor kiss-and-ride:
+trips](vehicles.qmd#external), with no station-access mode:
 
 ```{python}
 frame_table(table.head())

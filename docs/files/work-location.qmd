@@ -1,6 +1,6 @@
 ---
 title: "Work location"
-description: "work_location.yml: working from home full time, and the usual work location."
+description: "work_location.yml: working from home, full time or on some days a week, and the usual work location."
 jupyter: python3
 execute:
   echo: false
@@ -11,8 +11,8 @@ from _model import code
 ```
 
 `work_location.yml` is read by [step 1](../concepts/index.qmd#long-term), for the workers (`worker` 1 or 2). It holds
-whether a worker works from home full time, the usual work location of those who commute, and the shadow pricing that
-matches workers to jobs.
+whether a worker works from home, full time or on some days a week, the usual work location of those who commute, and
+the shadow pricing that matches workers to jobs.
 
 ## Example
 
@@ -24,10 +24,13 @@ code("coefficients/work_location.yml")
 
 ### `work_from_home`
 
-A binary logit: commuting has utility 0, and working from home
+A multinomial logit of each worker: commuting on every working day has utility 0, and working from home full time and
+each [hybrid tier](#hybrid-tiers) have
 
 $$V = \text{constant} + \text{part\_time}\,[\text{part time}] + \text{income\_100k}\,\frac{\text{income}}{100{,}000}
 + \text{sector}_s + \sum_k \beta_k x_k + \text{commute\_logsum}\;L$$
+
+with terms of their own. The keys of `work_from_home` are those of working from home full time:
 
 | Key | Meaning |
 | --- | --- |
@@ -37,8 +40,49 @@ $$V = \text{constant} + \text{part\_time}\,[\text{part time}] + \text{income\_10
 | `commute_logsum` | times $L$, the logsum of the worker's commute destination choice (over all zones, below) |
 | `sector.<sector>` | added for workers of the sector |
 | `person_columns.<column>` | per unit of a column of the persons, or else of the households |
+| `hybrid.<tier>` | optional: a tier of some days a week at home, with the keys above and `commute_probability` |
 
-A worker who reaches no zone with jobs of their sector works from home.
+Without `hybrid`, the choice is a binary logit between commuting and working from home full time. A worker who works
+from home full time, as one who reaches no zone with jobs of their sector does, has no work zone and makes no work
+tours.
+
+#### Hybrid tiers
+
+A worker of a hybrid tier works from home on some days of the week and commutes on the others. They choose a work zone,
+which counts against the jobs of their sector in the [shadow pricing](#shadow_pricing) as a commuter's does, and go
+there on the simulated day with the tier's `commute_probability`, above 0 and below 1. On a day at home they make no
+work tour, and their other tours are chosen as anyone's.
+
+A keyed draw of each worker decides the day, so a worker keeps the same day in every feedback iteration and in every
+scenario of the same seed, and a higher probability only adds commuters. The probability is written, not derived from a
+number of days, so that part-time workers and four-day weeks need no rule of their own: for one or two days a week at
+home in a five-day week, for example, (5 - 1.5) / 5 = 0.7 at the middle of the range.
+
+```{.yaml filename="work_location.yml (format only)"}
+work_from_home:
+  constant: -2.8 # full time at home, against commuting on every working day
+  part_time: 0.4
+  commute_logsum: -0.15
+  hybrid: # their order gives their codes: add new tiers at the end
+    one_or_two_days:
+      commute_probability: 0.7 # (5 - 1.5) / 5
+      constant: -1.6
+      income_100k: 0.35
+      sector: {office: 0.7}
+    three_or_four_days:
+      commute_probability: 0.3 # (5 - 3.5) / 5
+      constant: -2.4
+      income_100k: 0.45
+      sector: {office: 0.9}
+```
+
+A tier's terms that are not given are 0, and `home` can't name a tier. Each alternative has a code: 0 commuting on
+every working day, 1 full time at home, then 2 onwards the hybrid tiers in the order of the file. Where the model has
+hybrid tiers, the person choices that [`write_outputs`](`~simpletour.DemandModel.write_outputs`) writes give each
+person's code as `wfh_tier`, 0 for those who don't work, and `commutes_today`, whether they go to their work zone on the
+simulated day. The codes key the error terms of the choice too: a tier added at the end moves only the workers who take
+it, while reordering the tiers changes the choices. [Calibration](calibration-targets.qmd#work-from-home) adjusts the
+constants to the shares of workers in each tier.
 
 ### `commute`
 
@@ -70,7 +114,8 @@ All three are required; see [shadow pricing](../concepts/destination-choice.qmd#
 | `tolerance` | stop once no zone's expected workers differ from their target by more than this share of it |
 | `damping` | multiplies each update, $\ln(\text{target} / \text{expected})$; updates are accelerated over the last iterations |
 
-The targets are `emp_<sector>`, scaled to the commuters.
+The targets are `emp_<sector>`, scaled to the workers with a work zone: those who commute on every working day and
+those of the hybrid tiers.
 
 ## Parameter views
 

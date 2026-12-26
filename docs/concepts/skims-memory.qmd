@@ -8,15 +8,17 @@ description: "What is skimmed, how skims are stored and averaged, and the memory
 | Source | Skims | Matrices at 8 periods |
 | --- | --- | --- |
 | Road assignment, per period | time, distance, toll | 24 |
-| Transit, per transit period | in-vehicle, waiting and walking time, boardings | 32 |
+| Transit, per transit group and period | in-vehicle, waiting and walking time, boardings | 32 per group |
 | Walk and bike graphs, once | distance | 2 |
 
 The sources are those of the example's run module. Its road skims come from `TrafficAssignment.skim_congested`, which
 skims the converged network once. Skimming through `TrafficClass(skimming=...)` would instead keep an array per
 assignment state at every iteration.
 
-Transit skims can map to fewer service periods than demand periods. The fields, units and files are on the
-[skims](../files/skims.qmd) page.
+Transit skims can map to fewer service periods than demand periods, and come in groups, each with skims of its own:
+one group, unless the model's transit modes use different skims. A model with bike-and-ride also keeps the bike
+distances from the zones to the stations and back. The fields, units and files are on the [skims](../files/skims.qmd)
+page.
 
 ## The store
 
@@ -24,13 +26,13 @@ Transit skims can map to fewer service periods than demand periods. The fields, 
 flowchart LR
   A["float64 arrays<br/>over the centroids"] --> B["Convert to float32 and<br/>split into blocks"]
   B --> C["Blend in place<br/>(MSA)"]
-  C --> D[("SkimStore:<br/>zone x zone,<br/>zone x P&R and K&R,<br/>P&R and K&R x zone")]
+  C --> D[("SkimStore:<br/>zone x zone,<br/>zone x station,<br/>station x zone")]
   D -->|"no copies"| E["Kernels"]
 ```
 
-[](`~simpletour.SkimStore`), a model's `skims`, keeps one float32 array per group, shared with the kernels without
-copies. The rest is dropped: what is between park-and-ride and kiss-and-ride centroids, and to or from the other
-centroids.
+[](`~simpletour.SkimStore`), a model's `skims`, keeps one float32 array per kind of skim and block, shared with the
+kernels without copies. The rest is dropped: what is between the stations of the station-access modes, and to or from
+the other centroids.
 
 - A road or walk and bike value is infinite where unavailable. Intrazonal values, which AequilibraE leaves at zero, are
   [`skims.intrazonal_ratio`](../files/skims.qmd#intrazonal) (half unless set) times the smallest value to another zone,
@@ -42,24 +44,49 @@ centroids.
 
 ## Memory
 
-The design budget for 4,000 zones, 8 periods and 5 million persons, where one float32 zone matrix is 64 MB:
+The design budget for 4,000 zones, 8 periods, one transit group and 5 million persons, where one float32 zone matrix
+is 64 MB:
 
 | Item | Size |
 | --- | --- |
 | Skims, 58 float32 matrices | 3.7 GB |
-| Detour factor matrices, one period at a time | 0.5 GB |
+| Detour factor matrices, one period at a time: car, transit, walk and bike | 0.5 GB |
 | Zone to station and station to zone blocks (200 stations) | 0.4 GB |
 | Synthetic population (5M persons, 2M households) | 0.4 GB |
 | Tours and trips (6M tours, 15M trips) | 1.0 GB |
 | Demand matrices of the period being assigned | 0.5 GB |
 | Skims arriving from AequilibraE for one period | 1.4 GB |
-| Destination logsums of the iteration (6 purposes, [5 logsum segments](destination-choice.qmd#destination-logsums)) | 1.9 GB |
+| Destination logsums, all 6 purposes within the default `logsum_memory` | 1.9 GB |
 | AequilibraE assignment, one period at a time (estimate) | 2 to 4 GB |
 | Python and libraries | 1 GB |
 | **Total** | **about 13 to 15 GB** |
 
-The logsums take as much again for every other transit fare that [person types](../files/settings.qmd#skims) pay.
-While they are computed, the transit legs between the stations and the zones take 0.3 GB more for each fare.
+Each further transit group adds 32 matrices at 8 transit periods, 2.0 GB here, and its blocks to and from the stations.
+The detour factors have a row of $2 Z^2$ × 4 bytes, 0.13 GB here, for the car modes, for each transit group and for each
+range of the walk and bike modes, so a further transit group, or an e-bike with a range of its own, adds one; a model
+without transit has three.
+The bike distances of bike-and-ride, $(Z, S)$ and $(S, Z)$, take 6 MB.
+
+A purpose's destination logsums take $Z^2$ × 5 [logsum segments](destination-choice.qmd#destination-logsums) × 4 bytes
+for each [fare class](../files/settings.qmd#fare-classes) of the person types and each
+[VoT band](../files/departure-mode.qmd#utility): 0.32 GB here with one class and one band, 2.88 GB with three of each.
+The steps compute those of as many purposes at a time as fit in [`logsum_memory`](../files/settings.qmd#top-level),
+2 GiB unless set, and of one purpose at least ([model structure](index.qmd)). Up to about 4,230 zones with six purposes
+and one fare, all of them fit, and are computed together; with three fare classes and three bands, one purpose at a
+time. The memory stays allocated between runs, at the size of the largest group. While they are computed, the transit
+legs between the stations and the zones take $2 P S Z$ × 4 bytes more for each purpose held, fare class, VoT band and
+transit group that a station-access mode rides: 0.05 GB here, 6.4 MB a period, and 0.46 GB with three fare classes and
+three bands. Neither depends on the number of persons, and only the station legs on the number of periods.
+
+Holding fewer costs time in the logsum step. Each group is a call of the kernel, which reads the skims again. When the
+purposes without a usual location that come before `shopping` don't fit with it, as with one purpose at a time, the
+logsums of `shopping` are computed twice in a run: for car ownership, and again for its tours. And the logsums at the
+usual work and school zones are kept for car ownership and tour frequency when their purpose's logsums go first. On
+the benchmark regions, with one fare and 8 periods, `logsum_memory: 0.05` made the logsum step a third longer at 1,000
+zones, where two purposes fit at a time, and half as long again at 2,000 zones, with one at a time, while the peak
+memory fell by 0.08 and 0.39 GB and the whole run took about as long as before. With the default, a model of up to
+about 4,230 zones holds all six purposes at once and loses no time; `logsum_memory: 1` holds three of them at 4,000
+zones, 0.96 GB less, for about 6% more in the logsum step.
 
 The run module's loop also keeps each period's car demand of the previous iteration, in float32, for its demand change: about
 0.6 GB more.
@@ -67,23 +94,28 @@ The run module's loop also keeps each period's car demand of the previous iterat
 This is the design budget. Toowoomba, with 350 zones, needs 12 MB for its road skims and 8 MB for its transit skims.
 
 The [benchmarks](../benchmarks.qmd#memory) measure the peak working set of whole runs of the demand model, with 8
-periods and a closed-form stand-in for assignment that returns each period's skims as AequilibraE does:
+periods, a closed-form stand-in for assignment that returns each period's skims as AequilibraE does, and the default
+`logsum_memory`, which holds every purpose's logsums at once up to 4,000 zones and four of the six at 5,000:
 
-| Persons | Zones | P&R and K&R | Tours | Trips | Peak |
+| Persons | Zones | Stations | Tours | Trips | Peak |
 | --- | --- | --- | --- | --- | --- |
-| 2.5 million | 2,000 | 100 | 6.0 million | 13.8 million | 3.1 GB |
-| 5 million | 3,000 | 150 | 12.2 million | 28.1 million | 6.4 GB |
-| 10 million | 4,000 | 200 | 25.1 million | 57.8 million | 11.9 GB |
-| 20 million | 5,000 | 250 | 51.9 million | 119.4 million | 21.4 GB |
+| 2.5 million | 2,000 | 100 | 6.0 million | 13.8 million | 3.2 GB |
+| 5 million | 3,000 | 150 | 12.2 million | 28.1 million | 6.6 GB |
+| 10 million | 4,000 | 200 | 25.1 million | 57.8 million | 12.4 GB |
+| 20 million | 5,000 | 250 | 51.9 million | 119.4 million | 21.2 GB |
 
 The generated regions make 2.2 to 2.6 tours a person, about twice Toowoomba's 1.16, so at 4,000 zones the measured
-run has four times the budget's tours and still peaks at 11.9 GB. AequilibraE's assignment is not in these figures:
-with the budget's 2 to 4 GB for it, still to be measured, a 4,000-zone model needs about 14 to 16 GB.
+run has four times the budget's tours and still peaks at 12.4 GB. At 5,000 zones the logsums held take 1.0 GB less
+than all six purposes would. AequilibraE's assignment is not in these figures: with the budget's 2 to 4 GB for it,
+still to be measured, a 4,000-zone model needs about 14 to 16 GB.
 
 What keeps it small:
 
 - the utilities of a tour's departure time and mode are never stored: each tour's are built inside the kernel;
+- the destination logsums of a purpose are held only while the steps that read them run, as many purposes at a time
+  as `logsum_memory` allows;
 - each period's new skims are averaged into the stored ones as they arrive, so averaging needs no second copy;
 - one period's demand and assignment are held at a time.
 
-If needed, transit skims on 4 service periods save 1.0 GB and float16 skims 1.9 GB.
+If needed, transit skims on 4 service periods save 1.0 GB, float16 skims 1.9 GB, and a `logsum_memory` below one
+purpose's logsums 1.6 GB more.

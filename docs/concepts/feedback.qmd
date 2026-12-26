@@ -27,12 +27,18 @@ vehicles](../files/vehicles.qmd):
 for k in range(1, max_iterations + 1):
     model.run()
     for i, period in enumerate(model.settings.periods):
-        demand = model.trip_matrices(period.name, transit=False)["car"]
-        classes = {"car": demand, **others.trips(i)}  # with the external trips and commercial vehicles
+        residents = vehicle_trips(model, period.name)  # by class of the residents' vehicle trips, such as car
+        demand = sum(residents.values())
+        classes = {**residents, **others.trips(i)}  # with the external trips and commercial vehicles
         skims = road.assign(period, classes)  # time, distance and toll over model.centroid_ids
         change = model.skims.set_road(period.name, **skims, weight=1 / k, demand=demand)
     model.write_outputs("demand_results", suffix=f"_iter_{k:02d}")
 ```
+
+`vehicle_trips` takes the [classes](../files/modes.qmd#assignment-classes) of the vehicle trips from the modes. In a
+model with [VoT bands](../files/departure-mode.qmd#utility), `trip_matrices(period, classes=["car"])` gives `car_vot1`
+to `car_vot3`, which an assignment takes as classes of their own, each with its band's value of time; the run module,
+whose road has one `value_of_time`, assigns their sum.
 
 [`set_road`](`~simpletour.SkimStore.set_road`) with weight $1/k$ updates each stored skim $S$ with the new one $S^{new}$
 in place:
@@ -88,10 +94,12 @@ the loop. What a project must provide is on the
 
 ## Saved state and warm starts
 
-[`save_state`](`~simpletour.DemandModel.save_state`) writes the skims (`skims/`, one `.npy` file per array) and
-`state.npz`: the seed, the zone ids, the park-and-ride and kiss-and-ride centroids with their lot prices and
-candidates, and the shadow prices of the usual locations. The run module keeps the state of its last run in the project
-instead: `state.npz` in `demand_results/`, and the [skims as OMX files](../files/skims.qmd#saved-skims) in `matrices/`.
+[`save_state`](`~simpletour.DemandModel.save_state`) writes the skims (`skims/`, one `.npy` file per array, with the
+bike distances to the stations in a model with bike-and-ride) and `state.npz`: the seed, the zone and station ids, the
+lot prices of each mode that parks and has a capacity (`lot_price_<mode>`), the candidates of each station-access mode
+(`candidates_<mode>`) and the shadow prices of the usual locations. The run module keeps the state of its last run in
+the project instead: `state.npz` in `demand_results/`, and the [skims as OMX files](../files/skims.qmd#saved-skims) in
+`matrices/`.
 
 [`load_state`](`~simpletour.DemandModel.load_state`) reads it back: all the skims, to
 [calibrate](parameters.qmd#calibration-targets) on, or with `warm_start=True` only the road skims and shadow prices, as
@@ -108,10 +116,11 @@ same folder, so a scenario that keeps those of its base runs in [a scenario of i
 own](../setup.qmd#running-the-model). The [scenario example](../examples/long_term_decisions.ipynb) does that, with the
 long-term decisions of the base fixed and simulated.
 
-The seed, zones and periods must be the same. Park-and-ride and kiss-and-ride centroids are matched by id, and new
-ones keep their free-flow skims. The first iteration chooses on the warm skims, and its assignment then replaces them,
-as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base's prices, so
-that their differences don't include the non-convergence of the pricing.
+The seed, zones and periods must be the same. Stations are matched by id, and new ones keep their free-flow skims, as
+the lots of a mode that the saved state doesn't have keep their prices. A warm start reads the road skims only, so a
+scenario can add bike-and-ride or a transit group to its base. The first iteration chooses on the warm skims, and its
+assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its base
+starts from the base's prices, so that their differences don't include the non-convergence of the pricing.
 
 ## Outputs
 
@@ -120,10 +129,10 @@ To `demand_results/`:
 
 | File | Content | Written by |
 | --- | --- | --- |
-| `tours_iter_<nn>.parquet` | One row per tour, with person, household, zone and centroid ids and clock hours next to the indices; -1 where a tour has no stop, lot or station | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
-| `trips_iter_<nn>.parquet` | One row per trip, with person, household and centroid ids and the clock hour | `write_outputs` |
+| `tours_iter_<nn>.parquet` | One row per tour, with person, household, zone and centroid ids and clock hours next to the indices, and the [code of its mode](../files/modes.qmd#outputs), whose names the file's metadata gives as [`DemandModel.modes`](`~simpletour.DemandModel.modes`) does; -1 where a tour has no stop or station | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
+| `trips_iter_<nn>.parquet` | One row per trip, with person, household and centroid ids and the clock hour, the code of its mode and its [assignment class](../files/modes.qmd#assignment-classes) | `write_outputs` |
 | `household_choices_iter_<nn>.parquet` | `household_id`, `cars` (3 is 3 or more) and `segment`: 0 no car, 1 fewer cars than adults, 2 at least one per adult | `write_outputs` |
-| `person_choices_iter_<nn>.parquet` | `person_id`, the usual `work_zone_id` and `school_zone_id` (-1 none) and `works_from_home` | `write_outputs` |
+| `person_choices_iter_<nn>.parquet` | `person_id`, the usual `work_zone_id` and `school_zone_id` (-1 none) and `works_from_home` (full time); with [hybrid tiers](../files/work-location.qmd#hybrid-tiers), `wfh_tier` and `commutes_today` too | `write_outputs` |
 | `convergence.csv` | Car trips, skim change and demand change of every iteration | the run module |
 | `state.npz` | [Shadow prices](#saved-state-and-warm-starts) | `save_state` |
 
@@ -131,8 +140,8 @@ To `matrices/`, as OMX files that AequilibraE lists with the project's matrices:
 
 | File | Content |
 | --- | --- |
-| `demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of `car` and each class of the [other vehicles](../files/vehicles.qmd), and person trips by `car_passenger`, `walk`, `bike` and `transit` |
-| `skims_road_<period>.omx`, `skims_transit_<transit period>.omx`, `skims_walk_bike.omx` | [Averaged skims](../files/skims.qmd#saved-skims) of the last iteration |
+| `demand_<period>_iter_<nn>.omx` | Vehicle trips over the centroids, of each class of the residents' vehicle trips (`car` in the example), the sum of its VoT bands, and of each class of the [other vehicles](../files/vehicles.qmd), and person trips of the modes `car_passenger`, `walk` and `bike` and of the class `transit`, those that the model has |
+| `skims_road_<period>.omx`, `skims_transit_<transit period>.omx` (by group with several, `skims_transit_<group>_<transit period>.omx`), `skims_walk_bike.omx` | [Averaged skims](../files/skims.qmd#saved-skims) of the last iteration |
 
 To the results database, `results_database.sqlite`, where AequilibraE, QGIS and its QAequilibraE plugin list them:
 

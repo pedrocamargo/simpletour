@@ -26,7 +26,7 @@ population = synthesise_population(
     person_attributes={"licence": licence},  # any other person column, by age and sex
     seed=1,
 )
-population.write("inputs")  # households.parquet and persons.parquet
+population.write("inputs")  # synthetic_households.parquet and synthetic_persons.parquet
 ```
 
 The [example](../examples/synthetic_population.ipynb) draws one from the example model's tables and the Census', and
@@ -57,6 +57,10 @@ The relationships are a person alone (`lone`), a partner of a couple
 members of group households. 
 
 Households take the type, and persons the relationship, in the `type` and `relationship` columns of the result.
+
+The result has the model's [households](../files/households.qmd) and [persons](../files/persons.qmd), with `PNUM`, the
+person's number in the household from 1. `write` saves them with PopulationSim's file names, in Parquet, and the
+settings' `inputs` name them for the model.
 
 ## Other censuses
 
@@ -140,8 +144,10 @@ drawn by systematic sampling, so each comes within one of its expected value. In
 those of the open top band follow a Pareto tail fitted to the two highest bands [@parker1983].
 
 Each zone's draws are keyed by the seed, the zone and the table. The same inputs give the same population, and a change
-to one zone's households or persons leaves the other zones as they were. The result has a report of the fit to every
-table.
+to one zone's numbers of households and persons leaves the other zones as they were. A change to its rows of the
+tables may not: the fall-off of households beyond the last size and the shape of the top income band come from the
+`households` and `income` tables of all zones, and a zone with an empty row in a table takes the shares of all zones.
+The result has a report of the fit to every table.
 
 Households and persons are numbered within their zone, `household_id` and `person_id` both `zone_id * 10**7 + n` with n
 from 1, so the other zones also keep their ids, and with them their error terms in the demand model. For the model's

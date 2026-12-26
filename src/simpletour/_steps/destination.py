@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from simpletour import _keys as keys
-from simpletour._data.settings import USUAL_LOCATION
 from simpletour._engine import _destination, _rng
 from simpletour._steps.common import ln_size, od_terms, zone_constants
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
-
-logger = logging.getLogger(__name__)
 
 
 class GroupedChoice:
@@ -27,7 +23,7 @@ class GroupedChoice:
     Parameters
     ----------
     ctx : ModelContext
-        With the destination logsums of the iteration; the zone ids of its land use key the errors.
+        With the destination logsums of the kinds' purposes held; the zone ids of its land use key the errors.
     od : np.ndarray
         float32 [2, Z, Z]: the distance and log distance of every zone pair, from `common.od_terms`.
     origin : np.ndarray
@@ -37,7 +33,7 @@ class GroupedChoice:
     segment : np.ndarray
         int [n]: logsum segment of each chooser (`ModelContext.person_segment`).
     purpose_of_kind : array-like
-        int [K]: purpose index whose destination logsums each kind uses.
+        int [K]: index of the purpose whose destination logsums each kind uses.
     coefficients : list of dict
         Per kind, the `logsum`, `distance` (`linear`, `log`) and `intrazonal` coefficients.
     """
@@ -57,7 +53,7 @@ class GroupedChoice:
         self.order, origin, types, self.offsets = _destination.group_choosers(origin, kind * n_segments + segment)
         self.group = np.empty(self.order.size, np.int32)
         self.group[self.order] = np.repeat(np.arange(types.size, dtype=np.int32), np.diff(self.offsets))
-        purpose = np.asarray(purpose_of_kind)[types // n_segments]
+        held = np.array([ctx.logsum_purposes.index(purpose) for purpose in purpose_of_kind])[types // n_segments]
 
         def per_type(values: list) -> np.ndarray:
             return np.repeat(np.array(values, np.float64), n_segments, axis=0)
@@ -65,7 +61,7 @@ class GroupedChoice:
         self.arguments = {
             "group_origin": origin,
             "group_type": types,
-            "group_ls_row": (origin * len(ctx.settings.purposes) + purpose) * n_segments + types % n_segments,
+            "group_ls_row": (origin * ctx.logsums.shape[1] + held) * n_segments + types % n_segments,
             "logsums": ctx.logsums.reshape(-1, ctx.logsums.shape[-1]),
             "ls_coef": per_type([c["logsum"] for c in coefficients]),
             "od_terms": od,
@@ -87,6 +83,11 @@ class GroupedChoice:
     def logsums(self, base: np.ndarray) -> np.ndarray:
         """Destination logsum of each chooser, float64 [n]."""
         return self._kernel(base, self.offsets)[1][self.group]
+
+    def mean_logsums(self, base: np.ndarray) -> np.ndarray:
+        """Mean of each chooser's row of destination logsums over its destination probabilities, float64 [n]; -inf
+        when no zone is available."""
+        return self._kernel(base, self.offsets, mean_logsums=True)[3][self.group]
 
     def expected(self, base: np.ndarray, counted: np.ndarray) -> np.ndarray:
         """Expected choosers per (kind, zone), float64 [K, Z], over the choosers where `counted`."""
@@ -113,20 +114,24 @@ def distance_terms(ctx: ModelContext) -> np.ndarray:
     return ctx.od_terms
 
 
-def _zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
+def zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
+    """The zone terms of a tour destination entry, float64 [Z]: ln size, zone columns and constants; -inf for size 0"""
     utility = ln_size(ctx.landuse, coefficients["size"]) + ctx.landuse.size(coefficients["zone_columns"])
     return utility + zone_constants(ctx.landuse, coefficients)
 
 
-def accessibility(ctx: ModelContext, purpose_index: int) -> np.ndarray:
+def accessibility(ctx: ModelContext, purpose_index: int, mean: bool = False) -> np.ndarray:
     """Tour destination logsum of a purpose without a usual location, from every zone.
 
     Parameters
     ----------
     ctx : ModelContext
-        With the destination logsums of the iteration.
+        With the destination logsums of the purpose held.
     purpose_index : int
         Position of the purpose in the settings.
+    mean : bool
+        Instead, the mean of the purpose's destination logsums (those of departure time and mode) over the destination
+        probabilities.
 
     Returns
     -------
@@ -144,42 +149,39 @@ def accessibility(ctx: ModelContext, purpose_index: int) -> np.ndarray:
         purpose_of_kind=[purpose_index],
         coefficients=[coefficients],
     )
-    return choice.logsums(_zone_utility(ctx, coefficients)[None]).reshape(n_zones, n_segments)
+    base = zone_utility(ctx, coefficients)[None]
+    return (choice.mean_logsums(base) if mean else choice.logsums(base)).reshape(n_zones, n_segments)
 
 
-def run(ctx: ModelContext) -> None:
-    """Set the destination of every tour and drop the tours that find none."""
-    tours, purposes = ctx.tours, ctx.settings.purposes
-    destination = np.full(len(tours), -1, np.int32)
-    for name, usual_zone in (("work", ctx.work_zone), ("education", ctx.school_zone)):
-        if name in purposes:
-            of_purpose = tours.purpose == purposes.index(name)
-            destination[of_purpose] = usual_zone[tours.person_index[of_purpose]]
+def run(ctx: ModelContext, person: np.ndarray, purpose: np.ndarray, instance: np.ndarray) -> np.ndarray:
+    """Destination of each of some tours of purposes without a usual location, whose logsums are held
 
-    others = [i for i, name in enumerate(purposes) if name not in USUAL_LOCATION]
-    rows = np.flatnonzero(np.isin(tours.purpose, others))
-    if rows.size:
-        coefficients = [ctx.coefficients.tour_destination[purposes[i]] for i in others]
-        purpose = tours.purpose[rows]
-        choice = GroupedChoice(
-            ctx,
-            distance_terms(ctx),
-            origin=tours.origin[rows],
-            kind=np.searchsorted(others, purpose),
-            segment=ctx.person_segment(ctx.segment, tours.person_index[rows]),
-            purpose_of_kind=others,
-            coefficients=coefficients,
-        )
-        chooser_keys = _rng.chooser_keys(
-            ctx.settings.seed,
-            keys.TOUR_DESTINATION,
-            ctx.population.person_id[tours.person_index[rows]],
-            ctx.settings.purpose_codes[purpose],
-            tours.instance[rows],
-        )
-        destination[rows] = choice.choose(np.stack([_zone_utility(ctx, c) for c in coefficients]), chooser_keys)
+    Parameters
+    ----------
+    ctx : ModelContext
+    person, purpose, instance : np.ndarray
+        int [n]: the person index, purpose index and instance of each tour.
 
-    tours.destination = destination
-    found = destination >= 0
-    ctx.tours = tours if found.all() else tours.take(found)
-    logger.info("Dropped %d of %d tours without a destination", len(tours) - len(ctx.tours), len(tours))
+    Returns
+    -------
+    np.ndarray
+        int32 [n]: the zone index, with keyed errors; -1 where no zone is available.
+    """
+    if not person.size:  # the purposes waiting for destinations made no tours
+        return np.empty(0, np.int32)
+    population, settings = ctx.population, ctx.settings
+    kinds = np.unique(purpose)
+    coefficients = [ctx.coefficients.tour_destination[settings.purposes[i]] for i in kinds]
+    choice = GroupedChoice(
+        ctx,
+        distance_terms(ctx),
+        origin=population.home_zone[population.household_index[person]],
+        kind=np.searchsorted(kinds, purpose),
+        segment=ctx.person_segment(ctx.segment, person),
+        purpose_of_kind=kinds,
+        coefficients=coefficients,
+    )
+    chooser_keys = _rng.chooser_keys(
+        settings.seed, keys.TOUR_DESTINATION, population.person_id[person], settings.purpose_codes[purpose], instance
+    )
+    return choice.choose(np.stack([zone_utility(ctx, c) for c in coefficients]), chooser_keys)

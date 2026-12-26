@@ -14,6 +14,7 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
 from simpletour import _terms as terms
+from simpletour._checks import DRIVER_KINDS
 from simpletour._views import _read, departure_surface, distance_decay, values_of_time
 
 # The Model files page of each node of `model_diagram`; the trips have none
@@ -202,9 +203,9 @@ def tour_frequency(settings_path: str | Path) -> Figure:
     entries = coefficients.tour_frequency
     rows = _spaced(entries)
     shifts = pd.DataFrame(
-        [[entry["person_type"].get(t, 0.0) for t in terms.PERSON_TYPES] for entry in entries.values()],
+        [[entry["person_type"][t] for t in settings.person_types] for entry in entries.values()],
         index=rows,
-        columns=_spaced(terms.PERSON_TYPES),
+        columns=_spaced(settings.person_types),
     )
     chains = [entry["constant"] for entry in entries.values()]
     max_tours = settings.max_tours.tolist()
@@ -216,7 +217,7 @@ def tour_frequency(settings_path: str | Path) -> Figure:
         index=rows,
         columns=[f"tour {k + 1}" for k in range(max(max_tours))],
     )
-    widths = [len(terms.PERSON_TYPES), len(constants.columns)]
+    widths = [len(settings.person_types), len(constants.columns)]
     fig, axes = subplots(1, 2, figsize=(8, 3.3), sharey=True, width_ratios=widths)
     for ax, values, title in zip(axes, (shifts, constants), ("person type shifts", "constants"), strict=True):
         heatmap(ax, values)
@@ -271,8 +272,12 @@ def departure_hours(settings_path: str | Path) -> Figure:
 
 
 def time_values(settings_path: str | Path) -> pd.DataFrame:
-    """The values of time and the boarding penalty, by term (rows) and purpose (columns), with their units"""
-    values = values_of_time(settings_path).T
+    """The values of time and the boarding penalty, by term (rows) and purpose (columns), with their units; by purpose
+    and income band where the bands' costs differ"""
+    values = values_of_time(settings_path)
+    if values.index.nlevels > 1:
+        values.index = [f"{purpose}, band {band}" for purpose, band in values.index]
+    values = values.T
     units = ["minutes" if term.endswith("minutes") else "per hour" for term in values.index]
     return pd.DataFrame(
         {p: [f"{v:.1f} {unit}" for v, unit in zip(column, units, strict=True)] for p, column in values.items()},
@@ -281,15 +286,18 @@ def time_values(settings_path: str | Path) -> pd.DataFrame:
 
 
 def mode_constants(settings_path: str | Path) -> Figure:
-    """The constant of each enabled mode by purpose, a panel for each car sufficiency"""
+    """The constant of each mode by purpose, a panel for each car sufficiency"""
     settings, _, coefficients = _read(settings_path)
-    asc = coefficients.departure_mode.asc[..., settings.modes_enabled.astype(bool)]  # purpose, sufficiency, mode
-    fig, axes = subplots(1, 3, figsize=(8, 3), sharey=True)
+    table = settings.mode_table
+    asc = coefficients.departure_mode.asc  # purpose, sufficiency, mode
+    names = _spaced(table.names)
+    driven = [name for name, kind in zip(names, table.kind, strict=True) if terms.KINDS[kind] in DRIVER_KINDS]
+    fig, axes = subplots(1, 3, figsize=(max(8.0, 1.15 * len(names)), 3), sharey=True)
     titles = ["no car", "fewer cars than adults", "a car per adult"]
     for sufficiency, (ax, title) in enumerate(zip(axes, titles, strict=True)):
-        constants = pd.DataFrame(asc[:, sufficiency], index=_spaced(settings.purposes), columns=_spaced(settings.modes))
+        constants = pd.DataFrame(asc[:, sufficiency], index=_spaced(settings.purposes), columns=names)
         if sufficiency == 0:  # not available without a car
-            constants[[c for c in ("car driver", "pnr") if c in constants]] = np.nan
+            constants[driven] = np.nan
         heatmap(ax, constants, limit=np.abs(asc).max())
         ax.set_title(title)
         ax.set_xticklabels(ax.get_xticklabels(), rotation=35, ha="right", rotation_mode="anchor")

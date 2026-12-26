@@ -67,15 +67,15 @@ def brute_force(c):
 @pytest.mark.parametrize("n_zones", [1, 2, 7, 60, 500])
 def test_choices_match_brute_force(n_zones):
     case = random_case(2000, n_zones, seed=n_zones)
-    choices, _, expected = _destination.destination_choice(**case)
+    choices, _, expected, means = _destination.destination_choice(**case)
     np.testing.assert_array_equal(choices, brute_force(case))
-    assert (choices == -1).any() and expected is None
+    assert (choices == -1).any() and expected is None and means is None
 
 
 def test_logsums_and_expected_values():
     case = random_case(3000, 40)
     row_of_type = np.array([1, 0, 1, 0])
-    choices, logsums, expected = _destination.destination_choice(
+    choices, logsums, expected, _ = _destination.destination_choice(
         **case, choose=False, expected_row_of_type=row_of_type, n_expected_rows=2
     )
     v = utilities(case)
@@ -92,6 +92,25 @@ def test_logsums_and_expected_values():
     assert choices is None
 
 
+def test_mean_logsums():
+    case = random_case(3000, 40)
+    rows = {"expected_row_of_type": [1, 0, 1, 0], "n_expected_rows": 2}
+    *outputs, means = _destination.destination_choice(**case, **rows, mean_logsums=True)
+    *without, none = _destination.destination_choice(**case, **rows)
+    assert none is None
+    for a, b in zip(outputs, without, strict=True):  # the other outputs don't change
+        assert a.tobytes() == b.tobytes()
+    w = np.exp(utilities(case))
+    total = w.sum(axis=1)
+    logsums = case["logsums"][case["group_ls_row"]].astype(float)
+    with np.errstate(invalid="ignore"):  # -inf logsums of unavailable zones, and groups without a zone
+        want = np.where(w > 0, w * logsums, 0.0).sum(axis=1) / total
+    want[case["group_ls_row"] < 0] = np.nan
+    want[total == 0] = -np.inf
+    np.testing.assert_allclose(means, want, rtol=1e-12, atol=1e-12)
+    assert np.isnan(means).any() and np.isneginf(means).any()
+
+
 def test_results_do_not_depend_on_threads():
     case = random_case(20_000, 300)
     # more groups than expected-value blocks
@@ -102,7 +121,11 @@ def test_results_do_not_depend_on_threads():
     got = []
     for threads in (1, 2, 5, 0):
         _rng.set_num_threads(threads)
-        got.append(_destination.destination_choice(**case, expected_row_of_type=[0, 1, 2, 0], n_expected_rows=3))
+        got.append(
+            _destination.destination_choice(
+                **case, expected_row_of_type=[0, 1, 2, 0], n_expected_rows=3, mean_logsums=True
+            )
+        )
     for other in got[1:]:
         for a, b in zip(got[0], other, strict=True):
             assert a.tobytes() == b.tobytes()

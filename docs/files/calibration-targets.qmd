@@ -22,29 +22,53 @@ section, purpose, mode, person type, zone or period is an error.
 | Section | By purpose | Entries | Value |
 | --- | --- | --- | --- |
 | `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day |
-| `mode_shares` | yes | enabled modes | share of the purpose's tours |
+| `mode_shares` | yes | the model's [modes](modes.qmd), by name | share of the purpose's tours |
 | `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour |
 | `stop_rates` | yes | `outbound`, `return` | stops per tour on the leg; a leg has at most one stop, so below 1 |
 | `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households |
+| `work_from_home` | no | `home` and [hybrid tiers](work-location.qmd#hybrid-tiers), see [work from home](#work-from-home) | share of workers |
 | `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone |
 
-Shares of mode, hour and car ownership targets add up to at most 1. The modes, hours or numbers of cars not listed
-share what the listed ones leave. Where none of those is available, such as modes of a model without transit, the
-listed shares are rescaled to add up to 1.
+Shares of mode, hour, car ownership and work from home targets add up to at most 1. The modes, hours, numbers of cars or
+ways of working not listed share what the listed ones leave. Where none of those is available, as when the targets name
+every mode of the model, the listed shares are rescaled to add up to 1.
 
 With [fixed long-term decisions](settings.qmd#long-term-decisions), calibration makes the short-term choices only, and
-targets of `car_ownership`, and of `tour_distances` for work and education, are errors.
+targets of `car_ownership` and `work_from_home`, and of `tour_distances` for work and education, are errors.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 tour_rates:
   work: 0.42
   shopping: {all: 0.27, retired: 0.4}
+mode_shares:
+  work: {car_driver: 0.7, bus: 0.04, rail: 0.05}
 stop_rates:
   work: {outbound: 0.15, return: 0.3}
 car_ownership: {0: 0.06, 1: 0.37, 2: 0.38, 3: 0.19}
 ```
+
+## Work from home
+
+A `work_from_home` target gives shares of the workers: `home` for those who work from home full time, and the names of
+the model's [hybrid tiers](work-location.qmd#hybrid-tiers). Commuting on every working day takes the rest. Calibration
+moves the `constant` of each alternative with a target, against commuting.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+work_from_home:
+  home: 0.06
+  one_or_two_days: 0.12
+  three_or_four_days: 0.05
+```
+
+A census gives the share of workers who worked at home on its reference day, not their tiers. Tier shares come from a
+travel survey, or from that census share, which in the model is
+
+$$\text{home} + \sum_t \text{share}_t\,(1 - p_t)$$
+
+over the tiers $t$, with $p_t$ their `commute_probability`. With the share of full-time home workers known, it gives the
+share of one tier, but it can't tell several tiers apart.
 
 ## Special generators
 
@@ -113,5 +137,9 @@ The files with calibrated values are rewritten and lose their comments. To run w
 [settings file](settings.qmd) at this folder.
 
 A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier
-ones, so not every departure-hour profile of theirs can be reached. How each target moves the coefficients is in
-[calibration](../concepts/parameters.qmd#calibration-targets).
+ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride
+that needs more spaces than its lots have: the lot prices keep the lots within their capacity. While every open lot of
+such a mode that some zone has as a candidate has a price, calibration doesn't raise its constant, which would only
+lower the prices by as much. A purpose's share may then stay below its target, as other purposes keep their spaces. The
+constant stays where the lots filled, a lower bound of the one that the target needs, whatever `max_iterations`. How
+each target moves the coefficients is in [calibration](../concepts/parameters.qmd#calibration-targets).

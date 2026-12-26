@@ -40,15 +40,6 @@ threaded = sorted((run for run in runs if run["kind"] == "threads"), key=lambda 
 sizes = sorted({run["persons"] for run in chain})
 repeats = {n: [run for run in chain if run["persons"] == n] for n in sizes}
 
-parts = pd.DataFrame(
-    [
-        (run["persons"], number, iteration, part, value, record["peak_gb"][part])
-        for number, run in enumerate(chain)
-        for iteration, record in enumerate(run["iterations"], start=1)
-        for part, value in record["seconds"].items()
-    ],
-    columns=["persons", "run", "iteration", "part", "seconds", "peak_gb"],
-)
 
 
 def per_size(values):
@@ -57,11 +48,26 @@ def per_size(values):
     return later.groupby(["persons", "run"]).median().groupby("persons").median()
 
 
-by_iteration = parts.set_index(["persons", "run", "iteration"])
-typical = pd.DataFrame({part: per_size(by_iteration.seconds[by_iteration.part == part]) for part in [*STEPS, SUPPLY]}).T
-model = parts[parts.part != SUPPLY].groupby(["persons", "run", "iteration"]).seconds.sum()
-total = per_size(model)
-first = model.xs(1, level="iteration").groupby("persons").median()
+def iterations_of(chain):
+    """Each part of each iteration of the chain runs; a typical iteration of each part, and of the demand model; and the
+    model's first iteration, by size"""
+    parts = pd.DataFrame(
+        [
+            (run["persons"], number, iteration, part, value, record["peak_gb"][part])
+            for number, run in enumerate(chain)
+            for iteration, record in enumerate(run["iterations"], start=1)
+            for part, value in record["seconds"].items()
+        ],
+        columns=["persons", "run", "iteration", "part", "seconds", "peak_gb"],
+    )
+    by_iteration = parts.set_index(["persons", "run", "iteration"])
+    typical = {part: per_size(by_iteration.seconds[by_iteration.part == part]) for part in [*STEPS, SUPPLY]}
+    model = parts[parts.part != SUPPLY].groupby(["persons", "run", "iteration"]).seconds.sum()
+    first = model.xs(1, level="iteration").groupby("persons").median()
+    return parts, pd.DataFrame(typical).T, per_size(model), first
+
+
+parts, typical, total, first = iterations_of(chain)
 
 BLUE, ORANGE = "#257de0", "#f47230"
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
@@ -147,11 +153,24 @@ No open dataset reaches 20 million persons, so the inputs are generated, and use
 periods and park-and-ride and kiss-and-ride stations. A closed-form supply stands in for network assignment, so no time
 here is an assignment time: the supply is reported apart. The [code](#the-benchmark-code) is at the end of the page.
 
-- Every configuration runs in a fresh process, started once other processes use less than 10% of the CPU.
-- A run of the model loads the inputs, computes the initial skims, does five feedback iterations, whether or not it has
-  converged, and writes the outputs. A **typical iteration** is the median of the second to fifth, then the median of
-  the repetitions.
-- Memory is the peak working set of the process, sampled every 10 ms. 1 GB is 1e9 bytes.
+```{python}
+#| output: asis
+idle = results["idle_cpu_percent"]
+if all(run["cpu_before"] <= idle for run in runs):
+    start = f", started once other processes use less than {idle:g}% of the CPU."
+else:
+    start = (
+        ". These runs started at once, where by default the script waits for other processes to use less than "
+        f"{idle:g}% of the CPU: the [machine](#machine) table gives the share that they used."
+    )
+print(
+    f"- Every configuration runs in a fresh process{start}\n"
+    "- A run of the model loads the inputs, computes the initial skims, does five feedback iterations, whether or not "
+    "it has converged, and writes the outputs. A **typical iteration** is the median of the second to fifth, then the "
+    "median of the repetitions.\n"
+    "- Memory is the peak working set of the process, sampled every 10 ms. 1 GB is 1e9 bytes."
+)
+```
 
 ```{python}
 #| output: asis
@@ -547,17 +566,69 @@ if threaded:
     table(rows, ["Seconds, by threads", *map(str, counts), f"Speed-up at {counts[-1]}"])
 ```
 
+## Medium city
+
+The same grid on the regions as the [medium city](files/modes.qmd#a-medium-city) of the page Modes and nests, with
+the same zones, persons and stations: eleven modes under three levels of nests, with bus, light rail and rail as three
+transit groups, park-and-ride, kiss-and-ride and bike-and-ride to the rail stations, and an e-bike beside the bike. Its
+destination logsums have a second fare class, the retired's on rail, which doubles their memory: from 3,000 zones, the
+default `logsum_memory` holds part of them at a time.
+
+```{python}
+#| output: asis
+medium = Path("benchmarks/results_medium_city.json")
+if medium.exists():
+    city = json.loads(medium.read_text(encoding="utf-8"))
+    city_chain = [run for run in city["runs"] if run["kind"] == "chain"]
+    city_sizes = sorted({run["persons"] for run in city_chain})
+    city_repeats = {n: [run for run in city_chain if run["persons"] == n] for n in city_sizes}
+    _, city_typical, city_total, _ = iterations_of(city_chain)
+    city_cpu = [run["background_cpu"] for run in city["runs"]]
+    environment = city["environment"]
+    where = "the same machine" if environment["cpu"] == machine["cpu"] else environment["cpu"]
+    print(
+        f"simpletour {environment['simpletour']}, commit {environment['commit']}, on {where}, on {city['date']}, for "
+        f"{city['minutes']:g} minutes: {len(city['runs'])} of {city['configurations']} configurations, with other "
+        f"processes using a median {np.median(city_cpu):.0f}% of the CPU during a run, and at most "
+        f"{max(city_cpu):.0f}%.\n"
+    )
+    header = ["Seconds", *[people(n) for n in city_sizes]]
+    rows = [[title, *[seconds(city_typical.loc[part, n]) for n in city_sizes]] for part, title in STEPS.items()]
+    rows.append(["**Demand model, typical iteration**", *[f"**{seconds(city_total[n])}**" for n in city_sizes]])
+    rows.append(["The region above", *[seconds(total[n]) if n in total else "-" for n in city_sizes]])
+    whole = {n: np.median([run["peak_gb"] for run in city_repeats[n]]) for n in city_sizes}
+    region = highest["Model: five iterations and outputs"]
+    rows.append(["**Peak GB, whole run**", *[f"**{whole[n]:.2f}**" for n in city_sizes]])
+    rows.append(["The region above", *[f"{region[n]:.2f}" if n in region else "-" for n in city_sizes]])
+    table(rows, header)
+    both = [n for n in city_sizes if n in total and n in region]
+    if both:
+        times = [city_total[n] / total[n] for n in both]
+        peaks = [whole[n] / region[n] for n in both]
+        print(
+            f"\nA typical iteration of the medium city takes {min(times):.2f} to {max(times):.2f} times as long as the "
+            f"region's, and its whole run peaks at {min(peaks):.2f} to {max(peaks):.2f} times the region's memory. Other "
+            f"processes used a median {np.median(others):.0f}% of the CPU during the region's runs and "
+            f"{np.median(city_cpu):.0f}% during these, which weighs on the comparison of times, not of memory."
+        )
+else:
+    print("The medium city has not run yet.")
+```
+
 ## The benchmark code
 
 ```bash
-python benchmarks/components.py --grid full     # the sizes above, on an idle machine
-python benchmarks/components.py --grid smoke    # tiny sizes, to test the code
-python docs/scripts/build.py                    # rebuild these pages from the results
+python benchmarks/components.py --grid full                  # the sizes above, on an idle machine
+python benchmarks/components.py --grid full --medium-city    # the same sizes as the medium city
+python benchmarks/components.py --grid smoke                 # tiny sizes, to test the code
+python docs/scripts/build.py                                 # rebuild these pages from the results
 ```
 
 `tests/region.py` generates the regions, from the files in `tests/region_files/`, and they are written to the temporary
-folder, once. A run's outputs go there too and are deleted after it. `docs/benchmarks/results.json` is written when the
-whole grid has run.
+folder, once. A run's outputs go there too and are deleted after it. The results go to
+`docs/benchmarks/results.json`, or `results_medium_city.json` with `--medium-city`, after every configuration, and
+`--resume` carries on an interrupted grid. `--max-wait` limits the seconds that the script waits for an idle machine
+before each configuration.
 
 ```{python}
 #| eval: false

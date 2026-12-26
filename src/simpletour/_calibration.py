@@ -28,7 +28,7 @@ from simpletour._data.settings import (
     wfh_tiers,
 )
 from simpletour._engine import _rng
-from simpletour._steps import departure_mode, frequency, stops, long_term, tours
+from simpletour._steps import departure_mode, frequency, long_term, stops, tours
 from simpletour._steps.cars import N_CARS
 
 MEASURES = (

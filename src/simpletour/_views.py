@@ -150,11 +150,12 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
         "work_location": "Work from home and work zone<br/>work_location.yml",
         "school_location": f"School zone<br/>{names(settings.school_levels)}<br/>school_location.yml",
         "car_ownership": "Car ownership<br/>0, 1, 2, 3+ cars<br/>car_ownership.yml",
-        "tour_frequency": f"Tour frequency<br/>up to {settings._max_tours.max()} tours a purpose<br/>tour_frequency.yml",
+        "tour_frequency": f"Tour frequency<br/>up to {settings._max_tours.max()} tours a purpose"
+        "<br/>tour_frequency.yml",
         "tour_destination": f"Tour destination<br/>{names(list(coefficients.tour_destination))}"
         "<br/>tour_destination.yml",
-        "departure_mode": f"Departure time and mode<br/>{len(settings._mode_table.names)} modes, {len(settings._pairs)} period "
-        "pairs<br/>departure_mode.yml",
+        "departure_mode": f"Departure time and mode<br/>{len(settings._mode_table.names)} modes, "
+        f"{len(settings._pairs)} period pairs<br/>departure_mode.yml",
         "stops": "Stops<br/>number, purpose and zone<br/>stops.yml",
     }
     unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment"}
@@ -231,7 +232,9 @@ def departure_shares(model: DemandModel | str | Path, purpose: str, person_type:
     return _by_hours(settings, weight / np.nansum(weight))
 
 
-def _surface(model: DemandModel | str | Path, purpose: str, person_type: str | None) -> tuple[Settings, np.ndarray, float]:
+def _surface(
+    model: DemandModel | str | Path, purpose: str, person_type: str | None
+) -> tuple[Settings, np.ndarray, float]:
     """The departure terms of a purpose by outbound and return hour from day_start, and its time scale"""
     settings, _, coefficients = _read(model)
     r = _purpose(settings, purpose)

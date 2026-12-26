@@ -27,7 +27,7 @@ def mode_choice(survey: Survey) -> EstimationData:
     Its places are the level-of-service terms, constants, person terms and scales of `departure_mode.yml`. Where
     `time_scale` moves, the hour terms of the purpose move with it.
     """
-    ctx, tours = survey.context(), survey.tours
+    ctx, tours = survey._context(), survey._tours
     coefficients, settings, population = ctx.coefficients.departure_mode, ctx.settings, ctx.population
     modes = settings._mode_table
     observed = departure_mode.observed(ctx, tours)
@@ -77,7 +77,13 @@ def mode_choice(survey: Survey) -> EstimationData:
     chosen = {node: np.select([path[child] for child in children], children, _AWAY) for node, children in under.items()}
 
     weight = survey.weights["tours"][keep]
-    columns: dict[str, np.ndarray] = {"choice": sample.mode, "weight": weight / weight.mean()}
+    columns: dict[str, np.ndarray] = {
+        "household_id": population.household_id[household],
+        "person_id": population.person_id[sample.person_index],
+        "tour_id": sample.tour_id,
+        "choice": sample.mode,
+        "weight": weight / weight.mean(),
+    }
     # Dummies of the row's purpose, car sufficiency and, for the cost, purpose and income band, which pick a coefficient
     n_bands = len(settings.income_bands) + 1
     of_row = {
@@ -146,7 +152,7 @@ def mode_choice(survey: Survey) -> EstimationData:
 
         for r in shifted:
             place = f"nesting.{settings.purposes[r]}.time_scale"
-            held = spec.at(place)
+            held = spec._at(place)
             if not (isinstance(held, (int, float)) and held == coefficients.time_scale[r]):
                 raise ValueError(
                     f"mode_choice: person_type_departure shifts don't move with {place}: keep it at the file's value"
@@ -167,13 +173,13 @@ def mode_choice(survey: Survey) -> EstimationData:
             return picked
 
         def by_purpose(place: str) -> Any:
-            return pick("purpose", {r: spec.at(place.format(purpose)) for r, purpose in purposes.items()})
+            return pick("purpose", {r: spec._at(place.format(purpose)) for r, purpose in purposes.items()})
 
         beta = {t: by_purpose(f"utility.{{}}.{terms.MODE_TERMS[t]}") for t in in_use if t != _COST}
         if _COST in in_use:
             costs = {}  # of each purpose and band
             for r, purpose in purposes.items():
-                value = spec.at(f"utility.{purpose}.cost")
+                value = spec._at(f"utility.{purpose}.cost")
                 for b in range(n_bands):
                     costs[r * n_bands + b] = value[b] if isinstance(value, list) else value
             beta[_COST] = pick("cost", costs)
@@ -188,13 +194,13 @@ def mode_choice(survey: Survey) -> EstimationData:
                 if m in with_offset:
                     legs.append(Variable(f"offset.{name}.{k}"))
                 pairs.append(Variable(f"d.{k}") + MultipleSum(legs) / time_scale if legs else Variable(f"d.{k}"))
-            constants = {r: spec.at(f"constants.{purpose}.{name}") for r, purpose in purposes.items()}
+            constants = {r: spec._at(f"constants.{purpose}.{name}") for r, purpose in purposes.items()}
             value = pick(
                 "segment",
                 {s: pick("purpose", {r: v[s] for r, v in constants.items()}) for s in range(terms.N_SEGMENTS)},
             )
             for column in named:
-                coefficient = spec.at(f"person_columns.{name}.{column}")
+                coefficient = spec._at(f"person_columns.{name}.{column}")
                 if not (isinstance(coefficient, (int, float)) and coefficient == 0):
                     value = value + coefficient * Variable(f"column.{column}")
             opened: list[Any] = [Variable(f"open.{name}.{k}") for k in range(n_pairs)]

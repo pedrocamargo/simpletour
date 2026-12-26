@@ -10,9 +10,9 @@ import numpy as np
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 
-# The keys of a mode of each kind besides kind, nest, code and assignment: the transit group of a transit leg, the speed and
-# range of a walk or bike leg, the stations of station access and the class of the trips to them, and the columns of a
-# parked mode's lots
+# The keys of a mode of each kind besides kind, nest, code and assignment: the transit group of a transit leg, the speed
+# and range of a walk or bike leg, the stations of station access and the class of the trips to them, and the columns of
+# a parked mode's lots
 _STATION_ACCESS = ("transit_group", "candidates", "stations", "access_assignment")
 _KEYS = {
     "car_driver": (),

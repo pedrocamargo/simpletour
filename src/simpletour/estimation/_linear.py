@@ -23,6 +23,7 @@ def linear(
     weight: np.ndarray,
     log_probability: np.ndarray,
     dropped: dict[str, int],
+    ids: dict[str, np.ndarray],
 ) -> EstimationData:
     """A logit whose utility of alternative `a` is the sum of `spec[place] * columns[i][:, a]`
 
@@ -45,10 +46,12 @@ def linear(
         float64 (n): the engine's ln P of each choice.
     dropped : dict
         The observations left out, by reason.
+    ids : dict
+        int64 (n) by name, such as `household_id`: the first columns of the table.
     """
     ctx = model._context
     alternatives = columns[0].shape[1]
-    table = {"choice": choice, "weight": weight}
+    table = ids | {"choice": choice, "weight": weight}
     values = {}
     used: dict[str, list[int]] = {}  # the alternatives that each place enters
     for place, column in zip(places, columns, strict=True):
@@ -74,7 +77,7 @@ def linear(
         utilities: dict[int, Any] = {a: Numeric(0.0) for a in range(alternatives)}
         for place, entered in used.items():
             for a in entered:
-                utilities[a] = utilities[a] + spec.at(place) * Variable(f"x.{place}.{a}")
+                utilities[a] = utilities[a] + spec._at(place) * Variable(f"x.{place}.{a}")
         return models.loglogit(utilities, None, Variable("choice"))
 
     return EstimationData(

@@ -556,12 +556,12 @@ class DemandModel:
     ) -> pd.DataFrame:
         """The arc elasticities of the model's choices to its level of service and prices, on fixed skims
 
-        Each test changes one input by the factor `1 + change`, runs the short-term steps and takes the summary. The base
-        is the same steps on the unchanged inputs, and every run starts from the same lot prices and long-term decisions,
-        so that only the changed input differs. Where lot prices still move, the base is therefore not exactly the summary
-        of the run before. The skims are fixed: these are the demand model's own responses, without the change of
-        congestion, so a test with feedback is a scenario run and [](`~simpletour.compare`). The model ends as it began:
-        its skims, settings, land use, long-term decisions, shadow and lot prices, tours and trips.
+        Each test changes one input by the factor `1 + change`, runs the short-term steps and takes the summary. The
+        base is the same steps on the unchanged inputs, and every run starts from the same lot prices and long-term
+        decisions, so that only the changed input differs. Where lot prices still move, the base is therefore not
+        exactly the summary of the run before. The skims are fixed: these are the demand model's own responses, without
+        the change of congestion, so a test with feedback is a scenario run and [](`~simpletour.compare`). The model
+        ends as it began: its skims, settings, land use, long-term decisions, shadow and lot prices, tours and trips.
 
         Parameters
         ----------
@@ -578,15 +578,15 @@ class DemandModel:
         change : float
             The relative change of each input.
         long_term : bool
-            False holds the usual locations, the tiers of work from home and the cars: a short-run elasticity. True makes
-            the long-term decisions again under each change.
+            False holds the usual locations, the tiers of work from home and the cars: a short-run elasticity. True
+            makes the long-term decisions again under each change.
 
         Returns
         -------
         pandas.DataFrame
             One row per test, measure (`tours`, `trips`, `person_km`, `vehicle_km` and, where anything is paid,
-            `parking_paid`) and mode, with `all` for the modes together: `test`, `measure`, `mode`, `base`, `scenario` and
-            `elasticity = ln(scenario / base) / ln(1 + change)`, NaN where the base is 0.
+            `parking_paid`) and mode, with `all` for the modes together: `test`, `measure`, `mode`, `base`, `scenario`
+            and `elasticity = ln(scenario / base) / ln(1 + change)`, NaN where the base is 0.
         """
         return _scenarios.elasticities(self, tests, change, long_term)
 
@@ -699,9 +699,7 @@ class DemandModel:
             ctx.current_shadow_prices = False
             ctx.skims_version = -1  # what was computed from the earlier prices and candidates goes
 
-    def calibrate(
-        self, targets_path: str | Path, *, max_iterations: int = 10, tolerance: float = 0.01
-    ) -> pd.DataFrame:
+    def calibrate(self, targets_path: str | Path, *, max_iterations: int = 10, tolerance: float = 0.01) -> pd.DataFrame:
         """Adjust the coefficients until the model reproduces the targets on the current skims
 
         Each iteration makes every choice, then adjusts the coefficients of every target:
@@ -829,7 +827,9 @@ class DemandModel:
         # Before the first step or read on new skims: what was computed from the earlier ones goes; the choices and
         # trips of a run stay until a step replaces them
         skims = self.skims
-        missing = [name for name, road in zip(skims.periods, skims._road, strict=True) if not np.isfinite(road[0]).any()]
+        missing = [
+            name for name, road in zip(skims.periods, skims._road, strict=True) if not np.isfinite(road[0]).any()
+        ]
         if missing:
             raise ValueError(f"no road skims for {', '.join(missing)}: set them with skims.set_road, or load_state")
         self._set_candidates()

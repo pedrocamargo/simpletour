@@ -130,13 +130,16 @@ class Population:
     person_columns: dict[str, np.ndarray]
 
     @classmethod
-    def read(cls, households: Path, persons: Path, landuse: LandUse, settings: Settings) -> Population:
+    def read(
+        cls, households: Path | pd.DataFrame, persons: Path | pd.DataFrame, landuse: LandUse, settings: Settings
+    ) -> Population:
         """Read and validate the household and person tables
 
         Parameters
         ----------
-        households, persons : Path
-            Parquet or CSV files; `settings._population_columns` gives the names of their columns that differ.
+        households, persons : Path or pd.DataFrame
+            Parquet or CSV files, or tables; `settings._population_columns` gives the names of their columns that
+            differ.
 
         Returns
         -------
@@ -148,16 +151,19 @@ class Population:
         names = settings._population_columns
         hh = read_table(households, ("household_id", "home_zone_id", "income", "cars"), "inputs.households", names)
         pp = read_table(persons, ("household_id", "age", "worker", "student", "industry"), "inputs.persons", names)
-        pp["person_id"] = _person_ids(pp, persons.name, names)
+        hh_name, pp_name = (
+            getattr(path, "name", key) for path, key in ((households, "households"), (persons, "persons"))
+        )
+        pp["person_id"] = _person_ids(pp, pp_name, names)
         hh = hh.sort_values("household_id", ignore_index=True)
         pp = pp.sort_values(["household_id", "person_id"], ignore_index=True)
 
         named = {column: names.get(column, column) for column in LAYOUT_COLUMNS}  # as the files name them
-        where = households.name
+        where = hh_name
         _require(~hh.household_id.duplicated(), hh.household_id, f"{where}: duplicated {named['household_id']}")
         _require(hh.home_zone_id.isin(landuse.zone_ids), hh.home_zone_id, f"{where}: unknown {named['home_zone_id']}")
         _require(hh.cars >= 0, hh.cars, f"{where}: negative {named['cars']}")
-        where = persons.name
+        where = pp_name
         _require(~pp.person_id.duplicated(), pp.person_id, f"{where}: duplicated {named['person_id']}")
         _require(pp.household_id.isin(hh.household_id), pp.person_id, f"{where}: person without a household")
         _require(pp.age >= 0, pp.age, f"{where}: negative {named['age']}")

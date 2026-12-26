@@ -15,23 +15,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-__all__ = ["ROLES", "TYPES", "SyntheticPopulation", "synthesise_population"]
+__all__ = ["HOUSEHOLD_TYPES", "RELATIONSHIPS", "SyntheticPopulation", "synthesise_population"]
 
-TYPES = ("lone", "couple", "couple_children", "one_parent", "other")
+HOUSEHOLD_TYPES = ("lone", "couple", "couple_children", "one_parent", "other")
 """Household types: a person alone, a couple without children, a couple with children, a lone parent with children,
 and the other households, such as group households; any type but the first may hold other persons too"""
-ROLES = ("lone", "partner", "parent", "child", "other")
+RELATIONSHIPS = ("lone", "partner", "parent", "child", "other")
 """Relationships in the household: a person alone, a partner of a couple, a lone parent, a child (of any age) of a
 couple or lone parent, and any other relationship"""
 
 ADULT_AGE = 18
-LONE, COUPLE, COUPLE_CHILDREN, ONE_PARENT, OTHER = range(len(TYPES))
+LONE, COUPLE, COUPLE_CHILDREN, ONE_PARENT, OTHER = range(len(HOUSEHOLD_TYPES))
 SMALLEST = np.array([1, 2, 3, 2, 2])  # persons in the smallest household of each type
 HEADS = np.array([1, 2, 2, 1, 1])  # its lone person, couple or lone parent, or an adult for the other households
 # A zone's persons take places in this order: the men and the women of couples, lone persons, lone parents, an adult
 # for each other household, children, and everyone else
 MAN, WOMAN, ALONE, PARENT, ADULT, CHILD, REST = range(7)
-PLACES = np.array([1, 1, 0, 2, 4, 3, 4])  # the relationship of each place, in ROLES
+PLACES = np.array([1, 1, 0, 2, 4, 3, 4])  # the relationship of each place, in RELATIONSHIPS
 # A zone's households and persons count from zone_id * ZONE_IDS + 1, so their ids don't depend on the other zones. The
 # demand model's trip ids are up to 1000 * person_id + 999 in int64, which bounds the zone ids
 ZONE_IDS = 10**7
@@ -47,11 +47,11 @@ class SyntheticPopulation:
     Attributes
     ----------
     households : DataFrame
-        `household_id`, `home_zone_id`, `income`, `cars` and `type`, one of `TYPES`.
+        `household_id`, `home_zone_id`, `income`, `cars` and `type`, one of `HOUSEHOLD_TYPES`.
     persons : DataFrame
-        `person_id`, `household_id`, `PNUM`, the person's number in the household from 1, `age`, `sex`,
-        `relationship`, one of `ROLES`, `worker`, `student`, `industry` and a column per person attribute. Households
-        and persons are numbered within their zone, as `zone_id * 10**7 + n` with n from 1.
+        `person_id`, `household_id`, `PNUM`, the person's number in the household from 1, `age`, `sex`, `relationship`,
+        one of `RELATIONSHIPS`, `worker`, `student`, `industry` and a column per person attribute. Households and
+        persons are numbered within their zone, as `zone_id * 10**7 + n` with n from 1.
     fit : DataFrame
         Indexed by table and category: `target` and `synthetic`, the totals over all zones, and `rmse`, the root mean
         square difference of the zones' counts. The targets of relationships and rate tables are the expected counts of
@@ -64,9 +64,12 @@ class SyntheticPopulation:
     fit: pd.DataFrame
 
     def write(self, folder: str | Path) -> None:
-        """Writes synthetic_households.parquet and synthetic_persons.parquet, PopulationSim's names, into `folder`"""
-        self.households.to_parquet(Path(folder) / "synthetic_households.parquet", index=False)
-        self.persons.to_parquet(Path(folder) / "synthetic_persons.parquet", index=False)
+        """Writes synthetic_households.parquet and synthetic_persons.parquet, PopulationSim's names, into `folder`,
+        which it creates"""
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.households.to_parquet(folder / "synthetic_households.parquet", index=False)
+        self.persons.to_parquet(folder / "synthetic_persons.parquet", index=False)
 
 
 def synthesise_population(
@@ -117,18 +120,18 @@ def synthesise_population(
         none without one. Zone ids go up to 922,337,202, and a zone has fewer than 10**7 persons, for the ids to fit in
         int64. Memory grows with the square of a zone's persons: about 4.7 GB for a zone of 64,000.
     households : DataFrame or Series
-        Households by type and number of persons, the categories (type, size) pairs: one of `TYPES`, and 1, 2, ..., k,
-        the last meaning k or more. The tilt counts the last at its mean size, with sizes beyond k falling off
+        Households by type and number of persons, the categories (type, size) pairs: one of `HOUSEHOLD_TYPES`, and 1, 2,
+        ..., k, the last meaning k or more. The tilt counts the last at its mean size, with sizes beyond k falling off
         geometrically by the ratio of the two sizes before it over all zones, at most 3/4; its households take the
-        persons left after rounding. A household too small for its type takes the type it fits, and a lone person
-        with others becomes an other household.
+        persons left after rounding. A household too small for its type takes the type it fits, and a lone person with
+        others becomes an other household.
     age_sex : DataFrame or Series
         Persons by age band and sex, the categories (age, sex) pairs: the lower bound of the band in years, the last
         band as wide as the one before, and the sex. Ages are uniform within a band.
     relationship : DataFrame, optional
-        Persons by relationship in the household, a column for each of `ROLES`, indexed like a rate table; counts or
-        shares. Without it, the persons under 18 are the children, as far as the households hold them, and adults take
-        the adults' places alike.
+        Persons by relationship in the household, a column for each of `RELATIONSHIPS`, indexed like a rate table;
+        counts or shares. Without it, the persons under 18 are the children, as far as the households hold them, and
+        adults take the adults' places alike.
     birth_age : Series, optional
         Births by the age of the mother, indexed by the lower bound of the band in years, the last band as wide as the
         one before. Without it, mothers are 15 to 44 at the birth, all ages alike.
@@ -167,13 +170,15 @@ def synthesise_population(
         raise ValueError(f"zones: the household and person ids need {limits}")
 
     total = households.sum() if isinstance(households, pd.DataFrame) else households
-    if len(unknown := total.index.get_level_values(0).difference(TYPES)):
-        raise ValueError(f"households: unknown types {', '.join(map(str, unknown))}; expected {', '.join(TYPES)}")
+    if len(unknown := total.index.get_level_values(0).difference(HOUSEHOLD_TYPES)):
+        raise ValueError(
+            f"households: unknown types {', '.join(map(str, unknown))}; expected {', '.join(HOUSEHOLD_TYPES)}"
+        )
     by_size = total.groupby(level=1).sum()
     sizes = by_size.index.to_numpy(np.int64)
-    grid = pd.MultiIndex.from_product([TYPES, sizes])
+    grid = pd.MultiIndex.from_product([HOUSEHOLD_TYPES, sizes])
     _, type_shares = _shares("households", households, zones.index, grid)
-    cell_type, cell_size = np.repeat(np.arange(len(TYPES)), len(sizes)), np.tile(sizes, len(TYPES))
+    cell_type, cell_size = np.repeat(np.arange(len(HOUSEHOLD_TYPES)), len(sizes)), np.tile(sizes, len(HOUSEHOLD_TYPES))
     ratio = min(by_size.iloc[-2] / by_size.iloc[-3], 0.75)  # beyond the last size, households fall off geometrically
     mean_size = np.where(cell_size == sizes[-1], sizes[-1] + ratio / (1 - ratio), cell_size)
     tilted = _tilt(type_shares, mean_size, n_persons / np.maximum(n_households, 1))
@@ -187,10 +192,12 @@ def synthesise_population(
     given = relationship is not None
     if relationship is None:  # the persons under ADULT_AGE are children, and adults take the adults' places alike
         rows = [[0, 0, 0, 1, 0]] * len(sexes) + [[1, 1, 1, 0, 1]] * len(sexes)
-        relationship = pd.DataFrame(rows, pd.MultiIndex.from_product([[0, ADULT_AGE], sexes]), list(ROLES))
+        relationship = pd.DataFrame(rows, pd.MultiIndex.from_product([[0, ADULT_AGE], sexes]), list(RELATIONSHIPS))
     if birth_age is None:  # mothers of 15 to 44, all ages alike
         birth_age = pd.Series(1.0, index=[15, 30])
-    _, role_bands, role_sexes, role_rates = _rates("relationship", relationship[list(ROLES)], zones.index, sexes)
+    _, role_bands, role_sexes, role_rates = _rates(
+        "relationship", relationship[list(RELATIONSHIPS)], zones.index, sexes
+    )
     share = role_rates[:, np.searchsorted(role_bands, year, "right"), np.searchsorted(role_sexes, sex_code)]
     share = np.where(share.sum(axis=2, keepdims=True) > 0, share, share.sum(axis=0))  # empty cells take all zones'
     total = share.sum(axis=2, keepdims=True)
@@ -212,7 +219,11 @@ def synthesise_population(
     top = (income.sum() if isinstance(income, pd.DataFrame) else income).to_numpy(float)[-2:]
     alpha = np.log1p(top[0] / top[1]) / np.log(income_lower[-1] / income_lower[-2])  # Pareto shape of the top band
 
-    tables = {"households": grid.to_flat_index(), "age_sex": age_categories.to_flat_index(), "relationship": ROLES}
+    tables = {
+        "households": grid.to_flat_index(),
+        "age_sex": age_categories.to_flat_index(),
+        "relationship": RELATIONSHIPS,
+    }
     tables |= {name: codes for name, (codes, *_) in rates.items()}
     tables |= {"industry": industry_codes, "cars": car_categories, "income": bands}
     target = {name: np.zeros((len(ids), len(categories))) for name, categories in tables.items()}
@@ -314,7 +325,7 @@ def synthesise_population(
         order = np.argsort(member, kind="stable")
         member, age, sex, role = member[order], age[order], sex[order], PLACES[place[order]]
         target["relationship"][z] = expected[inverse].sum(axis=0)
-        synthetic["relationship"][z] = np.bincount(role, minlength=len(ROLES))
+        synthetic["relationship"][z] = np.bincount(role, minlength=len(RELATIONSHIPS))
 
         columns = {}
         for name, (codes, age_bands, sexes, table) in rates.items():
@@ -356,7 +367,7 @@ def synthesise_population(
                     "home_zone_id": np.full(n_hh, zone),
                     "income": income_column,
                     "cars": car_column,
-                    "type": np.array(TYPES)[kind],
+                    "type": np.array(HOUSEHOLD_TYPES)[kind],
                 }
             )
         )
@@ -368,7 +379,7 @@ def synthesise_population(
                     "PNUM": np.arange(n_pp) - np.searchsorted(member, member) + 1,
                     "age": age,
                     "sex": sex,
-                    "relationship": np.array(ROLES)[role],
+                    "relationship": np.array(RELATIONSHIPS)[role],
                     "worker": columns.pop("worker"),
                     "student": columns.pop("student"),
                     "industry": industry_column,

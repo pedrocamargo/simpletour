@@ -8,7 +8,14 @@ from simpletour._data.settings import Period, Settings
 from simpletour._data.skims import SkimStore
 from simpletour._model import DemandModel, read_person_types
 from simpletour._scenarios import compare
-from simpletour._views import choice_tree, departure_shares, departure_terms, distance_decay, model_diagram, values_of_time
+from simpletour._views import (
+    choice_tree,
+    departure_shares,
+    departure_terms,
+    distance_decay,
+    model_diagram,
+    values_of_time,
+)
 from simpletour._welfare import consumer_surplus
 
 __all__ = [

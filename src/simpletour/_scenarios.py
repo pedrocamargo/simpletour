@@ -139,8 +139,8 @@ def elasticities(
     Returns
     -------
     pandas.DataFrame
-        One row per test, measure (`tours`, `trips`, `person_km`, `vehicle_km` and `parking_paid`) and mode, with `all`
-        for the modes together: `test`, `measure`, `mode`, `base`, `scenario` and
+        One row per test, measure (`tours`, `trips`, `person_km`, `vehicle_km` and, where anything is paid,
+        `parking_paid`) and mode, with `all` for the modes together: `test`, `measure`, `mode`, `base`, `scenario` and
         `elasticity = ln(scenario / base) / ln(1 + change)`, NaN where the base is 0.
     """
     tests = TESTS if tests is None else tuple(tests)
@@ -170,12 +170,14 @@ def elasticities(
     records = []
     try:
         base = run()
+        # A model without parking charges has no payments to respond
+        measures = [measure for measure in MEASURES if measure != "parking_paid" or base.loc["all", measure]]
         for test in tests:
             if not _applies(ctx, test):
                 continue
             with _changed(ctx, test, 1.0 + change):
                 scenario = run()
-            for measure in MEASURES:
+            for measure in measures:
                 rows = zip(base.index, base[measure], scenario[measure], strict=True)
                 records += [(test, measure, *row) for row in rows]
     finally:

@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING
+
+import numpy as np
+
+from simpletour._steps import frequency, logsums
+from simpletour._steps.cars import log_income
+from simpletour.estimation._linear import linear
 
 if TYPE_CHECKING:
     from simpletour.estimation._spec import EstimationData
@@ -11,4 +18,79 @@ if TYPE_CHECKING:
 
 def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
     """The purpose's chain of binary logits, one row per person and instance, with the places of `tour_frequency.yml`"""
-    raise NotImplementedError
+    ctx = survey.context(expected_usual=True)
+    settings, population, tours = ctx.settings, ctx.population, survey.tours
+    index = settings.purposes.index(purpose)
+    household = population.household_index
+    count = len(population.person_id)
+    made = np.bincount(tours.person_index[tours.purpose == index], minlength=count)
+    before = np.bincount(tours.person_index[tours.purpose < index], minlength=count)
+
+    # The persons and their logsums are those of `tours.run`
+    usual = settings.usual_location[index]
+    if usual:
+        persons = np.flatnonzero(frequency.usual_zone(ctx, usual) >= 0)
+        access = logsums.at_usual_zone(ctx, usual, ctx.segment, persons)
+    else:
+        persons = np.arange(count)
+        zones = population.home_zone[household]
+        access = logsums.accessibility(ctx, index)[zones, ctx.person_segment(ctx.segment)]
+    coefficients = ctx.coefficients
+    section = coefficients.tour_frequency[purpose]
+    # The engine skips the term of a zero coefficient, so a logsum of -inf counts as 0 there. Under any other
+    # coefficient it gives no tour, which is no observation, and Biogeme takes no -inf
+    reachable = np.isfinite(access)
+    if not section["accessibility"]:
+        access, reachable = np.where(reachable, access, 0), np.ones(len(access), bool)
+    dropped = {
+        "tours of persons without a usual location": int(made.sum() - made[persons].sum()),
+        "persons without a reachable destination": int((~reachable).sum()),
+    }
+    persons, access = persons[reachable], access[reachable]
+    most = settings.max_tours[index]
+    dropped["tours above max_tours"] = int(np.maximum(made[persons] - most, 0).sum())
+
+    # Instance i is a row for every person who has made i - 1 tours
+    rows = np.minimum(made[persons] + 1, most)
+    row = np.repeat(np.arange(len(persons)), rows)  # the person of each row, as a position in `persons`
+    instance = np.arange(len(row)) - np.repeat(np.cumsum(rows) - rows, rows) + 1
+    choice = (made[persons][row] >= instance).astype(np.int8)
+
+    income = log_income(population.income)[household][persons]
+    arguments = (index, persons, access, before[persons], income)
+    which = np.minimum(instance, len(section["constant"])) - 1  # the last constant repeats
+    value = frequency.utility(ctx, *arguments)[row] + np.asarray(section["constant"])[which]
+    log_probability = -np.logaddexp(0, np.where(choice, -value, value))
+
+    places = [f"{purpose}.constant[{i}]" for i in range(len(section["constant"]))]
+    columns = [which == i for i in range(len(section["constant"]))]
+    zero = {
+        name: dict.fromkeys(entry, 0.0) if isinstance(entry, dict) else 0.0
+        for name, entry in section.items()
+        if name != "constant"
+    }
+
+    def probe(place: str, name: str, one: float | dict) -> None:
+        ctx.coefficients = dataclasses.replace(coefficients, tour_frequency={purpose: zero | {name: one}})
+        places.append(place)
+        columns.append(frequency.utility(ctx, *arguments)[row])
+
+    for name, entry in zero.items():
+        if isinstance(entry, dict):
+            for key in entry:
+                probe(f"{purpose}.{name}.{key}", name, entry | {key: 1.0})
+        else:
+            probe(f"{purpose}.{name}", name, 1.0)
+
+    weight = survey.weights["persons"][persons][row]
+    return linear(
+        survey.model,
+        "tour_frequency",
+        "tour_frequency",
+        places,
+        [np.column_stack([np.zeros(len(row)), column]) for column in columns],
+        choice,
+        weight / weight.mean(),
+        log_probability,
+        {reason: n for reason, n in dropped.items() if n},
+    )

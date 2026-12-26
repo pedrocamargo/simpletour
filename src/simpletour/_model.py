@@ -525,8 +525,9 @@ class DemandModel:
 
         No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
         overshoots. A mode or hour share of exactly zero, which no tour can take, is left alone. A mode that parks takes
-        no step up while every open lot of it has a price: its lots hold its share, and a higher constant would only
-        lower their prices by as much.
+        no step up while every open lot of it that some zone has as a candidate has a price: its lots hold the mode's
+        tours, and a higher constant would only lower their prices by as much. A purpose's share may then stay below its
+        target, as other purposes keep the spaces they hold.
 
         The alternatives without a target take the share that the targets leave. Where they have none, as with modes
         that are not available, the targets of the others are rescaled to add up to 1.

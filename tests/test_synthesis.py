@@ -117,9 +117,9 @@ def test_without_relationships_or_births():
     worker = inputs["worker"].rename(index={0: 1, 1: 2}, level="sex")
     with pytest.raises(ValueError, match="worker: sex codes 1, 2, where age_sex has 0, 1"):
         synthesise_population(ZONES, **(inputs | {"worker": worker}))
-    with pytest.raises(ValueError, match="student: missing zones 12"):
+    with pytest.raises(ValueError, match="student: 1 missing zones, such as 12"):
         synthesise_population(ZONES, **(inputs | {"student": inputs["student"].drop(12, level="zone")}))
-    with pytest.raises(ValueError, match="cars: missing zones 12"):
+    with pytest.raises(ValueError, match="cars: 1 missing zones, such as 12"):
         synthesise_population(ZONES, **(inputs | {"cars": inputs["cars"].drop(12)}))
 
 

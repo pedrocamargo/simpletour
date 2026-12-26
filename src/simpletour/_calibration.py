@@ -383,7 +383,7 @@ def _adjust(
             # A mode constant enters the choice as asc / the scale of the mode's nest, which is 1 under the root
             m = table.names.index(category)
             if shift > 0 and _lots_full(ctx, m):
-                continue  # its lots hold its share: a higher constant would only lower their prices by as much
+                continue  # its lots hold its tours: a higher constant would only lower their prices by as much
             nest = table.nest[m]
             scale = departure.nest_scale[r, nest] if nest >= 0 else 1.0
             departure.asc[r, :, m] += shift * scale
@@ -401,14 +401,15 @@ def _adjust(
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()
 
 
-# Whether a mode parks at lots with a capacity, every open one of which has a price
+# Whether a mode parks at lots with a capacity, every open one of which that some zone has as a candidate has a price
 def _lots_full(ctx: ModelContext, m: int) -> bool:
     table, stations = ctx.settings.mode_table, ctx.stations
     if not (table.parked[m] and table.capacity[m]):
         return False
     a = np.flatnonzero(table.parked).tolist().index(m)  # its row of the lots
     capacity, price = np.atleast_2d(stations.capacity)[a], np.atleast_2d(stations.shadow_price)[a]
-    return bool((price[capacity > 0] < 0).all())
+    used = np.isin(np.arange(len(capacity)), stations.candidates[table.names[m]])
+    return bool((price[(capacity > 0) & used] < 0).all())
 
 
 # The distance coefficients that move a purpose's mean tour distance: those of its usual location, if it has one

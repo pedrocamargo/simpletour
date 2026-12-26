@@ -13,14 +13,14 @@ coefficients: coefficients
 
 day_start: 3
 periods:
-  - {name: early, start: 3, capacity_factor: 2.0, transit_period: offpeak}
-  - {name: am1, start: 6, capacity_factor: 1.0, transit_period: am}
-  - {name: am2, start: 7, capacity_factor: 1.0, transit_period: am}
-  - {name: am3, start: 8, capacity_factor: 1.0, transit_period: am}
-  - {name: midday, start: 9, capacity_factor: 5.0, transit_period: midday}
-  - {name: pm1, start: 15, capacity_factor: 2.0, transit_period: pm}
-  - {name: pm2, start: 17, capacity_factor: 2.0, transit_period: pm}
-  - {name: night, start: 19, capacity_factor: 4.0, transit_period: offpeak}
+  - {name: early, start: 3, transit_period: offpeak}
+  - {name: am1, start: 6, transit_period: am}
+  - {name: am2, start: 7, transit_period: am}
+  - {name: am3, start: 8, transit_period: am}
+  - {name: midday, start: 9, transit_period: midday}
+  - {name: pm1, start: 15, transit_period: pm}
+  - {name: pm2, start: 17, transit_period: pm}
+  - {name: night, start: 19, transit_period: offpeak}
 transit_periods: [am, midday, pm, offpeak] # shared by the transit groups
 transit_groups:
   bus: {}

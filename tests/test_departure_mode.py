@@ -115,9 +115,7 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     rng = np.random.default_rng(seed)
     folder = shutil.copytree(FILES, folder / "case")
     config = yaml.safe_load((folder / "settings.yml").read_text())
-    config["periods"] = [
-        {"name": name, "start": start, "capacity_factor": 1.0, "transit_period": tp} for name, start, tp in periods
-    ]
+    config["periods"] = [{"name": name, "start": start, "transit_period": tp} for name, start, tp in periods]
     config["transit_periods"] = ["peak", "offpeak"]
     config["skims"]["reference_period"] = periods[len(periods) // 2][0]
     del config["modes"]["bike"]

@@ -61,8 +61,6 @@ class Period:
     start, end : int
         The clock hours, 0 to 23, at which it starts and ends: its end is the start of the next period, and that of the
         last period is the start of the first, `day_start`.
-    capacity_factor : float
-        The period's capacity over that of its busiest hour, which an assignment of its trips reads.
     transit_period : str
         The transit period whose skims it reads.
     """
@@ -70,7 +68,6 @@ class Period:
     name: str
     start: int
     end: int
-    capacity_factor: float
     transit_period: str
 
 
@@ -608,7 +605,7 @@ def load_settings(path: str | Path) -> Settings:
         fares, fare_class, fare_tables = fares[:1], np.zeros_like(fare_class), ((None,) * len(groups),)
 
     day_start = number(cfg["day_start"], "day_start", int)
-    period_keys = ("name", "start", "capacity_factor")
+    period_keys = ("name", "start")
     if isinstance(cfg["periods"], dict):
         entry = section(cfg["periods"], "periods", ("database", "table"))
         entries = _database_periods(file_path(entry["database"], "periods: database"), entry["table"], file)
@@ -630,10 +627,7 @@ def load_settings(path: str | Path) -> Settings:
     for entry, start, end, service in zip(entries, starts, [*starts[1:], day_start], services, strict=True):
         if service not in transit_periods:
             raise ValueError(f"{file}: periods: unknown transit_period {service!r}")
-        factor = number(entry["capacity_factor"], "periods.capacity_factor")
-        if factor <= 0:
-            raise ValueError(f"{file}: periods.capacity_factor: must be positive")
-        periods.append(Period(entry["name"], start, end, factor, service))
+        periods.append(Period(entry["name"], start, end, service))
     period_names = [period.name for period in periods]
     if len(set(period_names)) != len(period_names):
         raise ValueError(f"{file}: periods: duplicated name")
@@ -725,15 +719,14 @@ def _database_periods(path: Path, table: str, file: str) -> list[dict]:
     """The periods of a table such as the periods table of an AequilibraE project, as the entries of `periods`
 
     Its rows in `period_id` order, but for one that covers the whole day: `period_start` and `period_end` in seconds
-    from midnight, the name from `name`, or else `period_description`, and the columns `capacity_factor` and
-    `transit_period`, the latter optional.
+    from midnight, the name from `name`, or else `period_description`, and `transit_period`, an optional column.
     """
     where = f"{path.name}:{table}"
     if not path.is_file():
         raise ValueError(f"{where}: no file {path} (periods)")
     rows = _read_database(path, table, where)
     name = "name" if "name" in rows else "period_description"
-    for column in ("period_id", "period_start", "period_end", name, "capacity_factor"):
+    for column in ("period_id", "period_start", "period_end", name):
         if column not in rows:
             raise ValueError(f"{where}: missing column {column!r}, which the periods of {file} read")
     rows = rows.sort_values("period_id")
@@ -741,7 +734,7 @@ def _database_periods(path: Path, table: str, file: str) -> list[dict]:
     starts, ends = rows["period_start"].to_numpy(), rows["period_end"].to_numpy()
     if (starts % 3600).any() or (ends % 3600).any() or not np.array_equal(ends % 86400, np.roll(starts, -1) % 86400):
         raise ValueError(f"{where}: periods must start and end on whole hours, each where the one before it ends")
-    columns = [column for column in (name, "capacity_factor", "transit_period") if column in rows]
+    columns = [column for column in (name, "transit_period") if column in rows]
     entries = rows[columns].rename(columns={name: "name"}).to_dict("records")
     return [entry | {"start": int(start) // 3600 % 24} for entry, start in zip(entries, starts, strict=True)]
 

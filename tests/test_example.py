@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 
 import pandas as pd
+import pytest
 import yaml
 
 from simpletour import DemandModel
@@ -43,6 +44,20 @@ def test_external_trips_are_of_the_models_stations_and_periods(tmp_path):
     for way, end in (("entering", "entry"), ("leaving", "exit")):
         passing = through.groupby([end, "class", "period"]).vehicles.sum()
         assert (passing <= ends[way].reindex(passing.index) + 0.001).all()
+
+
+def test_the_run_module_needs_a_capacity_factor_for_every_period(tmp_path, monkeypatch):
+    folder = create_example(tmp_path)
+    monkeypatch.syspath_prepend(str(folder))
+    from run.simpletour_aequilibrae import check_capacity_factors  # ty: ignore
+
+    model = DemandModel(folder / "demand_model" / "settings.yml")
+    assignment = yaml.safe_load((folder / "demand_model/assignment.yml").read_text(encoding="utf-8"))
+    factors = assignment["road"]["capacity_factors"]
+    check_capacity_factors(factors, model.settings)
+    del factors["night"]
+    with pytest.raises(ValueError, match=r"no factor for the periods \['night'\]"):
+        check_capacity_factors(factors, model.settings)
 
 
 def test_the_medium_city_runs_on_its_own_skims(tmp_path):

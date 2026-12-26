@@ -458,27 +458,22 @@ def test_bad_parking(folder, keys, columns, message):
 # the modeller adds, and a name of its own; the same settings as those of the YAML list
 def test_periods_from_a_database_table(folder):
     yaml_form = load_settings(folder / "settings.yml")
-    rows: list[tuple] = [(1, 0, 86400, "Default time period, whole day", None, None, None)]
+    rows: list[tuple] = [(1, 0, 86400, "Default time period, whole day", None, None)]
     for period_id, p in enumerate(yaml_form.periods, 2):
         end = p.end + 24 * (p.end <= yaml_form.day_start)  # past midnight, as in timetables
         description = f"{p.name} ({p.start}:00 to {p.end}:00)"
-        rows.append((period_id, p.start * 3600, end * 3600, description, p.name, p.capacity_factor, p.transit_period))
+        rows.append((period_id, p.start * 3600, end * 3600, description, p.name, p.transit_period))
     path = folder / "project_database.sqlite"
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute(
             "CREATE TABLE periods (period_id INTEGER, period_start INTEGER, period_end INTEGER, "
-            "period_description TEXT, name TEXT, capacity_factor REAL, transit_period TEXT)"
+            "period_description TEXT, name TEXT, transit_period TEXT)"
         )
-        connection.executemany("INSERT INTO periods VALUES (?, ?, ?, ?, ?, ?, ?)", rows[::-1])  # in any order
+        connection.executemany("INSERT INTO periods VALUES (?, ?, ?, ?, ?, ?)", rows[::-1])  # in any order
     edit(folder / "settings.yml", ["periods"], {"database": "project_database.sqlite", "table": "periods"})
     assert load_settings(folder / "settings.yml").periods == yaml_form.periods
 
     with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute("ALTER TABLE periods DROP COLUMN capacity_factor")
-    with pytest.raises(ValueError, match="project_database.sqlite:periods: missing column 'capacity_factor'"):
-        load_settings(folder / "settings.yml")
-    with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute("ALTER TABLE periods ADD COLUMN capacity_factor REAL DEFAULT 1.0")
         connection.execute("UPDATE periods SET period_end = period_end + 1800 WHERE period_id = 2")
     with pytest.raises(ValueError, match="periods: periods must start and end on whole hours"):
         load_settings(folder / "settings.yml")

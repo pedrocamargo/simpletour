@@ -269,7 +269,7 @@ def _coefficients(node: str) -> str:
 
 def _settings() -> str:
     s = model["settings"]
-    periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, p.transit_period) for p in s.periods]
+    periods = [(p.name, f"{p.start:02d}:00", p.transit_period) for p in s.periods]
     purposes = list(zip(s.purposes, s.usual_location, s._purpose_codes.tolist(), s._max_tours.tolist(), strict=True))
     lines = [
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",
@@ -279,7 +279,7 @@ def _settings() -> str:
         "<h3>Person types</h3>",
         _person_types(s),
         "<h3>Periods</h3>",
-        _table(["period", "starts at", "capacity_factor", "transit_period"], periods, labels=2),
+        _table(["period", "starts at", "transit_period"], periods, labels=2),
     ]
     return "".join(lines)
 

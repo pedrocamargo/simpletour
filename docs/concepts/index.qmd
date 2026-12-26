@@ -181,5 +181,4 @@ Person types
   worker, university student, part time worker, retired (65 or over), non worker.
 
 Periods
-: Contiguous ranges of hours that cover the day from `day_start`, each with a capacity factor and a transit service
-  period.
+: Contiguous ranges of hours that cover the day from `day_start`, each with a transit service period.

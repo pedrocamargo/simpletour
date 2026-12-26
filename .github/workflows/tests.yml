@@ -68,3 +68,26 @@ jobs:
 
       - name: Test
         run: uv run --no-project pytest
+
+  # The tests that need Biogeme skip in the jobs above, which don't install it
+  estimation:
+    needs: lint
+    name: Estimation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # No major-version tag exists for setup-uv
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          python-version: "3.13"
+
+      # pyproject.toml's [tool.uv] lets Biogeme, which declares pandas<3, run with pandas 3
+      - name: Build and install
+        run: |
+          uv venv --python 3.13 --python-preference only-managed
+          uv pip install ".[test]" biogeme==3.3.5 numpyro==0.22.0
+
+      - name: Test
+        run: uv run --no-project pytest tests/test_estimation_*.py

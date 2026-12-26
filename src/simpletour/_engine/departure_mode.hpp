@@ -1117,7 +1117,7 @@ public:
                 }
             }
             if (timed) {
-                window.block(h1, h2);
+                window.block(h1, h2 < h1 ? HOURS : h2);  // overnight: the rest of the day
                 busy = true;
             }
         }

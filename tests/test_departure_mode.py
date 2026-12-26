@@ -134,7 +134,7 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
     pd.DataFrame({"zone_id": np.arange(1, n_zones + 1)} | columns).to_parquet(folder / "landuse.parquet")
 
     settings = load_settings(folder / "settings.yml")
-    landuse = LandUse.read(settings.landuse_path)
+    landuse = LandUse.read(settings.landuse_sources)
     coefficients = load_coefficients(settings, landuse).departure_mode
     coefficients.mode_terms[:, terms.MODE_TERMS.index("passenger_cost_share")] = 0.3
     coefficients.asc[:, :, [PNR, KNR]] = [-0.5, 0.0]

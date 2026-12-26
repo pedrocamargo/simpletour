@@ -58,7 +58,7 @@ class DemandModel:
     def __init__(self, settings_path: str | Path) -> None:
         settings = load_settings(settings_path)
         table = settings.mode_table
-        landuse = LandUse.read(settings.landuse_path)
+        landuse = LandUse.read(settings.landuse_sources)
         coefficients = load_coefficients(settings, landuse)
         population = Population.read(settings.households_path, settings.persons_path, landuse, settings)
         centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table, settings.file)

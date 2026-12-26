@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+`inputs.landuse` can also be a table of a SQLite database, such as the zones layer of an AequilibraE project database,
+written as a `database` and a `table`, or a list of files and tables whose columns join on `zone_id`. Every source needs
+the same zones, and a column in two of them is an error. The database is read only with Python's own `sqlite3`, so no
+dependency is added. `Settings.landuse_path` becomes `Settings.landuse_sources`, and `LandUse.read` takes the sources.
+
 ## 0.6.0 (unreleased)
 
 Coefficients can be estimated from a household travel survey with Biogeme, in the new `simpletour.estimation`. A

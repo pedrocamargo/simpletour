@@ -13,7 +13,7 @@ zones = input_table("landuse")
 ```
 
 The land-use table, `inputs.landuse` in the [settings](settings.qmd), defines the zones of the model: one row per zone,
-Parquet or CSV. The zones are those of the AequilibraE project: each `zone_id` is the node id of a
+in a Parquet or CSV file, in a table of a SQLite database, or spread over several of them ([below](#sources)). The zones are those of the AequilibraE project: each `zone_id` is the node id of a
 [centroid](network.qmd#centroids). The model numbers the zones in ascending order of `zone_id`, and writes ids in its
 outputs.
 
@@ -43,6 +43,34 @@ zone_id,households,emp_retail,parking_cost,parking_rate,parking_cap,free_parking
 102,310,410,0,4.5,28,0.35,1
 103,450,120,0,2.0,0,0.6,1
 ```
+
+## Where the table lives {#sources}
+
+`inputs.landuse` is a file, a table of a SQLite database, or a list of them. A model in an AequilibraE project can keep
+its zonal data in the zones layer of the project database, where it can be seen and edited with the zones in QGIS, and
+keep the rest in a file:
+
+```{.yaml filename="settings.yml"}
+inputs:
+  landuse:
+    - database: ../project_database.sqlite  # the zones layer of the project
+      table: zones
+    - ../inputs/landuse_extra.parquet       # columns kept outside it
+```
+
+- Every source needs `zone_id`, and all of them the same zones. The columns of the sources join on `zone_id`; a column
+  besides `zone_id` in two of them is an error, which names both.
+- simpletour reads the database read only, with Python's own `sqlite3`: the zones layer reads without SpatiaLite, and
+  its geometry and other text columns are ignored, as in a file. The table can also be a view.
+- The zones layer of AequilibraE keeps `zone_id`, the node id of the zone's centroid. Columns added to it, with
+  AequilibraE's `project.zoning.fields` or in QGIS, are read like those of a file.
+- An AequilibraE scenario keeps its own project database, in `scenarios/<name>/` of the project: a scenario's land use
+  is that database's zones layer, which the settings of the scenario's run name.
+- The [Explore](../explore/index.qmd) page loads the whole database into the browser, which takes longer for a large
+  network.
+
+A single source can be written without the list, as `landuse: ../inputs/landuse.parquet` or as one `database` and
+`table`.
 
 ## How the columns enter the utilities
 

@@ -38,7 +38,7 @@ class Mermaid(str):
 def _read(settings_path: str | Path, population: bool = False) -> tuple[Settings, LandUse, Coefficients]:
     """The settings, land use and coefficients of a model; with `population`, also the columns of its population"""
     settings = load_settings(settings_path)
-    landuse = LandUse.read(settings.landuse_path)
+    landuse = LandUse.read(settings.landuse_sources)
     return settings, landuse, load_coefficients(settings, landuse, population)
 
 

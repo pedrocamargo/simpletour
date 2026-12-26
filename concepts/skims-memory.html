@@ -6,9 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="What is skimmed, how skims are stored and averaged, and the memory budget.">
+<meta name="description" content="What is skimmed, and how skims are stored and averaged.">
 
-<title>Skims and memory – simpletour</title>
+<title>Skims – simpletour</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -37,7 +37,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../concepts/performance.html" rel="next">
-<link href="../concepts/scenarios.html" rel="prev">
+<link href="../concepts/feedback.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -322,6 +322,10 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -340,10 +344,6 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -366,7 +366,7 @@ window.Quarto = {
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
         <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-          <h1 class="quarto-secondary-nav-title">Skims and memory</h1>
+          <h1 class="quarto-secondary-nav-title">Skims</h1>
         </a>     
     </div>
   </nav>
@@ -377,78 +377,102 @@ window.Quarto = {
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
     <div class="sidebar-menu-container"> 
     <ul class="list-unstyled mt-1">
-        <li class="sidebar-item">
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/index.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Model structure</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Demand and supply feedback</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/error-terms.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Explicit error terms</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/destination-choice.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Destination choice</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/departure-time.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Departure time and mode</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Running it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Welfare and accessibility</span></a>
+  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand and supply feedback</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Scenarios and elasticities</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">Skims and memory</span></a>
+ <span class="menu-text">Skims</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Performance</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Parameters</span></a>
+  <a href="../benchmarks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Benchmarks</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Using it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Estimation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -461,7 +485,6 @@ window.Quarto = {
   <ul>
   <li><a href="#sources" id="toc-sources" class="nav-link active" data-scroll-target="#sources">Sources</a></li>
   <li><a href="#the-store" id="toc-the-store" class="nav-link" data-scroll-target="#the-store">The store</a></li>
-  <li><a href="#memory" id="toc-memory" class="nav-link" data-scroll-target="#memory">Memory</a></li>
   </ul>
 </nav>
     </div>
@@ -471,12 +494,12 @@ window.Quarto = {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title d-none d-lg-block">Skims and memory</h1>
+<h1 class="title d-none d-lg-block">Skims</h1>
 </div>
 
 <div>
   <div class="description">
-    What is skimmed, how skims are stored and averaged, and the memory budget.
+    What is skimmed, and how skims are stored and averaged.
   </div>
 </div>
 
@@ -554,129 +577,7 @@ window.Quarto = {
 <li>A transit pair is available when boardings are positive and every field is finite, never within a zone. An unavailable pair is stored as zeros.</li>
 <li>Averaging: <span class="math inline">\(S \leftarrow S + (S^{new} - S)/k\)</span> where both are available, the new value where only it is, and unavailable where the new value is.</li>
 </ul>
-</section>
-<section id="memory" class="level2">
-<h2 class="anchored" data-anchor-id="memory">Memory</h2>
-<p>The design budget for 4,000 zones, 8 periods, one transit group and 5 million persons, where one float32 zone matrix is 64 MB:</p>
-<table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
-<thead>
-<tr class="header">
-<th>Item</th>
-<th>Size</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Skims, 58 float32 matrices</td>
-<td>3.7 GB</td>
-</tr>
-<tr class="even">
-<td>Detour factor matrices, one period at a time: car, transit, walk and bike</td>
-<td>0.5 GB</td>
-</tr>
-<tr class="odd">
-<td>Zone to station and station to zone blocks (200 stations)</td>
-<td>0.4 GB</td>
-</tr>
-<tr class="even">
-<td>Synthetic population (5M persons, 2M households)</td>
-<td>0.4 GB</td>
-</tr>
-<tr class="odd">
-<td>Tours and trips (6M tours, 15M trips)</td>
-<td>1.0 GB</td>
-</tr>
-<tr class="even">
-<td>Demand matrices of the period being assigned</td>
-<td>0.5 GB</td>
-</tr>
-<tr class="odd">
-<td>Skims arriving from AequilibraE for one period</td>
-<td>1.4 GB</td>
-</tr>
-<tr class="even">
-<td>Destination logsums, all 6 purposes within the default <code>logsum_memory</code></td>
-<td>1.9 GB</td>
-</tr>
-<tr class="odd">
-<td>AequilibraE assignment, one period at a time (estimate)</td>
-<td>2 to 4 GB</td>
-</tr>
-<tr class="even">
-<td>Python and libraries</td>
-<td>1 GB</td>
-</tr>
-<tr class="odd">
-<td><strong>Total</strong></td>
-<td><strong>about 13 to 15 GB</strong></td>
-</tr>
-</tbody>
-</table>
-<p>Each further transit group adds 32 matrices at 8 transit periods, 2.0 GB here, and its blocks to and from the stations. The detour factors have a row of <span class="math inline">\(2 Z^2\)</span> × 4 bytes, 0.13 GB here, for the car modes, for each transit group and for each range of the walk and bike modes, so a further transit group, or an e-bike with a range of its own, adds one; a model without transit has three. The bike distances of bike-and-ride, <span class="math inline">\((Z, S)\)</span> and <span class="math inline">\((S, Z)\)</span>, take 6 MB.</p>
-<p>A purpose’s destination logsums take <span class="math inline">\(Z^2\)</span> × 5 <a href="../concepts/destination-choice.html#destination-logsums">logsum segments</a> × 4 bytes for each <a href="../files/settings.html#fare-classes">fare class</a> of the person types and each <a href="../files/departure-mode.html#utility">VoT band</a>: 0.32 GB here with one class and one band, 2.88 GB with three of each. The steps compute those of as many purposes at a time as fit in <a href="../files/settings.html#top-level"><code>logsum_memory</code></a>, 2 GiB unless set, and of one purpose at least (<a href="../concepts/index.html">model structure</a>). Up to about 4,230 zones with six purposes and one fare, all of them fit, and are computed together; with three fare classes and three bands, one purpose at a time. The memory stays allocated between runs, at the size of the largest group. While they are computed, the transit legs between the stations and the zones take <span class="math inline">\(2 P S Z\)</span> × 4 bytes more for each purpose held, fare class, VoT band and transit group that a station-access mode rides: 0.05 GB here, 6.4 MB a period, and 0.46 GB with three fare classes and three bands. Neither depends on the number of persons, and only the station legs on the number of periods.</p>
-<p>Holding fewer costs time in the logsum step. Each group is a call of the kernel, which reads the skims again. When the purposes without a usual location that come before <code>shopping</code> don’t fit with it, as with one purpose at a time, the logsums of <code>shopping</code> are computed twice in a run: for car ownership, and again for its tours. And the logsums at the usual work and school zones are kept for car ownership and tour frequency when their purpose’s logsums go first. On the benchmark regions, with one fare and 8 periods, <code>logsum_memory: 0.05</code> made the logsum step a third longer at 1,000 zones, where two purposes fit at a time, and half as long again at 2,000 zones, with one at a time, while the peak memory fell by 0.08 and 0.39 GB and the whole run took about as long as before. With the default, a model of up to about 4,230 zones holds all six purposes at once and loses no time; <code>logsum_memory: 1</code> holds three of them at 4,000 zones, 0.96 GB less, for about 6% more in the logsum step.</p>
-<p>The run module’s loop also keeps each period’s car demand of the previous iteration, in float32, for its demand change: about 0.6 GB more.</p>
-<p>This is the design budget. Toowoomba, with 350 zones, needs 12 MB for its road skims and 8 MB for its transit skims.</p>
-<p>The <a href="../benchmarks.html#memory">benchmarks</a> measure the peak working set of whole runs of the demand model, with 8 periods, a closed-form stand-in for assignment that returns each period’s skims as AequilibraE does, and the default <code>logsum_memory</code>, which holds every purpose’s logsums at once up to 4,000 zones and four of the six at 5,000:</p>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Persons</th>
-<th>Zones</th>
-<th>Stations</th>
-<th>Tours</th>
-<th>Trips</th>
-<th>Peak</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>2.5 million</td>
-<td>2,000</td>
-<td>100</td>
-<td>6.0 million</td>
-<td>13.8 million</td>
-<td>3.2 GB</td>
-</tr>
-<tr class="even">
-<td>5 million</td>
-<td>3,000</td>
-<td>150</td>
-<td>12.2 million</td>
-<td>28.1 million</td>
-<td>6.6 GB</td>
-</tr>
-<tr class="odd">
-<td>10 million</td>
-<td>4,000</td>
-<td>200</td>
-<td>25.1 million</td>
-<td>57.8 million</td>
-<td>12.4 GB</td>
-</tr>
-<tr class="even">
-<td>20 million</td>
-<td>5,000</td>
-<td>250</td>
-<td>51.9 million</td>
-<td>119.4 million</td>
-<td>21.2 GB</td>
-</tr>
-</tbody>
-</table>
-<p>The generated regions make 2.2 to 2.6 tours a person, about twice Toowoomba’s 1.16, so at 4,000 zones the measured run has four times the budget’s tours and still peaks at 12.4 GB. At 5,000 zones the logsums held take 1.0 GB less than all six purposes would. AequilibraE’s assignment is not in these figures: with the budget’s 2 to 4 GB for it, still to be measured, a 4,000-zone model needs about 14 to 16 GB.</p>
-<p>What keeps it small:</p>
-<ul>
-<li>the utilities of a tour’s departure time and mode are never stored: each tour’s are built inside the kernel;</li>
-<li>the destination logsums of a purpose are held only while the steps that read them run, as many purposes at a time as <code>logsum_memory</code> allows;</li>
-<li>each period’s new skims are averaged into the stored ones as they arrive, so averaging needs no second copy;</li>
-<li>one period’s demand and assignment are held at a time.</li>
-</ul>
-<p>If needed, transit skims on 4 service periods save 1.0 GB, float16 skims 1.9 GB, and a <code>logsum_memory</code> below one purpose’s logsums 1.6 GB more.</p>
+<p>The memory that the skims and the rest of a run take is on the page <a href="../concepts/performance.html#memory">performance</a>.</p>
 
 
 </section>
@@ -1208,8 +1109,8 @@ window.Quarto = {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../concepts/scenarios.html" class="pagination-link" aria-label="Scenarios and elasticities">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Scenarios and elasticities</span>
+      <a href="../concepts/feedback.html" class="pagination-link" aria-label="Demand and supply feedback">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Demand and supply feedback</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
@@ -1222,8 +1123,17 @@ window.Quarto = {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

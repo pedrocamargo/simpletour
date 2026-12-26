@@ -115,35 +115,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 
-  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
-  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
-
-<script type="text/javascript">
-const typesetMath = (el) => {
-  if (window.MathJax) {
-    // MathJax Typeset
-    window.MathJax.typeset([el]);
-  } else if (window.katex) {
-    // KaTeX Render
-    var mathElements = el.getElementsByClassName("math");
-    var macros = [];
-    for (var i = 0; i < mathElements.length; i++) {
-      var texText = mathElements[i].firstChild;
-      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
-        window.katex.render(texText.data, mathElements[i], {
-          displayMode: mathElements[i].classList.contains('display'),
-          throwOnError: false,
-          macros: macros,
-          fleqn: false
-        });
-      }
-    }
-  }
-}
-window.Quarto = {
-  typesetMath
-};
-</script>
 
 <link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
@@ -354,6 +325,10 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -372,10 +347,6 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -415,21 +386,18 @@ window.Quarto = {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model files</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
-            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
-              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
-            </button> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -474,30 +442,30 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item sidebar-item-section">
+        <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -536,32 +504,30 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/detours.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Detours</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/person-type-departure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Departure shifts by person type</span></a>
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
   </div>
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-      </ul>
-  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Outputs</span></a>
+  </div>
+</li>
     </ul>
     </div>
 </nav>
@@ -606,12 +572,18 @@ window.Quarto = {
 </header>
 
 
-<p>Skims are the times, distances and costs between centroids that the choices see. A model keeps them in <a href="../api/SkimStore.html#simpletour.SkimStore"><code>skims</code></a>, which its setters fill with arrays over <code>centroid_ids</code>, not finite where unavailable:</p>
+<p>Skims are the times, distances and costs between centroids that the choices see. A model keeps them in <a href="../api/SkimStore.html#simpletour.SkimStore"><code>skims</code></a>, which its setters fill by name, as AequilibraE does: each takes an AequilibraE matrix with a core per skim, by name, whose <code>index</code> of centroid ids is matched to the model’s <code>centroid_ids</code>, so that its order doesn’t matter. Values are not finite where unavailable. The getters <code>get_road</code>, <code>get_transit</code> and <code>get_active</code> return the same, over <code>centroid_ids</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.matrix <span class="im">import</span> AequilibraeMatrix</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>road <span class="op">=</span> AequilibraeMatrix(index<span class="op">=</span>centroid_ids)  <span class="co"># any order, and centroids beyond the model's are left out</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>road.update({<span class="st">"time"</span>: minutes, <span class="st">"distance"</span>: km, <span class="st">"toll"</span>: tolls})  <span class="co"># (N, N) arrays over centroid_ids</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>model.skims.set_road(<span class="st">"am"</span>, road)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>model.skims.get_road(<span class="st">"am"</span>)[<span class="st">"time"</span>]  <span class="co"># over model.centroid_ids</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <table class="caption-top table">
 <thead>
 <tr class="header">
 <th>Setter</th>
-<th>Arrays</th>
+<th>Cores</th>
 <th>Units</th>
 <th>In the example’s run module, from</th>
 </tr>
@@ -619,7 +591,7 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <td><a href="../api/SkimStore.html#simpletour.SkimStore.set_road"><code>set_road</code></a>, per period</td>
-<td><code>time</code>, <code>distance</code>, <code>toll</code></td>
+<td><code>time</code>, <code>distance</code>, <code>toll</code> (optional)</td>
 <td>minutes, km, currency</td>
 <td>assignment on the <a href="../files/network.html">road network</a></td>
 </tr>
@@ -627,7 +599,7 @@ window.Quarto = {
 <td><a href="../api/SkimStore.html#simpletour.SkimStore.set_transit"><code>set_transit</code></a>, per transit period and group</td>
 <td><code>ivt</code>, <code>wait</code>, <code>walk</code>, <code>boardings</code></td>
 <td>minutes, minutes, minutes, count</td>
-<td>the timetable of the project, or OMX files</td>
+<td>none: skims made by other means (<a href="#transit-omx-files">below</a>)</td>
 </tr>
 <tr class="odd">
 <td><a href="../api/SkimStore.html#simpletour.SkimStore.set_active"><code>set_active</code></a>, once</td>
@@ -638,8 +610,8 @@ window.Quarto = {
 </tbody>
 </table>
 <p>Demand periods map to transit periods by <code>transit_period</code> of the <a href="../files/settings.html#periods">periods</a>. Walking time is the sum of access, egress and transfer walking. <a href="#intrazonal">Intrazonal values</a> and unavailable pairs follow <a href="../concepts/skims-memory.html#the-store">the store’s rules</a>.</p>
-<p>Transit skims come in groups, each with skims of its own in every transit period: one group, unless the model’s transit modes use different skims (bus and rail, say), the groups of <a href="../files/settings.html#transit-groups"><code>skims.transit</code></a> in the settings. <code>set_transit</code> takes a group’s name in <code>group</code>, which a model with one group leaves out. <code>set_active</code> keeps the walk and bike distances between zones and, in a model with bike-and-ride, the bike distances from zones to stations and back.</p>
-<p>In the utilities, road skims give car time, operating cost (<code>distance</code> times <code>operating_cost_per_km</code>) and tolls of each leg; transit skims in-vehicle, waiting and walking time, boardings and the fare; walk and bike distances the time at the speeds of the modes. <a href="../files/departure-mode.html#leg-utility">Departure time and mode</a> has the formulas. The road distance of the reference period is the distance of the <a href="../concepts/destination-choice.html#utility">destination choices</a>, and <a href="../files/detours.html">detours</a> use road time, transit time and walk and bike distance.</p>
+<p>Transit skims come in groups, each with skims of its own in every transit period: one group, unless the model’s transit modes use different skims (bus and rail, say), the <a href="../files/settings.html#transit-groups"><code>transit_groups</code></a> of the settings. <code>set_transit</code> takes a group’s name in <code>group</code>, which a model with one group leaves out. <code>set_active</code> keeps the walk and bike distances between zones and, in a model with bike-and-ride, the bike distances from zones to stations and back.</p>
+<p>In the utilities, road skims give car time, operating cost (<code>distance</code> times <code>operating_cost_per_km</code>) and tolls of each leg; transit skims in-vehicle, waiting and walking time, boardings and the fare; walk and bike distances the time at the speeds of the modes. <a href="../files/departure-mode.html#leg-utility">Departure time and mode</a> has the formulas. The road distance of the reference period is the distance of the <a href="../concepts/destination-choice.html#utility">destination choices</a>, and <a href="../files/stops.html">stops</a> use road time, transit time and walk and bike distance.</p>
 <p>A model needs road skims in every period before it runs. Road skims that change with demand can be averaged over iterations, with <code>set_road</code>’s <code>weight</code> (<a href="../concepts/feedback.html#the-loop">feedback</a>).</p>
 <section id="intrazonal" class="level2">
 <h2 class="anchored" data-anchor-id="intrazonal">Intrazonal values</h2>
@@ -648,87 +620,28 @@ window.Quarto = {
 <div class="code-with-filename-file">
 <pre><strong>settings.yml (excerpt, format only)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">intrazonal_ratio</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="co"> # beside the required keys</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">intrazonal_ratio</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="co"> # beside the required keys</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="transit-omx-files" class="level2">
 <h2 class="anchored" data-anchor-id="transit-omx-files">Transit OMX files</h2>
-<p>The example’s run module can make the transit skims from a <a href="../files/assignment.html#transit">timetable</a>, or read them from OMX files, one per transit period, named by <code>transit.skims</code> of <a href="../files/assignment.html"><code>assignment.yml</code></a>:</p>
-<div class="code-with-filename">
-<div class="code-with-filename-file">
-<pre><strong>assignment.yml (excerpt, format only)</strong></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="assignment.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">transit</span><span class="kw">:</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">skims</span><span class="kw">:</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">am</span><span class="kw">:</span><span class="at"> ../matrices/transit_am.omx</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">midday</span><span class="kw">:</span><span class="at"> ../matrices/transit_midday.omx</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">pm</span><span class="kw">:</span><span class="at"> ../matrices/transit_pm.omx</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">offpeak</span><span class="kw">:</span><span class="at"> ../matrices/transit_offpeak.omx</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p>With several transit groups, <code>skims</code> has the files of each group by its name, and a timetable serves a model with one group only:</p>
-<div class="code-with-filename">
-<div class="code-with-filename-file">
-<pre><strong>assignment.yml (excerpt, format only)</strong></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="assignment.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">transit</span><span class="kw">:</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">skims</span><span class="kw">:</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">bus</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">am</span><span class="kw">:</span><span class="at"> ../matrices/bus_am.omx</span><span class="kw">,</span><span class="at"> </span><span class="fu">midday</span><span class="kw">:</span><span class="at"> ../matrices/bus_midday.omx</span><span class="kw">}</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">am</span><span class="kw">:</span><span class="at"> ../matrices/rail_am.omx</span><span class="kw">,</span><span class="at"> </span><span class="fu">midday</span><span class="kw">:</span><span class="at"> ../matrices/rail_midday.omx</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p>Each file has</p>
+<p>The example’s run module sets no transit skims. A model with transit modes sets those of each transit period and group with <code>set_transit</code>, from skims made by other means, such as an OMX file of each that AequilibraE reads:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> transit_period <span class="kw">in</span> model.settings.transit_periods:</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    skims <span class="op">=</span> AequilibraeMatrix.from_omx(<span class="ss">f"matrices/transit_</span><span class="sc">{</span>transit_period<span class="sc">}</span><span class="ss">.omx"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    model.skims.set_transit(transit_period, skims)  <span class="co"># group="bus" with several transit groups</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Each matrix has</p>
 <ul>
 <li>the cores <code>ivt</code>, <code>wait</code> and <code>walk</code> in minutes, and <code>boardings</code>;</li>
-<li>a mapping <code>main_index</code> of centroid ids that holds every zone and every station of a station-access mode (<a href="../api/DemandModel.html#simpletour.DemandModel"><code>transit_access_ids</code></a>). The model’s other centroids may be missing and get no transit; ids that aren’t the model’s are left out.</li>
+<li>an <code>index</code> of centroid ids that holds every zone and every station of a station-access mode (<a href="../api/DemandModel.html#simpletour.DemandModel.station_ids"><code>station_ids</code></a>). The model’s other centroids may be missing and get no transit; ids that aren’t the model’s are left out.</li>
 </ul>
-<p>A pair is available where <code>boardings</code> is positive and every core finite; a transit period without a file has no transit. Without transit, declare no mode with transit legs, of the kind <code>transit</code> or a station-access kind, in <a href="../files/modes.html"><code>modes</code></a>: the run module stops where one is declared without a timetable or skim files.</p>
-<p>Toowoomba’s skims come from Translink’s bus timetable, in every run.</p>
-<p>The example model has no public transport, so none of its pairs has transit.</p>
+<p>A pair is available where <code>boardings</code> is positive and every core finite; a transit period that isn’t set has no transit. Without transit, declare no mode with transit legs, of the kind <code>transit</code> or a station-access kind, in <a href="../files/modes.html"><code>modes</code></a>.</p>
 </section>
 <section id="saved-skims" class="level2">
 <h2 class="anchored" data-anchor-id="saved-skims">Saved skims</h2>
-<p>The example’s run module saves the skims of a run in the project’s <code>matrices/</code>, as OMX files over the zones and then the stations: <code>skims_road_&lt;period&gt;.omx</code>, with the cores <code>time</code>, <code>distance</code> and <code>toll</code>, <code>skims_transit_&lt;transit period&gt;.omx</code>, or <code>skims_transit_&lt;group&gt;_&lt;transit period&gt;.omx</code> with several transit groups, with those of the <a href="#transit-omx-files">transit files</a>, and <code>skims_walk_bike.omx</code>, with <code>walk_distance</code> and <code>bike_distance</code> between the zones and, for bike-and-ride, the bike distances from the zones to the stations and back. Its <code>last_run</code> and <code>load_run</code> give them back to a model.</p>
+<p><a href="../api/SkimStore.html#simpletour.SkimStore.save"><code>skims.save</code></a> writes the skims to a folder as OMX files over <code>centroid_ids</code>, the matrices of the getters: <code>road_&lt;period&gt;.omx</code>, with the cores <code>time</code>, <code>distance</code> and <code>toll</code>, <code>&lt;group&gt;_&lt;transit period&gt;.omx</code> of each transit group, <code>transit_&lt;transit period&gt;.omx</code> with one group, with those of the <a href="#transit-omx-files">transit matrices</a>, and <code>active.omx</code>, with <code>walk_distance</code> and <code>bike_distance</code> between the zones and, for bike-and-ride, the bike distances from the zones to the stations and back. <a href="../api/SkimStore.html#simpletour.SkimStore.load"><code>skims.load</code></a> gives them back to a model, as they were stored, for calibration and warm starts (<a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>). The example’s run module saves those of a run in <code>demand_results/skims/</code>, and its <code>last_run</code> and <code>load_run</code> give them back.</p>
 <p>They keep the <a href="../files/assignment.html#link-types">link types</a> and intrazonal ratio of that run, so run the model again after changing either before calibrating on them.</p>
-<p>Without the run module, <a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the skims to <code>skims/</code>, and <a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads them back for calibration and warm starts (<a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>).</p>
-<table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
-<thead>
-<tr class="header">
-<th>File</th>
-<th>float32 array, with <span class="math inline">\(P\)</span> periods, <span class="math inline">\(T\)</span> transit periods, <span class="math inline">\(G\)</span> transit groups, <span class="math inline">\(Z\)</span> zones and <span class="math inline">\(S\)</span> stations</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>road.npy</code></td>
-<td><span class="math inline">\((P, 3, Z, Z)\)</span>: time, distance, toll</td>
-</tr>
-<tr class="even">
-<td><code>transit.npy</code></td>
-<td><span class="math inline">\((G \cdot T, 4, Z, Z)\)</span>: ivt, wait, walk, boardings, the transit periods of each group in turn</td>
-</tr>
-<tr class="odd">
-<td><code>active.npy</code></td>
-<td><span class="math inline">\((2, Z, Z)\)</span>: walk and bike distance</td>
-</tr>
-<tr class="even">
-<td><code>road_zs.npy</code>, <code>road_sz.npy</code></td>
-<td>from zones to stations and back, as <code>road.npy</code></td>
-</tr>
-<tr class="odd">
-<td><code>transit_zs.npy</code>, <code>transit_sz.npy</code></td>
-<td>as <code>transit.npy</code></td>
-</tr>
-<tr class="even">
-<td><code>bike_zs.npy</code>, <code>bike_sz.npy</code></td>
-<td><span class="math inline">\((Z, S)\)</span> and <span class="math inline">\((S, Z)\)</span>: bike distance from zones to stations and back, in a model with bike-and-ride only</td>
-</tr>
-</tbody>
-</table>
-<p>With 8 periods and 52 zones, the example model’s road skims take 0.3 MB.</p>
+<p>The store keeps them as float32 blocks between zones, from zones to stations and back. With 8 periods and 52 zones, the example model’s road skims take 0.3 MB.</p>
 
 
 </section>
@@ -1274,8 +1187,17 @@ window.Quarto = {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

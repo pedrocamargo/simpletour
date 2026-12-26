@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../files/checks.html" rel="next">
-<link href="../files/person-type-departure.html" rel="prev">
+<link href="../files/stops.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -354,6 +354,10 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -372,10 +376,6 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -415,21 +415,18 @@ window.Quarto = {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model files</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
-            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
-              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
-            </button> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -474,30 +471,30 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item sidebar-item-section">
+        <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -536,32 +533,30 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/detours.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Detours</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/person-type-departure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Departure shifts by person type</span></a>
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
   </div>
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-      </ul>
-  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Outputs</span></a>
+  </div>
+</li>
     </ul>
     </div>
 </nav>
@@ -577,6 +572,7 @@ window.Quarto = {
   <li><a href="#work-from-home" id="toc-work-from-home" class="nav-link" data-scroll-target="#work-from-home">Work from home</a></li>
   <li><a href="#special-generators" id="toc-special-generators" class="nav-link" data-scroll-target="#special-generators">Special generators</a></li>
   <li><a href="#example" id="toc-example" class="nav-link" data-scroll-target="#example">Example</a></li>
+  <li><a href="#adjusts" id="toc-adjusts" class="nav-link" data-scroll-target="#adjusts">What calibration adjusts</a></li>
   <li><a href="#running-calibration" id="toc-running-calibration" class="nav-link" data-scroll-target="#running-calibration">Running calibration</a></li>
   </ul>
 </nav>
@@ -609,7 +605,7 @@ window.Quarto = {
 </header>
 
 
-<p>The targets file is read by <a href="../concepts/parameters.html#calibration-targets">calibration</a> only, never by a model run. It gives the values of the base year that the model should reproduce, from a travel survey or counts such as the Census.</p>
+<p>The targets file is read by calibration, <a href="../api/DemandModel.html#simpletour.DemandModel.calibrate"><code>DemandModel.calibrate</code></a>, only, never by a model run. It gives the values of the base year that the model should reproduce, from a travel survey or counts such as the Census. Calibration runs the application steps on the current skims, without changing them and without assignment, and adjusts coefficient values until the model matches the targets. It leaves the road supply alone: adjust that by hand, against counts and travel times, with the <a href="../files/assignment.html#link-types">settings by link type</a> and the <a href="../files/skims.html#intrazonal">intrazonal ratio</a>.</p>
 <section id="sections" class="level2">
 <h2 class="anchored" data-anchor-id="sections">Sections</h2>
 <p>Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive; an unknown section, purpose, mode, person type, zone or period is an error.</p>
@@ -620,6 +616,7 @@ window.Quarto = {
 <th>By purpose</th>
 <th>Entries</th>
 <th>Value</th>
+<th>Adjusts</th>
 </tr>
 </thead>
 <tbody>
@@ -628,60 +625,70 @@ window.Quarto = {
 <td>yes</td>
 <td>a number for all persons, or <code>all</code> and <a href="../files/persons.html#person-types">person types</a></td>
 <td>tours per person and day</td>
+<td>tour frequency constants or person-type terms</td>
 </tr>
 <tr class="even">
 <td><code>mode_shares</code></td>
 <td>yes, or <code>all</code></td>
 <td>the model’s <a href="../files/modes.html">modes</a>, by name</td>
 <td>share of the purpose’s tours; under <code>all</code>, of <a href="#mode-shares-of-all-tours">all tours</a></td>
+<td>mode constants of the purpose; under <code>all</code>, of every purpose</td>
 </tr>
 <tr class="odd">
 <td><code>tour_distances</code></td>
 <td>yes</td>
 <td>a number</td>
 <td>mean road km in the reference period, home to the primary destination (work and education: the usual location)</td>
+<td>destination distance terms; for work and education, those of the usual location</td>
 </tr>
 <tr class="even">
 <td><code>departure_hours</code></td>
 <td>yes</td>
 <td>clock hours 0 to 23</td>
 <td>share of the purpose’s outbound departures in the hour</td>
+<td>outbound hour terms</td>
 </tr>
 <tr class="odd">
 <td><code>return_hours</code></td>
 <td>yes</td>
 <td>clock hours 0 to 23</td>
 <td>share of the purpose’s returns in the hour</td>
+<td>return hour terms</td>
 </tr>
 <tr class="even">
 <td><code>tour_durations</code></td>
 <td>yes</td>
 <td>hours 0 to 23</td>
 <td>share of the purpose’s tours with this many clock hours from the outbound to the return departure</td>
+<td>duration terms</td>
 </tr>
 <tr class="odd">
 <td><code>stop_rates</code></td>
 <td>yes</td>
 <td><code>outbound</code>, <code>return</code></td>
 <td>stops per tour on the leg; a leg has at most one stop, so below 1</td>
+<td>stop frequency constants</td>
 </tr>
 <tr class="even">
 <td><code>car_ownership</code></td>
 <td>no</td>
 <td>0 to 3 cars (3 is 3 or more)</td>
 <td>share of households</td>
+<td>car ownership constants, relative to no car</td>
 </tr>
 <tr class="odd">
 <td><code>work_from_home</code></td>
 <td>no</td>
 <td><code>home</code> and <a href="../files/work-location.html#hybrid-tiers">hybrid tiers</a>, or <code>worked_at_home</code>, see <a href="#work-from-home">work from home</a></td>
 <td>share of workers</td>
+<td>their constants, relative to commuting on every working day</td>
 </tr>
 <tr class="even">
 <td><code>zone_arrivals</code></td>
 <td>no</td>
 <td>zone ids, see <a href="#special-generators">special generators</a></td>
 <td>trips per day arriving at the zone</td>
+<td>zone constants of tour destination and stop location</td>
 </tr>
 </tbody>
 </table>
@@ -784,7 +791,7 @@ window.Quarto = {
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model’s targets are the mode shares of the journey to work in the 2021 Census. It is not calibrated to them; the <a href="../examples/calibration.html">calibration example</a> does that.</p>
-<div id="e0b9d32d" class="cell" data-execution_count="2">
+<div id="8082fb4d" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -805,6 +812,27 @@ window.Quarto = {
 </div>
 <p>Toowoomba’s targets come from its travel survey, with car ownership from the Census. Hours and modes with few surveyed tours have no target.</p>
 </section>
+<section id="adjusts" class="level2">
+<h2 class="anchored" data-anchor-id="adjusts">What calibration adjusts</h2>
+<p>Each iteration makes every choice, then adjusts the coefficients of every target:</p>
+<ul>
+<li>tour frequency constants (or person-type terms) by ln(target / model) over the rate’s sensitivity to them;</li>
+<li>mode constants by the scale of the mode’s nest (1 under the root) times ln(target / model), less the same for the modes without a target; a share of all tours together moves the mode’s constants of every purpose;</li>
+<li>outbound and return hour terms, and the duration terms, likewise, with the time scale in place of the nest scale;</li>
+<li>car ownership constants by the same logit update, relative to no car, whose constant stays;</li>
+<li>the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day, and for <code>worked_at_home</code> all of them alike, by the change of the log-odds of the share of workers at home on the day;</li>
+<li>stop frequency constants of a leg by the change of the log-odds of a stop on it;</li>
+<li>the zone constants of a zone target’s purposes by ln(target / model);</li>
+<li>destination distance terms are multiplied by (model / target) squared, because the mean distance responds weakly to them: the mode logsum also deters distance. In large regions it responds more strongly and the square overshoots, so a purpose’s exponent is halved when its mean distance crosses the target, and doubled back up to 2 while it stays on one side.</li>
+</ul>
+<p>No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that overshoots. A mode or hour share of exactly zero, which no tour can take, is left alone.</p>
+<p>The rest stays as estimated or transferred:</p>
+<ul>
+<li>the differences between a mode’s constants by car sufficiency, which move together;</li>
+<li>the split between linear and log distance, and the intrazonal term: the distance terms are scaled together;</li>
+<li>size weights, logsum coefficients, level-of-service terms, nest scales, <code>commute_probability</code> and, but for their rates, the stop models.</li>
+</ul>
+</section>
 <section id="running-calibration" class="level2">
 <h2 class="anchored" data-anchor-id="running-calibration">Running calibration</h2>
 <p><a href="../api/DemandModel.html#simpletour.DemandModel.calibrate"><code>DemandModel.calibrate</code></a> runs the model on its current skims, such as those of a run’s <a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>. The <code>calibrate</code> function of the example’s <a href="../setup.html#run-module">run module</a> calibrates on the skims of its last run:</p>
@@ -813,9 +841,10 @@ window.Quarto = {
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> last_run(<span class="st">"mount_isa"</span>)  <span class="co"># of run/simpletour_aequilibrae.py: with the skims of the project's last run</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> model.calibrate(<span class="st">"mount_isa/development/calibration_targets.yml"</span>, max_iterations<span class="op">=</span><span class="dv">30</span>)</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>model.write_coefficients(<span class="st">"mount_isa/demand_model/calibrated"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><code>max_iterations</code> (default 10) and <code>tolerance</code> (default 0.01, relative to each target) set when it stops.</p>
+<p><code>max_iterations</code> (default 10) and <code>tolerance</code> (default 0.01, relative to each target) set when it stops. The model keeps the calibrated coefficients, and the report’s <code>attrs["history"]</code> holds the model value of every target at every iteration.</p>
 <p>The files with calibrated values are rewritten and lose their comments. To run with them, point <code>coefficients</code> in the <a href="../files/settings.html">settings file</a> at this folder.</p>
-<p>A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride that needs more spaces than its lots have: the lot prices keep the lots within their capacity. While every open lot of such a mode that some zone has as a candidate has a price, calibration doesn’t raise its constant, which would only lower the prices by as much. A purpose’s share may then stay below its target, as other purposes keep their spaces. The constant stays where the lots filled, a lower bound of the one that the target needs, whatever <code>max_iterations</code>. How each target moves the coefficients is in <a href="../concepts/parameters.html#calibration-targets">calibration</a>.</p>
+<p>A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride that needs more spaces than its lots have: the lot prices keep the lots within their capacity. While every open lot of such a mode that some zone has as a candidate has a price, calibration doesn’t raise its constant, which would only lower the prices by as much. A purpose’s share may then stay below its target, as other purposes keep their spaces. The constant stays where the lots filled, a lower bound of the one that the target needs, whatever <code>max_iterations</code>.</p>
+<p>The <a href="../examples/calibration.html">calibration example</a> shows it.</p>
 
 
 </section>
@@ -1347,8 +1376,8 @@ window.Quarto = {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../files/person-type-departure.html" class="pagination-link" aria-label="Departure shifts by person type">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Departure shifts by person type</span>
+      <a href="../files/stops.html" class="pagination-link" aria-label="Stops">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Stops</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
@@ -1361,8 +1390,17 @@ window.Quarto = {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

@@ -44,37 +44,26 @@ with Project.open(root) as project:
 
 # %%
 tours, trips = model.tours, model.trips
-purposes = np.array([*model.settings.purposes, "home"])  # -1 is home
-modes = model.modes  # the names of the modes by code, the `mode` of the trips
-periods = np.array([p.name for p in model.settings.periods])
-with_stop = (tours.stop_ret_zone >= 0) & (tours.stop_out_zone < 0) & (tours.destination != tours.origin)
-rows = trips[trips.tour_index == np.flatnonzero(with_stop)[0]]
-pd.DataFrame(
-    {
-        "trip_id": rows.trip_id,
-        "from": rows.origin_id,
-        "to": rows.destination_id,
-        "period": periods[rows.period],
-        "mode": rows["mode"].map(modes),
-        "to do": purposes[rows.dest_purpose],
-    }
-)
+with_stop = (tours.stop_ret_zone_id >= 0) & (tours.stop_out_zone_id < 0) & (tours.destination_id != tours.origin_id)
+rows = trips[trips.tour_id == tours.tour_id[with_stop].iloc[0]]
+rows[["trip_id", "origin_id", "destination_id", "period", "mode", "dest_purpose"]]
 
 # %%
 print(f"{len(tours):,} tours make {len(trips):,} trips")
-table = pd.crosstab(periods[trips.period], trips["mode"].map(modes), margins=True, margins_name="all")
-table.reindex([*periods, "all"]).rename_axis(index="period", columns="mode")
+pd.crosstab(trips.period, trips["mode"], margins=True, margins_name="all")
 
 # %% [markdown]
 # ## Demand matrices
 #
-# `trip_matrices` gives one period's matrices over the centroids, one for each assignment class of the settings: the
-# zones, then the other centroids, here the external stations, whose rows and columns are empty, as the external traffic
-# is assigned beside them. Mount Isa assigns only the trips of car drivers, in the class `car`.
+# `trip_matrices` gives one period's matrices over the centroids, an AequilibraE matrix with a core for each assignment
+# class of the settings. The centroids are the zones, then the others, here the external stations, whose rows and
+# columns are empty, as the external traffic is assigned beside them. Mount Isa assigns only the trips of car drivers,
+# in the class `car`.
 
 # %%
+periods = [period.name for period in model.settings.periods]
 demand = {name: model.trip_matrices(name) for name in periods}
-totals = pd.DataFrame({name: {core: m.sum() for core, m in matrices.items()} for name, matrices in demand.items()}).T
+totals = pd.DataFrame({name: {core: matrix[core].sum() for core in matrix} for name, matrix in demand.items()}).T
 totals.astype(int)
 
 # %% [markdown]

@@ -27,6 +27,41 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
 /* CSS for citations */
 div.csl-bib-body { }
 div.csl-entry {
@@ -312,6 +347,10 @@ div.csl-indent {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -330,10 +369,6 @@ div.csl-indent {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -373,21 +408,18 @@ div.csl-indent {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Model files</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <a href="../files/index.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
-            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
-              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
-            </button> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -432,30 +464,30 @@ div.csl-indent {
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item sidebar-item-section">
+        <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -494,32 +526,30 @@ div.csl-indent {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/detours.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Detours</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/person-type-departure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Departure shifts by person type</span></a>
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
   </div>
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-      </ul>
-  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Outputs</span></a>
+  </div>
+</li>
     </ul>
     </div>
 </nav>
@@ -536,6 +566,7 @@ div.csl-indent {
   <li><a href="#input-files" id="toc-input-files" class="nav-link" data-scroll-target="#input-files">Input files</a></li>
   <li><a href="#coefficient-files" id="toc-coefficient-files" class="nav-link" data-scroll-target="#coefficient-files">Coefficient files</a></li>
   <li><a href="#rules-common-to-all-files" id="toc-rules-common-to-all-files" class="nav-link" data-scroll-target="#rules-common-to-all-files">Rules common to all files</a></li>
+  <li><a href="#merging-purpose-entries" id="toc-merging-purpose-entries" class="nav-link" data-scroll-target="#merging-purpose-entries">Merging purpose entries</a></li>
   </ul>
 </nav>
     </div>
@@ -568,6 +599,7 @@ div.csl-indent {
 
 
 <p>A demand model is a <a href="../files/settings.html">settings file</a> and the files it names, in the <code>demand_model/</code> folder of the model’s AequilibraE project (<a href="../setup.html">setting up a model</a>), with the <a href="../files/assignment.html">run module’s settings</a> beside it. The pages of this section give the keys or columns of each one, with their types, units and allowed values, say which step reads it and how its terms enter the choices, and show the example model’s.</p>
+<p>The files are YAML, like AequilibraE’s <code>parameters.yml</code>, with tables in Parquet or CSV where they are large. A coefficient file holds values only: each step has a fixed vocabulary of terms implemented in code, so there is no expression language. Linear terms on any numeric column of the land-use, household or person tables need no code, and are added in the files; new interactions and functional forms are code changes.</p>
 <section id="map-of-the-model" class="level2">
 <h2 class="anchored" data-anchor-id="map-of-the-model">Map of the model</h2>
 <p>The steps of the example model and the files that feed them, drawn by <a href="../api/model_diagram.html#simpletour.model_diagram"><code>model_diagram</code></a>. Click a step or an input to open its page. <a href="../explore/index.html">Explore your model</a> draws the map of your own model, with its parameters and checks.</p>
@@ -599,7 +631,7 @@ div.csl-indent {
   long --&gt; daily
   subgraph daily["Short term: daily, per person"]
     direction LR
-    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; detours["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;detours.yml"]
+    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; stops["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;stops.yml"]
   end
   daily --&gt; trips["Trips and demand matrices&lt;br/&gt;8 periods"]
   trips -.-&gt; assignment["Assignment and skimming&lt;br/&gt;around the model"]
@@ -617,9 +649,9 @@ div.csl-indent {
   click tour_frequency href "tour-frequency.html"
   click tour_destination href "tour-destination.html"
   click departure_mode href "departure-mode.html"
-  click detours href "detours.html"
+  click stops href "stops.html"
   click assignment href "assignment.html"
-  click trips href "../examples/trips_demand.html"
+  click trips href "outputs.html#trips"
 </pre>
 </div>
 <p></p></figure><p></p>
@@ -636,7 +668,7 @@ div.csl-indent {
 ├── external.yml            external trips
 ├── coefficients/           the values that the model applies
 └── inputs/                 land use, households, persons, centroids and external vehicles</code></pre>
-<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s and say so.</p>
+<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s or a format and say so. The <strong>medium city</strong>, a generated model that <a href="../api/create_medium_city.html#simpletour.examples.create_medium_city"><code>create_medium_city</code></a> unpacks with its skims, has bus, light rail and rail, the three station-access modes, a toll and paid parking.</p>
 </section>
 <section id="data-and-licences" class="level2">
 <h2 class="anchored" data-anchor-id="data-and-licences">Data and licences</h2>
@@ -680,7 +712,7 @@ div.csl-indent {
 </tr>
 <tr class="even">
 <td><a href="../files/vehicles.html">Other vehicles</a>, optional</td>
-<td>external trips and commercial vehicles, assigned with the car trips</td>
+<td>external trips and given matrices, assigned with the car trips</td>
 <td>run module</td>
 </tr>
 <tr class="odd">
@@ -695,7 +727,7 @@ div.csl-indent {
 </tr>
 <tr class="odd">
 <td><a href="../files/assignment.html"><code>assignment.yml</code></a></td>
-<td>road assignment, skims and assignment of the other modes, feedback</td>
+<td>road assignment, other vehicles, walk and bike graphs, feedback</td>
 <td>run module</td>
 </tr>
 </tbody>
@@ -737,27 +769,145 @@ div.csl-indent {
 <td>5 and 6, departure time and mode; also every destination logsum</td>
 </tr>
 <tr class="odd">
-<td><a href="../files/detours.html"><code>detours.yml</code></a></td>
+<td><a href="../files/stops.html"><code>stops.yml</code></a></td>
 <td>7, stops</td>
 </tr>
 <tr class="even">
-<td><a href="../files/person-type-departure.html">CSV shifts by person type</a>, optional</td>
+<td><a href="../files/departure-mode.html#person-type-departure">CSV shifts by person type</a>, optional</td>
 <td>5 and 6, named by <code>departure_mode.yml</code></td>
 </tr>
 </tbody>
 </table>
-<p>The <a href="../files/calibration-targets.html">calibration targets</a> are read by calibration only.</p>
+<p>The <a href="../files/calibration-targets.html">calibration targets</a> are read by calibration only. What a model gives and a run writes is on the page <a href="../files/outputs.html">Outputs</a>.</p>
 </section>
 <section id="rules-common-to-all-files" class="level2">
 <h2 class="anchored" data-anchor-id="rules-common-to-all-files">Rules common to all files</h2>
 <ul>
 <li>Paths in a settings file are relative to its folder.</li>
 <li>Tables are Parquet or CSV, by file extension. The columns that the model reads are numeric and complete.</li>
-<li>Every file is <a href="../concepts/parameters.html#checks-at-load">checked once, at load</a>: an unknown key, purpose, mode or column name is an error.</li>
+<li>Every file is <a href="../files/checks.html">checked once, at load</a>: an unknown key, purpose, mode or column name is an error.</li>
 <li>Coefficient values are utility per unit of the variable. A term that a file leaves out is zero.</li>
-<li>Sections with <code>all</code> and purpose entries <a href="../concepts/parameters.html#merging-purpose-entries">merge</a> them key by key.</li>
+<li>Sections with <code>all</code> and purpose entries <a href="#merging-purpose-entries">merge</a> them key by key.</li>
 </ul>
 <p><a href="../files/checks.html">Checking a model</a> lists what else is an error and which implausible values are warned of.</p>
+</section>
+<section id="merging-purpose-entries" class="level2">
+<h2 class="anchored" data-anchor-id="merging-purpose-entries">Merging purpose entries</h2>
+<p>Sections with an <code>all</code> entry and entries by purpose (<code>tour_frequency.yml</code>, <code>tour_destination.yml</code>, the frequency section of <code>stops.yml</code> and the sections of <code>departure_mode.yml</code>) merge the two: <strong>a purpose’s entry replaces values of <code>all</code> key by key, one level deep</strong>. A mapping such as <code>distance</code> merges by key; numbers and lists replace.</p>
+<p>In the example model’s <a href="../files/departure-mode.html">departure time and mode</a> file, for example, work tours change some of the utility coefficients of <code>all</code>:</p>
+<div id="68a0ed48" class="cell" data-execution_count="2">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>coefficients/departure_mode.yml (excerpt)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="coefficients/departure_mode.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">utility</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">all</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.025</span><span class="kw">,</span><span class="at"> </span><span class="fu">car_passenger_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.025</span><span class="kw">,</span><span class="at"> </span><span class="fu">cost</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.0848</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_ivt</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.025</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_wait</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.05</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_walk</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.05</span><span class="kw">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">transit_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.25</span><span class="kw">,</span><span class="at"> </span><span class="fu">walk_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.0719</span><span class="kw">,</span><span class="at"> </span><span class="fu">bike_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.0572</span><span class="kw">,</span><span class="at"> </span><span class="fu">access_car_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.025</span><span class="kw">,</span><span class="at"> </span><span class="fu">parking_share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">passenger_cost_share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+<div id="4b01d762" class="cell" data-execution_count="3">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>coefficients/departure_mode.yml (excerpt)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="coefficients/departure_mode.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">utility</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">work</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">parking_share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</div>
+</div>
+<p>so work tours are chosen with</p>
+<div id="eab5de0f" class="cell" data-execution_count="4">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th>term</th>
+<th style="text-align: right;">all</th>
+<th style="text-align: right;">work</th>
+<th style="text-align: right;">applied to work</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>car_time</code></td>
+<td style="text-align: right;">-0.025</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.025</td>
+</tr>
+<tr class="even">
+<td><code>car_passenger_time</code></td>
+<td style="text-align: right;">-0.025</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.025</td>
+</tr>
+<tr class="odd">
+<td><code>cost</code></td>
+<td style="text-align: right;">-0.0848</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.0848</td>
+</tr>
+<tr class="even">
+<td><code>transit_ivt</code></td>
+<td style="text-align: right;">-0.025</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.025</td>
+</tr>
+<tr class="odd">
+<td><code>transit_wait</code></td>
+<td style="text-align: right;">-0.05</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.05</td>
+</tr>
+<tr class="even">
+<td><code>transit_walk</code></td>
+<td style="text-align: right;">-0.05</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.05</td>
+</tr>
+<tr class="odd">
+<td><code>transit_boarding</code></td>
+<td style="text-align: right;">-0.25</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.25</td>
+</tr>
+<tr class="even">
+<td><code>walk_time</code></td>
+<td style="text-align: right;">-0.0719</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.0719</td>
+</tr>
+<tr class="odd">
+<td><code>bike_time</code></td>
+<td style="text-align: right;">-0.0572</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.0572</td>
+</tr>
+<tr class="even">
+<td><code>access_car_time</code></td>
+<td style="text-align: right;">-0.025</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">-0.025</td>
+</tr>
+<tr class="odd">
+<td><code>parking_share</code></td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">0.3</td>
+<td style="text-align: right;">0.3</td>
+</tr>
+<tr class="even">
+<td><code>passenger_cost_share</code></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
 
 
 
@@ -1308,8 +1458,17 @@ Department of Transport and Main Roads. n.d. <span>“Queensland Household Trave
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

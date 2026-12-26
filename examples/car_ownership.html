@@ -328,6 +328,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -346,10 +350,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -453,7 +453,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/detours.html" class="sidebar-item-text sidebar-link">
+  <a href="../examples/stops.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Detours</span></a>
   </div>
 </li>
@@ -493,12 +493,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../examples/parameter_views.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Parameter views</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../examples/choice_tree.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Choice tree</span></a>
   </div>
 </li>
       </ul>
@@ -547,8 +541,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#coefficients" id="toc-coefficients" class="nav-link active" data-scroll-target="#coefficients">Coefficients</a></li>
-  <li><a href="#run" id="toc-run" class="nav-link" data-scroll-target="#run">Run</a></li>
+  <li><a href="#run" id="toc-run" class="nav-link active" data-scroll-target="#run">Run</a></li>
   <li><a href="#households-by-cars" id="toc-households-by-cars" class="nav-link" data-scroll-target="#households-by-cars">Households by cars</a></li>
   <li><a href="#by-household" id="toc-by-household" class="nav-link" data-scroll-target="#by-household">By household</a></li>
   <li><a href="#households-without-a-car" id="toc-households-without-a-car" class="nav-link" data-scroll-target="#households-without-a-car">Households without a car</a></li>
@@ -589,7 +582,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Each household chooses 0, 1, 2 or 3 or more cars by a multinomial logit on its composition and income, the density of its zone, the logsums of its workers’ commutes and the shopping accessibility of its home.</p>
-<div id="4e1da2e8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:03:17.025865Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:03:17.025689Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:03:18.933599Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:03:18.932801Z&quot;}}" data-execution_count="1">
+<div id="897610c7" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:39:13.900015Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:39:13.899906Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:39:15.475568Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:39:15.474949Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -607,38 +600,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="bu">str</span>(root))  <span class="co"># for the run module</span></span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> run.simpletour_aequilibrae <span class="im">import</span> last_run  <span class="co"># noqa: E402  # ty: ignore</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<section id="coefficients" class="level2">
-<h2 class="anchored" data-anchor-id="coefficients">Coefficients</h2>
-<p>One value for each of 0, 1, 2 and 3+ cars.</p>
-<div id="1b8936c5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:03:18.935640Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:03:18.935257Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:03:18.939051Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:03:18.938292Z&quot;}}" data-execution_count="2">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>((files <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"car_ownership.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code># Transferred from a model of Toowoomba, Queensland, unchanged: not estimated on Mount Isa data.
-# Household car ownership, MNL over 0, 1, 2 and 3+ cars.
-# Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0).
-
-terms:
-  constant: [0.0, 0.1924, -3.759, -6.358]
-  adults: [0.0, 0.6088, 2.03, 3.392]
-  workers: [0.0, 1.099, 1.852, 2.49]
-  children: [0.0, 0.0, 0.0, 0.0]
-  log_income: [0.0, 0.4971, 1.295, 0.5413]
-  work_accessibility: [0.0, 0.0, 0.0, 0.0]
-  shopping_accessibility: [0.0, 0.0, 0.0, 0.0]
-household_columns: {}
-zone_columns:
-  density: [0.0, 0.0001174, -0.0007312, -0.001827]
-</code></pre>
-</div>
-</div>
-</section>
+<p>The coefficients, one value for each of 0, 1, 2 and 3+ cars, are those of <a href="../files/car-ownership.html"><code>car_ownership.yml</code></a>, whose page prints the example’s.</p>
 <section id="run" class="level2">
 <h2 class="anchored" data-anchor-id="run">Run</h2>
-<p>The model runs from the run module of its project (<a href="../setup.html">setting up a model</a>), which returns the <code>DemandModel</code>. Its <code>households</code> are each household’s cars and car sufficiency segment.</p>
-<div id="8190e80b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:03:18.940406Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:03:18.940204Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:03:21.094884Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:03:21.094130Z&quot;}}" data-execution_count="3">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>model.households.head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The model runs from the run module of its project (<a href="../setup.html">setting up a model</a>), which returns the <code>DemandModel</code>. Its <code>households</code> are the synthetic households with their cars and car sufficiency.</p>
+<div id="f5cb329d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:39:15.476902Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:39:15.476626Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:39:18.868402Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:39:18.867783Z&quot;}}" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>model.households.head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
 school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
@@ -647,7 +616,7 @@ tour_destination.yml: social.logsum = 0.0: the travel times and costs of the mod
 tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
 tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
 </div>
-<div class="cell-output cell-output-display" data-execution_count="3">
+<div class="cell-output cell-output-display" data-execution_count="2">
 <div>
 
 
@@ -656,13 +625,19 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="header">
 <th data-quarto-table-cell-role="th"></th>
 <th data-quarto-table-cell-role="th">household_id</th>
+<th data-quarto-table-cell-role="th">home_zone_id</th>
+<th data-quarto-table-cell-role="th">income</th>
+<th data-quarto-table-cell-role="th">income_band</th>
 <th data-quarto-table-cell-role="th">cars</th>
-<th data-quarto-table-cell-role="th">segment</th>
+<th data-quarto-table-cell-role="th">car_sufficiency</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">0</th>
+<td>1</td>
+<td>1</td>
+<td>161616.0</td>
 <td>1</td>
 <td>2</td>
 <td>2</td>
@@ -671,23 +646,35 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <th data-quarto-table-cell-role="th">1</th>
 <td>2</td>
 <td>1</td>
+<td>149604.0</td>
+<td>1</td>
+<td>1</td>
 <td>1</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">2</th>
 <td>3</td>
+<td>1</td>
+<td>190476.0</td>
+<td>1</td>
 <td>2</td>
 <td>2</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">3</th>
 <td>4</td>
+<td>1</td>
+<td>82680.0</td>
+<td>1</td>
 <td>2</td>
 <td>2</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">4</th>
 <td>5</td>
+<td>1</td>
+<td>110552.0</td>
+<td>1</td>
 <td>1</td>
 <td>2</td>
 </tr>
@@ -701,20 +688,20 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="households-by-cars" class="level2">
 <h2 class="anchored" data-anchor-id="households-by-cars">Households by cars</h2>
 <p>The synthetic population carries the cars of the households it was drawn from, which the model doesn’t read in this step.</p>
-<div id="a0abff6b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:03:21.096749Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:03:21.096565Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:03:21.111226Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:03:21.110539Z&quot;}}" data-execution_count="4">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>inputs <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"households.parquet"</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>persons <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"persons.parquet"</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> inputs.merge(model.households, on<span class="op">=</span><span class="st">"household_id"</span>, suffixes<span class="op">=</span>(<span class="st">"_synthetic"</span>, <span class="st">""</span>))</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> [<span class="st">"0"</span>, <span class="st">"1"</span>, <span class="st">"2"</span>, <span class="st">"3+"</span>]</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>table <span class="op">=</span> pd.DataFrame(</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    {</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"model"</span>: households.cars.value_counts(normalize<span class="op">=</span><span class="va">True</span>),</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"synthetic population"</span>: households.cars_synthetic.clip(upper<span class="op">=</span><span class="dv">3</span>).value_counts(normalize<span class="op">=</span><span class="va">True</span>),</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>).sort_index()</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>table.index <span class="op">=</span> pd.Index(labels, name<span class="op">=</span><span class="st">"cars"</span>)</span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>table.<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="4">
+<div id="8ca88a15" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:39:18.869743Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:39:18.869509Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:39:18.881921Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:39:18.881415Z&quot;}}" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>inputs <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"households.parquet"</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>persons <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"persons.parquet"</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> inputs.merge(model.households, on<span class="op">=</span><span class="st">"household_id"</span>, suffixes<span class="op">=</span>(<span class="st">"_synthetic"</span>, <span class="st">""</span>))</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> [<span class="st">"0"</span>, <span class="st">"1"</span>, <span class="st">"2"</span>, <span class="st">"3+"</span>]</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>table <span class="op">=</span> pd.DataFrame(</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    {</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        <span class="st">"model"</span>: households.cars.value_counts(normalize<span class="op">=</span><span class="va">True</span>),</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="st">"synthetic population"</span>: households.cars_synthetic.clip(upper<span class="op">=</span><span class="dv">3</span>).value_counts(normalize<span class="op">=</span><span class="va">True</span>),</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>).sort_index()</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>table.index <span class="op">=</span> pd.Index(labels, name<span class="op">=</span><span class="st">"cars"</span>)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>table.<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="3">
 <div>
 
 
@@ -762,18 +749,33 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="by-household" class="level2">
 <h2 class="anchored" data-anchor-id="by-household">By household</h2>
 <p>Shares by the number of adults and by income quintile.</p>
-<div id="428310db" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:03:21.112655Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:03:21.112494Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:03:21.427152Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:03:21.426224Z&quot;}}" data-execution_count="5">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>adults <span class="op">=</span> (persons.age <span class="op">&gt;=</span> <span class="dv">18</span>).groupby(persons.household_id).<span class="bu">sum</span>()</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>households[<span class="st">"adults"</span>] <span class="op">=</span> adults.loc[households.household_id].clip(<span class="dv">1</span>, <span class="dv">3</span>).to_numpy()</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>ranks <span class="op">=</span> households.income.rank(method<span class="op">=</span><span class="st">"first"</span>)</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>households[<span class="st">"quintile"</span>] <span class="op">=</span> pd.qcut(ranks, <span class="dv">5</span>, labels<span class="op">=</span>[<span class="st">"lowest"</span>, <span class="st">"second"</span>, <span class="st">"middle"</span>, <span class="st">"fourth"</span>, <span class="st">"highest"</span>])</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>fig, (left, right) <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="dv">4</span>), sharey<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, group, title <span class="kw">in</span> ((left, <span class="st">"adults"</span>, <span class="st">"adults"</span>), (right, <span class="st">"quintile"</span>, <span class="st">"income quintile"</span>)):</span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    shares <span class="op">=</span> pd.crosstab(households[group], households.cars, normalize<span class="op">=</span><span class="st">"index"</span>)</span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    shares.rename(columns<span class="op">=</span><span class="bu">dict</span>(<span class="bu">enumerate</span>(labels))).plot.bar(stacked<span class="op">=</span><span class="va">True</span>, ax<span class="op">=</span>ax, width<span class="op">=</span><span class="fl">0.8</span>, colormap<span class="op">=</span><span class="st">"viridis"</span>)</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    ax.<span class="bu">set</span>(title<span class="op">=</span><span class="ss">f"Cars by </span><span class="sc">{</span>title<span class="sc">}</span><span class="ss">"</span>, xlabel<span class="op">=</span><span class="st">""</span>, ylabel<span class="op">=</span><span class="st">"share of households"</span>)</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    ax.legend(title<span class="op">=</span><span class="st">"cars"</span>, fontsize<span class="op">=</span><span class="dv">8</span>, loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="c752eeed" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:39:18.883316Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:39:18.883180Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:39:19.159508Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:39:19.158931Z&quot;}}" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>adults <span class="op">=</span> (persons.age <span class="op">&gt;=</span> <span class="dv">18</span>).groupby(persons.household_id).<span class="bu">sum</span>()</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>households[<span class="st">"adults"</span>] <span class="op">=</span> adults.loc[households.household_id].clip(<span class="dv">1</span>, <span class="dv">3</span>).to_numpy()</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>ranks <span class="op">=</span> households.income.rank(method<span class="op">=</span><span class="st">"first"</span>)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>households[<span class="st">"quintile"</span>] <span class="op">=</span> pd.qcut(ranks, <span class="dv">5</span>, labels<span class="op">=</span>[<span class="st">"lowest"</span>, <span class="st">"second"</span>, <span class="st">"middle"</span>, <span class="st">"fourth"</span>, <span class="st">"highest"</span>])</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>fig, (left, right) <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="dv">4</span>), sharey<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, group, title <span class="kw">in</span> ((left, <span class="st">"adults"</span>, <span class="st">"adults"</span>), (right, <span class="st">"quintile"</span>, <span class="st">"income quintile"</span>)):</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    shares <span class="op">=</span> pd.crosstab(households[group], households.cars, normalize<span class="op">=</span><span class="st">"index"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    shares.rename(columns<span class="op">=</span><span class="bu">dict</span>(<span class="bu">enumerate</span>(labels))).plot.bar(stacked<span class="op">=</span><span class="va">True</span>, ax<span class="op">=</span>ax, width<span class="op">=</span><span class="fl">0.8</span>, colormap<span class="op">=</span><span class="st">"viridis"</span>)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    ax.<span class="bu">set</span>(title<span class="op">=</span><span class="ss">f"Cars by </span><span class="sc">{</span>title<span class="sc">}</span><span class="ss">"</span>, xlabel<span class="op">=</span><span class="st">""</span>, ylabel<span class="op">=</span><span class="st">"share of households"</span>)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    ax.legend(title<span class="op">=</span><span class="st">"cars"</span>, fontsize<span class="op">=</span><span class="dv">8</span>, loc<span class="op">=</span><span class="st">"lower right"</span>)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="car_ownership_files/figure-html/cell-5-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="households-without-a-car" class="level2">
+<h2 class="anchored" data-anchor-id="households-without-a-car">Households without a car</h2>
+<div id="4bb0be1c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:39:19.160807Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:39:19.160638Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:39:19.409615Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:39:19.409017Z&quot;}}" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>share <span class="op">=</span> (households.cars <span class="op">==</span> <span class="dv">0</span>).groupby(households.home_zone_id).mean().reindex(model.zone_ids)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">6</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>maps.zone_map(ax, root, model.zone_ids, share.to_numpy(), <span class="st">"Share of households without a car"</span>, cmap<span class="op">=</span><span class="st">"magma_r"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -783,43 +785,28 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 </section>
-<section id="households-without-a-car" class="level2">
-<h2 class="anchored" data-anchor-id="households-without-a-car">Households without a car</h2>
-<div id="f1a8446f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:03:21.428661Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:03:21.428488Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:03:21.707968Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:03:21.707067Z&quot;}}" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>share <span class="op">=</span> (households.cars <span class="op">==</span> <span class="dv">0</span>).groupby(households.home_zone_id).mean().reindex(model.zone_ids)</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">6</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>maps.zone_map(ax, root, model.zone_ids, share.to_numpy(), <span class="st">"Share of households without a car"</span>, cmap<span class="op">=</span><span class="st">"magma_r"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="car_ownership_files/figure-html/cell-7-output-1.png" class="img-fluid figure-img"></p>
-</figure>
-</div>
-</div>
-</div>
-</section>
 <section id="a-rise-in-income" class="level2">
 <h2 class="anchored" data-anchor-id="a-rise-in-income">A rise in income</h2>
 <p>Raise every income by 10% and run the model again on the same skims, those that the run saved. The errors are keyed by household, so the only households that change cars are those whose best alternative changed.</p>
-<div id="c0b2a117" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:03:21.709491Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:03:21.709270Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:03:22.024104Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:03:22.023427Z&quot;}}" data-execution_count="7">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>inputs.assign(income<span class="op">=</span>inputs.income <span class="op">*</span> <span class="fl">1.1</span>).to_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"households_richer.parquet"</span>)</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> yaml.safe_load((files <span class="op">/</span> <span class="st">"settings.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"inputs"</span>][<span class="st">"households"</span>] <span class="op">=</span> <span class="st">"inputs/households_richer.parquet"</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> (files <span class="op">/</span> <span class="st">"settings_richer.yml"</span>).write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(settings_file):</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A run of the demand model on the skims of the run above"""</span></span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    demand_model <span class="op">=</span> last_run(root, files <span class="op">/</span> settings_file)</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    demand_model.run()</span>
-<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> demand_model</span>
-<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> run(<span class="st">"settings.yml"</span>).households.cars</span>
-<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>after <span class="op">=</span> run(<span class="st">"settings_richer.yml"</span>).households.cars</span>
-<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>moved <span class="op">=</span> before <span class="op">!=</span> after</span>
-<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>moved<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(before)<span class="sc">:,}</span><span class="ss"> households change"</span>)</span>
-<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>pd.crosstab(before[moved].rename(<span class="st">"cars before"</span>), after[moved].rename(<span class="st">"after"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="9e76f340" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:39:19.411384Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:39:19.411230Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:39:19.703793Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:39:19.703207Z&quot;}}" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>inputs.assign(income<span class="op">=</span>inputs.income <span class="op">*</span> <span class="fl">1.1</span>).to_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"households_richer.parquet"</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> yaml.safe_load((files <span class="op">/</span> <span class="st">"settings.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"inputs"</span>][<span class="st">"households"</span>] <span class="op">=</span> <span class="st">"inputs/households_richer.parquet"</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> (files <span class="op">/</span> <span class="st">"settings_richer.yml"</span>).write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(settings_file):</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""A run of the demand model on the skims of the run above"""</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    demand_model <span class="op">=</span> last_run(root, files <span class="op">/</span> settings_file)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    demand_model.run()</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> demand_model</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> run(<span class="st">"settings.yml"</span>).households.cars</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>after <span class="op">=</span> run(<span class="st">"settings_richer.yml"</span>).households.cars</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>moved <span class="op">=</span> before <span class="op">!=</span> after</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>moved<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:,}</span><span class="ss"> of </span><span class="sc">{</span><span class="bu">len</span>(before)<span class="sc">:,}</span><span class="ss"> households change"</span>)</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>pd.crosstab(before[moved].rename(<span class="st">"cars before"</span>), after[moved].rename(<span class="st">"after"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
 school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
@@ -837,7 +824,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <div class="cell-output cell-output-stdout">
 <pre><code>87 of 6,328 households change</code></pre>
 </div>
-<div class="cell-output cell-output-display" data-execution_count="7">
+<div class="cell-output cell-output-display" data-execution_count="6">
 <div>
 
 
@@ -1430,8 +1417,17 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

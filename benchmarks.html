@@ -71,7 +71,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
-<link href="./development.html" rel="prev">
+<link href="./concepts/estimation.html" rel="next">
+<link href="./concepts/performance.html" rel="prev">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -316,12 +317,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
           <div class="collapse navbar-collapse" id="navbarCollapse">
             <ul class="navbar-nav navbar-nav-scroll me-auto">
   <li class="nav-item">
-    <a class="nav-link" href="./concepts/index.html"> 
+    <a class="nav-link active" href="./concepts/index.html" aria-current="page"> 
 <span class="menu-text">Concepts</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./setup.html"> 
 <span class="menu-text">Model setup</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./files/index.html"> 
+<span class="menu-text">Model files</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./synthesis/index.html"> 
@@ -340,12 +345,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">API reference</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link active" href="./development.html" aria-current="page"> 
+    <a class="nav-link" href="./development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -379,18 +380,102 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
     <div class="sidebar-menu-container"> 
     <ul class="list-unstyled mt-1">
-        <li class="sidebar-item">
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="./development.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Development</span></a>
+  <a href="./concepts/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model structure</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/error-terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Explicit error terms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/destination-choice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Destination choice</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/departure-time.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure time and mode</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Running it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/feedback.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand and supply feedback</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Skims</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/performance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Performance</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="./benchmarks.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Benchmarks</span></a>
   </div>
 </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Using it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimation</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -589,7 +674,7 @@ Warning
 <section id="time-per-component" class="level2">
 <h2 class="anchored" data-anchor-id="time-per-component">Time per component</h2>
 <p>Seconds of a typical feedback iteration against the number of persons. Zones and stations grow with the persons, so these are not scaling laws in the persons alone. Each panel has its own scale.</p>
-<div id="291cd337" class="cell" data-execution_count="6">
+<div id="2711c4dd" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -683,7 +768,7 @@ Warning
 <td style="text-align: right;">15.6</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Detours</td>
+<td style="text-align: left;">Stops</td>
 <td style="text-align: right;">0.10</td>
 <td style="text-align: right;">0.22</td>
 <td style="text-align: right;">0.36</td>
@@ -788,7 +873,7 @@ Warning
 <section id="share-of-each-component" class="level2">
 <h2 class="anchored" data-anchor-id="share-of-each-component">Share of each component</h2>
 <p>Where the demand model’s time goes in a typical iteration. Demand matrices are counted with the trips, and car ownership with skim averaging.</p>
-<div id="9d9502de" class="cell" data-execution_count="8">
+<div id="c648748f" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -872,7 +957,7 @@ Warning
 <td style="text-align: right;">21.8%</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">Detours</td>
+<td style="text-align: left;">Stops</td>
 <td style="text-align: right;">12.6%</td>
 <td style="text-align: right;">14.2%</td>
 <td style="text-align: right;">13.6%</td>
@@ -906,7 +991,7 @@ Warning
 </section>
 <section id="memory" class="level2">
 <h2 class="anchored" data-anchor-id="memory">Memory</h2>
-<div id="4fe00665" class="cell" data-execution_count="10">
+<div id="e1e3aab9" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1001,7 +1086,7 @@ Warning
 <td style="text-align: right;">15.20</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Detours</td>
+<td style="text-align: left;">Stops</td>
 <td style="text-align: right;">0.32</td>
 <td style="text-align: right;">0.55</td>
 <td style="text-align: right;">0.95</td>
@@ -1109,7 +1194,7 @@ Warning
 <h3 class="anchored" data-anchor-id="shadow-pricing">Shadow pricing of work and school locations</h3>
 <p><a href="./concepts/destination-choice.html">Shadow prices</a> make the expected choosers of each zone match its employment or enrolment. An iteration computes the expected choosers at the current prices and moves the prices; for work location, it redoes the work-from-home choice too. The first feedback iteration starts from zero prices and later ones from the previous iteration’s. The first also chooses the locations twice, the second time with the cars of the model, so its iterations are those of both. The error is the largest of any zone, |expected - target| / target.</p>
 <p>The trajectories of the first feedback iteration:</p>
-<div id="743f3d07" class="cell" data-execution_count="12">
+<div id="78be0882" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1197,7 +1282,7 @@ Warning
 <section id="feedback-loop" class="level3">
 <h3 class="anchored" data-anchor-id="feedback-loop">Feedback loop</h3>
 <p>Each <a href="./concepts/feedback.html">feedback iteration</a> runs the model and the supply and averages the skims. The dashed lines are the thresholds of the runs’ settings, below which a run would have stopped.</p>
-<div id="dd35ec9b" class="cell" data-execution_count="15">
+<div id="2d10545a" class="cell" data-execution_count="15">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1367,8 +1452,8 @@ Warning
 </section>
 <section id="calibration" class="level3">
 <h3 class="anchored" data-anchor-id="calibration">Calibration</h3>
-<p><a href="./concepts/parameters.html#calibration-targets">Calibration</a> runs the model on fixed skims, here the free-flow ones of the synthetic supply, and adjusts the coefficients towards made-up targets, up to ten times or until every value is within 1% of its target. An iteration is one run of the model, after the first with one adjustment. The targets are the same at every size, so the errors show how calibration behaves, not how well the model fits.</p>
-<div id="9f83d146" class="cell" data-execution_count="17">
+<p><a href="./files/calibration-targets.html">Calibration</a> runs the model on fixed skims, here the free-flow ones of the synthetic supply, and adjusts the coefficients towards made-up targets, up to ten times or until every value is within 1% of its target. An iteration is one run of the model, after the first with one adjustment. The targets are the same at every size, so the errors show how calibration behaves, not how well the model fits.</p>
+<div id="f95831b0" class="cell" data-execution_count="17">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1452,7 +1537,7 @@ Warning
 <section id="thread-scaling" class="level2">
 <h2 class="anchored" data-anchor-id="thread-scaling">Thread scaling</h2>
 <p>The model on 2,500,000 persons and 2,000 zones, with the second of two feedback iterations. Threads are set with <code>OMP_NUM_THREADS</code> and <code>settings.threads</code>, and are not pinned to cores. The processor has 8 performance cores (the grey line) and 16 efficiency cores. More threads than performance cores need efficiency cores, which are slower, so the ideal speed-up of alike cores (dashed) is out of reach.</p>
-<div id="a2909af8" class="cell" data-execution_count="20">
+<div id="975e18bc" class="cell" data-execution_count="20">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1556,7 +1641,7 @@ Warning
 <td style="text-align: right;">20.6x</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;">Detours</td>
+<td style="text-align: left;">Stops</td>
 <td style="text-align: right;">5.88</td>
 <td style="text-align: right;">3.55</td>
 <td style="text-align: right;">2.28</td>
@@ -1697,7 +1782,7 @@ Warning
 <td style="text-align: right;">24.1</td>
 </tr>
 <tr class="odd">
-<td style="text-align: left;">Detours</td>
+<td style="text-align: left;">Stops</td>
 <td style="text-align: right;">0.081</td>
 <td style="text-align: right;">0.19</td>
 <td style="text-align: right;">0.40</td>
@@ -1787,7 +1872,7 @@ Warning
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> benchmarks/components.py <span class="at">--grid</span> smoke                 <span class="co"># tiny sizes, to test the code</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> docs/scripts/build.py                                 <span class="co"># rebuild these pages from the results</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>tests/region.py</code> generates the regions, from the files in <code>tests/region_files/</code>, and they are written to the temporary folder, once. A run’s outputs go there too and are deleted after it. The results go to <code>docs/benchmarks/results.json</code>, or <code>results_medium_city.json</code> with <code>--medium-city</code>, after every configuration, and <code>--resume</code> carries on an interrupted grid. <code>--max-wait</code> limits the seconds that the script waits for an idle machine before each configuration.</p>
-<div id="7218e2dd" class="cell" data-execution_count="23">
+<div id="a59b123d" class="cell" data-execution_count="23">
 <details class="code-fold">
 <summary>benchmarks/components.py</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Benchmarks of each component of simpletour on generated regions of 250,000 to 20 million persons.</span></span>
@@ -2767,19 +2852,31 @@ Warning
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="./development.html" class="pagination-link" aria-label="Development">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Development</span>
+      <a href="./concepts/performance.html" class="pagination-link" aria-label="Performance">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Performance</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
+      <a href="./concepts/estimation.html" class="pagination-link" aria-label="Estimation">
+        <span class="nav-page-text">Estimation</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
   </div>
 </nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="./references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

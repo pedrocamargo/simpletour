@@ -6,8 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="What a model gives and a run writes: tours, trips, the households’ and persons’ choices, the summary, the state, the skims, the demand matrices and the assignments.">
 
-<title>DemandModel.summary – simpletour</title>
+<title>Outputs – simpletour</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -26,41 +27,6 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
-/* CSS for syntax highlighting */
-html { -webkit-text-size-adjust: 100%; }
-pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-pre > code.sourceCode > span:empty { height: 1.2em; }
-.sourceCode { overflow: visible; }
-code.sourceCode > span { color: inherit; text-decoration: inherit; }
-div.sourceCode { margin: 1em 0; }
-pre.sourceCode { margin: 0; }
-@media screen {
-div.sourceCode { overflow: auto; }
-}
-@media print {
-pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-}
-pre.numberSource code
-  { counter-reset: source-line 0; }
-pre.numberSource code > span
-  { position: relative; left: -4em; counter-increment: source-line; }
-pre.numberSource code > span > a:first-child::before
-  { content: counter(source-line);
-    position: relative; left: -1em; text-align: right; vertical-align: baseline;
-    border: none; display: inline-block;
-    -webkit-touch-callout: none; -webkit-user-select: none;
-    -khtml-user-select: none; -moz-user-select: none;
-    -ms-user-select: none; user-select: none;
-    padding: 0 4px; width: 4em;
-  }
-pre.numberSource { margin-left: 3em;  padding-left: 4px; }
-div.sourceCode
-  {   }
-@media screen {
-pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-}
 </style>
 
 
@@ -70,8 +36,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../api/compare.html" rel="next">
-<link href="../api/SkimStore.html" rel="prev">
+<link href="../files/checks.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -320,8 +285,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Concepts</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../setup.html"> 
+    <a class="nav-link active" href="../setup.html" aria-current="page"> 
 <span class="menu-text">Model setup</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
@@ -336,16 +305,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Examples</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link active" href="../api/index.html" aria-current="page"> 
+    <a class="nav-link" href="../api/index.html"> 
 <span class="menu-text">API reference</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -368,7 +333,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
         <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-          <h1 class="quarto-secondary-nav-title"></h1>
+          <h1 class="quarto-secondary-nav-title">Outputs</h1>
         </a>     
     </div>
   </nav>
@@ -381,282 +346,152 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <ul class="list-unstyled mt-1">
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">API reference</span></a>
+  <a href="../setup.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Setting up a model</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model files</span></a>
   </div>
 </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">The demand model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/DemandModel.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">DemandModel</span></a>
+  <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Land use</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">SkimStore</span></a>
+  <a href="../files/households.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Households</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/persons.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Persons</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/centroids.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Centroids</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/network.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/skims.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Skims</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Other vehicles</span></a>
   </div>
 </li>
       </ul>
   </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Settings</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Assignment settings</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Scenarios and welfare</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/DemandModel.summary.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">DemandModel.summary</span></a>
+  <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Work location</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">compare</span></a>
+  <a href="../files/school-location.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">School location</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/elasticities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">elasticities</span></a>
+  <a href="../files/car-ownership.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Car ownership</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/consumer_surplus.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">consumer_surplus</span></a>
+  <a href="../files/tour-frequency.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour frequency</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/tour-destination.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour destination</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/departure-mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure time and mode</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
   </div>
 </li>
       </ul>
   </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/Survey.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Survey</span></a>
+  <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/departure_time.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_time</span></a>
+  <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/mode_choice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">mode_choice</span></a>
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Outputs</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_destination.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">tour_destination</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/work_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">work_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/school_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">school_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate_usual_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate_usual_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/car_ownership.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">car_ownership</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_frequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">tour_frequency</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/EstimationData.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">EstimationData</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/Spec.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Spec</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/hats.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">hats</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/steps.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">steps</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/check.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">check</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/biogeme.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">biogeme</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/Result.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Result</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-4-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/check_model.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">check_model</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/choice_tree.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">choice_tree</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/model_diagram.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">model_diagram</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/departure_surface.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_surface</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/values_of_time.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">values_of_time</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/distance_decay.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">distance_decay</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/PERSON_TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">PERSON_TYPES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/read_person_types.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">read_person_types</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-6-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/synthesise_population.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">synthesise_population</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/SyntheticPopulation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">SyntheticPopulation</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TYPES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">ROLES</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-7-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/create_example.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">create_example</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
     </ul>
     </div>
 </nav>
@@ -667,51 +502,362 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#simpletour.DemandModel.summary" id="toc-simpletour.DemandModel.summary" class="nav-link active" data-scroll-target="#simpletour.DemandModel.summary">DemandModel.summary</a>
-  <ul class="collapse">
-  <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
-  </ul></li>
+  <li><a href="#files" id="toc-files" class="nav-link active" data-scroll-target="#files">Files of a run</a></li>
+  <li><a href="#tours" id="toc-tours" class="nav-link" data-scroll-target="#tours">Tours</a></li>
+  <li><a href="#trips" id="toc-trips" class="nav-link" data-scroll-target="#trips">Trips</a></li>
+  <li><a href="#households" id="toc-households" class="nav-link" data-scroll-target="#households">Households</a></li>
+  <li><a href="#persons" id="toc-persons" class="nav-link" data-scroll-target="#persons">Persons</a></li>
+  <li><a href="#state" id="toc-state" class="nav-link" data-scroll-target="#state">State</a></li>
   </ul>
 </nav>
     </div>
 <!-- main -->
-<main class="content" id="quarto-document-content" tabindex="-1"><header id="title-block-header" class="quarto-title-block"></header>
+<main class="content" id="quarto-document-content" tabindex="-1">
 
 
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title d-none d-lg-block">Outputs</h1>
+</div>
+
+<div>
+  <div class="description">
+    What a model gives and a run writes: tours, trips, the households’ and persons’ choices, the summary, the state, the skims, the demand matrices and the assignments.
+  </div>
+</div>
 
 
+<div class="quarto-title-meta">
 
-<section id="simpletour.DemandModel.summary" class="level1">
-<h1>DemandModel.summary</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>summary()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Tours, trips, distances and parking payments by purpose, mode and period, which <a href="../api/compare.html#simpletour.compare"><code>compare</code></a> compares</p>
-<p>A trip’s distance is the road distance of its period between its ends, and for a trip of a walk or bike mode the walk or bike distance, both on the current skims.</p>
-<section id="returns" class="level2 doc-section doc-section-returns">
-<h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>A model’s results are tables of <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a>, which <code>run</code> fills: <a href="../api/DemandModel.html#simpletour.DemandModel.tours"><code>tours</code></a>, <a href="../api/DemandModel.html#simpletour.DemandModel.trips"><code>trips</code></a>, <a href="../api/DemandModel.html#simpletour.DemandModel.households"><code>households</code></a> and <a href="../api/DemandModel.html#simpletour.DemandModel.persons"><code>persons</code></a>. <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes them as Parquet files of the same columns, with the seed of the settings in their metadata. They carry ids, names and clock hours, never positions: purposes, modes, periods and assignment classes are categoricals in the order of the settings (dictionary columns in Parquet), missing where there is none, and zone, centroid and station ids are -1 where there is none.</p>
+<section id="files" class="level2">
+<h2 class="anchored" data-anchor-id="files">Files of a run</h2>
+<p>The example’s <a href="../setup.html#run-module">run module</a> writes in the project folder or in that of its active scenario. <code>&lt;nn&gt;</code> is the <a href="../concepts/feedback.html">feedback</a> iteration, from 01. A run first deletes the files and results of the iterations of earlier runs there, and with <a href="../files/assignment.html#feedback"><code>last_iteration_only</code></a> keeps only those of the last iteration.</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 1%">
-<col style="width: 3%">
-<col style="width: 95%">
-</colgroup>
 <thead>
 <tr class="header">
-<th>Name</th>
-<th>Type</th>
-<th>Description</th>
+<th>File</th>
+<th>Content</th>
+<th>Written by</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td></td>
-<td>pandas.DataFrame</td>
-<td>One row per <code>purpose</code>, <code>mode</code> and <code>period</code>, by name: <code>tours</code>, the tours that leave home in the period; <code>trips</code>, the trips of the tours’ purpose and mode that start in it; <code>person_km</code>, their distance; and <code>vehicle_km</code>, that of the trips in an assignment class that a <code>car_driver</code> mode feeds, with the drive there and back of kiss-and-ride drivers, as <code>trip_matrices</code> holds them; and <code>parking_paid</code>, what the tours that leave home in the period pay for parking, in currency, after <code>parking_share</code> and free parking.</td>
+<td><code>demand_results/tours_iter_&lt;nn&gt;.parquet</code></td>
+<td><a href="#tours">Tours</a></td>
+<td><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a></td>
+</tr>
+<tr class="even">
+<td><code>demand_results/trips_iter_&lt;nn&gt;.parquet</code></td>
+<td><a href="#trips">Trips</a></td>
+<td><code>write_outputs</code></td>
+</tr>
+<tr class="odd">
+<td><code>demand_results/household_choices_iter_&lt;nn&gt;.parquet</code></td>
+<td><a href="#households">Households</a> and their cars</td>
+<td><code>write_outputs</code></td>
+</tr>
+<tr class="even">
+<td><code>demand_results/person_choices_iter_&lt;nn&gt;.parquet</code></td>
+<td><a href="#persons">Persons</a> and their usual locations</td>
+<td><code>write_outputs</code></td>
+</tr>
+<tr class="odd">
+<td><code>demand_results/summary_iter_&lt;nn&gt;.parquet</code></td>
+<td>Tours, trips, person km, vehicle km and parking paid by purpose, mode and period, the <a href="../concepts/scenarios.html#summary-of-a-run">summary</a> that <a href="../api/compare.html#simpletour.compare"><code>compare</code></a> compares between runs</td>
+<td><code>write_outputs</code></td>
+</tr>
+<tr class="even">
+<td><code>demand_results/convergence.csv</code></td>
+<td>Car trips, skim change and demand change of every iteration</td>
+<td>the run module</td>
+</tr>
+<tr class="odd">
+<td><code>demand_results/elasticities.csv</code></td>
+<td>The <a href="../concepts/scenarios.html#elasticities">elasticities</a> on the skims of the last run</td>
+<td>the run module’s <code>elasticities</code></td>
+</tr>
+<tr class="even">
+<td><code>demand_results/state.npz</code></td>
+<td>The <a href="#state">state</a> of the last iteration</td>
+<td><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a></td>
+</tr>
+<tr class="odd">
+<td><code>demand_results/skims/</code></td>
+<td>The <a href="../files/skims.html#saved-skims">averaged skims</a> of the last iteration</td>
+<td><a href="../api/SkimStore.html#simpletour.SkimStore.save"><code>skims.save</code></a></td>
+</tr>
+<tr class="even">
+<td><code>matrices/demand_&lt;period&gt;_iter_&lt;nn&gt;.omx</code></td>
+<td>Vehicle trips over the centroids, of each class of the residents’ vehicle trips (<code>car</code> in the example), the sum of its VoT bands, and of each class of the <a href="../files/vehicles.html">other vehicles</a>, and person trips of the modes <code>car_passenger</code>, <code>walk</code> and <code>bike</code>, those that the model has</td>
+<td>the run module</td>
+</tr>
+<tr class="odd">
+<td><code>traffic_&lt;period&gt;_iter_&lt;nn&gt;</code> in <code>results_database.sqlite</code></td>
+<td>Link flows by class, congested times and volume over capacity</td>
+<td>the run module</td>
+</tr>
+<tr class="even">
+<td><code>walk_&lt;period&gt;_iter_&lt;nn&gt;</code>, <code>bike_&lt;period&gt;_iter_&lt;nn&gt;</code> in <code>results_database.sqlite</code></td>
+<td>Pedestrians and cyclists on each link, of the last iteration</td>
+<td>the run module</td>
 </tr>
 </tbody>
 </table>
-
-
+<p>AequilibraE, QGIS and its QAequilibraE plugin list the matrices and the tables of the results database. With <code>logsums=True</code>, <code>write_outputs</code> also writes the <a href="../concepts/welfare.html#outputs">person logsums and zone accessibility</a>, which the run module doesn’t. The <a href="../examples/outputs.html">outputs example</a> reads each file.</p>
 </section>
+<section id="tours" class="level2">
+<h2 class="anchored" data-anchor-id="tours">Tours</h2>
+<p>One row per tour, in the order of the persons, then of their tours.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>Type</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tour_id</code></td>
+<td>int</td>
+<td>the tour, unique in the run</td>
+</tr>
+<tr class="even">
+<td><code>person_id</code>, <code>household_id</code></td>
+<td>int</td>
+<td>its person and household, as in the population files</td>
+</tr>
+<tr class="odd">
+<td><code>purpose</code></td>
+<td>category</td>
+<td>the tour’s purpose</td>
+</tr>
+<tr class="even">
+<td><code>instance</code></td>
+<td>int</td>
+<td>from 1, of the person’s tours of the purpose</td>
+</tr>
+<tr class="odd">
+<td><code>mode</code></td>
+<td>category</td>
+<td>the tour’s mode</td>
+</tr>
+<tr class="even">
+<td><code>origin_id</code>, <code>destination_id</code></td>
+<td>int</td>
+<td>home zone and destination zone</td>
+</tr>
+<tr class="odd">
+<td><code>out_period</code>, <code>ret_period</code></td>
+<td>category</td>
+<td>periods of the departures from home and back</td>
+</tr>
+<tr class="even">
+<td><code>out_hour</code>, <code>ret_hour</code></td>
+<td>int</td>
+<td>their clock hours, 0 to 23</td>
+</tr>
+<tr class="odd">
+<td><code>out_station_id</code>, <code>ret_station_id</code></td>
+<td>int</td>
+<td>the station of a <a href="../concepts/park-and-ride.html">station-access mode</a> on each leg, the lot both ways where the mode parks</td>
+</tr>
+<tr class="even">
+<td><code>stop_out_purpose</code>, <code>stop_ret_purpose</code></td>
+<td>category</td>
+<td>the purpose of the <a href="../files/stops.html">stop</a> on each leg</td>
+</tr>
+<tr class="odd">
+<td><code>stop_out_zone_id</code>, <code>stop_ret_zone_id</code></td>
+<td>int</td>
+<td>its zone</td>
+</tr>
+<tr class="even">
+<td><code>income_band</code></td>
+<td>int</td>
+<td>the household’s <a href="../files/departure-mode.html#utility">income band</a>, from 1</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="trips" class="level2">
+<h2 class="anchored" data-anchor-id="trips">Trips</h2>
+<p>One row per trip, in tour order, then travel order. A leg is one trip, or two through its stop or station, so a tour has two to four.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>Type</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>trip_id</code></td>
+<td>int</td>
+<td>from 1 within the tour</td>
+</tr>
+<tr class="even">
+<td><code>tour_id</code></td>
+<td>int</td>
+<td>its tour in <a href="#tours">tours</a></td>
+</tr>
+<tr class="odd">
+<td><code>person_id</code>, <code>household_id</code></td>
+<td>int</td>
+<td>its person and household</td>
+</tr>
+<tr class="even">
+<td><code>purpose</code>, <code>mode</code></td>
+<td>category</td>
+<td>the tour’s purpose and mode</td>
+</tr>
+<tr class="odd">
+<td><code>leg</code></td>
+<td>int</td>
+<td>0 outbound, 1 return</td>
+</tr>
+<tr class="even">
+<td><code>origin_id</code>, <code>destination_id</code></td>
+<td>int</td>
+<td>centroids: zones, or a station’s where the trip ends or starts at one</td>
+</tr>
+<tr class="odd">
+<td><code>dest_purpose</code></td>
+<td>category</td>
+<td>the purpose at the trip’s destination, <code>home</code> on the way back</td>
+</tr>
+<tr class="even">
+<td><code>period</code>, <code>hour</code></td>
+<td>category, int</td>
+<td>period and clock hour of the leg’s departure from home or back</td>
+</tr>
+<tr class="odd">
+<td><code>assignment_class</code></td>
+<td>category</td>
+<td>its <a href="../files/modes.html#assignment-classes">assignment class</a>, missing where it is not assigned</td>
+</tr>
+<tr class="even">
+<td><code>income_band</code></td>
+<td>int</td>
+<td>the household’s, from 1</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.trip_matrices"><code>trip_matrices</code></a> sums the trips of a period by assignment class into matrices over the centroids.</p>
+</section>
+<section id="households" class="level2">
+<h2 class="anchored" data-anchor-id="households">Households</h2>
+<p>The households of the population, <code>household_choices.parquet</code>:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>Type</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>household_id</code>, <code>home_zone_id</code></td>
+<td>int</td>
+<td>as in the <a href="../files/households.html">households file</a></td>
+</tr>
+<tr class="even">
+<td><code>income</code></td>
+<td>float</td>
+<td>as in that file</td>
+</tr>
+<tr class="odd">
+<td><code>income_band</code></td>
+<td>int</td>
+<td>from 1</td>
+</tr>
+<tr class="even">
+<td><code>cars</code></td>
+<td>int</td>
+<td>the <a href="../files/car-ownership.html">cars</a> of the household, 0 to 3, 3 for three or more</td>
+</tr>
+<tr class="odd">
+<td><code>car_sufficiency</code></td>
+<td>int</td>
+<td>0 no car, 1 fewer cars than adults, 2 at least one car per adult</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="persons" class="level2">
+<h2 class="anchored" data-anchor-id="persons">Persons</h2>
+<p>The persons of the population, <code>person_choices.parquet</code>:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>Type</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>person_id</code>, <code>household_id</code></td>
+<td>int</td>
+<td>as in the <a href="../files/persons.html">persons file</a></td>
+</tr>
+<tr class="even">
+<td><code>age</code>, <code>worker</code>, <code>student</code>, <code>industry</code></td>
+<td>int</td>
+<td>as in that file</td>
+</tr>
+<tr class="odd">
+<td><code>person_type</code></td>
+<td>category</td>
+<td>the person’s <a href="../files/settings.html#person-types">type</a></td>
+</tr>
+<tr class="even">
+<td><code>work_zone_id</code>, <code>school_zone_id</code></td>
+<td>int</td>
+<td>the <a href="../files/work-location.html">usual locations</a>, -1 for none</td>
+</tr>
+<tr class="odd">
+<td><code>works_from_home</code></td>
+<td>bool</td>
+<td>who works from home full time</td>
+</tr>
+<tr class="even">
+<td><code>wfh_tier</code></td>
+<td>int</td>
+<td>with <a href="../files/work-location.html#hybrid-tiers">hybrid tiers</a> only: 1 full time, 2 onwards the hybrid tiers in their order, 0 everyone else</td>
+</tr>
+<tr class="odd">
+<td><code>commutes_today</code></td>
+<td>bool</td>
+<td>with hybrid tiers only: who goes to their work zone on the simulated day</td>
+</tr>
+<tr class="even">
+<td><code>free_parking</code></td>
+<td>bool</td>
+<td>with <code>skims.free_parking_column</code> only: who pays no parking at work</td>
+</tr>
+</tbody>
+</table>
+<p><code>cars</code>, <code>car_sufficiency</code> and the columns from <code>work_zone_id</code> on come with the long-term decisions: after <code>run</code>, <a href="../api/DemandModel.html#simpletour.DemandModel.run_long_term"><code>run_long_term</code></a> or <a href="../api/DemandModel.html#simpletour.DemandModel.load_long_term_decisions"><code>load_long_term_decisions</code></a>. A scenario that keeps them fixed <a href="../files/settings.html#long-term-decisions">reads these two files back</a>.</p>
+</section>
+<section id="state" class="level2">
+<h2 class="anchored" data-anchor-id="state">State</h2>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes what a model carries from one run to the next, besides the skims, as a NumPy <code>.npz</code> file: the <code>seed</code>; the <code>zone_id</code> and <code>station_id</code> arrays; the shadow prices of the usual locations, <code>work</code> and <code>school</code>, by sector or school level and zone; <code>lot_price_&lt;mode&gt;</code> of each mode that parks and has a capacity; and <code>candidates_&lt;mode&gt;</code>, the candidate stations of each station-access mode. <a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads it back (<a href="../concepts/feedback.html#saved-state-and-warm-starts">saved state</a>), and <a href="../api/DemandModel.html#simpletour.DemandModel.shadow_prices"><code>shadow_prices</code></a> gives the shadow prices as a table.</p>
+
+
 </section>
 
 </main> <!-- /main -->
@@ -1241,22 +1387,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../api/SkimStore.html" class="pagination-link" aria-label="SkimStore">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">SkimStore</span>
+      <a href="../files/checks.html" class="pagination-link" aria-label="Checking a model">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Checking a model</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../api/compare.html" class="pagination-link" aria-label="compare">
-        <span class="nav-page-text">compare</span> <i class="bi bi-arrow-right-short"></i>
-      </a>
   </div>
 </nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

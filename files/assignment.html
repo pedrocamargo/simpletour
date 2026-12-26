@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="assignment.yml: road assignment, other vehicles, pedestrians, cyclists and passengers, and the feedback loop, read by the run module.">
+<meta name="description" content="assignment.yml: road assignment, other vehicles, pedestrians and cyclists, and the feedback loop, read by the run module.">
 
 <title>Assignment settings – simpletour</title>
 <style>
@@ -62,26 +62,7 @@ div.sourceCode
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
-/* CSS for citations */
-div.csl-bib-body { }
-div.csl-entry {
-  clear: both;
-}
-.hanging-indent div.csl-entry {
-  margin-left:2em;
-  text-indent:-2em;
-}
-div.csl-left-margin {
-  min-width:2em;
-  float:left;
-}
-div.csl-right-inline {
-  margin-left:2em;
-  padding-left:1em;
-}
-div.csl-indent {
-  margin-left: 2em;
-}</style>
+</style>
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
@@ -344,6 +325,10 @@ div.csl-indent {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -362,10 +347,6 @@ div.csl-indent {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -405,21 +386,18 @@ div.csl-indent {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model files</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
-            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
-              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
-            </button> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -464,30 +442,30 @@ div.csl-indent {
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Assignment settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item sidebar-item-section">
+        <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -526,32 +504,30 @@ div.csl-indent {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/detours.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Detours</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/person-type-departure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Departure shifts by person type</span></a>
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
   </div>
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-      </ul>
-  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Outputs</span></a>
+  </div>
+</li>
     </ul>
     </div>
 </nav>
@@ -568,8 +544,6 @@ div.csl-indent {
   <ul class="collapse">
   <li><a href="#road" id="toc-road" class="nav-link" data-scroll-target="#road"><code>road</code></a></li>
   <li><a href="#link-types" id="toc-link-types" class="nav-link" data-scroll-target="#link-types">Link types</a></li>
-  <li><a href="#transit" id="toc-transit" class="nav-link" data-scroll-target="#transit"><code>transit</code></a></li>
-  <li><a href="#bike-routes" id="toc-bike-routes" class="nav-link" data-scroll-target="#bike-routes"><code>bike_routes</code></a></li>
   <li><a href="#feedback" id="toc-feedback" class="nav-link" data-scroll-target="#feedback"><code>feedback</code></a></li>
   </ul></li>
   </ul>
@@ -586,7 +560,7 @@ div.csl-indent {
 
 <div>
   <div class="description">
-    assignment.yml: road assignment, other vehicles, pedestrians, cyclists and passengers, and the feedback loop, read by the run module.
+    assignment.yml: road assignment, other vehicles, pedestrians and cyclists, and the feedback loop, read by the run module.
   </div>
 </div>
 
@@ -603,10 +577,10 @@ div.csl-indent {
 </header>
 
 
-<p><code>assignment.yml</code>, next to the settings file, holds what the <a href="../setup.html#run-module">run module</a> needs beyond the demand model: the road assignment, the vehicles that residents don’t drive, the skims and assignment of the other modes, and the stopping rules of the <a href="../concepts/feedback.html">feedback loop</a>. The run module reads and checks it, and unknown keys are errors. simpletour itself doesn’t read it. Paths in it are relative to its folder.</p>
+<p><code>assignment.yml</code>, next to the settings file, holds what the <a href="../setup.html#run-module">run module</a> needs beyond the demand model: the road assignment, the vehicles that residents don’t drive, the walk and bike graphs, and the stopping rules of the <a href="../concepts/feedback.html">feedback loop</a>. The run module reads and checks it, and unknown keys are errors. simpletour itself doesn’t read it. Paths in it are relative to its folder.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="753d19d8" class="cell" data-execution_count="2">
+<div id="4cfdd979" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -650,12 +624,12 @@ div.csl-indent {
 </div>
 </div>
 </div>
-<p>The example model has no toll, no commercial vehicles, no transit and no route choice of cyclists. Toowoomba’s assignment settings have them all:</p>
+<p>The example model has no toll. With tolls, a vehicle class of each value of time and other link types:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
-<pre><strong>Toowoomba's assignment.yml (excerpt)</strong></pre>
+<pre><strong>assignment.yml (excerpt)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="Toowoomba's assignment.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">road</span><span class="kw">:</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="assignment.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">road</span><span class="kw">:</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">mode</span><span class="kw">:</span><span class="at"> c</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">time_field</span><span class="kw">:</span><span class="at"> free_flow_time</span></span>
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">distance_field</span><span class="kw">:</span><span class="at"> distance</span></span>
@@ -680,32 +654,17 @@ div.csl-indent {
 <span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">block_centroid_flows</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
 <span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="fu">vehicles</span><span class="kw">:</span><span class="co"> # made in the run, besides the residents' cars</span></span>
 <span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">external</span><span class="kw">:</span><span class="at"> external.yml</span></span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">commercial</span><span class="kw">:</span><span class="at"> commercial.yml</span></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">classes</span><span class="kw">:</span></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">light</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span></span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">heavy</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">pce</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.03</span><span class="kw">,</span><span class="at"> </span><span class="fu">toll_field</span><span class="kw">:</span><span class="at"> toll_heavy</span><span class="kw">,</span><span class="at"> </span><span class="fu">value_of_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">66.62</span><span class="kw">}</span></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">pce</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.00</span><span class="kw">,</span><span class="at"> </span><span class="fu">toll_field</span><span class="kw">:</span><span class="at"> toll_car</span><span class="kw">,</span><span class="at"> </span><span class="fu">value_of_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">69.01</span><span class="kw">}</span></span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">pce</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.40</span><span class="kw">,</span><span class="at"> </span><span class="fu">toll_field</span><span class="kw">:</span><span class="at"> toll_heavy</span><span class="kw">,</span><span class="at"> </span><span class="fu">value_of_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">50.35</span><span class="kw">}</span></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">pce</span><span class="kw">:</span><span class="at"> </span><span class="fl">3.21</span><span class="kw">,</span><span class="at"> </span><span class="fu">toll_field</span><span class="kw">:</span><span class="at"> toll_heavy</span><span class="kw">,</span><span class="at"> </span><span class="fu">value_of_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">96.70</span><span class="kw">}</span></span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="fu">walk_mode</span><span class="kw">:</span><span class="at"> w</span></span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="fu">bike_mode</span><span class="kw">:</span><span class="at"> b</span></span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a><span class="fu">bike_routes</span><span class="kw">:</span><span class="at"> cycling.yml</span></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="fu">transit</span><span class="kw">:</span></span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">service</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">am</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">6</span><span class="kw">,</span><span class="at"> </span><span class="dv">9</span><span class="kw">],</span><span class="at"> </span><span class="fu">midday</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">9</span><span class="kw">,</span><span class="at"> </span><span class="dv">15</span><span class="kw">],</span><span class="at"> </span><span class="fu">pm</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">15</span><span class="kw">,</span><span class="at"> </span><span class="dv">19</span><span class="kw">],</span><span class="at"> </span><span class="fu">offpeak</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">19</span><span class="kw">,</span><span class="at"> </span><span class="dv">24</span><span class="kw">]}</span></span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.8</span></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk_detour</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.3</span></span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_access_m</span><span class="kw">:</span><span class="at"> </span><span class="dv">1200</span></span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_served_m</span><span class="kw">:</span><span class="at"> </span><span class="dv">2000</span></span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_transfer_m</span><span class="kw">:</span><span class="at"> </span><span class="dv">400</span></span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">boarding_penalty_min</span><span class="kw">:</span><span class="at"> </span><span class="dv">5</span></span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_wait_min</span><span class="kw">:</span><span class="at"> </span><span class="dv">30</span></span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">projected_crs</span><span class="kw">:</span><span class="at"> EPSG:7856</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">classes</span><span class="kw">:</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">light</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">heavy</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">pce</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.03</span><span class="kw">,</span><span class="at"> </span><span class="fu">toll_field</span><span class="kw">:</span><span class="at"> toll_heavy</span><span class="kw">,</span><span class="at"> </span><span class="fu">value_of_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">66.62</span><span class="kw">}</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="fu">walk_mode</span><span class="kw">:</span><span class="at"> w</span></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="fu">bike_mode</span><span class="kw">:</span><span class="at"> b</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="what-the-run-module-assigns" class="level2">
 <h2 class="anchored" data-anchor-id="what-the-run-module-assigns">What the run module assigns</h2>
 <p>In every iteration of the feedback loop, the road takes the residents’ vehicle trips by <a href="../files/modes.html#assignment-classes">class</a>: the classes that the <code>car_driver</code> modes give in <code>assignment</code>, and park-and-ride and kiss-and-ride in <code>access_assignment</code>. Each is a traffic class of its name, with the road’s <code>toll_field</code> and <code>value_of_time</code>, beside the <a href="../files/vehicles.html">other vehicles</a>; in a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, it is the sum of the class’s bands. The road skims are those of the residents’ paths.</p>
-<p>After the loop, the trips of the last iteration in the class <code>transit</code> take a transit <a href="#transit"><code>service</code></a>, and those of the modes named <code>walk</code> and <code>bike</code>, between zones and whatever their classes, the graphs of <code>walk_mode</code> and <code>bike_mode</code>. Nothing else is assigned: not car passengers, the trips of other walk and bike modes, such as an e-bike, or the bike legs of bike-and-ride.</p>
+<p>After the loop, the trips of the last iteration of the modes named <code>walk</code> and <code>bike</code>, between zones and whatever their classes, take the shortest paths of the graphs of <code>walk_mode</code> and <code>bike_mode</code>. Nothing else is assigned: not car passengers, transit passengers, the trips of other walk and bike modes, such as an e-bike, or the bike legs of bike-and-ride. The run module sets no transit skims: a model with transit modes sets them with <a href="../files/skims.html"><code>set_transit</code></a>, from skims made by other means, and assigns its passengers itself.</p>
 </section>
 <section id="keys" class="level2">
 <h2 class="anchored" data-anchor-id="keys">Keys</h2>
@@ -726,22 +685,12 @@ div.csl-indent {
 <tr class="even">
 <td><code>vehicles</code></td>
 <td>no</td>
-<td>the <a href="../files/vehicles.html">vehicles that residents don’t drive</a>, such as external trips and commercial vehicles</td>
+<td>the <a href="../files/vehicles.html">vehicles that residents don’t drive</a>: external trips and given matrices</td>
 </tr>
 <tr class="odd">
 <td><code>walk_mode</code>, <code>bike_mode</code></td>
 <td>no</td>
 <td>modes of the walk and bike graphs, whose shortest distances are the walk and bike skims, and whose shortest paths the trips of the last iteration take. Without one, the free-flow road distance is the skim and the trips are not assigned</td>
-</tr>
-<tr class="even">
-<td><a href="#bike-routes"><code>bike_routes</code></a></td>
-<td>no</td>
-<td>file of the parameters with which cyclists choose their routes, instead of the shortest paths</td>
-</tr>
-<tr class="odd">
-<td><a href="#transit"><code>transit</code></a></td>
-<td>with a transit mode</td>
-<td>where the transit skims come from, or <code>null</code> without transit</td>
 </tr>
 <tr class="even">
 <td><a href="#feedback"><code>feedback</code></a></td>
@@ -867,61 +816,6 @@ div.csl-indent {
 </div>
 <p>The entries apply to the free-flow paths and to every assigned class, the <a href="../files/vehicles.html">other vehicles</a> included. Link types that aren’t listed keep their fields. A link type that no link of <code>mode</code> has is an error.</p>
 </section>
-<section id="transit" class="level3">
-<h3 class="anchored" data-anchor-id="transit"><code>transit</code></h3>
-<p>With a <code>service</code>, the run module skims the timetable of the project’s transit database, <code>public_transport.sqlite</code>, and assigns the passengers of the last iteration to it, with AequilibraE’s optimal strategies. <code>run/transit.py</code> replaces the walking links and frequencies of AequilibraE’s graph with those of these keys, all required:</p>
-<table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
-<thead>
-<tr class="header">
-<th>Key</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>service</code></td>
-<td>the hours of the timetable that each transit period of the settings takes, such as <code>am: [6, 9]</code></td>
-</tr>
-<tr class="even">
-<td><code>walk_speed_kmh</code>, <code>walk_detour</code></td>
-<td>walking speed, and the length of a walk over the straight line</td>
-</tr>
-<tr class="odd">
-<td><code>max_access_m</code></td>
-<td>centroids reach every stop within this straight line, or the nearest one if none is</td>
-</tr>
-<tr class="even">
-<td><code>max_served_m</code></td>
-<td>centroids farther than this from every stop have no transit</td>
-</tr>
-<tr class="odd">
-<td><code>max_transfer_m</code></td>
-<td>longest walk between stops to change lines</td>
-</tr>
-<tr class="even">
-<td><code>boarding_penalty_min</code></td>
-<td>minutes that a boarding adds in the choice of path, not in the skims</td>
-</tr>
-<tr class="odd">
-<td><code>max_wait_min</code></td>
-<td>longest expected wait for a line, which is otherwise half its mean headway</td>
-</tr>
-<tr class="even">
-<td><code>projected_crs</code></td>
-<td>a coordinate system in metres</td>
-</tr>
-</tbody>
-</table>
-<p>Alternatively, <code>skims</code> has the <a href="../files/skims.html#transit-omx-files">transit skim OMX file</a> of each transit period, made by other means. Passengers are not assigned then. A <code>service</code> skims one transit group: a model with several <a href="../files/settings.html#transit-groups">groups</a> gives the files of each in <code>skims</code>, by the group’s name.</p>
-</section>
-<section id="bike-routes" class="level3">
-<h3 class="anchored" data-anchor-id="bike-routes"><code>bike_routes</code></h3>
-<p>A file of parameters, relative to <code>assignment.yml</code>, for <code>run/cycling.py</code>: a path-size logit of the route, after <span class="citation" data-cites="broach2012">Broach et al. (<a href="#ref-broach2012" role="doc-biblioref">2012</a>)</span>, on the distance, turns, upslope, daily traffic of the run and bicycle paths. It needs the shares of each link’s length that climb 2-4, 4-6 and 6 % or more in each direction, as the link fields <code>slope_2_4_ab</code>, <code>slope_4_6_ab</code> and <code>slope_6up_ab</code>, and the same with <code>_ba</code>. The <a href="../files/skims.html">bike skims</a> stay the shortest distances.</p>
-</section>
 <section id="feedback" class="level3">
 <h3 class="anchored" data-anchor-id="feedback"><code>feedback</code></h3>
 <table class="caption-top table">
@@ -951,22 +845,17 @@ div.csl-indent {
 <tr class="even">
 <td><code>last_iteration_only</code></td>
 <td>no, <code>false</code></td>
-<td>keep only the last iteration’s assignments and demand <a href="../concepts/feedback.html#outputs">results</a>, not those of every iteration</td>
+<td>keep only the last iteration’s assignments and demand <a href="../files/outputs.html">results</a>, not those of every iteration</td>
 </tr>
 </tbody>
 </table>
 <p>The <a href="../concepts/feedback.html#convergence">measures</a> are compared from the second iteration on.</p>
 
 
-
 </section>
 </section>
 
-<div id="quarto-appendix" class="default"><section class="quarto-appendix-contents" role="doc-bibliography" id="quarto-bibliography"><h2 class="anchored quarto-appendix-heading">References</h2><div id="refs" class="references csl-bib-body hanging-indent" role="list">
-<div id="ref-broach2012" class="csl-entry" role="listitem">
-Broach, Joseph, Jennifer Dill, and John Gliebe. 2012. <span>“Where Do Cyclists Ride? <span>A</span> Route Choice Model Developed with Revealed Preference <span>GPS</span> Data.”</span> <em>Transportation Research Part A: Policy and Practice</em> 46 (10): 1730–40. <a href="https://doi.org/10.1016/j.tra.2012.07.005">https://doi.org/10.1016/j.tra.2012.07.005</a>.
-</div>
-</div></section></div></main> <!-- /main -->
+</main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right
@@ -1507,8 +1396,17 @@ Broach, Joseph, Jennifer Dill, and John Gliebe. 2012. <span>“Where Do Cyclists
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

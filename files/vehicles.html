@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="The vehicles that residents don’t drive, such as external trips and commercial vehicles, assigned together with their cars.">
+<meta name="description" content="The vehicles that residents don’t drive, external trips and given matrices, assigned together with their cars.">
 
 <title>Other vehicles – simpletour</title>
 <style>
@@ -354,6 +354,10 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -372,10 +376,6 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -415,21 +415,18 @@ window.Quarto = {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model files</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
-            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
-              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
-            </button> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -474,30 +471,30 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item sidebar-item-section">
+        <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -536,32 +533,30 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/detours.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Detours</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/person-type-departure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Departure shifts by person type</span></a>
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
   </div>
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-      </ul>
-  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Outputs</span></a>
+  </div>
+</li>
     </ul>
     </div>
 </nav>
@@ -574,7 +569,6 @@ window.Quarto = {
   <ul>
   <li><a href="#settings" id="toc-settings" class="nav-link active" data-scroll-target="#settings">Settings</a></li>
   <li><a href="#external" id="toc-external" class="nav-link" data-scroll-target="#external">External trips</a></li>
-  <li><a href="#commercial" id="toc-commercial" class="nav-link" data-scroll-target="#commercial">Commercial vehicles</a></li>
   <li><a href="#matrices" id="toc-matrices" class="nav-link" data-scroll-target="#matrices">Matrices</a></li>
   </ul>
 </nav>
@@ -590,7 +584,7 @@ window.Quarto = {
 
 <div>
   <div class="description">
-    The vehicles that residents don’t drive, such as external trips and commercial vehicles, assigned together with their cars.
+    The vehicles that residents don’t drive, external trips and given matrices, assigned together with their cars.
   </div>
 </div>
 
@@ -607,7 +601,7 @@ window.Quarto = {
 </header>
 
 
-<p>The run module can make vehicle trips that the demand model doesn’t, such as external and commercial ones, and assigns them with the car trips of each period. They are set in <code>vehicles</code> of <a href="../files/assignment.html"><code>assignment.yml</code></a>, which is optional, and the code is in <code>run/vehicles.py</code>.</p>
+<p>The run module can make vehicle trips that the demand model doesn’t, external ones, or read them, and assigns them with the car trips of each period. They are set in <code>vehicles</code> of <a href="../files/assignment.html"><code>assignment.yml</code></a>, which is optional, and the code is in <code>run/vehicles.py</code>.</p>
 <section id="settings" class="level2">
 <h2 class="anchored" data-anchor-id="settings">Settings</h2>
 <table class="caption-top table">
@@ -623,35 +617,31 @@ window.Quarto = {
 <td>file of the <a href="#external">external trips</a>, made once in a run, on free-flow times</td>
 </tr>
 <tr class="even">
-<td><code>commercial</code></td>
-<td>file of the <a href="#commercial">commercial vehicles</a>, distributed in every iteration on the times so far</td>
-</tr>
-<tr class="odd">
 <td><code>matrices</code></td>
 <td><a href="#matrices">OMX file</a> of each period, with <code>{period}</code> for its name, of vehicles that are taken as they are</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>classes</code></td>
 <td>the classes of all of them, none named as a class of the residents’ vehicle trips, such as <code>car</code>, each with a passenger-car equivalent or a mapping</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>classes.&lt;class&gt;.pce</code></td>
 <td>passenger-car equivalent, positive</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>classes.&lt;class&gt;.toll_field</code></td>
 <td>its own toll field; by default the road’s</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>classes.&lt;class&gt;.value_of_time</code></td>
 <td>its own value of time, currency per hour; by default the road’s</td>
 </tr>
 </tbody>
 </table>
-<p>At least one of <code>external</code>, <code>commercial</code> and <code>matrices</code> is needed, with paths relative to <code>assignment.yml</code>. A class given as a number, such as <code>light: 1.0</code>, takes it as its passenger-car equivalent and the car’s toll and value of time. A class with a <code>toll_field</code> needs a value of time, its own or the road’s.</p>
-<p>Each class is a traffic class of the multi-class assignment, with the car’s mode and cost field. The link flows have <code>&lt;class&gt;_ab</code>, <code>&lt;class&gt;_ba</code> and <code>&lt;class&gt;_tot</code> beside the car’s, and <code>PCE_tot</code> totals all classes. The demand matrices of a <a href="../concepts/feedback.html#outputs">run</a> have a core of each. Skims and convergence measures leave them out.</p>
+<p>At least one of <code>external</code> and <code>matrices</code> is needed, with paths relative to <code>assignment.yml</code>. A class given as a number, such as <code>light: 1.0</code>, takes it as its passenger-car equivalent and the car’s toll and value of time. A class with a <code>toll_field</code> needs a value of time, its own or the road’s.</p>
+<p>Each class is a traffic class of the multi-class assignment, with the car’s mode and cost field. The link flows have <code>&lt;class&gt;_ab</code>, <code>&lt;class&gt;_ba</code> and <code>&lt;class&gt;_tot</code> beside the car’s, and <code>PCE_tot</code> totals all classes. The demand matrices of a <a href="../files/outputs.html#files">run</a> have a core of each. Skims and convergence measures leave them out.</p>
 <p>The example model has external trips only:</p>
-<div id="a83924ae" class="cell" data-execution_count="2">
+<div id="8ebaf519" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -669,7 +659,7 @@ window.Quarto = {
 <section id="external" class="level2">
 <h2 class="anchored" data-anchor-id="external">External trips</h2>
 <p>Vehicles that enter, leave or cross the study area at its external stations, which are <a href="../files/centroids.html">centroids</a> of the model. Their numbers are fixed, such as those of traffic counts, and the run finds their other end.</p>
-<div id="a3bd540d" class="cell" data-execution_count="3">
+<div id="d9ea320e" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -838,27 +828,6 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-</section>
-<section id="commercial" class="level2">
-<h2 class="anchored" data-anchor-id="commercial">Commercial vehicles</h2>
-<p>Trips between zones, from the land use. In each period, as many vehicles go to a zone as leave it, and AequilibraE’s doubly constrained synthetic gravity model distributes them with the friction <span class="math inline">\(e^{-\beta t}\)</span> of the road time <span class="math inline">\(t\)</span>. The example model has none. Toowoomba’s, with the trip rates, hourly shares and friction factors of the US Quick Response Freight Manual:</p>
-<div class="code-with-filename">
-<div class="code-with-filename-file">
-<pre><strong>Toowoomba's commercial.yml (excerpt)</strong></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="Toowoomba's commercial.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.94</span><span class="co"> # on every trip rate, or one for each class</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">trip_rates</span><span class="kw">:</span><span class="co"> # daily trips from a zone, and as many to it, per job and per household</span></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">jobs_agriculture_mining_construction</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.110</span><span class="kw">,</span><span class="at"> </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.289</span><span class="kw">,</span><span class="at"> </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.174</span><span class="kw">}</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">jobs_manufacturing_transport_wholesale</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.938</span><span class="kw">,</span><span class="at"> </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.242</span><span class="kw">,</span><span class="at"> </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.104</span><span class="kw">}</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">emp_retail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.888</span><span class="kw">,</span><span class="at"> </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.253</span><span class="kw">,</span><span class="at"> </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.065</span><span class="kw">}</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">emp_office</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.437</span><span class="kw">,</span><span class="at"> </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.068</span><span class="kw">,</span><span class="at"> </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.009</span><span class="kw">}</span></span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">emp_service</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.437</span><span class="kw">,</span><span class="at"> </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.068</span><span class="kw">,</span><span class="at"> </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.009</span><span class="kw">}</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">households</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.251</span><span class="kw">,</span><span class="at"> </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.099</span><span class="kw">,</span><span class="at"> </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.038</span><span class="kw">}</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="fu">hourly</span><span class="kw">:</span><span class="co"> # share of the daily trips in each hour of the day, 0 to 23</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.1</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.1</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.3</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.2</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.2</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.9</span><span class="kw">,</span><span class="at"> </span><span class="fl">2.3</span><span class="kw">,</span><span class="at"> </span><span class="fl">3.4</span><span class="kw">,</span><span class="at"> </span><span class="fl">4.7</span><span class="kw">,</span><span class="at"> </span><span class="fl">4.7</span><span class="kw">,</span><span class="at"> </span><span class="fl">4.3</span><span class="kw">,</span><span class="at"> </span><span class="fl">4.2</span><span class="kw">,</span><span class="at"> </span><span class="fl">3.6</span><span class="kw">,</span><span class="at"> </span><span class="fl">3.3</span><span class="kw">,</span><span class="at"> </span><span class="fl">3.3</span><span class="kw">,</span><span class="at"> </span><span class="fl">2.6</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.7</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.8</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.8</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.4</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.1</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.1</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="fu">beta</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">lcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.08</span><span class="kw">,</span><span class="at"> </span><span class="fu">mcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.1</span><span class="kw">,</span><span class="at"> </span><span class="fu">hcv</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.03</span><span class="kw">}</span><span class="co"> # friction, per minute</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p><code>trip_rates</code> are by column of the land use. Jobs of <code>emp_other</code> take the mean rate of the others.</p>
 </section>
 <section id="matrices" class="level2">
 <h2 class="anchored" data-anchor-id="matrices">Matrices</h2>
@@ -1408,8 +1377,17 @@ window.Quarto = {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

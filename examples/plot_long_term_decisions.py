@@ -20,10 +20,10 @@ import time
 
 import maps
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
+from simpletour import compare, consumer_surplus
 from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
@@ -152,9 +152,7 @@ pd.DataFrame({name: changed(models[name]) for name in ("fixed", "simulated")})
 # Tours of each purpose a day:
 
 # %%
-purposes = np.array(base.settings.purposes)
-tours = pd.DataFrame({name: pd.Series(purposes[model.tours.purpose]).value_counts() for name, model in models.items()})
-tours = tours.reindex(purposes)
+tours = pd.DataFrame({name: model.tours.purpose.value_counts(sort=False) for name, model in models.items()})
 tours.loc["all"] = tours.sum()
 tours
 
@@ -183,9 +181,9 @@ pd.DataFrame({name: response(models[name]) for name in ("fixed", "simulated")})
 
 # %%
 shares = pd.DataFrame(
-    {name: model.tours["mode"].map(model.modes).value_counts(normalize=True) for name, model in models.items()}
+    {name: model.tours["mode"].value_counts(normalize=True, sort=False) for name, model in models.items()}
 )
-shares = 100 * shares.reindex(list(base.modes.values()))
+shares = 100 * shares
 shares.round(2)
 
 # %%
@@ -193,6 +191,25 @@ change = shares[["fixed", "simulated"]].sub(shares.base, axis=0)
 ax = change.plot.bar(figsize=(8, 4), rot=0)
 ax.axhline(0, color="grey", linewidth=0.8)
 _ = ax.set(title="Change of the mode shares from the base", ylabel="percentage points")
+
+# %% [markdown]
+# ## Compared with the base
+#
+# [](`~simpletour.compare`) gives tours, trips, distances and parking payments of a scenario against its base, by
+# purpose, mode or period. With the long-term decisions fixed, the vehicle km by purpose:
+
+# %%
+table = compare(base, models["fixed"], by=["purpose"])
+table[["purpose", "vehicle_km_base", "vehicle_km_scenario", "vehicle_km_change"]].round(0)
+
+# %% [markdown]
+# [](`~simpletour.consumer_surplus`) values the change for the persons, from the logsums of the two runs, which need
+# the same persons and long-term decisions: those of the scenario with them fixed. The surplus is in currency per day,
+# negative for a loss ([welfare](../concepts/welfare.qmd)). The destinations of escort and social tours don't read the
+# logsums here, so their surplus includes the moves between zones, as the warning says:
+
+# %%
+consumer_surplus(base, models["fixed"], by=["purpose"]).round(0)
 
 # %% [markdown]
 # ## Run times

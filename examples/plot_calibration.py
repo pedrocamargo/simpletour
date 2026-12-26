@@ -74,7 +74,7 @@ print(targets.read_text(encoding="utf-8"))
 # for number in range(rounds):
 #     model = last_run(folder, settings_path)
 #     if number:
-#         model.read_coefficients(previous)  # a copy of those of the round before
+#         model.load_coefficients(folder / output_path)  # those of the round before
 #     report = model.calibrate(folder / targets_path, max_iterations=max_iterations)
 #     model.write_coefficients(folder / output_path)
 #     if rounds > 1:

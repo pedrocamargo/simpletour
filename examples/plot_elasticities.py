@@ -1,80 +1,82 @@
 # %% [raw]
 # ---
 # title: "Elasticities"
-# description: "How the model's trips and car distances respond to road times and car operating costs."
+# description: "How the trips and distances of a city with transit respond to times, costs, tolls, parking and fares."
 # categories: [Full example]
 # order: 3
 # ---
 
 # %% [markdown]
-# [`simpletour.elasticities`](`~simpletour.elasticities`) changes one input of a model that has run by 10%, makes the
-# short-term choices again and reports the arc elasticity of the tours, trips and distances of each mode,
+# [`DemandModel.elasticities`](`~simpletour.DemandModel.elasticities`) changes one input of a model that has run by
+# 10%, makes the short-term choices again and reports the arc elasticity of the tours, trips and distances of each mode,
 # `ln(scenario / base) / ln(1.1)`. The skims stay fixed, so these are the demand model's own responses, without the
 # change of congestion. A test with feedback is a scenario run and [`compare`](`~simpletour.compare`)
 # ([scenarios](../concepts/scenarios.qmd)).
+#
+# This example runs on the medium city, a generated model that ships with its skims: bus, light rail and rail,
+# park-and-ride, kiss-and-ride and bike-and-ride, a cordon toll and paid parking, so that all seven tests apply.
 
 # %%
 import tempfile
 
 import pandas as pd
-from aequilibrae.project.project import Project
 
-import simpletour
-from simpletour.examples import create_example
+from simpletour import DemandModel
+from simpletour.examples import create_medium_city
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+settings = create_medium_city(temporary.name)  # the settings file of the medium city
 
 # %% [markdown]
 # ## The base run
+#
+# The model takes the skims that come with it ([saved skims](../files/skims.qmd#saved-skims)) and runs. Its share of
+# tours by mode:
 
 # %%
-with Project.open(root) as project:
-    model = project.run["demand_model"]()
+model = DemandModel(settings)
+model.skims.load(settings.parent / "skims")
+model.run()
+model.tours["mode"].value_counts(normalize=True, sort=False).round(3)
 
 # %% [markdown]
 # ## The short run
 #
-# The [run module](../setup.qmd#run-module)'s `elasticities` takes the model with the skims of the last run, makes its
-# choices and writes the table to `demand_results/elasticities.csv`:
-#
-# ```python
-# model = last_run(folder, settings_path)
-# model.run()
-# table = simpletour.elasticities(model)
-# ```
-#
-# The usual locations, work from home and the cars are held. The example has no public transport, tolls or parking
-# charges, so only the car time and car cost tests apply.
+# The usual locations, work from home and the cars are held. Each test changes one input: car time, operating cost,
+# tolls, parking costs, transit fares, in-vehicle time and waits. The elasticities of trips:
 
 # %%
-with Project.open(root) as project:
-    table = project.run["elasticities"]()
-table.pivot(index=["measure", "test"], columns="mode", values="elasticity").round(3)
-
-# %% [markdown]
-# The counts are whole trips, so the elasticities of modes with few trips in this small model are rough.
-#
-# The car kilometres respond to car cost far less than the published ranges of the
-# [scenarios](../concepts/scenarios.qmd#published-ranges) page, at about -0.03. Those ranges are of long-run
-# responses with congestion settled, and the example's coefficients are transferred, not calibrated, in a small
-# town of short car trips without public transport: compare a calibrated model, with feedback, against them.
-
-# %%
+table = model.elasticities()
 trips = table[table.measure == "trips"].pivot(index="mode", columns="test", values="elasticity")
-ax = trips.plot.barh(figsize=(8, 4), width=0.8)
+trips.round(3)
+
+# %%
+# thumbnail: 1
+ax = trips.drop(index="all").plot.barh(figsize=(8, 7), width=0.8)
 ax.axvline(0, color="grey", linewidth=0.8)
 _ = ax.set(title="Elasticity of trips", xlabel="elasticity", ylabel="")
 
 # %% [markdown]
-# ## The long run
+# The counts are whole trips, so the elasticities of modes with few trips are rough. The coefficients are transferred,
+# not estimated, so compare a calibrated model with the published ranges of the
+# [scenarios](../concepts/scenarios.qmd#published-ranges) page. In an AequilibraE project, the `elasticities` function
+# of the [run module](../setup.qmd#run-module) does the same on the skims of the last run and writes the table to
+# `demand_results/elasticities.csv`.
 #
-# With `long_term=True`, each test also makes the usual locations, work from home and the cars again, here on the model
-# that the base run returned. In this example the usual work locations don't respond to travel times
-# (`commute.logsum` is 0), so the two runs are close:
+# Car kilometres against car time and cost, and transit trips against fares and times, by test:
 
 # %%
-long_run = simpletour.elasticities(model, long_term=True)
+car_km = table[(table.measure == "vehicle_km") & (table["mode"] == "all")].set_index("test").elasticity
+transit = trips.loc[["bus", "light_rail", "rail"]].sum(axis=0) / 3
+pd.DataFrame({"vehicle km, all modes": car_km, "transit trips, mean of the three": transit}).round(3)
+
+# %% [markdown]
+# ## The long run
+#
+# With `long_term=True`, each test also makes the usual locations, work from home and the cars again:
+
+# %%
+long_run = model.elasticities(long_term=True)
 both = pd.concat([table.assign(run="short"), long_run.assign(run="long")])
-trips = both[both.measure == "trips"].pivot(index=["test", "mode"], columns="run", values="elasticity")
-trips[["short", "long"]].round(3)
+all_modes = both[(both.measure == "trips") & (both["mode"] == "all")]
+all_modes.pivot(index="test", columns="run", values="elasticity")[["short", "long"]].round(3)

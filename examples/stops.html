@@ -6,8 +6,9 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Stops on the way to and from the primary destination: how many, what for and where.">
 
-<title>steps – simpletour</title>
+<title>Detours – simpletour</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -64,14 +65,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </style>
 
 
-<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
 <script src="../site_libs/clipboard/clipboard.min.js"></script>
 <script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../api/check.html" rel="next">
-<link href="../api/hats.html" rel="prev">
+<link href="../examples/trips_demand.html" rel="next">
+<link href="../examples/departure_mode.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -113,6 +114,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>
+
+<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
 
 
 <link rel="stylesheet" href="../theme/tokens.css">
@@ -324,6 +328,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -332,20 +340,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="../examples/index.html"> 
+    <a class="nav-link active" href="../examples/index.html" aria-current="page"> 
 <span class="menu-text">Examples</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link active" href="../api/index.html" aria-current="page"> 
+    <a class="nav-link" href="../api/index.html"> 
 <span class="menu-text">API reference</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -368,7 +372,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
         <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-          <h1 class="quarto-secondary-nav-title"></h1>
+          <h1 class="quarto-secondary-nav-title">Detours</h1>
         </a>     
     </div>
   </nav>
@@ -381,26 +385,32 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <ul class="list-unstyled mt-1">
         <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">API reference</span></a>
+  <a href="../examples/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Examples</span></a>
   </div>
 </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">The demand model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Full runs</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/DemandModel.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">DemandModel</span></a>
+  <a href="../examples/aequilibrae_project.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A full run on an AequilibraE project</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">SkimStore</span></a>
+  <a href="../examples/long_term_decisions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A scenario with long-term decisions fixed</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/elasticities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Elasticities</span></a>
   </div>
 </li>
       </ul>
@@ -408,31 +418,67 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Scenarios and welfare</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Step by step</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/DemandModel.summary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">DemandModel.summary</span></a>
+  <a href="../examples/usual_locations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Usual work and school locations</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/compare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">compare</span></a>
+  <a href="../examples/car_ownership.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Car ownership</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/elasticities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">elasticities</span></a>
+  <a href="../examples/tour_frequency.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour frequency</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/consumer_surplus.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">consumer_surplus</span></a>
+  <a href="../examples/tour_destination.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour destination</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/departure_mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure time and mode</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/stops.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Detours</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/trips_demand.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Trips and demand matrices</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/skim_averaging.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Skim averaging in the feedback loop</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/keyed_draws.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Keyed draws: explicit error terms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading the outputs</span></a>
   </div>
 </li>
       </ul>
@@ -440,109 +486,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Model parameters</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/Survey.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Survey</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/departure_time.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_time</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/mode_choice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">mode_choice</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_destination.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">tour_destination</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/work_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">work_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/school_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">school_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate_usual_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate_usual_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/car_ownership.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">car_ownership</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_frequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">tour_frequency</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/EstimationData.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">EstimationData</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/Spec.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Spec</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/hats.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">hats</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/steps.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">steps</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/check.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">check</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/biogeme.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">biogeme</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/Result.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Result</span></a>
+  <a href="../examples/parameter_views.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Parameter views</span></a>
   </div>
 </li>
       </ul>
@@ -550,43 +500,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-4-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/check_model.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">check_model</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/choice_tree.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">choice_tree</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/model_diagram.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">model_diagram</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/departure_surface.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_surface</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/values_of_time.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">values_of_time</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/distance_decay.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">distance_decay</span></a>
+  <a href="../examples/synthetic_population.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A population without a sample</span></a>
   </div>
 </li>
       </ul>
@@ -594,65 +514,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation and calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/PERSON_TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">PERSON_TYPES</span></a>
+  <a href="../examples/estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating from a survey</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/read_person_types.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">read_person_types</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-6-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/synthesise_population.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">synthesise_population</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/SyntheticPopulation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">SyntheticPopulation</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TYPES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">ROLES</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-7-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/create_example.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">create_example</span></a>
+  <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Calibrating a base year</span></a>
   </div>
 </li>
       </ul>
@@ -667,21 +541,360 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#simpletour.estimation.steps" id="toc-simpletour.estimation.steps" class="nav-link active" data-scroll-target="#simpletour.estimation.steps">steps</a></li>
+  <li><a href="#run" id="toc-run" class="nav-link active" data-scroll-target="#run">Run</a></li>
+  <li><a href="#stops-per-tour" id="toc-stops-per-tour" class="nav-link" data-scroll-target="#stops-per-tour">Stops per tour</a></li>
+  <li><a href="#the-distance-a-stop-adds" id="toc-the-distance-a-stop-adds" class="nav-link" data-scroll-target="#the-distance-a-stop-adds">The distance a stop adds</a></li>
+  <li><a href="#one-tour" id="toc-one-tour" class="nav-link" data-scroll-target="#one-tour">One tour</a></li>
+  <li><a href="#download" id="toc-download" class="nav-link" data-scroll-target="#download">Download</a></li>
   </ul>
 </nav>
     </div>
 <!-- main -->
-<main class="content" id="quarto-document-content" tabindex="-1"><header id="title-block-header" class="quarto-title-block"></header>
+<main class="content" id="quarto-document-content" tabindex="-1">
 
 
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title d-none d-lg-block">Detours</h1>
+  <div class="quarto-categories">
+    <div class="quarto-category">Step by step</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    Stops on the way to and from the primary destination: how many, what for and where.
+  </div>
+</div>
 
 
+<div class="quarto-title-meta">
 
-<section id="simpletour.estimation.steps" class="level1">
-<h1>steps</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>steps(starts)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>A basis of the hour terms by blocks of hours that begin at <code>starts</code>, float64 (24, columns)</p>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Each leg of a tour has no stop or one. A choice among none, outbound, return and both decides how many, the stop’s purpose is drawn from a table by tour purpose and leg, and its zone by a multinomial logit over all zones on the impedance the stop adds to the leg, with the size terms of the stop’s purpose.</p>
+<div id="8e9665c8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:32.419715Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:32.419566Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:33.336247Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:33.335641Z&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> maps</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(temporary.name)  <span class="co"># the example's AequilibraE project</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The coefficients are those of <a href="../files/stops.html"><code>stops.yml</code></a>, whose page prints the example’s.</p>
+<section id="run" class="level2">
+<h2 class="anchored" data-anchor-id="run">Run</h2>
+<p>The model runs from the run module of its project (<a href="../setup.html">setting up a model</a>): all seven steps, in feedback with the assignment.</p>
+<div id="0859b1bd" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:33.337742Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:33.337494Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:35.580302Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:35.579701Z&quot;}}" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>tours <span class="op">=</span> model.tours</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination
+tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015
+tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
+</div>
+</div>
+</section>
+<section id="stops-per-tour" class="level2">
+<h2 class="anchored" data-anchor-id="stops-per-tour">Stops per tour</h2>
+<p>Share of tours with a stop, by tour purpose and leg:</p>
+<div id="51c07713" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:35.581684Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:35.581438Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:35.589960Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:35.589335Z&quot;}}" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>has_stop <span class="op">=</span> pd.DataFrame({<span class="st">"outbound"</span>: tours.stop_out_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>, <span class="st">"return"</span>: tours.stop_ret_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>})</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>has_stop.groupby(tours.purpose, observed<span class="op">=</span><span class="va">False</span>).mean().<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="3">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">outbound</th>
+<th data-quarto-table-cell-role="th">return</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">purpose</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">work</th>
+<td>0.170</td>
+<td>0.240</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">education</th>
+<td>0.117</td>
+<td>0.187</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">escort</th>
+<td>0.058</td>
+<td>0.091</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">shopping</th>
+<td>0.185</td>
+<td>0.119</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">personal_business</th>
+<td>0.108</td>
+<td>0.212</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">social</th>
+<td>0.114</td>
+<td>0.100</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>What the stops are for, on both legs together:</p>
+<div id="44967ce6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:35.591004Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:35.590889Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:35.608535Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:35.607858Z&quot;}}" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>stops <span class="op">=</span> pd.concat(</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    [</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        pd.DataFrame({<span class="st">"tour"</span>: tours.purpose[chosen], <span class="st">"stop"</span>: what[chosen]})</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> what, chosen <span class="kw">in</span> (</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>            (tours.stop_out_purpose, tours.stop_out_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>),</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>            (tours.stop_ret_purpose, tours.stop_ret_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>),</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>pd.crosstab(stops.tour, stops[<span class="st">"stop"</span>], normalize<span class="op">=</span><span class="st">"index"</span>).<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="4">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th">stop</th>
+<th data-quarto-table-cell-role="th">work</th>
+<th data-quarto-table-cell-role="th">education</th>
+<th data-quarto-table-cell-role="th">escort</th>
+<th data-quarto-table-cell-role="th">shopping</th>
+<th data-quarto-table-cell-role="th">personal_business</th>
+<th data-quarto-table-cell-role="th">social</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">tour</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">work</th>
+<td>0.143</td>
+<td>0.001</td>
+<td>0.450</td>
+<td>0.133</td>
+<td>0.091</td>
+<td>0.181</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">education</th>
+<td>0.000</td>
+<td>0.075</td>
+<td>0.481</td>
+<td>0.092</td>
+<td>0.118</td>
+<td>0.233</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">escort</th>
+<td>0.000</td>
+<td>0.000</td>
+<td>1.000</td>
+<td>0.000</td>
+<td>0.000</td>
+<td>0.000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">shopping</th>
+<td>0.000</td>
+<td>0.000</td>
+<td>0.357</td>
+<td>0.234</td>
+<td>0.244</td>
+<td>0.165</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">personal_business</th>
+<td>0.000</td>
+<td>0.000</td>
+<td>0.383</td>
+<td>0.261</td>
+<td>0.190</td>
+<td>0.166</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">social</th>
+<td>0.000</td>
+<td>0.000</td>
+<td>0.240</td>
+<td>0.238</td>
+<td>0.148</td>
+<td>0.374</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+</section>
+<section id="the-distance-a-stop-adds" class="level2">
+<h2 class="anchored" data-anchor-id="the-distance-a-stop-adds">The distance a stop adds</h2>
+<p>Road distance from the start of the leg to the stop and on to its end, less the direct distance.</p>
+<div id="84e9967c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:35.609608Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:35.609490Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:35.729271Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:35.728693Z&quot;}}" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>skim <span class="op">=</span> model.skims.get_road(model.settings.reference_period)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>road_km <span class="op">=</span> pd.DataFrame(skim[<span class="st">"distance"</span>], index<span class="op">=</span>skim.index, columns<span class="op">=</span>skim.index)  <span class="co"># by centroid id</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> km(start, end):</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The road distance between pairs of zone ids"""</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> road_km.to_numpy()[road_km.index.get_indexer(start), road_km.columns.get_indexer(end)]</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>added <span class="op">=</span> []</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> zone, start, end <span class="kw">in</span> (</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    (tours.stop_out_zone_id, tours.origin_id, tours.destination_id),</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>    (tours.stop_ret_zone_id, tours.destination_id, tours.origin_id),</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>):</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    chosen <span class="op">=</span> zone <span class="op">&gt;=</span> <span class="dv">0</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    extra <span class="op">=</span> km(start[chosen], zone[chosen]) <span class="op">+</span> km(zone[chosen], end[chosen]) <span class="op">-</span> km(start[chosen], end[chosen])</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>    added.append(pd.DataFrame({<span class="st">"mode"</span>: tours[<span class="st">"mode"</span>][chosen], <span class="st">"km"</span>: extra}))</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>added <span class="op">=</span> pd.concat(added)</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>limits <span class="op">=</span> (<span class="dv">0</span>, added.km.quantile(<span class="fl">0.98</span>))</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> mode, rows <span class="kw">in</span> added.groupby(<span class="st">"mode"</span>, observed<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(rows) <span class="op">&gt;</span> <span class="dv">100</span>:</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>        ax.hist(rows.km, bins<span class="op">=</span><span class="dv">40</span>, <span class="bu">range</span><span class="op">=</span>limits, density<span class="op">=</span><span class="va">True</span>, histtype<span class="op">=</span><span class="st">"step"</span>, label<span class="op">=</span><span class="bu">str</span>(mode))</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Road distance added by a stop"</span>, xlabel<span class="op">=</span><span class="st">"km"</span>, ylabel<span class="op">=</span><span class="st">"density"</span>)</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>ax.legend()</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>added.groupby(<span class="st">"mode"</span>, observed<span class="op">=</span><span class="va">True</span>).km.agg([<span class="st">"size"</span>, <span class="st">"mean"</span>, <span class="st">"median"</span>]).<span class="bu">round</span>(<span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="5">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">size</th>
+<th data-quarto-table-cell-role="th">mean</th>
+<th data-quarto-table-cell-role="th">median</th>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">mode</th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th"></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">car_driver</th>
+<td>3703</td>
+<td>2.29</td>
+<td>1.66</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">car_passenger</th>
+<td>1533</td>
+<td>2.50</td>
+<td>1.80</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">walk</th>
+<td>211</td>
+<td>1.21</td>
+<td>0.70</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">bike</th>
+<td>22</td>
+<td>0.61</td>
+<td>0.29</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="stops_files/figure-html/cell-6-output-2.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="one-tour" class="level2">
+<h2 class="anchored" data-anchor-id="one-tour">One tour</h2>
+<p>A car driver tour with a stop on each leg, among the longer ones.</p>
+<div id="6b944a80" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:35.730546Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:35.730405Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:36.130227Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:36.129353Z&quot;}}" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># thumbnail: 2</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>columns <span class="op">=</span> [<span class="st">"origin_id"</span>, <span class="st">"stop_out_zone_id"</span>, <span class="st">"destination_id"</span>, <span class="st">"stop_ret_zone_id"</span>]</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>apart <span class="op">=</span> (tours.stop_out_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&amp;</span> (tours.stop_ret_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&amp;</span> (tours[<span class="st">"mode"</span>] <span class="op">==</span> <span class="st">"car_driver"</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>apart <span class="op">&amp;=</span> tours[columns].nunique(axis<span class="op">=</span><span class="dv">1</span>) <span class="op">==</span> <span class="dv">4</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>candidates <span class="op">=</span> tours[apart]</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>length <span class="op">=</span> km(candidates.origin_id, candidates.destination_id)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>tour <span class="op">=</span> candidates.iloc[np.argsort(length)[<span class="bu">int</span>(<span class="fl">0.9</span> <span class="op">*</span> <span class="bu">len</span>(candidates))]]</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>route <span class="op">=</span> pd.Index(model.zone_ids).get_indexer([tour[column] <span class="cf">for</span> column <span class="kw">in</span> columns] <span class="op">+</span> [tour.origin_id])</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> [<span class="st">"home"</span>, <span class="ss">f"stop: </span><span class="sc">{</span>tour<span class="sc">.</span>stop_out_purpose<span class="sc">}</span><span class="ss">"</span>, <span class="ss">f"</span><span class="sc">{</span>tour<span class="sc">.</span>purpose<span class="sc">}</span><span class="ss"> (primary)"</span>, <span class="ss">f"stop: </span><span class="sc">{</span>tour<span class="sc">.</span>stop_ret_purpose<span class="sc">}</span><span class="ss">"</span>]</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">8</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>xy <span class="op">=</span> maps.base_map(ax, root, model.zone_ids, <span class="st">"Straight lines between the zones visited"</span>)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>ax.plot(<span class="op">*</span>xy[route].T, <span class="st">"-o"</span>, color<span class="op">=</span><span class="st">"tab:blue"</span>)</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> zone, label <span class="kw">in</span> <span class="bu">zip</span>(route[:<span class="op">-</span><span class="dv">1</span>], labels, strict<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    ax.annotate(label, <span class="bu">tuple</span>(xy[zone]), xytext<span class="op">=</span>(<span class="dv">6</span>, <span class="dv">6</span>), textcoords<span class="op">=</span><span class="st">"offset points"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>low, high <span class="op">=</span> xy[route].<span class="bu">min</span>(axis<span class="op">=</span><span class="dv">0</span>), xy[route].<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>pad <span class="op">=</span> <span class="fl">0.2</span> <span class="op">*</span> (high <span class="op">-</span> low).<span class="bu">max</span>()</span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> ax.<span class="bu">set</span>(xlim<span class="op">=</span>(low[<span class="dv">0</span>] <span class="op">-</span> pad, high[<span class="dv">0</span>] <span class="op">+</span> pad), ylim<span class="op">=</span>(low[<span class="dv">1</span>] <span class="op">-</span> pad, high[<span class="dv">1</span>] <span class="op">+</span> pad))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="stops_files/figure-html/cell-7-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="download" class="level2">
+<h2 class="anchored" data-anchor-id="download">Download</h2>
+<p><a href="../examples/stops.ipynb" download="stops.ipynb">Jupyter notebook</a> | <a href="plot_stops.py" download="plot_stops.py">Python script</a> | <a href="maps.py" download="maps.py">maps.py</a></p>
 
 
 </section>
@@ -1213,13 +1426,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../api/hats.html" class="pagination-link" aria-label="hats">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">hats</span>
+      <a href="../examples/departure_mode.html" class="pagination-link" aria-label="Departure time and mode">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Departure time and mode</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../api/check.html" class="pagination-link" aria-label="check">
-        <span class="nav-page-text">check</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../examples/trips_demand.html" class="pagination-link" aria-label="Trips and demand matrices">
+        <span class="nav-page-text">Trips and demand matrices</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1227,8 +1440,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

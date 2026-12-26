@@ -29,18 +29,14 @@ sys.path.insert(0, str(root))  # for the run module
 from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 # %% [markdown]
-# ## Coefficients
-#
-# One value for each of 0, 1, 2 and 3+ cars.
-
-# %%
-print((files / "coefficients" / "car_ownership.yml").read_text(encoding="utf-8"))
+# The coefficients, one value for each of 0, 1, 2 and 3+ cars, are those of
+# [`car_ownership.yml`](../files/car-ownership.qmd), whose page prints the example's.
 
 # %% [markdown]
 # ## Run
 #
 # The model runs from the run module of its project ([setting up a model](../setup.qmd)), which returns the
-# `DemandModel`. Its `households` are each household's cars and car sufficiency segment.
+# `DemandModel`. Its `households` are the synthetic households with their cars and car sufficiency.
 
 # %%
 with Project.open(root) as project:

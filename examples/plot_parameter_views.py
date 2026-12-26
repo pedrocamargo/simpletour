@@ -1,7 +1,7 @@
 # %% [raw]
 # ---
 # title: "Parameter views"
-# description: "The model's chain, departure hours, values of time and distance decay, drawn from its files."
+# description: "The chain, choice tree, departure hours, values of time and distance decay, drawn from the files."
 # categories: [Model parameters]
 # order: 12
 # ---
@@ -11,6 +11,7 @@
 # the coefficients say before the model runs. Here they draw the Mount Isa example's.
 
 # %%
+import copy
 import tempfile
 
 import matplotlib.pyplot as plt
@@ -19,7 +20,7 @@ import pandas as pd
 import yaml
 from matplotlib.ticker import PercentFormatter
 
-from simpletour import departure_surface, distance_decay, model_diagram, values_of_time
+from simpletour import choice_tree, departure_shares, distance_decay, model_diagram, values_of_time
 from simpletour.examples import create_example
 
 settings = create_example(tempfile.mkdtemp()) / "demand_model" / "settings.yml"
@@ -33,14 +34,40 @@ settings = create_example(tempfile.mkdtemp()) / "demand_model" / "settings.yml"
 model_diagram(settings)
 
 # %% [markdown]
+# ## The choice tree
+#
+# [](`~simpletour.choice_tree`) draws the nested logit of departure time and mode of one purpose: the nests with their
+# scales, the modes, and under each mode its period pairs and hour pairs with the time scale. A nest with scale 1 adds
+# no correlation between its modes.
+
+# %%
+choice_tree(settings, "work")
+
+# %% [markdown]
+# The tree follows the files. Give work tours their own nesting, with walk and bike in a nest of scale 0.6, and the two
+# substitute for each other more than for the car modes:
+
+# %%
+file = settings.parent / "coefficients" / "departure_mode.yml"
+coefficients = yaml.safe_load(file.read_text(encoding="utf-8"))
+work = copy.deepcopy(coefficients["nesting"]["all"])
+work["nest_scale"]["active"] = 0.6
+coefficients["nesting"]["work"] = work
+_ = file.write_text(yaml.safe_dump(coefficients, sort_keys=False), encoding="utf-8")
+choice_tree(settings, "work")
+
+# %% [markdown]
+# Both diagrams are Mermaid text, which Jupyter, Quarto, GitHub and many editors draw.
+
+# %% [markdown]
 # ## Departure and return hours
 #
-# With `shares=True`, [](`~simpletour.departure_surface`) gives the shares of tours by outbound and return hour that
+# [](`~simpletour.departure_shares`) gives the shares of tours by outbound and return hour that
 # the departure terms alone imply, as though travel times and costs were the same all day. A return is never earlier
 # than the outbound leg, so half of the square is empty.
 
 # %%
-shares = departure_surface(settings, "work", shares=True)
+shares = departure_shares(settings, "work")
 
 fig, ax = plt.subplots(figsize=(7, 5.5), layout="constrained")
 image = ax.imshow(shares, origin="lower", cmap="viridis")

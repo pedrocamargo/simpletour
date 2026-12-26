@@ -90,8 +90,8 @@ div.csl-indent {
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../concepts/skims-memory.html" rel="next">
-<link href="../concepts/welfare.html" rel="prev">
+<link href="../concepts/welfare.html" rel="next">
+<link href="../concepts/estimation.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -373,6 +373,10 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -391,10 +395,6 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -428,78 +428,102 @@ window.Quarto = {
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
     <div class="sidebar-menu-container"> 
     <ul class="list-unstyled mt-1">
-        <li class="sidebar-item">
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/index.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Model structure</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Demand and supply feedback</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/error-terms.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Explicit error terms</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/destination-choice.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Destination choice</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/departure-time.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Departure time and mode</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Running it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Welfare and accessibility</span></a>
+  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand and supply feedback</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">Scenarios and elasticities</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Skims and memory</span></a>
+ <span class="menu-text">Skims</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Performance</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Parameters</span></a>
+  <a href="../benchmarks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Benchmarks</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Using it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Estimation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -578,25 +602,27 @@ window.Quarto = {
 </tr>
 </tbody>
 </table>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> with <code>summary=True</code> also writes it, as <code>summary&lt;suffix&gt;.parquet</code>.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> with <code>summary=True</code> also writes it, as <code>summary.parquet</code>, or <code>summary_iter_&lt;nn&gt;.parquet</code> with an <code>iteration</code>.</p>
 </section>
 <section id="comparing-a-scenario-with-its-base" class="level2">
 <h2 class="anchored" data-anchor-id="comparing-a-scenario-with-its-base">Comparing a scenario with its base</h2>
 <p><a href="../api/compare.html#simpletour.compare"><code>compare</code></a> takes a base and a scenario, each a model that has run, a summary table or a summary file, and gives one row per group of <code>by</code>, any of <code>purpose</code>, <code>mode</code> and <code>period</code>, with <code>&lt;measure&gt;_base</code>, <code>&lt;measure&gt;_scenario</code> and <code>&lt;measure&gt;_change</code> for the five measures:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> simpletour</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> compare</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>simpletour.compare(base, scenario)  <span class="co"># by mode</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>simpletour.compare(<span class="st">"base_results/summary.parquet"</span>, scenario, by<span class="op">=</span>(<span class="st">"purpose"</span>, <span class="st">"period"</span>))</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>simpletour.compare(base, scenario, by<span class="op">=</span>())  <span class="co"># one row</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>compare(base, scenario)  <span class="co"># by mode</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>compare(<span class="st">"base_results/summary.parquet"</span>, scenario, by<span class="op">=</span>(<span class="st">"purpose"</span>, <span class="st">"period"</span>))</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>compare(base, scenario, by<span class="op">=</span>())  <span class="co"># one row</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>A scenario with the base’s seed and <a href="../concepts/index.html#long-and-short-term">long-term decisions</a> differs from it only where its utilities changed, as the <a href="../concepts/error-terms.html">error terms</a> are the same. The differences are then the scenario’s effect, not those of two samples. They are still counts of whole tours.</p>
 <p>The benefit to travellers is their <a href="../concepts/welfare.html">consumer surplus</a>, under its own conditions, which goes beside the changes of demand:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>simpletour.consumer_surplus(base, scenario, by<span class="op">=</span>(<span class="st">"purpose"</span>,))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> consumer_surplus</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>consumer_surplus(base, scenario, by<span class="op">=</span>(<span class="st">"purpose"</span>,))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="elasticities" class="level2">
 <h2 class="anchored" data-anchor-id="elasticities">Elasticities</h2>
-<p><a href="../api/elasticities.html#simpletour.elasticities"><code>elasticities</code></a> takes a model that has run, changes one input at a time by 10%, or by <code>change</code>, runs the short-term steps again on the model’s skims and compares the summaries:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> simpletour.elasticities(model)  <span class="co"># every test</span></span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> simpletour.elasticities(model, tests<span class="op">=</span>[<span class="st">"car_cost"</span>, <span class="st">"transit_fare"</span>], long_term<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.elasticities"><code>DemandModel.elasticities</code></a> takes a model that has run, changes one input at a time by 10%, or by <code>change</code>, runs the short-term steps again on the model’s skims and compares the summaries:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> model.elasticities()  <span class="co"># every test</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> model.elasticities([<span class="st">"car_cost"</span>, <span class="st">"transit_fare"</span>], long_term<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -719,7 +745,7 @@ window.Quarto = {
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> result.query(<span class="st">"test == 'transit_fare' and measure == 'trips' and mode in @transit"</span>)</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>np.log(rows.scenario.<span class="bu">sum</span>() <span class="op">/</span> rows.base.<span class="bu">sum</span>()) <span class="op">/</span> np.log(<span class="fl">1.1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>and for a scenario with feedback, from <a href="../api/compare.html#simpletour.compare"><code>compare</code></a>, here of a 10% higher car cost:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>table <span class="op">=</span> simpletour.compare(<span class="st">"demand_results/summary.parquet"</span>, <span class="st">"scenario_results/summary.parquet"</span>, by<span class="op">=</span>())</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>table <span class="op">=</span> compare(<span class="st">"demand_results/summary.parquet"</span>, <span class="st">"scenario_results/summary.parquet"</span>, by<span class="op">=</span>())</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>np.log(table.vehicle_km_scenario <span class="op">/</span> table.vehicle_km_base) <span class="op">/</span> np.log(<span class="fl">1.1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 
 
@@ -1260,13 +1286,13 @@ Litman, Todd. 2025. <em>Transit Price Elasticities and Cross-Elasticities</em>. 
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../concepts/welfare.html" class="pagination-link" aria-label="Welfare and accessibility">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Welfare and accessibility</span>
+      <a href="../concepts/estimation.html" class="pagination-link" aria-label="Estimation">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Estimation</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../concepts/skims-memory.html" class="pagination-link" aria-label="Skims and memory">
-        <span class="nav-page-text">Skims and memory</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../concepts/welfare.html" class="pagination-link" aria-label="Welfare and accessibility">
+        <span class="nav-page-text">Welfare and accessibility</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1274,8 +1300,17 @@ Litman, Todd. 2025. <em>Transit Price Elasticities and Cross-Elasticities</em>. 
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

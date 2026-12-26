@@ -169,9 +169,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     }
 
     const options = {
-      valueNames: ['listing-project','listing-website','listing-bibliography','listing-filters','listing-interlinks','listing-quartodoc','listing-format','listing-engines','listing-language','listing-execute','listing-title','listing-description','listing-categories','listing-order','listing-resources','listing-path','listing-outputHref','listing-author','listing-filename','listing-file-modified','listing-reading-time','listing-word-count','listing-image',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
+      valueNames: ['listing-project','listing-website','listing-bibliography','listing-filters','listing-interlinks','listing-quartodoc','listing-format','listing-engines','listing-language','listing-execute','listing-title','listing-description','listing-categories','listing-order','listing-resources','listing-image','listing-path','listing-outputHref','listing-author','listing-filename','listing-file-modified','listing-reading-time','listing-word-count',{ data: ['index'] },{ data: ['categories'] },{ data: ['listing-file-modified-sort'] },{ data: ['listing-reading-time-sort'] },{ data: ['listing-word-count-sort'] }],
       
-      searchColumns: ["listing-project","listing-website","listing-bibliography","listing-filters","listing-interlinks","listing-quartodoc","listing-format","listing-engines","listing-language","listing-execute","listing-title","listing-description","listing-categories","listing-order","listing-resources","listing-path","listing-outputHref","listing-author","listing-filename","listing-file-modified","listing-reading-time","listing-word-count","listing-image"],
+      searchColumns: ["listing-project","listing-website","listing-bibliography","listing-filters","listing-interlinks","listing-quartodoc","listing-format","listing-engines","listing-language","listing-execute","listing-title","listing-description","listing-categories","listing-order","listing-resources","listing-image","listing-path","listing-outputHref","listing-author","listing-filename","listing-file-modified","listing-reading-time","listing-word-count"],
     };
 
     window['quarto-listings'] = window['quarto-listings'] || {};
@@ -248,9 +248,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     }
   });
   </script>
-<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
-<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
-<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -491,6 +488,10 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -509,10 +510,6 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -616,7 +613,7 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/detours.html" class="sidebar-item-text sidebar-link">
+  <a href="../examples/stops.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Detours</span></a>
   </div>
 </li>
@@ -656,12 +653,6 @@ window.Quarto = {
   <div class="sidebar-item-container"> 
   <a href="../examples/parameter_views.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Parameter views</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../examples/choice_tree.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Choice tree</span></a>
   </div>
 </li>
       </ul>
@@ -716,10 +707,10 @@ window.Quarto = {
   <li><a href="#full-runs" id="toc-full-runs" class="nav-link" data-scroll-target="#full-runs">Full runs</a></li>
   <li><a href="#step-by-step" id="toc-step-by-step" class="nav-link" data-scroll-target="#step-by-step">Step by step</a></li>
   </ul></li>
-  <li><a href="#synthetic-populations" id="toc-synthetic-populations" class="nav-link" data-scroll-target="#synthetic-populations">Synthetic populations</a></li>
   <li><a href="#model-parameters" id="toc-model-parameters" class="nav-link" data-scroll-target="#model-parameters">Model parameters</a></li>
-  <li><a href="#calibration" id="toc-calibration" class="nav-link" data-scroll-target="#calibration">Calibration</a></li>
+  <li><a href="#synthetic-populations" id="toc-synthetic-populations" class="nav-link" data-scroll-target="#synthetic-populations">Synthetic populations</a></li>
   <li><a href="#estimation" id="toc-estimation" class="nav-link" data-scroll-target="#estimation">Estimation</a></li>
+  <li><a href="#calibration" id="toc-calibration" class="nav-link" data-scroll-target="#calibration">Calibration</a></li>
   </ul>
 </nav>
     </div>
@@ -757,6 +748,7 @@ window.Quarto = {
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(create_example(<span class="st">"mount_isa"</span>)) <span class="im">as</span> project:  <span class="co"># unpacks the project into mount_isa/</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <a href="../examples/elasticities.html">elasticities</a> run on a second model, the <strong>medium city</strong>: a generated region with bus, light rail and rail, park-and-ride, kiss-and-ride and bike-and-ride, a toll and paid parking, which <a href="../api/create_medium_city.html#simpletour.examples.create_medium_city"><code>create_medium_city</code></a> unpacks with its skims, so that it needs no AequilibraE project.</p>
 <section id="data-and-licences" class="level2">
 <h2 class="anchored" data-anchor-id="data-and-licences">Data and licences</h2>
 <p>The road network is © OpenStreetMap contributors, with data from TomTom, through <a href="https://overturemaps.org">Overture Maps</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>, not the licence of the package. The other data were processed from those of the Australian Bureau of Statistics and the State of Queensland, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The <code>README.md</code> of the unpacked folder lists every source.</p>
@@ -789,13 +781,14 @@ window.Quarto = {
 <img class="gallery-image" src="../examples/elasticities.jpg" alt="" loading="lazy">
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/elasticities.html">Elasticities</a></h4>
-<p>How the model's trips and car distances respond to road times and car operating costs.</p>
+<p>How the trips and distances of a city with transit respond to times, costs, tolls, parking and fares.</p>
 </div>
 </article>
 
 </div>
 <div class="listing-no-matching d-none">No matching items</div>
 </div>
+<p>The page <a href="../concepts/welfare.html#example">welfare</a> runs a scenario and its consumer surplus, with the saved state of its base.</p>
 </section>
 <section id="step-by-step" class="level3">
 <h3 class="anchored" data-anchor-id="step-by-step">Step by step</h3>
@@ -843,9 +836,9 @@ window.Quarto = {
 </article>
 
 <article class="gallery-card">
-<img class="gallery-image" src="../examples/detours.jpg" alt="" loading="lazy">
+<img class="gallery-image" src="../examples/stops.jpg" alt="" loading="lazy">
 <div class="gallery-text">
-<h4 class="no-anchor"><a href="../examples/detours.html">Detours</a></h4>
+<h4 class="no-anchor"><a href="../examples/stops.html">Detours</a></h4>
 <p>Stops on the way to and from the primary destination: how many, what for and where.</p>
 </div>
 </article>
@@ -887,6 +880,24 @@ window.Quarto = {
 </div>
 </section>
 </section>
+<section id="model-parameters" class="level2">
+<h2 class="anchored" data-anchor-id="model-parameters">Model parameters</h2>
+<p>Drawing a model’s settings and coefficient files, without running it.</p>
+<div id="listing-parameters" class="quarto-listing quarto-listing-container-custom">
+<div class="list gallery">
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/parameter_views.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/parameter_views.html">Parameter views</a></h4>
+<p>The chain, choice tree, departure hours, values of time and distance decay, drawn from the files.</p>
+</div>
+</article>
+
+</div>
+<div class="listing-no-matching d-none">No matching items</div>
+</div>
+</section>
 <section id="synthetic-populations" class="level2">
 <h2 class="anchored" data-anchor-id="synthetic-populations">Synthetic populations</h2>
 <p>Drawing households and persons from zone totals and tables, with <a href="../synthesis/index.html"><code>simpletour.synthesis</code></a>.</p>
@@ -905,71 +916,6 @@ window.Quarto = {
 <div class="listing-no-matching d-none">No matching items</div>
 </div>
 </section>
-<section id="model-parameters" class="level2">
-<h2 class="anchored" data-anchor-id="model-parameters">Model parameters</h2>
-<p>Drawing a model’s settings and coefficient files, without running it.</p>
-<div id="listing-parameters" class="quarto-listing quarto-listing-container-custom">
-<div class="list gallery">
-
-<article class="gallery-card">
-<img class="gallery-image" src="../examples/parameter_views.jpg" alt="" loading="lazy">
-<div class="gallery-text">
-<h4 class="no-anchor"><a href="../examples/parameter_views.html">Parameter views</a></h4>
-<p>The model's chain, departure hours, values of time and distance decay, drawn from its files.</p>
-</div>
-</article>
-
-<article class="gallery-card">
-
-<div class="gallery-text">
-<h4 class="no-anchor"><a href="../examples/choice_tree.html">Choice tree</a></h4>
-<p>The nested logit of departure time and mode, drawn from a model's settings and coefficient files.</p>
-</div>
-</article>
-
-</div>
-<div class="listing-no-matching d-none">No matching items</div>
-</div>
-</section>
-<section id="calibration" class="level2">
-<h2 class="anchored" data-anchor-id="calibration">Calibration</h2>
-<p>Calibration is separate from application. It runs the application steps on fixed skims, without changing them, and only adjusts coefficient values until the model matches base-year targets such as tour rates, mode shares, tour distances, departure and return hours, stop rates and car ownership.</p>
-<div class="cell" data-layout-align="default">
-<div class="cell-output-display">
-<div>
-<p></p><figure class="figure"><p></p>
-<div>
-
-<pre class="mermaid mermaid-js">flowchart LR
-  H[("Household travel&lt;br/&gt;survey")] --&gt; E["Estimation"]
-  E --&gt; F[("Coefficient files")]
-  F --&gt; A["Application:&lt;br/&gt;run the model"]
-  F --&gt; C["Calibration: run the steps&lt;br/&gt;on fixed skims"]
-  S[("Saved skims&lt;br/&gt;of a run")] --&gt; C
-  T[("Targets")] --&gt; C
-  C --&gt;|"adjust values until&lt;br/&gt;targets match"| W[("Calibrated&lt;br/&gt;coefficient files")]
-  W --&gt; A
-</pre>
-</div>
-<p></p></figure><p></p>
-</div>
-</div>
-</div>
-<div id="listing-calibrate" class="quarto-listing quarto-listing-container-custom">
-<div class="list gallery">
-
-<article class="gallery-card">
-<img class="gallery-image" src="../examples/calibration.jpg" alt="" loading="lazy">
-<div class="gallery-text">
-<h4 class="no-anchor"><a href="../examples/calibration.html">Calibrating a base year</a></h4>
-<p>Calibrate on the skims of a base run, save the coefficients and run the calibrated model.</p>
-</div>
-</article>
-
-</div>
-<div class="listing-no-matching d-none">No matching items</div>
-</div>
-</section>
 <section id="estimation" class="level2">
 <h2 class="anchored" data-anchor-id="estimation">Estimation</h2>
 <p><a href="../api/Survey.html#simpletour.estimation.Survey"><code>simpletour.estimation</code></a> estimates the coefficients from a household travel survey, with Biogeme, on data that the model’s own code computes (<a href="../concepts/estimation.html">estimation</a>).</p>
@@ -980,7 +926,25 @@ window.Quarto = {
 <img class="gallery-image" src="../examples/estimation.jpg" alt="" loading="lazy">
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/estimation.html">Estimating from a survey</a></h4>
-<p>Estimate the departure hours, mode and destination of shopping tours, and recover known coefficients.</p>
+<p>Estimate departure hours, modes, destinations, work locations and cars, and recover known values.</p>
+</div>
+</article>
+
+</div>
+<div class="listing-no-matching d-none">No matching items</div>
+</div>
+</section>
+<section id="calibration" class="level2">
+<h2 class="anchored" data-anchor-id="calibration">Calibration</h2>
+<p>Adjusting coefficient values on fixed skims until the model matches base-year targets (<a href="../files/calibration-targets.html">calibration targets</a>).</p>
+<div id="listing-calibrate" class="quarto-listing quarto-listing-container-custom">
+<div class="list gallery">
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/calibration.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/calibration.html">Calibrating a base year</a></h4>
+<p>Calibrate on the skims of a base run, save the coefficients and run the calibrated model.</p>
 </div>
 </article>
 
@@ -1530,8 +1494,17 @@ window.Quarto = {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

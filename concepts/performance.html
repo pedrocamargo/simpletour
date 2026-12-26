@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Where the time goes and the techniques that keep it down.">
+<meta name="description" content="How long a run takes, how much memory it needs, and the techniques that keep both down.">
 
 <title>Performance – simpletour</title>
 <style>
@@ -36,7 +36,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../concepts/parameters.html" rel="next">
+<link href="../benchmarks.html" rel="next">
 <link href="../concepts/skims-memory.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -80,6 +80,35 @@ ul.task-list li input[type="checkbox"] {
   }
 }</script>
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
@@ -290,6 +319,10 @@ ul.task-list li input[type="checkbox"] {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -308,10 +341,6 @@ ul.task-list li input[type="checkbox"] {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -345,78 +374,102 @@ ul.task-list li input[type="checkbox"] {
   <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
     <div class="sidebar-menu-container"> 
     <ul class="list-unstyled mt-1">
-        <li class="sidebar-item">
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">The model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/index.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Model structure</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Demand and supply feedback</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/error-terms.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Explicit error terms</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/destination-choice.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Destination choice</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/departure-time.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Departure time and mode</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/park-and-ride.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Park-and-ride, kiss-and-ride and bike-and-ride</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Running it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Welfare and accessibility</span></a>
+  <a href="../concepts/feedback.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Demand and supply feedback</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Scenarios and elasticities</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/skims-memory.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Skims and memory</span></a>
+ <span class="menu-text">Skims</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Performance</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../concepts/parameters.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Parameters</span></a>
+  <a href="../benchmarks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Benchmarks</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Using it</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/estimation.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Estimation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/scenarios.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Scenarios and elasticities</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../concepts/welfare.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Welfare and accessibility</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -427,8 +480,8 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#techniques" id="toc-techniques" class="nav-link active" data-scroll-target="#techniques">Techniques</a></li>
-  <li><a href="#gpu" id="toc-gpu" class="nav-link" data-scroll-target="#gpu">GPU</a></li>
+  <li><a href="#memory" id="toc-memory" class="nav-link active" data-scroll-target="#memory">Memory</a></li>
+  <li><a href="#techniques" id="toc-techniques" class="nav-link" data-scroll-target="#techniques">Techniques</a></li>
   </ul>
 </nav>
     </div>
@@ -443,7 +496,7 @@ ul.task-list li input[type="checkbox"] {
 
 <div>
   <div class="description">
-    Where the time goes and the techniques that keep it down.
+    How long a run takes, how much memory it needs, and the techniques that keep both down.
   </div>
 </div>
 
@@ -460,7 +513,163 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>The target is 4,000 zones, 8 periods and 5 million persons through the whole chain in under a minute per feedback iteration on a 24-thread workstation, so that the loop’s time is the assignment’s. Measured on such a workstation, while other processes used a quarter to a third of its CPU, an iteration of the demand model takes 18 s at 5 million persons and 3,000 zones, and 37 s at 10 million persons and 4,000 zones. The <a href="../benchmarks.html">Benchmarks</a> page measures the time and memory of each component.</p>
+<p>The target is 4,000 zones, 8 periods and 5 million persons through the whole chain in under a minute per feedback iteration on a 24-thread workstation, so that the loop’s time is the assignment’s. The <a href="../benchmarks.html">benchmarks</a> run the demand model on generated regions with 8 periods and a closed-form stand-in for assignment that returns each period’s skims as AequilibraE does, on Intel(R) Core(TM) Ultra 9 285K with 24 threads, and measure each component. A feedback iteration of the demand model and the peak working set of the whole run:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 16%">
+<col style="width: 10%">
+<col style="width: 13%">
+<col style="width: 16%">
+<col style="width: 17%">
+<col style="width: 15%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Persons</th>
+<th style="text-align: right;">Zones</th>
+<th style="text-align: right;">Stations</th>
+<th style="text-align: right;">Tours</th>
+<th style="text-align: right;">Trips</th>
+<th style="text-align: right;">Iteration</th>
+<th style="text-align: right;">Peak</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">0.25 million</td>
+<td style="text-align: right;">500</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">0.6 million</td>
+<td style="text-align: right;">1.3 million</td>
+<td style="text-align: right;">1 s</td>
+<td style="text-align: right;">0.4 GB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">0.5 million</td>
+<td style="text-align: right;">750</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">1.1 million</td>
+<td style="text-align: right;">2.6 million</td>
+<td style="text-align: right;">2 s</td>
+<td style="text-align: right;">0.7 GB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1 million</td>
+<td style="text-align: right;">1,000</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">2.3 million</td>
+<td style="text-align: right;">5.4 million</td>
+<td style="text-align: right;">3 s</td>
+<td style="text-align: right;">1.1 GB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2.5 million</td>
+<td style="text-align: right;">2,000</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">6.0 million</td>
+<td style="text-align: right;">13.8 million</td>
+<td style="text-align: right;">8 s</td>
+<td style="text-align: right;">3.2 GB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">5 million</td>
+<td style="text-align: right;">3,000</td>
+<td style="text-align: right;">150</td>
+<td style="text-align: right;">12.2 million</td>
+<td style="text-align: right;">28.1 million</td>
+<td style="text-align: right;">18 s</td>
+<td style="text-align: right;">6.6 GB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">10 million</td>
+<td style="text-align: right;">4,000</td>
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">25.1 million</td>
+<td style="text-align: right;">57.8 million</td>
+<td style="text-align: right;">37 s</td>
+<td style="text-align: right;">12.4 GB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">20 million</td>
+<td style="text-align: right;">5,000</td>
+<td style="text-align: right;">250</td>
+<td style="text-align: right;">51.9 million</td>
+<td style="text-align: right;">119.4 million</td>
+<td style="text-align: right;">72 s</td>
+<td style="text-align: right;">21.2 GB</td>
+</tr>
+</tbody>
+</table>
+<p>The generated regions make 2.2 to 2.6 tours a person, about twice Toowoomba’s 1.16. AequilibraE’s assignment is not in these figures.</p>
+<section id="memory" class="level2">
+<h2 class="anchored" data-anchor-id="memory">Memory</h2>
+<p>The design budget for 4,000 zones, 8 periods, one transit group and 5 million persons, where one float32 zone matrix is 64 MB:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Skims, 58 float32 matrices</td>
+<td>3.7 GB</td>
+</tr>
+<tr class="even">
+<td>Detour factor matrices, one period at a time: car, transit, walk and bike</td>
+<td>0.5 GB</td>
+</tr>
+<tr class="odd">
+<td>Zone to station and station to zone blocks (200 stations)</td>
+<td>0.4 GB</td>
+</tr>
+<tr class="even">
+<td>Synthetic population (5M persons, 2M households)</td>
+<td>0.4 GB</td>
+</tr>
+<tr class="odd">
+<td>Tours and trips (6M tours, 15M trips)</td>
+<td>1.0 GB</td>
+</tr>
+<tr class="even">
+<td>Demand matrices of the period being assigned</td>
+<td>0.5 GB</td>
+</tr>
+<tr class="odd">
+<td>Skims arriving from AequilibraE for one period</td>
+<td>1.4 GB</td>
+</tr>
+<tr class="even">
+<td>Destination logsums, all 6 purposes within the default <code>logsum_memory</code></td>
+<td>1.9 GB</td>
+</tr>
+<tr class="odd">
+<td>AequilibraE assignment, one period at a time (estimate)</td>
+<td>2 to 4 GB</td>
+</tr>
+<tr class="even">
+<td>Python and libraries</td>
+<td>1 GB</td>
+</tr>
+<tr class="odd">
+<td><strong>Total</strong></td>
+<td><strong>about 13 to 15 GB</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Each further transit group adds 32 matrices at 8 transit periods, 2.0 GB here, its blocks to and from the stations and a detour factor matrix of 0.13 GB.</li>
+<li>A purpose’s <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> take <span class="math inline">\(Z^2\)</span> × 5 × 4 bytes, 0.32 GB here, for each <a href="../files/settings.html#fare-classes">fare class</a> and each <a href="../files/departure-mode.html#utility">VoT band</a>: three of each make it 2.88 GB.</li>
+<li>The steps hold the logsums of as many purposes at a time as fit in <a href="../files/settings.html#top-level"><code>logsum_memory</code></a>, 2 GiB unless set, and of one at least. The results are the same; holding fewer makes the logsum step longer, by a third to a half on the benchmark regions with one purpose at a time.</li>
+</ul>
+<p>When a model doesn’t fit, lower <code>logsum_memory</code>, give the transit skims fewer <a href="../files/settings.html#periods">transit periods</a>, or use fewer fare classes and VoT bands.</p>
+</section>
 <section id="techniques" class="level2">
 <h2 class="anchored" data-anchor-id="techniques">Techniques</h2>
 <ul>
@@ -473,10 +682,6 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>Iterate on expectations.</strong> Shadow prices are adjusted on expected values, which change smoothly with the price. The usual locations are drawn once, after their prices. Where lots fill up, the passes that price them draw again only the tours that can park.</li>
 <li><strong>Columnar data.</strong> Persons, tours and trips are column arrays; pandas appears only at the edges. Skims are shared with the kernels without copies, and trips are built over chunks of tours in threads.</li>
 </ul>
-</section>
-<section id="gpu" class="level2">
-<h2 class="anchored" data-anchor-id="gpu">GPU</h2>
-<p>Destination choice over all zones, a dense chooser by zone argmax, is the natural candidate for a GPU. With the bound test a CPU does it in seconds at the target size, against minutes of assignment per iteration, so a GPU would save little, and it isn’t planned. The kernel interface (group rows, chooser keys, offsets) is narrow enough to add a GPU back end if a much larger zone system appears.</p>
 
 
 </section>
@@ -1008,13 +1213,13 @@ ul.task-list li input[type="checkbox"] {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../concepts/skims-memory.html" class="pagination-link" aria-label="Skims and memory">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Skims and memory</span>
+      <a href="../concepts/skims-memory.html" class="pagination-link" aria-label="Skims">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Skims</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../concepts/parameters.html" class="pagination-link" aria-label="Parameters">
-        <span class="nav-page-text">Parameters</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../benchmarks.html" class="pagination-link" aria-label="Benchmarks">
+        <span class="nav-page-text">Benchmarks</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1022,8 +1227,17 @@ ul.task-list li input[type="checkbox"] {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

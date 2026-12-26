@@ -118,35 +118,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
 <link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
 
-  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
-  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
-
-<script type="text/javascript">
-const typesetMath = (el) => {
-  if (window.MathJax) {
-    // MathJax Typeset
-    window.MathJax.typeset([el]);
-  } else if (window.katex) {
-    // KaTeX Render
-    var mathElements = el.getElementsByClassName("math");
-    var macros = [];
-    for (var i = 0; i < mathElements.length; i++) {
-      var texText = mathElements[i].firstChild;
-      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
-        window.katex.render(texText.data, mathElements[i], {
-          displayMode: mathElements[i].classList.contains('display'),
-          throwOnError: false,
-          macros: macros,
-          fleqn: false
-        });
-      }
-    }
-  }
-}
-window.Quarto = {
-  typesetMath
-};
-</script>
 
 <link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
@@ -357,6 +328,10 @@ window.Quarto = {
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -375,10 +350,6 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -418,21 +389,18 @@ window.Quarto = {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Model files</span></a>
+  </div>
+</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
-            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
-              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
-            </button> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -477,30 +445,30 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Assignment settings</span></a>
   </div>
 </li>
-          <li class="sidebar-item sidebar-item-section">
+        <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -539,32 +507,30 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/detours.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Detours</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/person-type-departure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Departure shifts by person type</span></a>
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
   </div>
 </li>
       </ul>
   </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
+        <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-      </ul>
-  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Outputs</span></a>
+  </div>
+</li>
     </ul>
     </div>
 </nav>
@@ -724,7 +690,7 @@ window.Quarto = {
 <td>the <a href="#assignment-classes">assignment class</a> of the mode’s trips, or for a station-access mode of its transit trips; without it, they are not assigned</td>
 </tr>
 <tr class="odd">
-<td><code>skims</code></td>
+<td><code>transit_group</code></td>
 <td><code>transit</code> and the station-access kinds</td>
 <td>the <a href="#transit-groups">transit skim group</a> of its transit legs; required where the model has several groups</td>
 </tr>
@@ -800,12 +766,12 @@ window.Quarto = {
 <section id="tree" class="level2">
 <h2 class="anchored" data-anchor-id="tree">The tree</h2>
 <p>Each mode hangs from its nest or from the root, and each nest from its parent or the root. The children of a node are its modes in the order of <code>modes</code>, then its nests in the order of <code>nests</code>. That is the order in which the kernels add up the logsums and probabilities of the children, in floating point, so it is part of the results: the same modes in another order can give results that differ slightly.</p>
-<p><a href="../files/departure-mode.html#nesting"><code>nesting</code></a> of <code>departure_mode.yml</code> gives each nest a scale, with <span class="math inline">\(0 &lt;\)</span> <code>lot_scale</code> <span class="math inline">\(\le\)</span> <code>time_scale</code> <span class="math inline">\(\le\)</span> the scale of every nest that holds a mode, and every nest’s scale at most that of its parent. The root’s scale is 1, so no scale is above 1.</p>
+<p><a href="../files/departure-mode.html#nesting"><code>nesting</code></a> of <code>departure_mode.yml</code> gives each nest a scale, in the order that page states. The root’s scale is 1, so no scale is above 1.</p>
 <p>The terms of <code>utility</code> in <code>departure_mode.yml</code> are by kind, and the modes of a kind share them: <code>transit_ivt</code> weighs every transit leg, of a bus and a rail mode alike, and <code>bike_time</code> the bike, the e-bike and the bike leg of bike-and-ride. Two modes of a kind differ by their constants and <code>person_columns</code>, which are by mode, and by their transit skims and fares, speed and range, nest and stations. The file names the model’s modes and nests only: <code>nest_scale</code> has a scale for every nest, and <code>constants</code> and <code>person_columns</code> are keyed by mode.</p>
 </section>
 <section id="transit-groups" class="level2">
 <h2 class="anchored" data-anchor-id="transit-groups">Transit skim groups</h2>
-<p>The transit skims come in groups, each with skims of its own in every transit period: one group, unless <a href="../files/settings.html#transit-groups"><code>skims.transit</code></a> of the settings names several, such as one per network of buses, light rail and rail. A mode with transit legs, of the kind <code>transit</code> or a station-access kind, rides the group of its <code>skims</code>, which <a href="../api/SkimStore.html#simpletour.SkimStore.set_transit"><code>set_transit</code></a> fills with its <code>group</code>. A group can have a fare of its own: a leg pays the fare of its group on its boardings and its road distance, and there is no fare through from one group to another.</p>
+<p>The transit skims come in groups, each with skims of its own in every transit period: one group, unless <a href="../files/settings.html#transit-groups"><code>transit_groups</code></a> of the settings names several, such as one per network of buses, light rail and rail. A mode with transit legs, of the kind <code>transit</code> or a station-access kind, rides the group of its <code>transit_group</code>, which <a href="../api/SkimStore.html#simpletour.SkimStore.set_transit"><code>set_transit</code></a> fills with its <code>group</code>. A group can have a fare of its own: a leg pays the fare of its group on its boardings and its road distance, and there is no fare through from one group to another.</p>
 </section>
 <section id="stations" class="level2">
 <h2 class="anchored" data-anchor-id="stations">Stations</h2>
@@ -841,23 +807,16 @@ window.Quarto = {
 </tbody>
 </table>
 <p>The driver of kiss-and-ride is not simulated, so the driver’s trips are in the matrices only, not among the trips. The trips of car drivers are vehicle trips, as are those to and from a park-and-ride lot and those of the kiss-and-ride driver; the trips of the other kinds are person trips. Keep the two in different classes: car passengers, for one, ride in cars that the car drivers’ trips already count.</p>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.trip_matrices"><code>trip_matrices</code></a> gives a period’s trips by class, one matrix each, by name:</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.trip_matrices"><code>trip_matrices</code></a> gives a period’s trips as an AequilibraE matrix over the centroids, with a core per class, by name:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>matrices <span class="op">=</span> model.trip_matrices(<span class="st">"am1"</span>)  <span class="co"># every class, in the order of their numbers</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>car <span class="op">=</span> model.trip_matrices(<span class="st">"am1"</span>, classes<span class="op">=</span>[<span class="st">"car"</span>])[<span class="st">"car"</span>]  <span class="co"># the class car only, for the road assignment</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>In a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, a class that <code>car_driver</code> feeds comes once per band, as <code>&lt;class&gt;_vot1</code>, <code>&lt;class&gt;_vot2</code> and, with three bands, <code>&lt;class&gt;_vot3</code>, so that the road assignment can give each band its own value of time. Each holds the trips of the travellers of its band, with their trips to and from the park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole, and <code>classes=["car"]</code> gives the matrices of <code>car</code> by band.</p>
+<p>In a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, <code>by_vot_band=True</code> gives a class that <code>car_driver</code> feeds once per band, as <code>&lt;class&gt;_vot1</code>, <code>&lt;class&gt;_vot2</code> and, with three bands, <code>&lt;class&gt;_vot3</code>, so that the road assignment can give each band its own value of time. Each holds the trips of the travellers of its band, with their trips to and from the park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole.</p>
 <p>The example’s <a href="../setup.html#run-module">run module</a> assigns by class only in part, as <a href="../files/assignment.html#what-the-run-module-assigns"><code>assignment.yml</code></a> says: the classes of the vehicle trips, those of the <code>car_driver</code> modes and the <code>access_assignment</code> of park-and-ride and kiss-and-ride, to the road, each as the sum of its bands; the class <code>transit</code> to a transit service; and, by mode and whatever their classes, the trips of the modes named <code>walk</code> and <code>bike</code> to the walk and bike networks.</p>
 </section>
 <section id="outputs" class="level2">
 <h2 class="anchored" data-anchor-id="outputs">Outputs</h2>
-<p>The <code>mode</code> of the tours and trips, in <a href="../api/DemandModel.html#simpletour.DemandModel.tours"><code>tours</code></a>, <a href="../api/DemandModel.html#simpletour.DemandModel.trips"><code>trips</code></a> and the files of <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a>, is the mode’s code. <a href="../api/DemandModel.html#simpletour.DemandModel.modes"><code>DemandModel.modes</code></a> gives the names of the modes by code, and <code>tours.parquet</code> and <code>trips.parquet</code> carry the same in their metadata, as JSON under <code>modes</code>, so that a file reads without its settings:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pyarrow.parquet <span class="im">as</span> pq</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>modes <span class="op">=</span> {<span class="bu">int</span>(code): name <span class="cf">for</span> code, name <span class="kw">in</span> json.loads(pq.read_schema(<span class="st">"tours.parquet"</span>).metadata[<span class="st">b"modes"</span>]).items()}</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>tours <span class="op">=</span> pq.read_table(<span class="st">"tours.parquet"</span>).to_pandas()</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>tours[<span class="st">"mode_name"</span>] <span class="op">=</span> tours[<span class="st">"mode"</span>].<span class="bu">map</span>(modes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>A tour of a station-access mode has the station of each leg in <code>out_station</code> and <code>ret_station</code>, by index among the stations, the same one both ways for a mode that parks, and their centroid ids in <code>out_station_id</code> and <code>ret_station_id</code>; the other tours have -1 there. The trips’ <code>assign_class</code> is the number of their <a href="#assignment-classes">class</a>, 0 where they are not assigned. In a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, the tours and trips also have <code>vot_band</code>, the band of the traveller’s household from 1, as in the names of the car matrices.</p>
+<p>The <code>mode</code> of the tours and trips, in <a href="../api/DemandModel.html#simpletour.DemandModel.tours"><code>tours</code></a>, <a href="../api/DemandModel.html#simpletour.DemandModel.trips"><code>trips</code></a> and the files of <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a>, is the mode’s name, a categorical with the modes in the order of the settings, which Parquet keeps as a dictionary column, so that a file reads without its settings. <a href="../api/DemandModel.html#simpletour.DemandModel.modes"><code>DemandModel.modes</code></a> is the table of the modes by name: their code, kind, nest, classes and transit group.</p>
+<p>A tour of a station-access mode has the centroid id of the station of each leg in <code>out_station_id</code> and <code>ret_station_id</code>, the same one both ways for a mode that parks; the other tours have -1 there. The trips’ <code>assignment_class</code> is the name of their <a href="#assignment-classes">class</a>, missing where they are not assigned. The tours and trips also have <code>income_band</code>, the band of the traveller’s household from 1, as in the names of the car matrices by VoT band.</p>
 </section>
 <section id="examples" class="level2">
 <h2 class="anchored" data-anchor-id="examples">Examples</h2>
@@ -868,38 +827,16 @@ window.Quarto = {
 <div class="code-with-filename-file">
 <pre><strong>settings.yml (excerpt)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="settings.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">modes</span><span class="kw">:</span><span class="co"> # no public transport in the open timetables</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_driver</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 1; vehicle trips, in the class car</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_passenger</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_passenger</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 2; not assigned</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> walk</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">}</span><span class="co"> # code 6; 4.8 km/h up to 5 km, the speed and range of skims</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">}</span><span class="co"> # code 7; 15 km/h up to 20 km</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">nests</span><span class="kw">:</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 0</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="settings.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">modes</span><span class="kw">:</span><span class="co"> # no public transport in the open timetables</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_driver</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 1; vehicle trips, in the class car</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_passenger</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_passenger</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 2; not assigned</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> walk</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">}</span><span class="co"> # code 6; 4.8 km/h up to 5 km, the speed and range of skims</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">}</span><span class="co"> # code 7; 15 km/h up to 20 km</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">nests</span><span class="kw">:</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 0</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>Its <code>departure_mode.yml</code> has a scale for each of the two nests, and constants of its modes only:</p>
-<div class="code-with-filename">
-<div class="code-with-filename-file">
-<pre><strong>coefficients/departure_mode.yml (excerpt)</strong></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="coefficients/departure_mode.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nesting</span><span class="kw">:</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">all</span><span class="kw">:</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">nest_scale</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4213</span><span class="kw">,</span><span class="at"> </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.421</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lot_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.421</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">constants</span><span class="kw">:</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">all</span><span class="kw">:</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">work</span><span class="kw">:</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">car_passenger</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">-1.1038</span><span class="kw">,</span><span class="at"> </span><span class="fl">-1.1038</span><span class="kw">,</span><span class="at"> </span><span class="fl">-1.496</span><span class="kw">]</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">walk</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">1.6832</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.6751</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.5041</span><span class="kw">]</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">bike</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">-1.2717</span><span class="kw">,</span><span class="at"> </span><span class="fl">-2.2798</span><span class="kw">,</span><span class="at"> </span><span class="fl">-3.459</span><span class="kw">]</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="co">  # and the other purposes</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="fu">person_columns</span><span class="kw">:</span></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">no_licence</span><span class="kw">:</span><span class="at"> </span><span class="fl">-1.7916</span><span class="kw">}</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">sex</span><span class="kw">:</span><span class="at"> </span><span class="fl">-1.1937</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p><code>trip_matrices</code> gives one matrix, <code>car</code>, of vehicle trips.</p>
+<p>Its <a href="../files/departure-mode.html"><code>departure_mode.yml</code></a> has a scale for each of the two nests, and constants of its modes only. <code>trip_matrices</code> gives one core, <code>car</code>, of vehicle trips.</p>
 </section>
 <section id="a-medium-city" class="level3">
 <h3 class="anchored" data-anchor-id="a-medium-city">A medium city</h3>
@@ -908,46 +845,46 @@ window.Quarto = {
 <div class="code-with-filename-file">
 <pre><strong>settings.yml (excerpt, format only)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">reference_period</span><span class="kw">:</span><span class="at"> midday</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">operating_cost_per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.18</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.8</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">15.0</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_walk_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">5.0</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_bike_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">20.0</span></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">parking_cost_column</span><span class="kw">:</span><span class="at"> parking_cost</span></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">fare</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.80</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">}</span><span class="co"> # of the groups without their own</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">transit</span><span class="kw">:</span></span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">bus</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">light_rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">rail</span><span class="kw">:</span></span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">fare</span><span class="kw">:</span></span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">3.40</span></span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span></span>
-<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.11</span></span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">person_type</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">retired</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.70</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.055</span><span class="kw">}}</span></span>
-<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a><span class="fu">modes</span><span class="kw">:</span></span>
-<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_driver</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 1</span></span>
-<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_passenger</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_passenger</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 2</span></span>
-<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bus</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">11</span><span class="kw">,</span><span class="at"> </span><span class="fu">skims</span><span class="kw">:</span><span class="at"> bus</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">}</span></span>
-<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">light_rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">12</span><span class="kw">,</span><span class="at"> </span><span class="fu">skims</span><span class="kw">:</span><span class="at"> light_rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_based</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">}</span></span>
-<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">13</span><span class="kw">,</span><span class="at"> </span><span class="fu">skims</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_based</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">}</span></span>
-<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">park_and_ride</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> park_and_ride</span><span class="kw">,</span><span class="at"> </span><span class="fu">skims</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_access</span><span class="kw">,</span><span class="at"> </span><span class="fu">candidates</span><span class="kw">:</span><span class="at"> </span><span class="dv">5</span><span class="kw">,</span></span>
-<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a><span class="at">                  </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">access_assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 4; lots: capacity, daily_cost</span></span>
-<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">kiss_and_ride</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> kiss_and_ride</span><span class="kw">,</span><span class="at"> </span><span class="fu">skims</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_access</span><span class="kw">,</span><span class="at"> </span><span class="fu">candidates</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span></span>
-<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="at">                  </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">access_assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 5</span></span>
-<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike_and_ride</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike_and_ride</span><span class="kw">,</span><span class="at"> </span><span class="fu">skims</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_access</span><span class="kw">,</span><span class="at"> </span><span class="fu">candidates</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span></span>
-<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a><span class="at">                  </span><span class="fu">capacity</span><span class="kw">:</span><span class="at"> bike_spaces</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">access_assignment</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">}</span><span class="co"> # code 8; no daily cost</span></span>
-<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> walk</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">}</span><span class="co"> # code 6</span></span>
-<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">}</span><span class="co"> # code 7</span></span>
-<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">ebike</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">14</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">,</span><span class="at"> </span><span class="fu">speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">22.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">max_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">30.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">}</span></span>
-<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a><span class="fu">nests</span><span class="kw">:</span></span>
-<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 0</span></span>
-<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">transit</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 1</span></span>
-<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rail_based</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">parent</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
-<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rail_access</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">parent</span><span class="kw">:</span><span class="at"> rail_based</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">4</span><span class="kw">}</span></span>
-<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="settings.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">skims</span><span class="kw">:</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">reference_period</span><span class="kw">:</span><span class="at"> midday</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">operating_cost_per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.18</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.8</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike_speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">15.0</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_walk_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">5.0</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">max_bike_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">20.0</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">parking_cost_column</span><span class="kw">:</span><span class="at"> parking_cost</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">fare</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.80</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">}</span><span class="co"> # of the groups without their own</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="fu">transit_groups</span><span class="kw">:</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bus</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">light_rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rail</span><span class="kw">:</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">fare</span><span class="kw">:</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">3.40</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">per_extra_boarding</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.11</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">person_type</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">retired</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">base</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.70</span><span class="kw">,</span><span class="at"> </span><span class="fu">per_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.055</span><span class="kw">}}</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="fu">modes</span><span class="kw">:</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_driver</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 1</span></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car_passenger</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> car_passenger</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 2</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bus</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">11</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_group</span><span class="kw">:</span><span class="at"> bus</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">}</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">light_rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">12</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_group</span><span class="kw">:</span><span class="at"> light_rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_based</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">}</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rail</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">13</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_group</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_based</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">}</span></span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">park_and_ride</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> park_and_ride</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_group</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_access</span><span class="kw">,</span><span class="at"> </span><span class="fu">candidates</span><span class="kw">:</span><span class="at"> </span><span class="dv">5</span><span class="kw">,</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="at">                  </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">access_assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 4; lots: capacity, daily_cost</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">kiss_and_ride</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> kiss_and_ride</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_group</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_access</span><span class="kw">,</span><span class="at"> </span><span class="fu">candidates</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="at">                  </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">access_assignment</span><span class="kw">:</span><span class="at"> car</span><span class="kw">}</span><span class="co"> # code 5</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike_and_ride</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike_and_ride</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_group</span><span class="kw">:</span><span class="at"> rail</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> rail_access</span><span class="kw">,</span><span class="at"> </span><span class="fu">candidates</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span></span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="at">                  </span><span class="fu">capacity</span><span class="kw">:</span><span class="at"> bike_spaces</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">access_assignment</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">}</span><span class="co"> # code 8; no daily cost</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">walk</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> walk</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">}</span><span class="co"> # code 6</span></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">bike</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">}</span><span class="co"> # code 7</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">ebike</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">kind</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">14</span><span class="kw">,</span><span class="at"> </span><span class="fu">nest</span><span class="kw">:</span><span class="at"> active</span><span class="kw">,</span><span class="at"> </span><span class="fu">speed_kmh</span><span class="kw">:</span><span class="at"> </span><span class="fl">22.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">max_km</span><span class="kw">:</span><span class="at"> </span><span class="fl">30.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">assignment</span><span class="kw">:</span><span class="at"> bike</span><span class="kw">}</span></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="fu">nests</span><span class="kw">:</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 0</span></span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">transit</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 1</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rail_based</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">parent</span><span class="kw">:</span><span class="at"> transit</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rail_access</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">parent</span><span class="kw">:</span><span class="at"> rail_based</span><span class="kw">,</span><span class="at"> </span><span class="fu">code</span><span class="kw">:</span><span class="at"> </span><span class="dv">4</span><span class="kw">}</span></span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span><span class="co"> # code 2</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The tree has three levels of nests under the root, with each mode’s code and each nest’s code and scale:</p>
 <div class="cell" data-layout-align="default">
@@ -985,14 +922,14 @@ window.Quarto = {
 <div class="code-with-filename-file">
 <pre><strong>coefficients/departure_mode.yml (excerpt, format only)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="coefficients/departure_mode.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nesting</span><span class="kw">:</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">all</span><span class="kw">:</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">nest_scale</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.8</span><span class="kw">,</span><span class="at"> </span><span class="fu">rail_based</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="kw">,</span><span class="at"> </span><span class="fu">rail_access</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="kw">,</span><span class="at"> </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.9</span><span class="kw">}</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lot_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="coefficients/departure_mode.yml (excerpt, format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nesting</span><span class="kw">:</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">all</span><span class="kw">:</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">nest_scale</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.8</span><span class="kw">,</span><span class="at"> </span><span class="fu">rail_based</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="kw">,</span><span class="at"> </span><span class="fu">rail_access</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.6</span><span class="kw">,</span><span class="at"> </span><span class="fu">active</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.9</span><span class="kw">}</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">time_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lot_scale</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <ul>
-<li><strong>Skims.</strong> The three transit groups each have their skims in every transit period, which <code>skims.set_transit(period, ..., group="rail")</code> sets for rail, and likewise for the others. Bike-and-ride also needs the bike distances from the zones to the stations and back, from the arrays of <code>set_active</code>.</li>
+<li><strong>Skims.</strong> The three transit groups each have their skims in every transit period, which <code>skims.set_transit(period, matrix, group="rail")</code> sets for rail, and likewise for the others. Bike-and-ride also needs the bike distances from the zones to the stations and back, from the arrays of <code>set_active</code>.</li>
 <li><strong>Fares.</strong> Buses and light rail charge the fare of <code>skims.fare</code>, and rail its own, at half for the retired. The retired are a <a href="../files/settings.html#fare-classes">fare class</a> of their own, so the destination logsums have two sets of their five segments.</li>
 <li><strong>Stations.</strong> The centroids table has the columns <code>park_and_ride</code>, <code>kiss_and_ride</code> and <code>bike_and_ride</code>, 1 at the stations of each mode, <code>capacity</code> and <code>daily_cost</code> where <code>park_and_ride</code> is 1, and <code>bike_spaces</code> where <code>bike_and_ride</code> is 1. The bike parks have no daily cost.</li>
 <li><strong>Classes.</strong> <code>car</code> 1, <code>transit</code> 2 and <code>bike</code> 3, in the order in which the modes first name them. <code>trip_matrices</code> gives a matrix of each: car vehicle trips, with the trips to and from the park-and-ride lots and those of the kiss-and-ride drivers; transit riders, by bus, light rail and rail and beyond the stations; and cyclists, by bike and e-bike and to and from the bike parks.</li>
@@ -1544,8 +1481,17 @@ window.Quarto = {
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

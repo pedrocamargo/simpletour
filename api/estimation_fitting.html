@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>tour_frequency – simpletour</title>
+<title>Fitting – simpletour</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -70,8 +70,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../api/EstimationData.html" rel="next">
-<link href="../api/car_ownership.html" rel="prev">
+<link href="../api/Result.html" rel="next">
+<link href="../api/estimation_hour_bases.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -324,6 +324,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -342,10 +346,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -403,6 +403,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">SkimStore</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Settings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Settings</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Period</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -413,20 +425,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/DemandModel.summary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">DemandModel.summary</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../api/compare.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">compare</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/elasticities.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">elasticities</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -440,7 +440,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Estimation data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
@@ -451,50 +451,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/departure_time.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_time</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/mode_choice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">mode_choice</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_destination.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">tour_destination</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/work_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">work_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/school_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">school_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate_usual_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate_usual_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/car_ownership.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">car_ownership</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_frequency.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">tour_frequency</span></a>
+  <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Data functions</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -503,6 +461,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">EstimationData</span></a>
   </div>
 </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Specification and fitting</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/Spec.html" class="sidebar-item-text sidebar-link">
@@ -511,32 +477,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/hats.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">hats</span></a>
+  <a href="../api/estimation_hour_bases.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hour bases</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/steps.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">steps</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/check.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">check</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/biogeme.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">biogeme</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate</span></a>
+  <a href="../api/estimation_fitting.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Fitting</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -549,10 +497,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-4-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/check_model.html" class="sidebar-item-text sidebar-link">
@@ -573,8 +521,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/departure_surface.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_surface</span></a>
+  <a href="../api/departure_terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure terms and shares</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -593,30 +541,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/PERSON_TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">PERSON_TYPES</span></a>
-  </div>
-</li>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/read_person_types.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">read_person_types</span></a>
   </div>
 </li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-6-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/synthesise_population.html" class="sidebar-item-text sidebar-link">
@@ -629,30 +563,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">SyntheticPopulation</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TYPES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">ROLES</span></a>
-  </div>
-</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-7-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Example models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/create_example.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">create_example</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/create_medium_city.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">create_medium_city</span></a>
   </div>
 </li>
       </ul>
@@ -667,7 +595,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#simpletour.estimation.tour_frequency" id="toc-simpletour.estimation.tour_frequency" class="nav-link active" data-scroll-target="#simpletour.estimation.tour_frequency">tour_frequency</a></li>
+  <li><a href="#fitting" id="toc-fitting" class="nav-link active" data-scroll-target="#fitting">Fitting</a></li>
+  <li><a href="#simpletour.estimation.check_likelihood" id="toc-simpletour.estimation.check_likelihood" class="nav-link" data-scroll-target="#simpletour.estimation.check_likelihood">check_likelihood</a></li>
+  <li><a href="#simpletour.estimation.to_biogeme" id="toc-simpletour.estimation.to_biogeme" class="nav-link" data-scroll-target="#simpletour.estimation.to_biogeme">to_biogeme</a></li>
+  <li><a href="#simpletour.estimation.estimate" id="toc-simpletour.estimation.estimate" class="nav-link" data-scroll-target="#simpletour.estimation.estimate">estimate</a></li>
+  <li><a href="#simpletour.estimation.estimate_usual_location" id="toc-simpletour.estimation.estimate_usual_location" class="nav-link" data-scroll-target="#simpletour.estimation.estimate_usual_location">estimate_usual_location</a>
+  <ul class="collapse">
+  <li><a href="#parameters" id="toc-parameters" class="nav-link" data-scroll-target="#parameters">Parameters</a></li>
+  <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  </ul></li>
   </ul>
 </nav>
     </div>
@@ -678,12 +614,88 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 
-<section id="simpletour.estimation.tour_frequency" class="level1">
-<h1>tour_frequency</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>tour_frequency(survey, purpose)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The purpose’s chain of binary logits, one row per person and instance, with the places of <code>tour_frequency.yml</code></p>
+<section id="fitting" class="level1">
+<h1>Fitting</h1>
+<p>The likelihood checked against the engine, and the estimates.</p>
+</section>
+<section id="simpletour.estimation.check_likelihood" class="level1">
+<h1>check_likelihood</h1>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>check_likelihood(data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The largest difference between the log-likelihood at the file’s values and the engine’s <code>log_probability</code></p>
+<p>The legs are single precision in the kernel, so the tolerance of <code>estimate</code> is 1e-4.</p>
+</section>
+<section id="simpletour.estimation.to_biogeme" class="level1">
+<h1>to_biogeme</h1>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>to_biogeme(data, spec)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>BIOGEME</code> object of a specification, without running it, for Biogeme’s own options</p>
+</section>
+<section id="simpletour.estimation.estimate" class="level1">
+<h1>estimate</h1>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>estimate(data, spec)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Estimate the free betas with Biogeme, weighted and without writing files</p>
+<p>Runs <code>check_likelihood</code> first, and raises a ValueError above the tolerance.</p>
+</section>
+<section id="simpletour.estimation.estimate_usual_location" class="level1">
+<h1>estimate_usual_location</h1>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>estimate_usual_location(data, spec)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Estimate a usual location with its shadow prices solved at every value of the coefficients</p>
+<p>The likelihood of the observed zones is maximised over the free betas (with SciPy’s L-BFGS-B), each of its values taken at the shadow prices that the model’s location choice gives with those coefficients, on the same skims, logsums and cars: a profile likelihood, whose estimates and prices agree. The skims must be those of a converged run. The prices are solved more tightly than the model’s settings ask, so that the likelihood is smooth.</p>
+<p>The shadow prices match every zone’s capacity, so they take up whatever depends on the zone alone: the size weights and zone columns can’t be estimated here and keep the file’s values, and district constants have no place. The robust standard errors are from the observations’ scores, by central differences, so they count the response of the prices.</p>
+<p>The model keeps the zones and shadow prices of the last of these choices, but its own coefficients: <code>write</code> the result, which loads it, and call <code>run_long_term</code> before what reads the shadow prices.</p>
+<section id="parameters" class="level2 doc-section doc-section-parameters">
+<h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 3%">
+<col style="width: 7%">
+<col style="width: 82%">
+<col style="width: 5%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>data</td>
+<td>EstimationData</td>
+<td>Of <code>work_location</code> or <code>school_location</code>, without <code>districts</code>: its survey and choosers. The profile likelihood computes its own probabilities, not those of the data’s table.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>spec</td>
+<td>Spec</td>
+<td>Of the data.</td>
+<td><em>required</em></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns" class="level2 doc-section doc-section-returns">
+<h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td>Result</td>
+<td>Whose <code>raw</code> holds SciPy’s <code>OptimizeResult</code>.</td>
+</tr>
+</tbody>
+</table>
 
 
+</section>
 </section>
 
 </main> <!-- /main -->
@@ -1213,13 +1225,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../api/car_ownership.html" class="pagination-link" aria-label="car_ownership">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">car_ownership</span>
+      <a href="../api/estimation_hour_bases.html" class="pagination-link" aria-label="Hour bases">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Hour bases</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../api/EstimationData.html" class="pagination-link" aria-label="EstimationData">
-        <span class="nav-page-text">EstimationData</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../api/Result.html" class="pagination-link" aria-label="Result">
+        <span class="nav-page-text">Result</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1227,8 +1239,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

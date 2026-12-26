@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="The model’s chain, departure hours, values of time and distance decay, drawn from its files.">
+<meta name="description" content="The chain, choice tree, departure hours, values of time and distance decay, drawn from the files.">
 
 <title>Parameter views – simpletour</title>
 <style>
@@ -71,7 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../examples/choice_tree.html" rel="next">
+<link href="../examples/synthetic_population.html" rel="next">
 <link href="../examples/outputs.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -331,6 +331,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -349,10 +353,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -456,7 +456,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/detours.html" class="sidebar-item-text sidebar-link">
+  <a href="../examples/stops.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Detours</span></a>
   </div>
 </li>
@@ -496,12 +496,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../examples/parameter_views.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Parameter views</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../examples/choice_tree.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Choice tree</span></a>
   </div>
 </li>
       </ul>
@@ -551,6 +545,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
    
   <ul>
   <li><a href="#the-model" id="toc-the-model" class="nav-link active" data-scroll-target="#the-model">The model</a></li>
+  <li><a href="#the-choice-tree" id="toc-the-choice-tree" class="nav-link" data-scroll-target="#the-choice-tree">The choice tree</a></li>
   <li><a href="#departure-and-return-hours" id="toc-departure-and-return-hours" class="nav-link" data-scroll-target="#departure-and-return-hours">Departure and return hours</a></li>
   <li><a href="#values-of-time" id="toc-values-of-time" class="nav-link" data-scroll-target="#values-of-time">Values of time</a></li>
   <li><a href="#distance-decay" id="toc-distance-decay" class="nav-link" data-scroll-target="#distance-decay">Distance decay</a></li>
@@ -573,7 +568,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <div>
   <div class="description">
-    The model’s chain, departure hours, values of time and distance decay, drawn from its files.
+    The chain, choice tree, departure hours, values of time and distance decay, drawn from the files.
   </div>
 </div>
 
@@ -591,24 +586,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>These functions read a model’s settings, land use and coefficient files, without the population, so they show what the coefficients say before the model runs. Here they draw the Mount Isa example’s.</p>
-<div id="6ee72222" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:05:45.026572Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:05:45.026413Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:05:45.647394Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:05:45.646468Z&quot;}}" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.ticker <span class="im">import</span> PercentFormatter</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> departure_surface, distance_decay, model_diagram, values_of_time</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> create_example(tempfile.mkdtemp()) <span class="op">/</span> <span class="st">"demand_model"</span> <span class="op">/</span> <span class="st">"settings.yml"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="0002039a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:23.155794Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:23.155674Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:23.660132Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:23.659518Z&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> copy</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.ticker <span class="im">import</span> PercentFormatter</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> choice_tree, departure_shares, distance_decay, model_diagram, values_of_time</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> create_example(tempfile.mkdtemp()) <span class="op">/</span> <span class="st">"demand_model"</span> <span class="op">/</span> <span class="st">"settings.yml"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <section id="the-model" class="level2">
 <h2 class="anchored" data-anchor-id="the-model">The model</h2>
 <p><a href="../api/model_diagram.html#simpletour.model_diagram"><code>model_diagram</code></a> draws the steps in the order they run, and the files that feed them.</p>
-<div id="854e0ab8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:05:45.649114Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:05:45.648850Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:05:45.711033Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:05:45.710048Z&quot;}}" data-execution_count="2">
+<div id="8cd836a6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:23.661470Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:23.661285Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:23.709750Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:23.709263Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model_diagram(settings)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="cell" data-layout-align="default">
@@ -639,7 +635,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   long --&gt; daily
   subgraph daily["Short term: daily, per person"]
     direction LR
-    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; detours["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;detours.yml"]
+    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; stops["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;stops.yml"]
   end
   daily --&gt; trips["Trips and demand matrices&lt;br/&gt;8 periods"]
   trips -.-&gt; assignment["Assignment and skimming&lt;br/&gt;around the model"]
@@ -653,22 +649,84 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
+<section id="the-choice-tree" class="level2">
+<h2 class="anchored" data-anchor-id="the-choice-tree">The choice tree</h2>
+<p><a href="../api/choice_tree.html#simpletour.choice_tree"><code>choice_tree</code></a> draws the nested logit of departure time and mode of one purpose: the nests with their scales, the modes, and under each mode its period pairs and hour pairs with the time scale. A nest with scale 1 adds no correlation between its modes.</p>
+<div id="b6c92c9c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:23.711029Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:23.710908Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:23.747010Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:23.746377Z&quot;}}" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>choice_tree(settings, <span class="st">"work"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TD
+  root(("work tours"))
+  root --&gt; n0["car nest&lt;br/&gt;scale 0.4213"]
+  n0 --&gt; m0["car_driver"] --&gt; m0_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n0 --&gt; m1["car_passenger"] --&gt; m1_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n1["active nest&lt;br/&gt;scale 1"]
+  n1 --&gt; m2["walk"] --&gt; m2_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n1 --&gt; m3["bike"] --&gt; m3_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<p>The tree follows the files. Give work tours their own nesting, with walk and bike in a nest of scale 0.6, and the two substitute for each other more than for the car modes:</p>
+<div id="48180ab9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:23.748040Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:23.747928Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:23.849599Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:23.848964Z&quot;}}" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="bu">file</span> <span class="op">=</span> settings.parent <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"departure_mode.yml"</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>coefficients <span class="op">=</span> yaml.safe_load(<span class="bu">file</span>.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>work <span class="op">=</span> copy.deepcopy(coefficients[<span class="st">"nesting"</span>][<span class="st">"all"</span>])</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>work[<span class="st">"nest_scale"</span>][<span class="st">"active"</span>] <span class="op">=</span> <span class="fl">0.6</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>coefficients[<span class="st">"nesting"</span>][<span class="st">"work"</span>] <span class="op">=</span> work</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> <span class="bu">file</span>.write_text(yaml.safe_dump(coefficients, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>choice_tree(settings, <span class="st">"work"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TD
+  root(("work tours"))
+  root --&gt; n0["car nest&lt;br/&gt;scale 0.4213"]
+  n0 --&gt; m0["car_driver"] --&gt; m0_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n0 --&gt; m1["car_passenger"] --&gt; m1_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  root --&gt; n1["active nest&lt;br/&gt;scale 0.6"]
+  n1 --&gt; m2["walk"] --&gt; m2_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+  n1 --&gt; m3["bike"] --&gt; m3_time["36 period pairs, 300 hour pairs&lt;br/&gt;time scale 0.421"]
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<p>Both diagrams are Mermaid text, which Jupyter, Quarto, GitHub and many editors draw.</p>
+</section>
 <section id="departure-and-return-hours" class="level2">
 <h2 class="anchored" data-anchor-id="departure-and-return-hours">Departure and return hours</h2>
-<p>With <code>shares=True</code>, <a href="../api/departure_surface.html#simpletour.departure_surface"><code>departure_surface</code></a> gives the shares of tours by outbound and return hour that the departure terms alone imply, as though travel times and costs were the same all day. A return is never earlier than the outbound leg, so half of the square is empty.</p>
-<div id="b30a095f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:05:45.712450Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:05:45.712275Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:05:46.053475Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:05:46.052595Z&quot;}}" data-execution_count="3">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>shares <span class="op">=</span> departure_surface(settings, <span class="st">"work"</span>, shares<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="fl">5.5</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>image <span class="op">=</span> ax.imshow(shares, origin<span class="op">=</span><span class="st">"lower"</span>, cmap<span class="op">=</span><span class="st">"viridis"</span>)</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(<span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">24</span>, <span class="dv">3</span>), shares.columns[::<span class="dv">3</span>])</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>ax.set_yticks(<span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">24</span>, <span class="dv">3</span>), shares.index[::<span class="dv">3</span>])</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Work tours"</span>, xlabel<span class="op">=</span><span class="st">"return hour"</span>, ylabel<span class="op">=</span><span class="st">"outbound hour"</span>)</span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> fig.colorbar(image, ax<span class="op">=</span>ax, label<span class="op">=</span><span class="st">"share of tours"</span>, <span class="bu">format</span><span class="op">=</span>PercentFormatter(<span class="dv">1</span>, decimals<span class="op">=</span><span class="dv">0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><a href="../api/departure_terms.html#simpletour.departure_shares"><code>departure_shares</code></a> gives the shares of tours by outbound and return hour that the departure terms alone imply, as though travel times and costs were the same all day. A return is never earlier than the outbound leg, so half of the square is empty.</p>
+<div id="74328642" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:23.850702Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:23.850554Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:24.081284Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:24.080725Z&quot;}}" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>shares <span class="op">=</span> departure_shares(settings, <span class="st">"work"</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="fl">5.5</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>image <span class="op">=</span> ax.imshow(shares, origin<span class="op">=</span><span class="st">"lower"</span>, cmap<span class="op">=</span><span class="st">"viridis"</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(<span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">24</span>, <span class="dv">3</span>), shares.columns[::<span class="dv">3</span>])</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>ax.set_yticks(<span class="bu">range</span>(<span class="dv">0</span>, <span class="dv">24</span>, <span class="dv">3</span>), shares.index[::<span class="dv">3</span>])</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Work tours"</span>, xlabel<span class="op">=</span><span class="st">"return hour"</span>, ylabel<span class="op">=</span><span class="st">"outbound hour"</span>)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> fig.colorbar(image, ax<span class="op">=</span>ax, label<span class="op">=</span><span class="st">"share of tours"</span>, <span class="bu">format</span><span class="op">=</span>PercentFormatter(<span class="dv">1</span>, decimals<span class="op">=</span><span class="dv">0</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="parameter_views_files/figure-html/cell-4-output-1.png" class="img-fluid figure-img"></p>
+<p><img src="parameter_views_files/figure-html/cell-6-output-1.png" class="img-fluid figure-img"></p>
 </figure>
 </div>
 </div>
@@ -677,9 +735,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="values-of-time" class="level2">
 <h2 class="anchored" data-anchor-id="values-of-time">Values of time</h2>
 <p><a href="../api/values_of_time.html#simpletour.values_of_time"><code>values_of_time</code></a> puts each time coefficient over the cost coefficient, in currency per hour. The last row is a boarding beyond the first, in minutes of in-vehicle time. In this example they are the same for every purpose.</p>
-<div id="4a2b4338" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:05:46.055304Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:05:46.055144Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:05:46.112524Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:05:46.111744Z&quot;}}" data-execution_count="4">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>values_of_time(settings).<span class="bu">round</span>(<span class="dv">1</span>).T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="4">
+<div id="6702e344" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:24.082331Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:24.082207Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:24.127221Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:24.126741Z&quot;}}" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>values_of_time(settings).<span class="bu">round</span>(<span class="dv">1</span>).T</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="6">
 <div>
 
 
@@ -787,23 +845,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="distance-decay" class="level2">
 <h2 class="anchored" data-anchor-id="distance-decay">Distance decay</h2>
 <p><a href="../api/distance_decay.html#simpletour.distance_decay"><code>distance_decay</code></a> gives, for every destination choice, the factor by which distance multiplies the odds of a zone against an equal zone next door: here for the usual work and school locations, and for the destinations of the other tours.</p>
-<div id="ba321b6e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:05:46.114016Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:05:46.113848Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:05:46.537944Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:05:46.537339Z&quot;}}" data-execution_count="5">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>distances <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">20</span>, <span class="dv">201</span>)</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> distance_decay(settings, distances)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">3.5</span>), sharey<span class="op">=</span><span class="va">True</span>, layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>usual <span class="op">=</span> [<span class="st">"work"</span>, <span class="st">"primary"</span>, <span class="st">"secondary"</span>, <span class="st">"tertiary"</span>]</span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>others <span class="op">=</span> [<span class="st">"escort"</span>, <span class="st">"shopping"</span>, <span class="st">"personal_business"</span>, <span class="st">"social"</span>]</span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Work and tertiary have the same coefficients, and escort and shopping nearly so: a dashed line shows both</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>before[usual].plot(ax<span class="op">=</span>axes[<span class="dv">0</span>], style<span class="op">=</span>[<span class="st">"-"</span>, <span class="st">"-"</span>, <span class="st">"-"</span>, <span class="st">"--"</span>], title<span class="op">=</span><span class="st">"Usual locations"</span>)</span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>before[others].plot(ax<span class="op">=</span>axes[<span class="dv">1</span>], style<span class="op">=</span>[<span class="st">"-"</span>, <span class="st">"--"</span>, <span class="st">"-"</span>, <span class="st">"-"</span>], title<span class="op">=</span><span class="st">"Tour destinations"</span>)</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_ylabel(<span class="st">"factor on a zone's odds"</span>)</span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax <span class="kw">in</span> axes:</span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    ax.set_xlabel(<span class="st">"road distance (km)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="99fff9a5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:24.128391Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:24.128271Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:24.475068Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:24.474511Z&quot;}}" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>distances <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">20</span>, <span class="dv">201</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>before <span class="op">=</span> distance_decay(settings, distances)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">3.5</span>), sharey<span class="op">=</span><span class="va">True</span>, layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>usual <span class="op">=</span> [<span class="st">"work"</span>, <span class="st">"primary"</span>, <span class="st">"secondary"</span>, <span class="st">"tertiary"</span>]</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>others <span class="op">=</span> [<span class="st">"escort"</span>, <span class="st">"shopping"</span>, <span class="st">"personal_business"</span>, <span class="st">"social"</span>]</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Work and tertiary have the same coefficients, and escort and shopping nearly so: a dashed line shows both</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>before[usual].plot(ax<span class="op">=</span>axes[<span class="dv">0</span>], style<span class="op">=</span>[<span class="st">"-"</span>, <span class="st">"-"</span>, <span class="st">"-"</span>, <span class="st">"--"</span>], title<span class="op">=</span><span class="st">"Usual locations"</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>before[others].plot(ax<span class="op">=</span>axes[<span class="dv">1</span>], style<span class="op">=</span>[<span class="st">"-"</span>, <span class="st">"--"</span>, <span class="st">"-"</span>, <span class="st">"-"</span>], title<span class="op">=</span><span class="st">"Tour destinations"</span>)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_ylabel(<span class="st">"factor on a zone's odds"</span>)</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax <span class="kw">in</span> axes:</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    ax.set_xlabel(<span class="st">"road distance (km)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="parameter_views_files/figure-html/cell-6-output-1.png" class="img-fluid figure-img"></p>
+<p><img src="parameter_views_files/figure-html/cell-8-output-1.png" class="img-fluid figure-img"></p>
 </figure>
 </div>
 </div>
@@ -812,18 +870,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="edit-a-coefficient" class="level2">
 <h2 class="anchored" data-anchor-id="edit-a-coefficient">Edit a coefficient</h2>
 <p>The views follow the files. Make commuters less willing to travel, with a larger coefficient on the log of distance, and the work curve drops:</p>
-<div id="316df252" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T11:05:46.539972Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T11:05:46.539749Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T11:05:46.706848Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T11:05:46.705953Z&quot;}}" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="bu">file</span> <span class="op">=</span> settings.parent <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"work_location.yml"</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>coefficients <span class="op">=</span> yaml.safe_load(<span class="bu">file</span>.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>coefficients[<span class="st">"commute"</span>][<span class="st">"distance"</span>][<span class="st">"log"</span>] <span class="op">=</span> <span class="op">-</span><span class="fl">1.2</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> <span class="bu">file</span>.write_text(yaml.safe_dump(coefficients, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>work <span class="op">=</span> pd.DataFrame({<span class="st">"estimated"</span>: before[<span class="st">"work"</span>], <span class="st">"edited"</span>: distance_decay(settings, distances)[<span class="st">"work"</span>]})</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> work.plot(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.5</span>), title<span class="op">=</span><span class="st">"Work"</span>, xlabel<span class="op">=</span><span class="st">"road distance (km)"</span>, ylabel<span class="op">=</span><span class="st">"factor on a zone's odds"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="3419432e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-26T22:41:24.476436Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-26T22:41:24.476311Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-26T22:41:24.611689Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-26T22:41:24.611155Z&quot;}}" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="bu">file</span> <span class="op">=</span> settings.parent <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"work_location.yml"</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>coefficients <span class="op">=</span> yaml.safe_load(<span class="bu">file</span>.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>coefficients[<span class="st">"commute"</span>][<span class="st">"distance"</span>][<span class="st">"log"</span>] <span class="op">=</span> <span class="op">-</span><span class="fl">1.2</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> <span class="bu">file</span>.write_text(yaml.safe_dump(coefficients, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>work <span class="op">=</span> pd.DataFrame({<span class="st">"estimated"</span>: before[<span class="st">"work"</span>], <span class="st">"edited"</span>: distance_decay(settings, distances)[<span class="st">"work"</span>]})</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> work.plot(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">3.5</span>), title<span class="op">=</span><span class="st">"Work"</span>, xlabel<span class="op">=</span><span class="st">"road distance (km)"</span>, ylabel<span class="op">=</span><span class="st">"factor on a zone's odds"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="parameter_views_files/figure-html/cell-7-output-1.png" class="img-fluid figure-img"></p>
+<p><img src="parameter_views_files/figure-html/cell-9-output-1.png" class="img-fluid figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1368,8 +1426,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../examples/choice_tree.html" class="pagination-link" aria-label="Choice tree">
-        <span class="nav-page-text">Choice tree</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../examples/synthetic_population.html" class="pagination-link" aria-label="A population without a sample">
+        <span class="nav-page-text">A population without a sample</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1377,8 +1435,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>elasticities – simpletour</title>
+<title>Departure terms and shares – simpletour</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -70,8 +70,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../api/consumer_surplus.html" rel="next">
-<link href="../api/compare.html" rel="prev">
+<link href="../api/values_of_time.html" rel="next">
+<link href="../api/model_diagram.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -114,6 +114,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   }
 }</script>
 
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
@@ -324,6 +353,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span class="menu-text">Model setup</span></a>
   </li>  
   <li class="nav-item">
+    <a class="nav-link" href="../files/index.html"> 
+<span class="menu-text">Model files</span></a>
+  </li>  
+  <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
   </li>  
@@ -342,10 +375,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../references.html"> 
-<span class="menu-text">References</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -403,6 +432,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">SkimStore</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Settings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Settings</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Period</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -413,20 +454,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/DemandModel.summary.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">DemandModel.summary</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../api/compare.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">compare</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/elasticities.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">elasticities</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -440,7 +469,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Estimation data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
@@ -451,50 +480,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/departure_time.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_time</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/mode_choice.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">mode_choice</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_destination.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">tour_destination</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/work_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">work_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/school_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">school_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate_usual_location.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate_usual_location</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/car_ownership.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">car_ownership</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/tour_frequency.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">tour_frequency</span></a>
+  <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Data functions</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -503,6 +490,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">EstimationData</span></a>
   </div>
 </li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Specification and fitting</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/Spec.html" class="sidebar-item-text sidebar-link">
@@ -511,32 +506,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/hats.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">hats</span></a>
+  <a href="../api/estimation_hour_bases.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Hour bases</span></a>
   </div>
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/steps.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">steps</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/check.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">check</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/biogeme.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">biogeme</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/estimate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">estimate</span></a>
+  <a href="../api/estimation_fitting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Fitting</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -549,10 +526,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-4-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Inspecting a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/check_model.html" class="sidebar-item-text sidebar-link">
@@ -573,8 +550,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../api/departure_surface.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">departure_surface</span></a>
+  <a href="../api/departure_terms.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Departure terms and shares</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -593,30 +570,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Population</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/PERSON_TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">PERSON_TYPES</span></a>
-  </div>
-</li>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/read_person_types.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">read_person_types</span></a>
   </div>
 </li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-6-label">Synthetic populations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/synthesise_population.html" class="sidebar-item-text sidebar-link">
@@ -629,30 +592,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">SyntheticPopulation</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/TYPES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TYPES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api/ROLES.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">ROLES</span></a>
-  </div>
-</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-7-label">Example model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Example models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../api/create_example.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">create_example</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/create_medium_city.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">create_medium_city</span></a>
   </div>
 </li>
       </ul>
@@ -667,10 +624,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#simpletour.elasticities" id="toc-simpletour.elasticities" class="nav-link active" data-scroll-target="#simpletour.elasticities">elasticities</a>
+  <li><a href="#departure-terms-and-shares" id="toc-departure-terms-and-shares" class="nav-link active" data-scroll-target="#departure-terms-and-shares">Departure terms and shares</a></li>
+  <li><a href="#simpletour.departure_terms" id="toc-simpletour.departure_terms" class="nav-link" data-scroll-target="#simpletour.departure_terms">departure_terms</a>
   <ul class="collapse">
   <li><a href="#parameters" id="toc-parameters" class="nav-link" data-scroll-target="#parameters">Parameters</a></li>
   <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  </ul></li>
+  <li><a href="#simpletour.departure_shares" id="toc-simpletour.departure_shares" class="nav-link" data-scroll-target="#simpletour.departure_shares">departure_shares</a>
+  <ul class="collapse">
+  <li><a href="#parameters-1" id="toc-parameters-1" class="nav-link" data-scroll-target="#parameters-1">Parameters</a></li>
+  <li><a href="#returns-1" id="toc-returns-1" class="nav-link" data-scroll-target="#returns-1">Returns</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -682,19 +645,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 
-<section id="simpletour.elasticities" class="level1">
-<h1>elasticities</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>elasticities(model, tests<span class="op">=</span><span class="va">None</span>, change<span class="op">=</span><span class="fl">0.1</span>, long_term<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The arc elasticities of the model’s choices to its level of service and prices, on fixed skims</p>
-<p>Each test changes one input by the factor <code>1 + change</code>, runs the short-term steps and takes the summary. The base is the same steps on the unchanged inputs, and every run starts from the same lot prices and long-term decisions, so that only the changed input differs. Where lot prices still move, the base is therefore not exactly the summary of the run before. The skims are fixed: these are the demand model’s own responses, without the change of congestion, so a test with feedback is a scenario run and <a href="../api/compare.html#simpletour.compare"><code>compare</code></a>. The model ends as it began: its skims, settings, land use, long-term decisions, shadow and lot prices, tours and trips.</p>
+<section id="departure-terms-and-shares" class="level1">
+<h1>Departure terms and shares</h1>
+<p>The departure terms of a purpose and the shares of hours that they give.</p>
+</section>
+<section id="simpletour.departure_terms" class="level1">
+<h1>departure_terms</h1>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>departure_terms(model, purpose, person_type<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The hourly departure terms of a purpose, combined for every pair of outbound and return hours</p>
+<p>Of a model’s current coefficients, or of those of its files, without the population. For outbound hour <span class="math inline">\(h_1\)</span> and return hour <span class="math inline">\(h_2 \ge h_1\)</span> the value is <code>out_hour[h1] + ret_hour[h2] + duration[h2 - h1]</code> of <code>departure_mode.yml</code>, with the shifts of a person type’s departure table (<code>person_type_departure</code>) when one is given; it is NaN where <span class="math inline">\(h_2 &lt; h_1\)</span>.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 2%">
-<col style="width: 2%">
-<col style="width: 93%">
-<col style="width: 2%">
+<col style="width: 9%">
+<col style="width: 19%">
+<col style="width: 62%">
+<col style="width: 8%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -707,27 +674,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>model</td>
-<td>DemandModel</td>
-<td>A model that has run.</td>
+<td>(DemandModel, str or Path)</td>
+<td>A model, or its settings file, which this reads with the land use and coefficient files.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
-<td>tests</td>
-<td>list of str</td>
-<td>Any of the following, all by default. A test of something that the model doesn’t have is skipped. - <code>car_time</code>: road times, between zones and to and from stations. - <code>car_cost</code>: <code>operating_cost_per_km</code>. - <code>toll</code>: road tolls. - <code>parking_cost</code>: the land use’s parking cost column, and its hourly rate and cap. - <code>transit_fare</code>: every fare, those between fare zones included. - <code>transit_time</code>: transit in-vehicle time. - <code>transit_wait</code>: transit waiting time, the effect of headways.</td>
-<td><code>None</code></td>
+<td>purpose</td>
+<td>str</td>
+<td>A tour purpose of the settings.</td>
+<td><em>required</em></td>
 </tr>
 <tr class="odd">
-<td>change</td>
-<td>float</td>
-<td>The relative change of each input.</td>
-<td><code>0.1</code></td>
-</tr>
-<tr class="even">
-<td>long_term</td>
-<td>bool</td>
-<td>False holds the usual locations, the tiers of work from home and the cars: a short-run elasticity. True makes the long-term decisions again under each change.</td>
-<td><code>False</code></td>
+<td>person_type</td>
+<td>str</td>
+<td>A person type of the settings, whose departure shifts are added.</td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>
@@ -736,9 +697,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 2%">
-<col style="width: 5%">
-<col style="width: 91%">
+<col style="width: 6%">
+<col style="width: 14%">
+<col style="width: 79%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -751,7 +712,76 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td>pandas.DataFrame</td>
-<td>One row per test, measure (<code>tours</code>, <code>trips</code>, <code>person_km</code>, <code>vehicle_km</code> and, where anything is paid, <code>parking_paid</code>) and mode, with <code>all</code> for the modes together: <code>test</code>, <code>measure</code>, <code>mode</code>, <code>base</code>, <code>scenario</code> and <code>elasticity = ln(scenario / base) / ln(1 + change)</code>, NaN where the base is 0.</td>
+<td>By outbound hour (index) and return hour (columns), both clock hours from the settings’ <code>day_start</code>.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="simpletour.departure_shares" class="level1">
+<h1>departure_shares</h1>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>departure_shares(model, purpose, person_type<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The shares of tours by pair of outbound and return hours that the departure terms of a purpose alone give</p>
+<p>As though travel times and costs were the same all day: proportional to <span class="math inline">\(\exp(X_{h_1 h_2} / \tau)\)</span> of the terms <span class="math inline">\(X\)</span> of <a href="../api/departure_terms.html#simpletour.departure_terms"><code>departure_terms</code></a> and the purpose’s time scale <span class="math inline">\(\tau\)</span>, and summing to 1.</p>
+<section id="parameters-1" class="level2 doc-section doc-section-parameters">
+<h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 9%">
+<col style="width: 19%">
+<col style="width: 62%">
+<col style="width: 8%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>model</td>
+<td>(DemandModel, str or Path)</td>
+<td>A model, or its settings file, which this reads with the land use and coefficient files.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>purpose</td>
+<td>str</td>
+<td>A tour purpose of the settings.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="odd">
+<td>person_type</td>
+<td>str</td>
+<td>A person type of the settings, whose departure shifts are added.</td>
+<td><code>None</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns-1" class="level2 doc-section doc-section-returns">
+<h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 6%">
+<col style="width: 14%">
+<col style="width: 79%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td>pandas.DataFrame</td>
+<td>By outbound hour (index) and return hour (columns), both clock hours from the settings’ <code>day_start</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1287,13 +1317,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../api/compare.html" class="pagination-link" aria-label="compare">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">compare</span>
+      <a href="../api/model_diagram.html" class="pagination-link" aria-label="model_diagram">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">model_diagram</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../api/consumer_surplus.html" class="pagination-link" aria-label="consumer_surplus">
-        <span class="nav-page-text">consumer_surplus</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../api/values_of_time.html" class="pagination-link" aria-label="values_of_time">
+        <span class="nav-page-text">values_of_time</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1301,8 +1331,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <footer class="footer">
   <div class="nav-footer">
     <div class="nav-footer-left">
-<p>© 2026 simpletour Developers</p>
-</div>   
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 simpletour Developers
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
     <div class="nav-footer-center">
       &nbsp;
     </div>

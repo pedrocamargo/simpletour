@@ -62,7 +62,8 @@ class ModelContext:
     tours: Tours = field(default_factory=lambda: Tours.empty(0))
     trips: Trips = field(default_factory=lambda: Trips.empty(0))
     # For calibration, from _steps.departure_mode.run(ctx, expected=True): sums of the tours' probabilities by purpose,
-    # "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, hours from day_start)
+    # "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, hours from day_start), "duration"
+    # float64 (purposes, hours)
     expected_departure: dict[str, np.ndarray] = field(default_factory=dict)
     # Carried between runs as warm starts: "work" (sectors, zones), "school" (levels, zones)
     shadow_prices: dict[str, np.ndarray] = field(default_factory=dict)

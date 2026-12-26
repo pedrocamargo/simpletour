@@ -1,6 +1,6 @@
 """Calibration of a base year on fixed skims, behind `DemandModel.calibrate` and `DemandModel.write_coefficients`.
 
-Shares of mode, departure hour and return hour are expected values, from the tours' probabilities. The
+Shares of mode, departure hour, return hour and tour duration are expected values, from the tours' probabilities. The
 other measures are simulated; the keyed errors make them deterministic, so they serve as their own expectations.
 """
 
@@ -37,16 +37,18 @@ MEASURES = (
     "tour_distances",
     "departure_hours",
     "return_hours",
+    "tour_durations",
     "stop_rates",
     "car_ownership",
     "work_from_home",
     "zone_arrivals",
 )
 # Of alternatives that exclude each other
-SHARES = ("mode_shares", "departure_hours", "return_hours", "car_ownership", "work_from_home")
-# The measures from expected values, and their tables in ModelContext.expected_departure, which for the hours are also
-# the names of the coefficients that they move
+SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "car_ownership", "work_from_home")
+# The measures from expected values, and their tables in ModelContext.expected_departure, which for the three of hours
+# are also the names of the coefficients that they move
 EXPECTED = {"mode_shares": "mode", "departure_hours": "out_hour", "return_hours": "ret_hour"}
+EXPECTED |= {"tour_durations": "duration"}
 # The stop frequency alternatives [none, outbound, return, both] with a stop on each leg
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
@@ -141,7 +143,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
         for m, mode in enumerate(settings.modes):
             asc, before = new.departure_mode.asc[r, :, m], old.departure_mode.asc[r, :, m]
             compare("departure_mode.yml", ("constants", purpose, mode), asc.tolist(), before.tolist())
-        for term in ("out_hour", "ret_hour"):
+        for term in ("out_hour", "ret_hour", "duration"):
             hours, before = getattr(new.departure_mode, term)[r], getattr(old.departure_mode, term)[r]
             compare("departure_mode.yml", ("departure", purpose, term), hours.tolist(), before.tolist())
     distance, before = new.work_location["commute"]["distance"], old.work_location["commute"]["distance"]
@@ -205,9 +207,11 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                     raise ValueError(f"{where}: worked_at_home is of every tier, so no tier can have a target too")
             elif measure == "stop_rates":
                 entries = check_mapping(value, where, tuple(STOP_ALTERNATIVES), what="leg")
-            else:  # by clock hour or number of cars
+            else:  # by clock hour, hours of duration or number of cars
                 allowed, what = range(terms.HOURS), "clock hour"
-                if measure == "car_ownership":
+                if measure == "tour_durations":
+                    what = "number of hours"
+                elif measure == "car_ownership":
                     allowed, what = range(N_CARS), "number of cars"
                 entries = check_mapping(value, where)
                 for key in entries:
@@ -305,6 +309,8 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
             sums = table.sum(axis=0) if purpose == "all" else table[settings.purposes.index(purpose)]
             if measure == "mode_shares":
                 column = settings.modes.index(category)
+            elif measure == "tour_durations":
+                column = category
             else:  # a clock hour, counted from day_start in the table
                 column = (category - settings.day_start) % terms.HOURS
             values.append(sums[column] / sums.sum() if sums.any() else 0.0)
@@ -414,7 +420,7 @@ def _adjust(
         else:
             # Hour terms enter as term / time_scale, so time_scale * ln(target / model) is the Newton step
             shift *= departure.time_scale[r]
-            h = (category - settings.day_start) % terms.HOURS
+            h = category if measure == "tour_durations" else (category - settings.day_start) % terms.HOURS
             getattr(departure, EXPECTED[measure])[r, h] += shift
             getattr(departure, f"{EXPECTED[measure]}_pt")[r, :, h] += shift
     # Relative to the base alternative, no car

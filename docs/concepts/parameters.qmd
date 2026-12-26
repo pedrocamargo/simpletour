@@ -83,17 +83,18 @@ education, are errors.
 | `mode_shares` | share of a purpose's tours by mode, or of all tours under `all` | mode constants of the purpose; under `all`, of every purpose |
 | `tour_distances` | mean road km, in the reference period, from home to the primary destination | destination distance terms; for work and education, those of the usual location |
 | `departure_hours`, `return_hours` | share of a purpose's outbound departures and returns by clock hour | outbound and return hour terms |
+| `tour_durations` | share of a purpose's tours by hours from the outbound to the return departure | duration terms |
 | `stop_rates` | stops per tour on the way out (`outbound`) and back (`return`), below 1 | stop frequency constants |
 | `car_ownership` | share of households with 0, 1, 2 and 3 or more cars; not by purpose | car ownership constants, relative to no car |
 | `work_from_home` | share of workers who work from home full time (`home`) and in each [hybrid tier](../files/work-location.qmd#hybrid-tiers), or who are at home on the day (`worked_at_home`); not by purpose | their constants, relative to commuting on every working day |
 | `zone_arrivals` | trips per day arriving at a zone ([special generators](../files/calibration-targets.qmd#special-generators)) | zone constants of tour destination and stop location |
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive, and shares add
-up to at most 1. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave; where
+up to at most 1. The modes, hours, durations, numbers of cars or ways of working not listed share what the listed ones leave; where
 none of them is available, as when the targets name every mode of the model, the listed shares are rescaled to add up
 to 1.
 
-Calibration moves constants, the hour terms and the scale of the distance terms. The rest stays as
+Calibration moves constants, the hour and duration terms and the scale of the distance terms. The rest stays as
 estimated or transferred:
 
 - the differences between a mode's constants by car sufficiency, which move together;

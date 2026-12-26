@@ -26,12 +26,13 @@ section, purpose, mode, person type, zone or period is an error.
 | `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour |
+| `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure |
 | `stop_rates` | yes | `outbound`, `return` | stops per tour on the leg; a leg has at most one stop, so below 1 |
 | `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households |
 | `work_from_home` | no | `home` and [hybrid tiers](work-location.qmd#hybrid-tiers), or `worked_at_home`, see [work from home](#work-from-home) | share of workers |
 | `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone |
 
-Shares of mode, hour, car ownership and work from home targets add up to at most 1. The modes, hours, numbers
+Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1. The modes, hours, numbers
 of cars or ways of working not listed share what the listed ones leave. Where none of those is available, as when the targets name
 every mode of the model, the listed shares are rescaled to add up to 1.
 

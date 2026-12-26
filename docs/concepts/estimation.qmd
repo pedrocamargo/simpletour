@@ -69,7 +69,7 @@ A [`Survey`](`~simpletour.estimation.Survey`) takes a model with skims and three
 | Table | Columns | Notes |
 | --- | --- | --- |
 | `households` | The [population layout](../files/households.qmd): `household_id`, `home_zone_id`, `income`, `cars`, and any column that a coefficient file names | `cars` is the observed number. `weight` is optional. The `population.columns` of the settings map other names. |
-| `persons` | The [population layout](../files/persons.qmd): `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry`, and any named column | Optional observed choices, as in `person_choices.parquet`: `work_zone_id`, `school_zone_id`, `works_from_home`, -1 or null where unknown. `commutes_today`, optional: 0 for a worker of a [hybrid tier](../files/work-location.qmd#hybrid-tiers) at home on the survey day, whom the work tour frequency then leaves out; 1 or null otherwise. `weight` is optional. |
+| `persons` | The [population layout](../files/persons.qmd): `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry`, and any named column | Optional observed choices, as in `person_choices.parquet`: `work_zone_id`, `school_zone_id`, `works_from_home`, -1 or null where unknown. `commutes_today`, optional: 0 for a worker of a [hybrid tier](../files/work-location.qmd#hybrid-tiers) at home on the survey day, whom the work tour frequency then leaves out; 1 or null otherwise. `weight` is optional. With `skims.free_parking_column`, `free_parking`, optional: 1 if the worker parks free at work, 0 if they pay, -1 or null where unknown ([below](#parking)). |
 | `tours` | `person_id`, `purpose`, `destination_id`, `mode`, `out_clock_hour`, `ret_clock_hour` | As in `tours.parquet`. `purpose` and `mode` are names, or numbers as `tours.parquet` writes them: a purpose's position in the settings' `purposes`, from 0 (not its `purpose_codes`), and a mode's code. -1 or null marks an unknown destination, mode or hour. `instance` and `weight` are optional. |
 
 - The survey holds every person of its households, as car sufficiency and the household terms count them.
@@ -157,7 +157,7 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 | --- | --- |
 | `utility.<purpose>.<term>` | The coefficient of the term: times, cost and boardings |
 | `utility.<purpose>.cost[b]` | The cost coefficient of the tours of VoT band `b`, where the file gives the cost by band |
-| `utility.<purpose>.parking_share`, `.passenger_cost_share` | Fixed: inside the cost term |
+| `utility.<purpose>.parking_share`, `.passenger_cost_share` | Fixed: inside the cost term, and `parking_share` in the [hourly charge](#parking) too |
 | `constants.<purpose>.<mode>[s]` | The mode's constant for car sufficiency `s` |
 | `person_columns.<mode>.<column>` | The mode's term on a person or household column |
 | `nesting.<purpose>.nest_scale.<nest>` | The nest's scale, in `mode_choice` |
@@ -175,6 +175,16 @@ over candidate stations, which is not linear in the coefficients. Their data hol
 by the shares of the files' coefficients, plus a fixed remainder: exact in value and in slope at those coefficients.
 After an estimation moves them, building the data again and estimating again brings the two together, which the order
 of work [below](#from-a-survey-to-coefficient-files) does anyway.
+
+[**Parking.**]{#parking} For a car driver who pays an [hourly charge](departure-time.qmd#parking), `departure_time` has
+the charge of each hour pair as data, so that the hour terms are estimated net of it. In `mode_choice`, the charge is
+inside a log-sum, so it is split as the station legs are: its mean over the hours of each period pair joins the cost
+term, and the rest is a fixed offset, exact in value and in slope at the files' coefficients. Away from them the error
+is second order in the spread of the charge within a period pair: where the charge is large and `cost` or `time_scale`
+moved far, estimate again from the written files.
+
+Whether a worker parks free is the persons' `free_parking`. Without it, the model draws it from the zone's share, which
+has the right share of free parkers but not the right persons, and attenuates `cost`: ask the question in the survey.
 
 ## Destinations and usual locations
 

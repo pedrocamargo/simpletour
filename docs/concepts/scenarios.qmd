@@ -13,6 +13,7 @@ description: "A run's summary, the differences between a scenario and its base, 
 | `trips` | Trips of those tours' purpose and mode that start in the period |
 | `person_km` | Their distance: by road in the period of the trip, and for walk and bike modes the walk or bike distance |
 | `vehicle_km` | The `person_km` of the trips in an assignment class that a car driver mode feeds, and for kiss-and-ride the drive of its driver there and back |
+| `parking_paid` | What those tours pay to [park](../files/landuse.qmd#parking) at their destinations, in currency: after `parking_share`, 0 for those who park free; the lots of station access are not in it |
 
 [`write_outputs`](`~simpletour.DemandModel.write_outputs`) with `summary=True` also writes it, as
 `summary<suffix>.parquet`.
@@ -21,7 +22,7 @@ description: "A run's summary, the differences between a scenario and its base, 
 
 [`compare`](`~simpletour.compare`) takes a base and a scenario, each a model that has run, a summary table or a summary
 file, and gives one row per group of `by`, any of `purpose`, `mode` and `period`, with `<measure>_base`,
-`<measure>_scenario` and `<measure>_change` for the four measures:
+`<measure>_scenario` and `<measure>_change` for the five measures:
 
 ```python
 import simpletour
@@ -57,7 +58,7 @@ result = simpletour.elasticities(model, tests=["car_cost", "transit_fare"], long
 | `car_time` | Road times, between zones and to and from stations | |
 | `car_cost` | `operating_cost_per_km` | |
 | `toll` | Road tolls | there are none |
-| `parking_cost` | The land use's parking cost | it is all 0 |
+| `parking_cost` | The land use's parking cost per tour, hourly rate and cap | no zone has a cost or a rate |
 | `transit_fare` | Every fare: base, per boarding, per km and between fare zones | there is no transit mode |
 | `transit_time` | Transit in-vehicle time | there is no transit mode |
 | `transit_wait` | Transit waiting time, the effect of headways | there is no transit mode |
@@ -80,6 +81,11 @@ which is NaN where the base is 0.
   and trips.
 
 The [elasticities example](../examples/elasticities.ipynb) runs them on the example model.
+
+A parking policy is a change of the land use's [parking columns](../files/landuse.qmd#parking): rate, cap, cost per tour
+or free share. With the long-term decisions held, only the tours respond. To let work from home, work locations and car
+ownership respond, make them again. The draws of who parks free are keyed, so a lower share takes free parking from some
+and gives it to nobody new.
 
 ## Published ranges
 

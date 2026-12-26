@@ -12,7 +12,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
-
 from aequilibrae.matrix import AequilibraeMatrix
 
 from simpletour import DemandModel
@@ -241,7 +240,9 @@ def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
         model.skims.set_road(period.name, matrix(ids, ROAD_FIELDS, road))
     for group in model.skims.transit_groups:
         for tperiod, name in enumerate(model.settings.transit_periods):
-            model.skims.set_transit(name, matrix(ids, TRANSIT_FIELDS, supply.transit_skims(tperiod, group)), group=group)
+            model.skims.set_transit(
+                name, matrix(ids, TRANSIT_FIELDS, supply.transit_skims(tperiod, group)), group=group
+            )
     model.skims.set_active(matrix(ids, ACTIVE_FIELDS, supply.active_distances()))
 
 

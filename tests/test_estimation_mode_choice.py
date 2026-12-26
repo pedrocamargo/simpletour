@@ -64,13 +64,13 @@ def survey(region, tmp_path_factory):
     model.run()
     survey = estimation.Survey(model, *write_survey(model, folder))
     edit_coefficients(folder, perturb)
-    model.read_coefficients(folder / "coefficients")
+    model.load_coefficients(folder / "coefficients")
     return survey
 
 
 def test_the_data_has_the_engines_likelihood(survey):
     data = estimation.mode_choice(survey)
-    assert estimation.check(data) < 1e-4
+    assert estimation.check_likelihood(data) < 1e-4
 
 
 def test_estimation_recovers_the_mode_choice(survey):

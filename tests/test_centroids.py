@@ -36,7 +36,7 @@ CITY = pd.DataFrame(
 
 def today():
     """The mode table of the tests' region, the seven modes of 0.3, whose pnr and knr have the stations of TABLE"""
-    return load_settings(FILES / "settings.yml").mode_table
+    return load_settings(FILES / "settings.yml")._mode_table
 
 
 def read(tmp_path, table, suffix=".csv", modes=None):

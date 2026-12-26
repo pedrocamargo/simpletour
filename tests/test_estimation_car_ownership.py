@@ -38,7 +38,7 @@ def test_car_ownership_recovers_the_generating_coefficients(survey):
         term[name] = [0.0] + [value + PERTURBATION[name] for value in term[name][1:]]
 
     data = estimation.car_ownership(survey)
-    assert estimation.check(data) < 1e-4
+    assert estimation.check_likelihood(data) < 1e-4
     spec = estimation.Spec(data)
     for name, betas in FREE.items():
         start = dict(zip(betas, term[name][1:], strict=True))

@@ -122,9 +122,9 @@ def demand(
     driven = driven[(trips.leg[now[driven]] == 0) == (destination[driven] >= len(ctx.landuse.zone_ids))]
     driver_class = driver_class[driven]
     # With VoT bands, the classes that car_driver feeds by the band of each trip's traveller
-    by_band, band = set(), np.empty(0, np.int8)
+    banded, band = set(), np.empty(0, np.int8)
     if by_band and ctx.bands > 1:
-        by_band = set(table.assignment[table.kind == _CAR_DRIVER].tolist())
+        banded = set(table.assignment[table.kind == _CAR_DRIVER].tolist())
         band = ctx.population.income_band[ctx.tours.household_index[trips.tour_index[now]]]
 
     def add(matrix: np.ndarray, rows: np.ndarray, columns: np.ndarray) -> None:
@@ -135,7 +135,7 @@ def demand(
         own = assignment_class == class_id
         drives = driven[driver_class == class_id]  # there and back
         parts = {name: (own, drives)}
-        if class_id in by_band:
+        if class_id in banded:
             parts = {f"{name}_vot{b + 1}": (own & (band == b), drives[band[drives] == b]) for b in range(ctx.bands)}
         for key, (rows, driver_rows) in parts.items():
             matrix = matrices[key] = np.zeros((n, n))

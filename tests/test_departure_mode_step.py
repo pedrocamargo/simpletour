@@ -3,7 +3,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 import pytest
-from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, SyntheticSupply, set_skims
+from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, SyntheticSupply, matrix, set_skims
 from test_model import bike_and_ride_model
 from test_welfare import copy_of
 
@@ -13,6 +13,7 @@ from simpletour._data.containers import Tours
 from simpletour._data.modes import load_modes
 from simpletour._engine import _rng
 from simpletour._steps import departure_mode, long_term, tours
+from simpletour._terms import ACTIVE_FIELDS
 
 
 @pytest.fixture
@@ -169,7 +170,7 @@ def test_person_and_household_columns(model):
 def test_tours_without_a_mode_are_dropped(model):
     driver = {"car_driver": {"kind": "car_driver", "nest": "car"}}  # a model of that one mode, the region's first
     table = load_modes(driver, {"car": {}}, "settings.yml", ("transit",), model.settings._los_params)
-    model.settings = dataclasses.replace(model.settings, mode_table=table)
+    model.settings = dataclasses.replace(model.settings, _mode_table=table)
     coefficients = model.coefficients.departure_mode  # with its constants and its nest's scale only
     coefficients.asc, coefficients.nest_scale = coefficients.asc[..., :1], coefficients.nest_scale[:, :1]
     n = len(model.tours)
@@ -231,7 +232,7 @@ def test_a_station_the_bike_skims_do_not_reach_is_never_a_candidate(region, tmp_
     unreachable, too_far = model._context.stations.index[:2]  # stations 0 and 1
     bike[:zones, unreachable] = np.inf
     bike[:zones, too_far] = table.max_km[bike_and_ride] + 0.5
-    model.skims.set_active(walk_distance=walk, bike_distance=bike)
+    model.skims.set_active(matrix(model.centroid_ids, ACTIVE_FIELDS, np.stack([walk, bike])))
     ctx = bike_and_ride_tours(model)
     candidates = ctx.stations.candidates
     assert not np.isin(candidates["bike_and_ride"], [0, 1]).any() and (candidates["bike_and_ride"] >= 0).any()
@@ -335,6 +336,6 @@ def test_the_last_of_three_bands_chooses_as_one_band_of_its_cost(region, tmp_pat
     one.run()
     three.run()
     assert three._context.bands == 3 and (three._context.population.income_band == 2).all()
-    pd.testing.assert_frame_equal(three.households, one.households)
+    pd.testing.assert_frame_equal(*(model.households.drop(columns="income_band") for model in (three, one)))
     pd.testing.assert_frame_equal(three.persons, one.persons)
-    pd.testing.assert_frame_equal(three.tours.drop(columns="vot_band"), one.tours)
+    pd.testing.assert_frame_equal(*(model.tours.drop(columns="income_band") for model in (three, one)))

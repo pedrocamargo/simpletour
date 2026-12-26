@@ -48,19 +48,20 @@ TOUR_ARRAYS = (
 TREE = """
 modes:
   car_driver:    {kind: car_driver, nest: car}
-  bus:           {kind: transit, code: 11, skims: bus, nest: transit}
-  park_and_ride: {kind: park_and_ride, skims: rail, nest: rail_access, candidates: 3}
+  bus:           {kind: transit, code: 11, transit_group: bus, nest: transit}
+  park_and_ride: {kind: park_and_ride, transit_group: rail, nest: rail_access, candidates: 3}
   car_passenger: {kind: car_passenger, nest: root}
-  light_rail:    {kind: transit, code: 12, skims: light_rail, nest: rail_based}
-  kiss_and_ride: {kind: kiss_and_ride, skims: rail, nest: rail_access, candidates: 2}
-  rail:          {kind: transit, code: 13, skims: rail, nest: rail_based}
+  light_rail:    {kind: transit, code: 12, transit_group: light_rail, nest: rail_based}
+  kiss_and_ride: {kind: kiss_and_ride, transit_group: rail, nest: rail_access, candidates: 2}
+  rail:          {kind: transit, code: 13, transit_group: rail, nest: rail_based}
   walk:          {kind: walk, nest: active}
-  bus_park:      {kind: park_and_ride, code: 15, skims: bus, nest: transit, candidates: 2}
+  bus_park:      {kind: park_and_ride, code: 15, transit_group: bus, nest: transit, candidates: 2}
   ebike:         {kind: bike, code: 14, nest: root, speed_kmh: 22.0, max_km: 30.0}
   bike:          {kind: bike, nest: active}
-  tram_kiss:     {kind: kiss_and_ride, code: 16, skims: light_rail, nest: rail_based, candidates: 3}
-  bike_and_ride: {kind: bike_and_ride, skims: rail, nest: rail_access, candidates: 3, capacity: bike_spaces}
-  ebike_bus:     {kind: bike_and_ride, code: 17, skims: bus, nest: transit, candidates: 2, speed_kmh: 22.0, max_km: 8.0}
+  tram_kiss:     {kind: kiss_and_ride, code: 16, transit_group: light_rail, nest: rail_based, candidates: 3}
+  bike_and_ride: {kind: bike_and_ride, transit_group: rail, nest: rail_access, candidates: 3, capacity: bike_spaces}
+  ebike_bus:     {kind: bike_and_ride, code: 17, transit_group: bus, nest: transit, candidates: 2, speed_kmh: 22.0,
+                  max_km: 8.0}
 nests:
   car: {}
   transit: {}
@@ -170,8 +171,8 @@ def empty_skims(settings, n_zones: int, n_stations: int, groups=("transit",), bi
     names = [period.name for period in settings.periods]
     index = np.arange(n_zones, n_zones + n_stations)
     return SkimStore(
+        np.arange(n_zones + n_stations),
         n_zones,
-        n_zones + n_stations,
         index,
         names,
         settings.transit_periods,
@@ -195,7 +196,7 @@ def make_tree_case(folder, n_zones=6, seed=11):
         [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.7, 0.0, 0.055]],
         [[0.8, 0.2, 0.0], [2.5, 0.3, 0.02], [0.9, 0.0, 0.2]],
     ]
-    case.settings = SimpleNamespace(**vars(case.settings) | {"mode_table": table, "fares": np.array(fares)})
+    case.settings = SimpleNamespace(**vars(case.settings) | {"_mode_table": table, "_fares": np.array(fares)})
     n_purposes, n_modes = len(case.settings.purposes), len(table.names)
     asc = rng.uniform(-1.0, 1.0, (n_purposes, terms.N_SEGMENTS, n_modes))
     nest_scale = np.tile([0.8, 0.85, 0.7, 0.6, 0.8], (n_purposes, 1))  # car, transit, rail_based, rail_access, active
@@ -333,7 +334,7 @@ def legs(case, r, o, d, fare_class, band=0):
     result = []
     for m, kind in enumerate(kinds(case)):
         g = table.transit[m]
-        t = g * len(skims.transit_periods) + skims.transit_period_of  # the mode's transit skims of each period
+        t = g * len(skims.transit_periods) + skims._transit_period_of  # the mode's transit skims of each period
         if kind in STATION_ACCESS:
             at = case.candidates[m][o][case.candidates[m][o] >= 0]
             sz = skims._transit_sz[t][:, :, at, d].transpose(1, 2, 0)  # (skim, station, period)
@@ -764,7 +765,7 @@ def test_bike_parking_over_capacity_is_priced(tree_tours):
     ctx = SimpleNamespace(
         stations=case.stations,
         coefficients=SimpleNamespace(departure_mode=case.coefficients),
-        settings=SimpleNamespace(mode_table=table, driving_age=16),
+        settings=SimpleNamespace(_mode_table=table, driving_age=16),
         tours=tours,
         segment=np.zeros(n, np.int8),
         population=SimpleNamespace(age=np.full(n, 40)),
@@ -825,7 +826,7 @@ def test_period_definition_does_not_change_shares(case, tmp_path, priced):
     source, results = with_parking(case) if priced else case, []
     for n in (1, 8, 24):
         case = make_case(tmp_path / str(n), periods=[(f"p{i}", (3 + i * 24 // n) % 24, "peak") for i in range(n)])
-        for name in ("road", "road_zs", "road_sz", "transit", "transit_zs", "transit_sz"):
+        for name in ("_road", "_road_zs", "_road_sz", "_transit", "_transit_zs", "_transit_sz"):
             getattr(case.skims, name)[:] = getattr(source.skims, name)[0]  # the same level of service all day
         case.skims._active[:] = source.skims._active
         case.stations, case.candidates, case.coefficients = source.stations, source.candidates, source.coefficients

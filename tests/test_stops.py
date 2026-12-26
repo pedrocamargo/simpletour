@@ -17,9 +17,9 @@ ALL_MODES = tuple(range(len(MODES)))
 # Two transit groups, bike-and-ride, and two bike modes with ranges of their own
 GROUPS = """
 car_driver: {kind: car_driver, nest: root}
-bus: {kind: transit, code: 11, skims: bus, nest: root}
-rail: {kind: transit, code: 13, skims: rail, nest: root}
-bike_and_ride: {kind: bike_and_ride, skims: rail, nest: root, candidates: 2}
+bus: {kind: transit, code: 11, transit_group: bus, nest: root}
+rail: {kind: transit, code: 13, transit_group: rail, nest: root}
+bike_and_ride: {kind: bike_and_ride, transit_group: rail, nest: root, candidates: 2}
 bike: {kind: bike, nest: root, max_km: 2.0}
 ebike: {kind: bike, code: 14, nest: root, max_km: 4.0}
 """
@@ -48,7 +48,7 @@ def random_tours(ctx: ModelContext, n: int, modes: tuple[int, ...] = ALL_MODES) 
     return tours
 
 
-def stops(tours: Tours):
+def stops_of(tours: Tours):
     """Tour rows, start, stop, end and stop purpose of each leg's stops"""
     for zone, purpose, start, end in (
         (tours.stop_out_zone, tours.stop_out_purpose, tours.origin, tours.destination),
@@ -94,7 +94,7 @@ def test_stop_zones_have_positive_weight(ctx):
     size = ctx.coefficients.stops["location"]["size"]
     weight = np.array([ctx.landuse.size(size.get(name, {})) for name in ctx.settings.purposes])
     served = (ctx.skims._transit[0, 3] > 0) | np.eye(len(ctx.landuse.zone_ids), dtype=bool)  # or walked to
-    for rows, start, stop, end, purpose in stops(tours):
+    for rows, start, stop, end, purpose in stops_of(tours):
         assert (weight[purpose, stop] > 0).all()
         transit = tours.mode[rows] == WALK_TRANSIT
         assert transit.any()
@@ -107,10 +107,10 @@ def test_walk_and_bike_stops_stay_within_the_distance_limits(ctx):
     table = ctx.settings._mode_table  # whose walk and bike modes have their own ranges
     max_km = table.max_km.copy()
     max_km[list(limits)] = list(limits.values())
-    ctx.settings = replace(ctx.settings, mode_table=replace(table, max_km=max_km))
+    ctx.settings = replace(ctx.settings, _mode_table=replace(table, max_km=max_km))
     tours = random_tours(ctx, 20_000, modes=(WALK, BIKE))
     stops.run(ctx)
-    for rows, start, stop, end, _ in stops(tours):
+    for rows, start, stop, end, _ in stops_of(tours):
         for distance, (mode, limit) in zip(ctx.skims._active, limits.items(), strict=True):
             used = tours.mode[rows] == mode
             assert used.any()
@@ -137,7 +137,7 @@ def test_stronger_impedance_shortens_detours(ctx):
 
     def added_time() -> np.ndarray:
         stops.run(ctx)
-        return np.concatenate([time[o, j] + time[j, d] - time[o, d] for _, o, j, d, _ in stops(tours)])
+        return np.concatenate([time[o, j] + time[j, d] - time[o, d] for _, o, j, d, _ in stops_of(tours)])
 
     weak = added_time()
     ctx.coefficients.stops["location"]["impedance"]["car"] *= 5
@@ -193,19 +193,19 @@ def test_stops_depend_only_on_the_seed_and_the_tour(ctx):
 def groups(ctx) -> ModelContext:
     """The context with the modes of GROUPS, and the region's transit skims in each of their two groups"""
     table = load_modes(yaml.safe_load(GROUPS), None, "settings.yml", ("bus", "rail"), ctx.settings._los_params)
-    ctx.settings = replace(ctx.settings, mode_table=table)
+    ctx.settings = replace(ctx.settings, _mode_table=table)
     one = ctx.skims
     ctx.skims = SkimStore(
+        ctx.centroid_ids,
         len(ctx.landuse.zone_ids),
-        len(ctx.centroid_ids),
         ctx.stations.index,
         one.periods,
         one.transit_periods,
-        one.transit_period_of,
+        one._transit_period_of,
         transit_groups=("bus", "rail"),
     )
-    ctx.skims._road[:], ctx.skims._active[:] = one.road, one.active
-    ctx.skims._transit[:] = np.tile(one.transit, (2, 1, 1, 1))
+    ctx.skims._road[:], ctx.skims._active[:] = one._road, one._active
+    ctx.skims._transit[:] = np.tile(one._transit, (2, 1, 1, 1))
     return ctx
 
 
@@ -236,7 +236,7 @@ def test_bike_stops_stay_within_the_range_of_their_mode(groups):
     tours = random_tours(groups, 20_000, modes=(bike, ebike))
     stops.run(groups)
     distance = groups.skims._active[1]
-    for rows, start, stop, end, _ in stops(tours):
+    for rows, start, stop, end, _ in stops_of(tours):
         longer = np.maximum(distance[start, stop], distance[stop, end])
         for mode, limit in ((bike, 2.0), (ebike, 4.0)):
             used = tours.mode[rows] == mode

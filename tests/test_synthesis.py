@@ -1,10 +1,11 @@
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from region import FILES
 
 from simpletour import read_person_types
-from simpletour.synthesis import ROLES, synthesise_population
+from simpletour.synthesis import RELATIONSHIPS, synthesise_population
 
 ZONES = pd.DataFrame({"households": [120, 80, 0, 30], "persons": [310, 260, 0, 31]}, index=[11, 12, 13, 14])
 AGES = [0, 5, 10, 15, 20, 30, 45, 65, 85]
@@ -33,7 +34,7 @@ def tables(zones: pd.DataFrame = ZONES) -> dict:
     return {
         "households": households,
         "age_sex": ages,
-        "relationship": by_age_and_sex(relationship, list(ROLES)),
+        "relationship": by_age_and_sex(relationship, list(RELATIONSHIPS)),
         "birth_age": pd.Series([4, 18, 30, 30, 15, 3], index=[15, 20, 25, 30, 35, 40]),
         "worker": by_age_and_sex({15: [0.1, 0.3], 20: [0.6, 0.15], 65: [0.05, 0.05]}, [1, 2]),
         "student": student,
@@ -64,7 +65,7 @@ def test_households_persons_and_rules(tmp_path):
     assert set(persons.columns[persons.dtypes == np.int8]) == {"sex", "worker", "student", "industry", "licence"}
 
     # each household holds the relationships of its type, the heads adults and the couples a man and a woman
-    roles = pd.crosstab(persons.household_id, persons.relationship).reindex(columns=list(ROLES), fill_value=0)
+    roles = pd.crosstab(persons.household_id, persons.relationship).reindex(columns=list(RELATIONSHIPS), fill_value=0)
     roles = roles.join(households.set_index("household_id").type)
     heads = {"lone": (1, 0, 0), "couple": (0, 2, 0), "couple_children": (0, 2, 0), "one_parent": (0, 0, 1)}
     for kind, (lone, partner, parent) in heads.items():
@@ -87,9 +88,16 @@ def test_households_persons_and_rules(tmp_path):
     # within one in each zone, age band and sex
     assert (fit.loc["worker"].synthetic - fit.loc["worker"].target).abs().max() < 3 * 3 * 2
 
-    population.write(tmp_path)  # PopulationSim's file names, in the layout that the model reads
-    households_path, persons_path = tmp_path / "synthetic_households.parquet", tmp_path / "synthetic_persons.parquet"
-    types = read_person_types(FILES / "settings.yml", households_path, persons_path, ZONES.index.to_numpy())
+    population.write(tmp_path / "population")  # PopulationSim's file names, in the layout that the model reads
+    settings = yaml.safe_load((FILES / "settings.yml").read_text())
+    pd.DataFrame({"zone_id": ZONES.index, "parking_cost": 0.0}).to_parquet(tmp_path / "landuse.parquet")
+    settings["inputs"] |= {
+        "landuse": "landuse.parquet",
+        "households": "population/synthetic_households.parquet",
+        "persons": "population/synthetic_persons.parquet",
+    }
+    (tmp_path / "settings.yml").write_text(yaml.safe_dump(settings))
+    types = read_person_types(tmp_path / "settings.yml")
     assert len(types) == len(persons)
 
 

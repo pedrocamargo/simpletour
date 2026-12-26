@@ -42,9 +42,9 @@ def toy_mode_choice(model):
 
         utilities = []
         for purpose in purposes:
-            constant = Elem(dict(enumerate(spec.at(f"constants.{purpose}.walk"))), Variable("sufficiency"))
-            scale = spec.at(f"nesting.{purpose}.time_scale") / spec.at(f"nesting.{purpose}.nest_scale.car")
-            utilities.append(scale * (constant + spec.at(f"utility.{purpose}.walk_time") * Variable("time")))
+            constant = Elem(dict(enumerate(spec[f"constants.{purpose}.walk"])), Variable("sufficiency"))
+            scale = spec[f"nesting.{purpose}.time_scale"] / spec[f"nesting.{purpose}.nest_scale.car"]
+            utilities.append(scale * (constant + spec[f"utility.{purpose}.walk_time"] * Variable("time")))
         utility = Elem(dict(enumerate(utilities)), Variable("purpose"))
         return models.loglogit({0: utility, 1: 0}, None, Variable("choice"))
 
@@ -69,7 +69,7 @@ def toy_mode_choice(model):
 def test_round_trip(demand_model, tmp_path):
     data = toy_mode_choice(demand_model)
     first, second = demand_model.settings.purposes[:2]
-    assert estimation.check(data) < 1e-4
+    assert estimation.check_likelihood(data) < 1e-4
 
     spec = estimation.Spec(data)
     spec.set(f"utility.{second}.walk_time", -0.2)  # overridden by `all` below
@@ -86,7 +86,7 @@ def test_round_trip(demand_model, tmp_path):
     assert "utility.all.walk_time" in result.estimates.index
     result.write(tmp_path)
 
-    demand_model.read_coefficients(tmp_path)
+    demand_model.load_coefficients(tmp_path)
     loaded = demand_model._context.coefficients.departure_mode
     walk = demand_model.settings._mode_table.names.index("walk")
 
@@ -127,6 +127,7 @@ def test_linear_round_trip(demand_model, tmp_path):
         np.ones(n),
         log_p[np.arange(n), choice],
         {},
+        {"household_id": np.arange(n)},
     )
 
     spec = estimation.Spec(data)
@@ -134,7 +135,7 @@ def test_linear_round_trip(demand_model, tmp_path):
     result = estimation.estimate(data, spec)
     result.write(tmp_path)
 
-    demand_model.read_coefficients(tmp_path)
+    demand_model.load_coefficients(tmp_path)
     loaded = demand_model._context.coefficients.car_ownership["terms"]
     assert loaded["constant"][1] == float(f"{result.values[places[0]]:.6g}")
     assert loaded["adults"][1] == float(f"{result.values[places[1]]:.6g}")

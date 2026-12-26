@@ -65,7 +65,7 @@ def test_the_likelihood_is_the_engines(survey):
         estimation.school_location(survey, "primary"),
         estimation.school_location(survey, "secondary", alternatives=20),
     ):
-        assert estimation.check(data) < 1e-4, data.name
+        assert estimation.check_likelihood(data) < 1e-4, data.name
 
     # The usual locations take the run's shadow prices as an offset, as in application
     prices = survey.model._context.shadow_prices["work"]
@@ -109,9 +109,12 @@ def test_usual_location_profile_recovery(tmp_path):
     model.run()
     survey = estimation.Survey(model, *write_survey(model, tmp_path, n_households=12_000))
     truth = perturb(model._context.coefficients.work_location["commute"], "commute")
-    model.long_term_decisions()  # the shadow prices of the wrong coefficients
+    model.run_long_term()  # the shadow prices of the wrong coefficients
 
-    result = estimation.estimate_usual_location(survey, "work", lambda spec: spec.free(*truth))
+    data = estimation.work_location(survey)
+    spec = estimation.Spec(data)
+    spec.free(*truth)
+    result = estimation.estimate_usual_location(data, spec)
     assert result.converged
     estimates = result.estimates.loc[list(truth)]
     error = np.abs(estimates["value"] - list(truth.values()))

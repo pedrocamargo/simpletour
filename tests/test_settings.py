@@ -1,6 +1,7 @@
 import re
 import shutil
 import sqlite3
+from contextlib import closing
 
 import numpy as np
 import pandas as pd
@@ -116,7 +117,7 @@ def test_defaults_of_purposes_types_and_bands(folder):
     assert settings.logsum_memory == 2.0 and settings.income_bands == () and settings._population_columns == {}
 
     edit(folder / "settings.yml", ["population", "school_levels"], ["primary", "secondary", "college"])
-    rules = load_settings(folder / "settings.yml").person_type_rules  # no level named tertiary: no university students
+    rules = load_settings(folder / "settings.yml")._person_type_rules  # no level named tertiary: no university students
     assert [rule.person_type for rule in rules] == [7, 6, 5, 0, 1, 4, 3]
 
 
@@ -249,7 +250,7 @@ def test_fares_by_person_type(folder):
     no_transit = ("car_driver", "car_passenger", "walk", "bike")
     edit(path, ["modes"], {mode: {"kind": mode, "nest": "root"} for mode in no_transit})
     edit(path, ["nests"], {})
-    assert load_settings(path).fares.shape == (1, 1, 3)  # without transit the fares change nothing
+    assert load_settings(path)._fares.shape == (1, 1, 3)  # without transit the fares change nothing
 
     edit(path, ["skims", "fare", "person_type"], {"pensioner": student})
     with pytest.raises(ValueError, match="skims.fare.person_type: unknown person type 'pensioner'"):
@@ -376,7 +377,7 @@ def test_the_medium_city(folder):
 def test_a_groups_own_fare_zones_price_its_legs_only(folder):
     medium_city(folder)
     zones = {1: {1: 0.5, 2: 1.5}, 2: {1: 1.5, 2: 0.5}}
-    edit(folder / "settings.yml", ["skims", "transit", "rail", "fare", "zones"], zones)
+    edit(folder / "settings.yml", ["transit_groups", "rail", "fare", "zones"], zones)
     settings = load_settings(folder / "settings.yml")
     landuse = LandUse(np.array([1, 2, 3]), {"fare_zone": np.array([1.0, 2.0, 2.0])})
     fares = load_zone_fares(settings, landuse, Stations.empty())
@@ -406,16 +407,16 @@ def test_cost_by_income_band(folder):
 @pytest.mark.parametrize(
     ("file", "keys", "value", "message"),
     [
-        ("settings.yml", ["skims", "transit"], {}, "skims._transit: expected the transit groups, by name"),
-        ("settings.yml", ["skims", "transit", "rail", "fares"], {}, "skims._transit.rail: unknown key 'fares'"),
+        ("settings.yml", ["transit_groups"], {}, "transit_groups: expected the transit groups, by name"),
+        ("settings.yml", ["transit_groups", "rail", "fares"], {}, "transit_groups.rail: unknown key 'fares'"),
+        ("settings.yml", ["transit_groups", "rail", "fare", "base"], None, "transit_groups.rail.fare.base: expected a"),
+        ("settings.yml", ["skims", "fare"], None, "skims.fare: missing key 'base'"),  # of the bus and light rail
         (
             "settings.yml",
-            ["skims", "transit", "rail", "fare", "base"],
-            None,
-            "skims._transit.rail.fare.base: expected a",
+            ["modes", "bus", "transit_group"],
+            "tram",
+            "modes.bus.transit_group: expected one of bus, light_rail, rail",
         ),
-        ("settings.yml", ["skims", "fare"], None, "skims.fare: missing key 'base'"),  # of the bus and light rail
-        ("settings.yml", ["modes", "bus", "skims"], "tram", "modes.bus.skims: expected one of bus, light_rail, rail"),
         ("departure_mode.yml", ["constants", "all", "pnr"], [0.0] * 3, "constants.all: unknown key 'pnr'"),
         ("departure_mode.yml", ["person_columns"], {"pnr": {"sex": 1.0}}, "person_columns: unknown mode 'pnr'"),
         ("departure_mode.yml", ["nesting", "all", "nest_scale", "transit"], 0.65, "nesting.work: needs 0 < lot_scale"),
@@ -451,3 +452,34 @@ def test_bad_parking(folder, keys, columns, message):
         edit(folder / "settings.yml", ["skims", key], column)
     with pytest.raises(ValueError, match=message):
         load(folder)
+
+
+# The periods of an AequilibraE project's periods table, in seconds, with the whole day as period 1, the columns that
+# the modeller adds, and a name of its own; the same settings as those of the YAML list
+def test_periods_from_a_database_table(folder):
+    yaml_form = load_settings(folder / "settings.yml")
+    rows = [(1, 0, 86400, "Default time period, whole day", None, None, None)]
+    for period_id, period in enumerate(yaml_form.periods, 2):
+        end = period.end + 24 * (period.end <= yaml_form.day_start)  # past midnight, as in timetables
+        description = f"{period.name} ({period.start}:00 to {period.end}:00)"
+        rows.append((period_id, period.start * 3600, end * 3600, description, period.name, period.capacity_factor))
+        rows[-1] += (period.transit_period,)
+    path = folder / "project_database.sqlite"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "CREATE TABLE periods (period_id INTEGER, period_start INTEGER, period_end INTEGER, "
+            "period_description TEXT, name TEXT, capacity_factor REAL, transit_period TEXT)"
+        )
+        connection.executemany("INSERT INTO periods VALUES (?, ?, ?, ?, ?, ?, ?)", rows[::-1])  # in any order
+    edit(folder / "settings.yml", ["periods"], {"database": "project_database.sqlite", "table": "periods"})
+    assert load_settings(folder / "settings.yml").periods == yaml_form.periods
+
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("ALTER TABLE periods DROP COLUMN capacity_factor")
+    with pytest.raises(ValueError, match="project_database.sqlite:periods: missing column 'capacity_factor'"):
+        load_settings(folder / "settings.yml")
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("ALTER TABLE periods ADD COLUMN capacity_factor REAL DEFAULT 1.0")
+        connection.execute("UPDATE periods SET period_end = period_end + 1800 WHERE period_id = 2")
+    with pytest.raises(ValueError, match="periods: periods must start and end on whole hours"):
+        load_settings(folder / "settings.yml")

@@ -77,7 +77,7 @@ def test_checks_follow_the_kinds_of_the_modes(folder):
     # Without a car: bike-and-ride needs none, park-and-ride can't be chosen
     edit(path, ["constants", "escort"], {"bike_and_ride": [-12.0, 0.0, 0.0], "park_and_ride": [-12.0, 0.0, 0.0]})
     edit(folder / "coefficients" / "stops.yml", ["location", "impedance", "transit"], 0.0)  # bus and rail tours stop
-    edit(settings, ["skims", "transit", "ferry"], {})  # no mode takes its skims
+    edit(settings, ["transit_groups", "ferry"], {})  # no mode takes its skims
     warnings = check_model(settings)
     purposes = ("work", "education", "escort", "shopping", "personal_business", "social")
     assert set(zip(warnings["file"], warnings["key"], strict=True)) == {
@@ -86,12 +86,12 @@ def test_checks_follow_the_kinds_of_the_modes(folder):
         *(("departure_mode.yml", f"utility.{purpose}.bike_time") for purpose in purposes),
         ("departure_mode.yml", "constants.escort.bike_and_ride"),
         ("stops.yml", "location.impedance.transit"),
-        ("settings.yml", "skims._transit"),
+        ("settings.yml", "transit_groups"),
     }
     rows = dict(zip(warnings["key"], warnings["value"].astype(str) + ": " + warnings["message"], strict=True))
     assert rows["utility.work.bike_time"] == "0.0: time doesn't affect the choice of bike_and_ride, bike, ebike"
     assert rows["modes.park_and_ride.candidates"].startswith("5: more than the 3 park-and-ride lots")
-    assert rows["skims._transit"].startswith("ferry: no mode takes its skims")
+    assert rows["transit_groups"].startswith("ferry: no mode takes its skims")
 
 
 def test_parking_warnings(folder):

@@ -12,6 +12,7 @@ import numpy as np
 
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
+from simpletour._steps import parking
 from simpletour._steps.common import update_shadow_prices
 
 if TYPE_CHECKING:
@@ -43,7 +44,7 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
         Also set `ctx.expected_departure`, which calibration compares with its targets.
     """
     settings, tours = ctx.settings, ctx.tours
-    candidates, parking_cost, of_tours = _kernel_inputs(ctx, tours)
+    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
 
     def simulate(rows: np.ndarray | slice) -> dict[str, np.ndarray]:
         return _departure_mode.simulate_tours(
@@ -56,6 +57,8 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
             *(None if values is None else values[rows] for values in of_tours),
             expected,
             ctx.zone_fares,
+            parking=hourly_parking,
+            free_parking=None if parks_free is None else parks_free[rows],
         )
 
     choices = _price_lots(ctx, simulate, expected, candidates)
@@ -85,7 +88,7 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
     """
     tours = tours.take(rows)
     coefficients = ctx.coefficients.departure_mode
-    candidates, parking_cost, of_tours = _kernel_inputs(ctx, tours)
+    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
     return _departure_mode.observed_tours(
         ctx.skims,
         coefficients,
@@ -99,12 +102,14 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
         tours.out_hour,
         tours.ret_hour,
         ctx.zone_fares,
+        parking=hourly_parking,
+        free_parking=parks_free,
     )
 
 
-# What the tour kernels take about the tours: the candidate stations, the zones' parking cost and the arrays by tour,
-# from person_id to person_terms
-def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, tuple]:
+# What the tour kernels take about the tours: the candidate stations, the zones' parking cost, the arrays by tour, from
+# person_id to person_terms, the zones' hourly parking and the tours that pay no parking
+def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None]:
     settings, population = ctx.settings, ctx.population
     person = tours.person_index
     of_tours = (
@@ -120,7 +125,8 @@ def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, t
         _person_terms(ctx, tours),
     )
     parking_cost = ctx.landuse.column(settings.parking_cost_column)
-    return station_candidates(ctx.stations, settings.mode_table), parking_cost, of_tours
+    candidates = station_candidates(ctx.stations, settings.mode_table)
+    return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours)
 
 
 # The coefficients that probe the legs (observed_tours): a purpose for every (purpose, estimated term), whose utility

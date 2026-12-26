@@ -195,9 +195,9 @@ def test_logsums_held_in_groups(demand_model, region, tmp_path, monkeypatch, roo
     calls = []  # the purposes of each kernel call
     kernel = _departure_mode.destination_logsums
 
-    def counted(skims, coefficients, *args):
+    def counted(skims, coefficients, *args, **kwargs):
         calls.append(len(coefficients.time_scale))
-        kernel(skims, coefficients, *args)
+        kernel(skims, coefficients, *args, **kwargs)
 
     monkeypatch.setattr(_departure_mode, "destination_logsums", counted)
     for expected in (first, later):  # the first run of a model without cars, then a later one

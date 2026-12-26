@@ -28,8 +28,8 @@ def expected_use(monkeypatch):
     """The expected lot use of every run of the step"""
     runs, simulate = [], departure_mode._departure_mode.simulate_tours
 
-    def record(*args):
-        result = simulate(*args)
+    def record(*args, **kwargs):
+        result = simulate(*args, **kwargs)
         runs.append(result["expected_lot_use"][0])  # of the one parked mode, park-and-ride
         return result
 
@@ -193,8 +193,8 @@ def test_bike_and_ride(region, tmp_path, monkeypatch):
     bike = table.names.index("bike_and_ride")
     runs, simulate = [], departure_mode._departure_mode.simulate_tours
 
-    def record(*args):
-        result = simulate(*args)
+    def record(*args, **kwargs):
+        result = simulate(*args, **kwargs)
         runs.append(result["expected_lot_use"][1])  # of bike-and-ride, the second parked mode
         return result
 

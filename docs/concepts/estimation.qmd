@@ -69,7 +69,7 @@ A [`Survey`](`~simpletour.estimation.Survey`) takes a model with skims and three
 | Table | Columns | Notes |
 | --- | --- | --- |
 | `households` | The [population layout](../files/households.qmd): `household_id`, `home_zone_id`, `income`, `cars`, and any column that a coefficient file names | `cars` is the observed number. `weight` is optional. The `population.columns` of the settings map other names. |
-| `persons` | The [population layout](../files/persons.qmd): `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry`, and any named column | Optional observed choices, as in `person_choices.parquet`: `work_zone_id`, `school_zone_id`, `works_from_home`, -1 or null where unknown. `weight` is optional. |
+| `persons` | The [population layout](../files/persons.qmd): `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry`, and any named column | Optional observed choices, as in `person_choices.parquet`: `work_zone_id`, `school_zone_id`, `works_from_home`, -1 or null where unknown. `commutes_today`, optional: 0 for a worker of a [hybrid tier](../files/work-location.qmd#hybrid-tiers) at home on the survey day, whom the work tour frequency then leaves out; 1 or null otherwise. `weight` is optional. |
 | `tours` | `person_id`, `purpose`, `destination_id`, `mode`, `out_clock_hour`, `ret_clock_hour` | As in `tours.parquet`. `purpose` and `mode` are names, or numbers as `tours.parquet` writes them: a purpose's position in the settings' `purposes`, from 0 (not its `purpose_codes`), and a mode's code. -1 or null marks an unknown destination, mode or hour. `instance` and `weight` are optional. |
 
 - The survey holds every person of its households, as car sufficiency and the household terms count them.
@@ -147,12 +147,13 @@ the legs as data. It estimates the purpose's hour terms. `time_scale` is not est
 
 **`mode_choice(survey)`** is the mode, all purposes together, with the departure terms $D_{pq} / \tau$ as data. Since
 those are held in units of $\tau$, a result that moves a purpose's `time_scale` also writes that purpose's hour terms,
-multiplied by the new scale over the old one.
+multiplied by the new scale over the old one. The shifts of `person_type_departure` don't move with it, so a
+result that moves the `time_scale` of a purpose with shifts raises: keep that scale at the file's value.
 
 | Place in [departure_mode.yml](../files/departure-mode.qmd) | In the likelihoods |
 | --- | --- |
 | `utility.<purpose>.<term>` | The coefficient of the term: times, cost and boardings |
-| `utility.<purpose>.cost[b]` | The cost coefficient of the tours of VoT band `b` |
+| `utility.<purpose>.cost[b]` | The cost coefficient of the tours of VoT band `b`, where the file gives the cost by band |
 | `utility.<purpose>.parking_share`, `.passenger_cost_share` | Fixed: inside the cost term |
 | `constants.<purpose>.<mode>[s]` | The mode's constant for car sufficiency `s` |
 | `person_columns.<mode>.<column>` | The mode's term on a person or household column |
@@ -182,8 +183,9 @@ coefficient, distance and intrazonal terms, and terms on land-use columns.
 | `work_location(survey, alternatives=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
 | `school_location(survey, level, alternatives=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.intrazonal` |
 
-Zone constants are [calibration's](parameters.qmd#calibration-targets), and enter as fixed values. Shadow prices belong
-to application and are left out.
+Zone constants are [calibration's](parameters.qmd#calibration-targets), and enter as fixed values. So do the shadow
+prices of the usual locations, as an offset to each zone, as in application: they are those of the model's run, and
+the run after estimating lets them follow the new coefficients.
 
 `alternatives=None` takes every zone. With an integer `k`, a row's choice set is the chosen zone and `k` draws from the
 model's own probabilities at the files' coefficients, with the correction for that sampling in the utility

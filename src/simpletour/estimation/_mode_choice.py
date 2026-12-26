@@ -117,7 +117,7 @@ def mode_choice(survey: Survey) -> EstimationData:
     for r, purpose in purposes.items():
         for t in in_use:
             value = coefficients.mode_terms[r, t]
-            if t == _COST and n_bands > 1:  # by band, so that a specification can tell the bands apart
+            if t == _COST and ctx.bands > 1:  # by band, so that a specification can tell the bands apart
                 value = np.broadcast_to(coefficients.cost_by_band[r], n_bands)
             values[f"utility.{purpose}.{terms.MODE_TERMS[t]}"] = value.tolist()
         for m in offered:
@@ -206,6 +206,13 @@ def mode_choice(survey: Survey) -> EstimationData:
             old = coefficients.time_scale[r]
             new = estimates.get(f"nesting.{purpose}.time_scale", estimates.get("nesting.all.time_scale", old))
             if new != old:
+                # X is (hours + shift) / time_scale, and the shifts of a person type's table stay as they are
+                of_type = (getattr(coefficients, f"{t}_pt")[r] != getattr(coefficients, t)[r] for t in DEPARTURE_TERMS)
+                if any(shifted.any() for shifted in of_type):
+                    raise ValueError(
+                        f"mode_choice: nesting.{purpose}.time_scale moved, but the person_type_departure shifts "
+                        "don't move with it: keep it at the file's value"
+                    )
                 for term in DEPARTURE_TERMS:
                     more[f"departure.{purpose}.{term}"] = (getattr(coefficients, term)[r] * (new / old)).tolist()
         return more

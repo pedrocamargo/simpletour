@@ -216,15 +216,15 @@ class Result:
         entries. The files it edits lose their comments. It then loads the folder and compares every written place with
         the loaded coefficients: a difference raises.
 
-        The likelihood held the model's coefficients, and the files must hold the same: where the two differ, as after
-        `calibrate`, it raises before writing.
+        The likelihood held the model's coefficients, and the files must hold the same. It raises before writing where
+        the two differ in what `calibrate` moves. No other difference is checked: after changing the files, such as
+        with an earlier `write`, `read_coefficients` them before building the data.
         """
         ctx, name, folder = self.data.model._context, self.data.file, Path(folder)
         if changed := _calibration._current_files(ctx)[1]:
             raise ValueError(
-                f"the model's coefficients differ from its files in {', '.join(sorted(changed))}: after `calibrate`, "
-                "`write_coefficients` to a new folder and `read_coefficients` it; after an earlier `write` into the "
-                "model's folder, `read_coefficients` it"
+                f"calibrated coefficients differ between the model and its files in {', '.join(sorted(changed))}: "
+                "after `calibrate`, `write_coefficients` to a new folder and `read_coefficients` it"
             )
         path = folder / f"{name}.yml"
         if not path.is_file():

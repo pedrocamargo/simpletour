@@ -35,7 +35,8 @@ class Survey:
         column that a coefficient file names, and optionally `weight`.
     persons : str or Path
         `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry` and any named column; optionally
-        `work_zone_id`, `school_zone_id`, `works_from_home` (-1 or null: unknown) and `weight`.
+        `work_zone_id`, `school_zone_id`, `works_from_home` (-1 or null: unknown), `commutes_today` (0 for a hybrid
+        worker at home on the day; 1 or null otherwise) and `weight`.
     tours : str or Path
         `person_id`, `purpose`, `destination_id`, `mode`, `out_clock_hour` and `ret_clock_hour`, as in tours.parquet,
         with -1 or null for unknown; optionally `instance` and `weight`.
@@ -64,6 +65,7 @@ class Survey:
         n, columns = len(population.person_id), population.person_columns
         unknown = np.full(n, np.nan)
         self._home_worker = (population.worker > 0) & (columns.get("works_from_home", unknown) == 1)
+        self._commutes_today = columns.get("commutes_today", unknown) != 0
         self._zones = {}
         for usual, has in (("work", population.worker > 0), ("school", population.student > 0)):
             ids = columns.get(f"{usual}_zone_id", unknown)

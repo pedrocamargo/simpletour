@@ -52,7 +52,7 @@ def tour_destination(survey: Survey, purpose: str, alternatives: int | None = No
         coefficients=entry,
         sizes={f"{purpose}.size": entry["size"]},
         zone_columns=entry["zone_columns"],
-        constants=destination.zone_constants(ctx.landuse, entry),
+        constants=destination.zone_constants(ctx.landuse, entry)[None],
         dropped={"no destination": int(np.count_nonzero(of_purpose & ~known))},
         alternatives=alternatives,
     )
@@ -61,10 +61,12 @@ def tour_destination(survey: Survey, purpose: str, alternatives: int | None = No
 def work_location(survey: Survey, alternatives: int | None = None) -> EstimationData:
     """The usual work zones of the workers with a `work_zone_id`, with the places of `work_location.yml`
 
-    `alternatives` as in `tour_destination`.
+    The shadow prices of the model's run enter as an offset, as in application. `alternatives` as in
+    `tour_destination`.
     """
     ctx = survey.context()
     choice = location.work_choice(ctx)
+    prices = np.broadcast_to(ctx.shadow_prices.get("work", 0.0), choice.base.shape)
     commute = ctx.coefficients.work_location["commute"]
     zone = ctx.work_zone[choice.persons]
     known = zone >= 0
@@ -78,12 +80,12 @@ def work_location(survey: Survey, alternatives: int | None = None) -> Estimation
         chosen=zone[known],
         weight=survey.weights["persons"][persons],
         kind=choice.kind[known].astype(np.int64),
-        base=choice.base,
+        base=choice.base + prices,
         section="commute",
         coefficients=commute,
         sizes={f"commute.sector_size.{sector}": commute["sector_size"][sector] for sector in ctx.settings.sectors},
         zone_columns=commute["zone_columns"],
-        constants=np.zeros(len(ctx.landuse.zone_ids)),
+        constants=prices,
         dropped={
             "no work zone": int(np.count_nonzero(zone == -1)),
             "works from home": int(np.count_nonzero(zone == location.HOME)),
@@ -95,7 +97,7 @@ def work_location(survey: Survey, alternatives: int | None = None) -> Estimation
 def school_location(survey: Survey, level: str, alternatives: int | None = None) -> EstimationData:
     """The usual school zones of the students of the level with a `school_zone_id`, `school_location.yml`
 
-    `alternatives` as in `tour_destination`.
+    Shadow prices and `alternatives` as in `work_location`.
     """
     ctx = survey.context()
     row = ctx.settings.school_levels.index(level)
@@ -105,6 +107,7 @@ def school_location(survey: Survey, level: str, alternatives: int | None = None)
     known = zone >= 0
     persons = students[known]
     entry = choice.coefficients[row]
+    prices = np.broadcast_to(ctx.shadow_prices.get("school", 0.0), choice.base.shape)[[row]]
     return _data(
         survey.model,
         ctx,
@@ -114,12 +117,12 @@ def school_location(survey: Survey, level: str, alternatives: int | None = None)
         chosen=zone[known],
         weight=survey.weights["persons"][persons],
         kind=np.zeros(persons.size, np.int64),
-        base=choice.base[[row]],
+        base=choice.base[[row]] + prices,
         section=f"levels.{level}",
         coefficients=entry,
         sizes={f"levels.{level}.size": entry["size"]},
         zone_columns={},
-        constants=np.zeros(len(ctx.landuse.zone_ids)),
+        constants=prices,
         dropped={"no school zone": int(np.count_nonzero(~known))},
         alternatives=alternatives,
     )
@@ -158,7 +161,7 @@ def _data(
     sizes : dict
         The size weights of each kind, by their place, in the order of the kinds.
     constants : np.ndarray
-        float64 (Z): the fixed part of `base`, the zone constants.
+        float64 (K, Z): the fixed part of `base`, the zone constants or the shadow prices.
     """
     position = logsums.need(ctx, purpose)
     od = destination.distance_terms(ctx)
@@ -242,7 +245,7 @@ def _data(
     columns = {f"size.{column}": ctx.landuse.column(column) for size in sizes.values() for column in size}
     columns |= {f"zone.{column}": ctx.landuse.column(column) for column in zone_columns}
     terms |= {key: values[zones] for key, values in columns.items()}
-    terms["offset"] = constants[zones] + correction
+    terms["offset"] = constants[kind[:, None], zones] + correction
     terms["open"] = is_open.astype(np.float64)
     table = {"choice": choice.astype(np.int64), "weight": weight / weight.mean(), "kind": kind}
     table |= {f"{key}.{a}": values[:, a] for a in range(width) for key, values in terms.items()}

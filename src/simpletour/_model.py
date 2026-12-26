@@ -400,7 +400,8 @@ class DemandModel:
         return _welfare.accessibility(self._context)
 
     def summary(self) -> pd.DataFrame:
-        """Tours, trips and distances by purpose, mode and period, which [](`~simpletour.compare`) compares
+        """Tours, trips, distances and parking payments by purpose, mode and period, which [](`~simpletour.compare`)
+        compares
 
         A trip's distance is the road distance of its period between its ends, and for a trip of a walk or bike mode
         the walk or bike distance, both on the current skims.
@@ -411,7 +412,8 @@ class DemandModel:
             One row per `purpose`, `mode` and `period`, by name: `tours`, the tours that leave home in the period;
             `trips`, the trips of the tours' purpose and mode that start in it; `person_km`, their distance; and
             `vehicle_km`, that of the trips in an assignment class that a `car_driver` mode feeds, with the drive there
-            and back of kiss-and-ride drivers, as `trip_matrices` holds them.
+            and back of kiss-and-ride drivers, as `trip_matrices` holds them; and `parking_paid`, what the tours that
+            leave home in the period pay for parking, in currency, after `parking_share` and free parking.
         """
         return _scenarios.summary(self._context)
 

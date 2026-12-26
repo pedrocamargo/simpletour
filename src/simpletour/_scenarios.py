@@ -12,13 +12,14 @@ import numpy as np
 import pandas as pd
 
 from simpletour import _terms as terms
+from simpletour._steps import parking
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
     from simpletour._model import DemandModel
 
 KEYS = ("purpose", "mode", "period")  # what a summary is by, and compare groups by
-MEASURES = ("tours", "trips", "person_km", "vehicle_km")
+MEASURES = ("tours", "trips", "person_km", "vehicle_km", "parking_paid")
 TESTS = ("car_time", "car_cost", "toll", "parking_cost", "transit_fare", "transit_time", "transit_wait")
 # The tests that change one field of the skims, between zones and to and from stations
 SKIM_TESTS = {
@@ -59,6 +60,7 @@ def summary(ctx: ModelContext) -> pd.DataFrame:
     frame["trips"] = total(*by_trip)
     frame["person_km"] = total(*by_trip, km)
     frame["vehicle_km"] = total(*by_trip, _vehicle_km(ctx, km))
+    frame["parking_paid"] = total(tours.purpose, tours.mode, tours.out_period, parking.paid(ctx, tours))
     return frame
 
 
@@ -67,7 +69,7 @@ def compare(
     scenario: DemandModel | pd.DataFrame | str | Path,
     by: Sequence[str] = ("mode",),
 ) -> pd.DataFrame:
-    """Tours, trips and distances of a scenario against its base, by groups
+    """Tours, trips, distances and parking payments of a scenario against its base, by groups
 
     A scenario that loads the base's long-term decisions and shares its seed differs from it only where utilities
     changed, so the changes are the scenario's effect and not the difference of two samples.
@@ -83,7 +85,8 @@ def compare(
     -------
     pandas.DataFrame
         One row per group of `by`: the groups, then `<measure>_base`, `<measure>_scenario` and `<measure>_change` for
-        `tours`, `trips`, `person_km` and `vehicle_km`. A group that one run doesn't have counts 0 there.
+        `tours`, `trips`, `person_km`, `vehicle_km` and `parking_paid`. A group that one run doesn't have counts 0
+        there.
     """
     if unknown := [key for key in by if key not in KEYS]:
         raise ValueError(f"by: unknown {unknown[0]!r}; expected any of {', '.join(KEYS)}")
@@ -123,7 +126,7 @@ def elasticities(
         - `car_time`: road times, between zones and to and from stations.
         - `car_cost`: `operating_cost_per_km`.
         - `toll`: road tolls.
-        - `parking_cost`: the land use's parking cost column.
+        - `parking_cost`: the land use's parking cost column, and its hourly rate and cap.
         - `transit_fare`: every fare, those between fare zones included.
         - `transit_time`: transit in-vehicle time.
         - `transit_wait`: transit waiting time, the effect of headways.
@@ -136,8 +139,8 @@ def elasticities(
     Returns
     -------
     pandas.DataFrame
-        One row per test, measure (`tours`, `trips`, `person_km` and `vehicle_km`) and mode, with `all` for the modes
-        together: `test`, `measure`, `mode`, `base`, `scenario` and
+        One row per test, measure (`tours`, `trips`, `person_km`, `vehicle_km` and, where anything is paid,
+        `parking_paid`) and mode, with `all` for the modes together: `test`, `measure`, `mode`, `base`, `scenario` and
         `elasticity = ln(scenario / base) / ln(1 + change)`, NaN where the base is 0.
     """
     tests = TESTS if tests is None else tuple(tests)
@@ -167,12 +170,14 @@ def elasticities(
     records = []
     try:
         base = run()
+        # A model without parking charges has no payments to respond
+        measures = [measure for measure in MEASURES if measure != "parking_paid" or base.loc["all", measure]]
         for test in tests:
             if not _applies(ctx, test):
                 continue
             with _changed(ctx, test, 1.0 + change):
                 scenario = run()
-            for measure in MEASURES:
+            for measure in measures:
                 rows = zip(base.index, base[measure], scenario[measure], strict=True)
                 records += [(test, measure, *row) for row in rows]
     finally:
@@ -238,7 +243,8 @@ def _applies(ctx: ModelContext, test: str) -> bool:
     if test.startswith("transit_"):
         return bool((ctx.settings.mode_table.transit >= 0).any())
     if test == "parking_cost":
-        return bool(ctx.landuse.column(ctx.settings.parking_cost_column).any())
+        cost = ctx.landuse.column(ctx.settings.parking_cost_column)
+        return bool(cost.any()) or parking.zones(ctx) is not None
     if test == "toll":
         tolls = (array[:, field] for array, field in _fields(ctx, test))
         return any(((toll != 0) & np.isfinite(toll)).any() for toll in tolls)
@@ -260,7 +266,8 @@ def _changed(ctx: ModelContext, test: str, factor: float) -> Generator[None]:
     The version of the skims goes up both times, so that the logsums follow.
     """
     settings, zone_fares, columns = ctx.settings, ctx.zone_fares, ctx.landuse.columns
-    parking = columns[settings.parking_cost_column]
+    priced = settings.parking_cost_column, settings.parking_rate_column, settings.parking_cap_column
+    prices = {name: columns[name] for name in priced if name is not None}
     fields = _fields(ctx, test)
     copies = [array[:, field].copy() for array, field in fields]
     try:
@@ -271,7 +278,7 @@ def _changed(ctx: ModelContext, test: str, factor: float) -> Generator[None]:
             los[terms.LOS_PARAMS.index("operating_cost_per_km")] *= factor
             ctx.settings = dataclasses.replace(settings, los_params=los)
         elif test == "parking_cost":
-            columns[settings.parking_cost_column] = parking * factor
+            columns.update({name: price * factor for name, price in prices.items()})
         elif test == "transit_fare":
             ctx.settings = dataclasses.replace(settings, fares=settings.fares * factor)
             if zone_fares is not None:
@@ -281,5 +288,6 @@ def _changed(ctx: ModelContext, test: str, factor: float) -> Generator[None]:
     finally:
         for (array, field), copy in zip(fields, copies, strict=True):
             array[:, field] = copy
-        ctx.settings, ctx.zone_fares, columns[settings.parking_cost_column] = settings, zone_fares, parking
+        ctx.settings, ctx.zone_fares = settings, zone_fares
+        columns.update(prices)
         ctx.skims.version += 1

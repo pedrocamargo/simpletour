@@ -1,7 +1,8 @@
 import numpy as np
-from region import SyntheticSupply, set_skims
+from region import SyntheticSupply, make_region, price_parking, set_skims
 
 from simpletour import DemandModel, _scenarios, compare, elasticities
+from simpletour._steps import parking
 
 ARRAYS = ("road", "road_zs", "road_sz", "transit", "transit_zs", "transit_sz", "active")
 
@@ -62,3 +63,24 @@ def test_a_fare_test_changes_no_tour_of_a_person_without_transit(demand_model):
     assert len(without[0])
     assert without[0].equals(without[1])
     assert not before.equals(after)
+
+
+def test_the_parking_test_scales_the_rate_and_cap_and_the_summary_has_what_the_tours_pay(tmp_path):
+    settings = make_region(tmp_path, n_zones=60, n_persons=6_000, n_stations=4, seed=7)
+    price_parking(tmp_path)  # an hourly rate and a cap only
+    model = DemandModel(settings)
+    set_skims(model, SyntheticSupply(tmp_path))
+    model.run()
+    ctx = model._context
+    total = parking.paid(ctx, ctx.tours).sum()
+    assert total > 0
+    np.testing.assert_allclose(model.summary()["parking_paid"].sum(), total)
+    names = ("parking_cost", "parking_rate", "parking_cap")
+    before = [ctx.landuse.column(name).copy() for name in names]
+
+    result = elasticities(model, tests=["parking_cost"])
+
+    tours = result[result["measure"] == "tours"].set_index("mode")
+    assert tours.loc["car_driver", "elasticity"] < 0
+    for name, column in zip(names, before, strict=True):
+        np.testing.assert_array_equal(ctx.landuse.column(name), column)

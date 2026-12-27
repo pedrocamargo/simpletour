@@ -37,7 +37,6 @@ jobs:
       - run: uv run --no-project ty check --output-format=github
 
   test:
-    needs: lint
     name: Tests on ${{ matrix.os }}, Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15  # a job takes 1 to 3 minutes; GitHub's default limit is 6 hours
@@ -66,12 +65,12 @@ jobs:
           uv venv --python ${{ matrix.python-version }} --python-preference only-managed
           uv pip install ".[test]"
 
+      # On every core: the tests write only to their own temporary folders
       - name: Test
-        run: uv run --no-project pytest
+        run: uv run --no-project pytest -n auto
 
   # The tests that need Biogeme skip in the jobs above, which don't install it
   estimation:
-    needs: lint
     name: Estimation tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -90,4 +89,4 @@ jobs:
           uv pip install ".[test]" biogeme==3.3.5 numpyro==0.22.0
 
       - name: Test
-        run: uv run --no-project pytest tests/test_estimation_*.py
+        run: uv run --no-project pytest -n auto tests/test_estimation_*.py

@@ -9,9 +9,10 @@ execute:
 ---
 
 A demand model is a [settings file](settings.qmd) and the files it names, in the `demand_model/` folder of the model's
-AequilibraE project ([setting up a model](../setup.qmd)), with the [run module's settings](assignment.qmd) beside it.
-The pages of this section give the keys or columns of each one, with their types, units and allowed values, say which
-step reads it and how its terms enter the choices, and show the example model's.
+AequilibraE project ([setting up a model](../setup.qmd)). These pages cover what simpletour reads and writes; the
+`assignment.yml` beside the settings belongs to the example's [run module](../setup.qmd#example-run-module). The pages
+of this section give the keys or columns of each one, with their types, units and allowed values, say which step reads
+it and how its terms enter the choices, and show the example model's.
 
 The files are YAML, like AequilibraE's `parameters.yml`, with tables in Parquet or CSV where they are large. A
 coefficient file holds values only: each step has a fixed vocabulary of terms implemented in code, so there is no
@@ -26,33 +27,38 @@ parameters and checks.
 
 ```{python}
 #| output: asis
-from _model import PAGES, settings_file
+from _model import PAGES, load, settings_file
 
 from simpletour import model_diagram
 
 links = {node: f"{page}.html" for node, page in PAGES.items()} | {"trips": "outputs.html#trips"}
+if "centroids" not in load()["inputs"]:  # the example has no centroids beyond its zones
+    del links["centroids"]
 print(f"```{{mermaid}}\n{model_diagram(settings_file(), links=links)}\n```")
 ```
 
 ## The example models
 
 The files shown on these pages are those of the **example model** of Mount Isa, Queensland, read as the site is built.
-[](`~simpletour.examples.create_example`) unpacks it, an AequilibraE project whose `demand_model/` holds these files:
+It is an AequilibraE project ([download](../downloads/mount_isa.7z)) whose `demand_model/` holds these files:
 
 ```text
 demand_model/
 ├── settings.yml            periods, purposes, modes, skim constants and file locations
-├── assignment.yml          road assignment, other vehicles, walk and bike modes, feedback
-├── external.yml            external trips
-├── coefficients/           the values that the model applies
-└── inputs/                 land use, households, persons, centroids and external vehicles
+├── assignment.yml          the run module's: road assignment, walk and bike graphs, feedback
+├── population.yml          the run module's: the synthetic population, which every run makes first
+├── populationsim/          the configuration of PopulationSim, which makes it
+└── coefficients/           the values that the model applies
 ```
+
+Its land use is in the `zones` layer of the project database, and a run writes its households and persons to
+`demand_results/`.
 
 The example model has no public transport and no toll. Its coefficients were estimated for a model of **Toowoomba**,
 Queensland, from the Queensland Household Travel Survey [@qhts2020], and are not calibrated for Mount Isa. Where Mount
-Isa has no case of a section, such as tolls or transit, the pages show Toowoomba's or a format and say so. The **medium
-city**, a generated model that [](`~simpletour.examples.create_medium_city`) unpacks with its skims, has bus, light rail
-and rail, the three station-access modes, a toll and paid parking.
+Isa has no case of a section, such as tolls or transit, the pages show Toowoomba's or a format and say so. The
+**Toowoomba model** itself ([download](../downloads/toowoomba.7z)), of 350 zones and 12 external stations, has buses and
+paid parking.
 
 ## Data and licences
 
@@ -69,12 +75,9 @@ data were processed from those of the Australian Bureau of Statistics and the St
 | [Land use](landuse.qmd) | zones, jobs, enrolments, parking cost | every step |
 | [Households](households.qmd) and [persons](persons.qmd) | the synthetic population | every step |
 | [Centroids](centroids.qmd), optional | centroids beyond the zones (stations, traffic generators, etc.) | skims and trip matrices; the station-access modes |
-| [Road network](network.qmd) | free-flow and congested car skims, walk and bike distances | run module |
-| [Skims](skims.qmd) | transit times and boardings; what the store holds | every choice with a logsum |
-| [Other vehicles](vehicles.qmd), optional | external trips and given matrices, assigned with the car trips | run module |
+| [Skims](skims.qmd) | road, transit, walk and bike skims; what the store holds | every choice with a logsum |
 | [Long-term decisions](settings.qmd#long-term-decisions), optional | cars and usual locations of another run, kept fixed | short-term choices |
 | [`settings.yml`](settings.qmd) | structure of the model, its [modes and nests](modes.qmd), constants and file locations | everything |
-| [`assignment.yml`](assignment.qmd) | road assignment, other vehicles, walk and bike graphs, feedback | run module |
 
 ## Coefficient files
 

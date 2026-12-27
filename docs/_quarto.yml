@@ -1,6 +1,8 @@
 project:
   type: website
   output-dir: _site
+  resources:
+    - downloads/*.7z
   render:
     - "*.qmd"
     - "concepts/*.qmd"
@@ -28,20 +30,18 @@ website:
     left:
       - text: "Concepts"
         href: concepts/index.qmd
-      - text: "Model setup"
+      - text: "Model structure"
         href: setup.qmd
-      - text: "Model files"
-        href: files/index.qmd
       - text: "Synthetic populations"
         href: synthesis/index.qmd
-      - text: "Explore"
-        href: explore/index.qmd
       - text: "Examples"
         href: examples/index.qmd
       - text: "API reference"
         href: api/index.qmd
       - text: "Development"
         href: development.qmd
+      - text: "Visualise your own model"
+        href: explore/index.qmd
     right:
       - icon: github
         href: https://github.com/pedrocamargo/simpletour
@@ -66,42 +66,40 @@ website:
             - concepts/feedback.qmd
             - concepts/skims-memory.qmd
             - concepts/performance.qmd
-            - benchmarks.qmd
         - section: "Using it"
           contents:
             - concepts/estimation.qmd
             - concepts/scenarios.qmd
             - concepts/welfare.qmd
-    - id: files
-      title: "Model files"
+    - id: structure
+      title: "Model structure"
       style: docked
       contents:
         - setup.qmd
-        - files/index.qmd
-        - section: "Input data"
+        - section: "Model files"
+          href: files/index.qmd
           contents:
-            - files/landuse.qmd
-            - files/households.qmd
-            - files/persons.qmd
-            - files/centroids.qmd
-            - files/network.qmd
-            - files/skims.qmd
-            - files/vehicles.qmd
-        - files/settings.qmd
-        - files/modes.qmd
-        - files/assignment.qmd
-        - section: "Coefficient files"
-          contents:
-            - files/work-location.qmd
-            - files/school-location.qmd
-            - files/car-ownership.qmd
-            - files/tour-frequency.qmd
-            - files/tour-destination.qmd
-            - files/departure-mode.qmd
-            - files/stops.qmd
-        - files/calibration-targets.qmd
-        - files/checks.qmd
-        - files/outputs.qmd
+            - section: "Input data"
+              contents:
+                - files/landuse.qmd
+                - files/households.qmd
+                - files/persons.qmd
+                - files/centroids.qmd
+                - files/skims.qmd
+            - files/settings.qmd
+            - files/modes.qmd
+            - section: "Coefficient files"
+              contents:
+                - files/work-location.qmd
+                - files/school-location.qmd
+                - files/car-ownership.qmd
+                - files/tour-frequency.qmd
+                - files/tour-destination.qmd
+                - files/departure-mode.qmd
+                - files/stops.qmd
+            - files/calibration-targets.qmd
+            - files/checks.qmd
+            - files/outputs.qmd
     - id: synthesis
       title: "Synthetic populations"
       style: docked
@@ -144,7 +142,9 @@ website:
             - examples/calibration.ipynb
   page-footer:
     left:
-      - text: "© 2026 simpletour Developers"
+      - text: "© 2026 Pedro Camargo"
+      - text: "Licence"
+        href: https://github.com/pedrocamargo/simpletour/blob/main/LICENSE
       - text: "References"
         href: references.qmd
     right: "Works well with [AequilibraE](https://www.aequilibrae.com)"
@@ -264,12 +264,6 @@ quartodoc:
             - RELATIONSHIPS
         - name: SyntheticPopulation
           package: simpletour.synthesis
-    - title: "Example models"
-      desc: "The model of Mount Isa and the medium city that ship with the package."
-      package: simpletour.examples
-      contents:
-        - create_example
-        - create_medium_city
 
 format:
   html:

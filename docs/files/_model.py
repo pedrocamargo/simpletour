@@ -1,13 +1,10 @@
 """The example model's files, read while the pages render so that the pages follow them.
 
 Every page reads model files through this module: from the `demand_model/` folder of the example model's AequilibraE
-project, `example()`.
+project, `example()`, the copy of `models/mount_isa` with its population that `scripts/build.py` makes.
 """
 
 import re
-import sqlite3
-import tempfile
-from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -18,16 +15,13 @@ from _charts import PAGES, by_column, text  # noqa: F401, the pages import PAGES
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from IPython.display import Markdown
 
+from simpletour._data.landuse import read_table
 from simpletour._data.settings import _merge_purpose as merged  # noqa: F401, the pages import it from here
-from simpletour.examples import create_example
-
-TEMPORARY = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the page's kernel exits
 
 
-@cache
 def example() -> Path:
     """The example model's project folder"""
-    return create_example(TEMPORARY.name)
+    return Path(__file__).resolve().parents[1] / "examples" / "mount_isa"
 
 
 def _model_file(file: str, root: Path | None = None) -> Path:
@@ -137,8 +131,11 @@ def summary(frame: pd.DataFrame) -> Markdown:
 
 def input_table(name: str) -> pd.DataFrame:
     """An input table of the example model's settings"""
-    path = _model_file(load()["inputs"][name])
-    return pd.read_csv(path) if path.suffix == ".csv" else pd.read_parquet(path)
+    source = load()["inputs"][name]
+    if isinstance(source, dict):  # the land use, a table of the project database, with AequilibraE's own columns
+        table = read_table(_model_file(source["database"]), ("zone_id",), "inputs.landuse", table=source["table"])
+        return table.drop(columns="ogc_fid").select_dtypes("number")
+    return pd.read_parquet(_model_file(source))
 
 
 def sample_zones(zones: pd.DataFrame) -> pd.DataFrame:
@@ -159,57 +156,6 @@ def sample_households() -> tuple[pd.DataFrame, pd.DataFrame]:
     return households[households.household_id.isin(first)], persons[persons.household_id.isin(first)]
 
 
-def _database(query: str) -> pd.DataFrame:
-    path = example() / "project_database.sqlite"
-    connection = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
-    try:
-        return pd.read_sql(query, connection)
-    finally:
-        connection.close()
-
-
-def links() -> pd.DataFrame:
-    """The links of the example's project, with the fields that the run module reads"""
-    road = load("assignment.yml")["road"]
-    wanted = ["link_id", "a_node", "b_node", "direction", "modes", "link_type", "name"]
-    wanted += [road["distance_field"], road["time_field"], road["capacity_field"]]
-    wanted += [v for v in road["vdf_parameters"].values() if isinstance(v, str)]
-    classes = (get(load("assignment.yml"), "vehicles", "classes") or {}).values()
-    wanted += [road.get("toll_field"), *(v.get("toll_field") for v in classes if isinstance(v, dict))]
-    present = set(_database("select name from pragma_table_info('links')").name)
-    fields = []
-    for name in filter(None, wanted):
-        fields += [f for f in (name, f"{name}_ab", f"{name}_ba") if f in present and f not in fields]
-    return _database(f"select {', '.join(fields)} from links order by link_id")
-
-
-def sample_links(table_of_links: pd.DataFrame) -> pd.DataFrame:
-    """One link of each of a few kinds, where the network has it"""
-    kind, one_way, named = table_of_links.link_type, table_of_links.direction != 0, table_of_links.name.notna()
-    toll = load("assignment.yml")["road"].get("toll_field")
-    masks = [
-        ~one_way & named & (kind == "residential"),
-        ~one_way & named & (kind == "primary"),
-        one_way & named & (kind == "trunk"),
-        table_of_links[toll] > 0 if toll else kind == "",
-        kind == "centroid_connector",
-        kind == "cycleway",
-    ]
-    return table_of_links.loc[[table_of_links.index[mask][0] for mask in masks if mask.any()]]
-
-
-def centroids() -> Markdown:
-    """The project's centroids: the zones' and the others"""
-    ids = _database("select node_id from nodes where is_centroid = 1 order by node_id").node_id
-    zones = ids.isin(input_table("landuse").zone_id)
-    rows = [
-        (name, len(of), f"{of.min()} to {of.max()}")
-        for name, of in [("zones", ids[zones]), ("others", ids[~zones])]
-        if len(of)
-    ]
-    return table(["centroids", "nodes", "node ids"], rows)
-
-
 def read_omx(path: Path, cores: list[str]) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     matrices = AequilibraeMatrix.from_omx(path, subset=list(cores))
     return np.asarray(matrices.index, np.int64), {core: np.array(matrices[core]) for core in cores}
@@ -218,25 +164,3 @@ def read_omx(path: Path, cores: list[str]) -> tuple[np.ndarray, dict[str, np.nda
 def od_rows(index: np.ndarray, matrices: dict, cells: list) -> Markdown:
     rows = [(index[o], index[d], *(float(m[o, d]) for m in matrices.values())) for o, d in cells]
     return table(["origin", "destination", *matrices], rows, labels=2)
-
-
-def external_samples() -> tuple[str, Markdown, Markdown]:
-    """The busiest period's name, the external vehicles of its stations, and the totals of every period"""
-    external = load("external.yml")
-    counted, passing = (pd.read_csv(_model_file(external[name])) for name in ("stations", "through"))
-    classes = list(external["zone_size"])
-    ends = counted.assign(vehicles=counted.entering + counted.leaving).pivot_table("vehicles", "period", "class", "sum")
-    through = passing.pivot_table("vehicles", "period", "class", "sum").reindex_like(ends).fillna(0.0)
-    vehicles = ends - through  # one that passes through is counted at both its stations
-    totals = [
-        (period["name"], *(float(of.loc[period["name"], c]) for c in classes for of in (vehicles, through)))
-        for period in load()["periods"]
-    ]
-    busiest = max(totals, key=lambda row: sum(row[1::2]))[0]
-    rows = counted[counted.period == busiest].pivot(
-        index="centroid_id", columns="class", values=["entering", "leaving"]
-    )
-    columns = [(way, c) for c in classes for way in ("entering", "leaving")]
-    cells = [(station, *map(float, row)) for station, row in zip(rows.index, rows[columns].to_numpy(), strict=True)]
-    header = ["period", *(name for c in classes for name in (f"{c} vehicles", f"{c} through"))]
-    return busiest, table(["station", *(f"{c} {way}" for way, c in columns)], cells), table(header, totals)

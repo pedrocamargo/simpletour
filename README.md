@@ -17,9 +17,9 @@ demand and supply loop.
   surplus](https://pedrocamargo.github.io/simpletour/concepts/welfare.html).
 
 The [documentation](https://pedrocamargo.github.io/simpletour/) covers the concepts, every model file, a gallery of
-examples on a small Mount Isa (Queensland) model that ships with the package, and the API reference. The example's
-data has its own licences, stated in its `README.md`: ODbL 1.0 for the road network, from OpenStreetMap through
-Overture Maps, and CC BY 4.0 for the rest.
+examples on a small model of Mount Isa (Queensland), and the API reference. The example models, of Mount Isa and
+Toowoomba, have their own licences, stated in their `README.md`: ODbL 1.0 for the road networks, from OpenStreetMap
+through Overture Maps, and CC BY 4.0 for the rest.
 
 ## Install
 
@@ -38,11 +38,18 @@ during its installation, must use the same one, so don't point `CC` or `CXX` at 
 
 ## Quick start
 
+Download the [Mount Isa example](https://pedrocamargo.github.io/simpletour/downloads/mount_isa.7z), an AequilibraE
+project, unpack it and install PopulationSim, which makes its synthetic population, from GitHub, as its release on PyPI
+needs NumPy 1:
+
+```
+pip install "populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34"
+```
+
 ```python
 from aequilibrae.project.project import Project
-from simpletour.examples import create_example
 
-with Project.open(create_example("mount_isa")) as project:  # unpacks the example's AequilibraE project
+with Project.open("mount_isa") as project:
     project.run["demand_model"]()
 ```
 
@@ -100,5 +107,18 @@ documentation and releases.
 
 ## Licence
 
-AequilibraE's licence: MIT with an added clause, under which the documentation of work developed with simpletour must
-refer to it. See [LICENSE](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE).
+simpletour is dual-licensed, at your option:
+
+- the [GNU Affero General Public License](https://github.com/pedrocamargo/simpletour/blob/main/COPYING), version 3
+  or later, which allows commercial use, with derivative works that you distribute or offer over a network published
+  under the same terms;
+- a [commercial licence](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE-COMMERCIAL.md), for those who need
+  other terms.
+
+See [LICENSE](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE). Versions up to 0.5.0 keep the licence they
+were published with. Please refer to simpletour in the documentation of work developed with it.
+
+## Contributing
+
+Contributors transfer the rights in their contributions to the owner of the project, and keep a licence to use them. See
+[CONTRIBUTING.md](https://github.com/pedrocamargo/simpletour/blob/main/CONTRIBUTING.md).

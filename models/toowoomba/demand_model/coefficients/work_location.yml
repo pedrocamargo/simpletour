@@ -1,0 +1,19 @@
+work_from_home:
+  constant: -5.774
+  part_time: 0.0
+  income_100k: 0.0
+  commute_logsum: 0.0
+  sector: {retail: 0.0, service: 0.0, office: 0.0, industrial: 0.0, other: 0.0}
+  person_columns: {}
+commute:
+  logsum: 0.4
+  distance: {linear: 0.0, log: -0.23863701469705415}
+  intrazonal: 0.0
+  sector_size:
+    retail: {emp_retail: 1.0, emp_service: 0.08068, emp_office: 0.08068, emp_industrial: 0.08068, emp_other: 0.08068}
+    service: {emp_retail: 0.08068, emp_service: 1.0, emp_office: 0.08068, emp_industrial: 0.08068, emp_other: 0.08068}
+    office: {emp_retail: 0.08068, emp_service: 0.08068, emp_office: 1.0, emp_industrial: 0.08068, emp_other: 0.08068}
+    industrial: {emp_retail: 0.08068, emp_service: 0.08068, emp_office: 0.08068, emp_industrial: 1.0, emp_other: 0.08068}
+    other: {emp_retail: 0.08068, emp_service: 0.08068, emp_office: 0.08068, emp_industrial: 0.08068, emp_other: 1.0}
+  zone_columns: {}
+shadow_pricing: {max_iterations: 20, tolerance: 0.01, damping: 1.0}

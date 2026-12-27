@@ -9,24 +9,22 @@
 # %% [markdown]
 # A run writes its results to `demand_results/` and `matrices/` in the folder of the project, or of its active scenario,
 # and saves its assignments in the results database of that folder ([setting up a model](../setup.qmd)). The names end
-# in the number of the feedback iteration; with `last_iteration_only` in the [assignment
-# settings](../files/assignment.qmd#feedback), only the last iteration is kept. This example runs the model and reads
-# the results of the last iteration.
+# in the number of the feedback iteration; with `feedback.last_iteration_only` in the run module's `assignment.yml`,
+# only the last iteration is kept. This example runs the model and reads the results of the last iteration.
 
 # %%
+import shutil
 import tempfile
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import yaml
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 
 with Project.open(root) as project:
     model = project.run["demand_model"]()
@@ -84,8 +82,8 @@ persons.head()
 # %% [markdown]
 # ## Demand matrices
 #
-# One OMX file per period over the centroids, written by the run module: vehicle trips of the residents (`car`) and of
-# the external classes, and person trips by the other modes.
+# One OMX file per period over the centroids, written by the run module: vehicle trips of the residents (`car`) and
+# person trips by the other modes.
 
 # %%
 demand = {}
@@ -97,16 +95,14 @@ pd.DataFrame(demand).T.astype(int)
 # %% [markdown]
 # ## Link flows
 #
-# The results database holds each period's assignment as `traffic_<period>_iter_<nn>`, by `link_id`: flows by class (the
-# residents' cars and the external classes), congested times and volume over capacity. `walk_<period>_iter_<nn>` and
+# The results database holds each period's assignment as `traffic_<period>_iter_<nn>`, by `link_id`: flows by class
+# (the residents' cars), congested times and volume over capacity. `walk_<period>_iter_<nn>` and
 # `bike_<period>_iter_<nn>` have the pedestrians and cyclists of the last iteration. The busiest named roads of the day:
 
 # %%
-assignment = yaml.safe_load((root / "demand_model" / "assignment.yml").read_text(encoding="utf-8"))
-classes = ["car", *assignment.get("vehicles", {}).get("classes", {})]
 with Project.open(root) as project:
     flows = {name: project.results.get_results(f"traffic_{name}{last}").set_index("link_id") for name in periods}
-links["vehicles"] = sum(frame[[f"{c}_tot" for c in classes]].sum(axis=1) for frame in flows.values())
+links["vehicles"] = sum(frame["car_tot"] for frame in flows.values())
 links["max V/C"] = pd.concat([frame.VOC_max for frame in flows.values()], axis=1).max(axis=1)
 named = links.dropna(subset=["name", "vehicles"])
 named = named[named["name"] != ""].sort_values("vehicles", ascending=False).drop_duplicates("name")

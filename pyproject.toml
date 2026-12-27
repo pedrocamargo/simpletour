@@ -10,7 +10,7 @@ name = "simpletour"
 dynamic = ["version", "license", "license-files"]  # from meson.build
 description = "Simple tour-based travel demand model: highly performant, easy to estimate and calibrate, for small-to-medium cities"
 readme = "README.md"
-authors = [{ name = "simpletour Developers" }]
+authors = [{ name = "Pedro Camargo" }]
 requires-python = ">=3.11"
 keywords = [
     "AequilibraE",
@@ -57,6 +57,9 @@ docs = [
     "matplotlib",
     "pillow",
     "psutil",
+    "py7zr",  # packs the example models for download
+    # makes the example models' synthetic populations; the release on PyPI needs numpy<2
+    "populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34",
     "biogeme==3.3.5; python_version >= '3.12'",  # for the estimation example
 ]
 lint = ["ruff==0.17.8", "ty==1.5.0", "overturemaps", { include-group = "docs" }]  # ty reads docs/ and the examples' imports
@@ -73,6 +76,7 @@ faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["models"]  # the example models' own code, run in their own projects
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "NPY"]
@@ -82,6 +86,9 @@ known-first-party = ["simpletour"]  # compiled modules have no .py for ruff to f
 
 [tool.ruff.lint.per-file-ignores]
 "docs/examples/*.py" = ["B018"]  # a last expression is shown in the page
+
+[tool.ty.src]
+exclude = ["models"]
 
 [tool.ty.environment]
 extra-paths = ["tests", "docs/files"]  # benchmarks/ imports the tests' region, docs/explore/ the charts

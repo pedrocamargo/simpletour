@@ -84,7 +84,7 @@ the errors.
 ## The bound test {#bound-test}
 
 Destination choice over every zone would need two logarithms for every chooser and zone. Most zones can be ruled out
-without any. Let $B$ be the best value found so far. Alternative $j$ beats it only if $V_j - \ln(-\ln u_j) > B$, that is
+without them. Let $B$ be the best value found so far. Alternative $j$ beats it only if $V_j - \ln(-\ln u_j) > B$, that is
 
 $$u_j > \exp\left(-e^{V_j - B}\right) \ge 1 - e^{V_j - B}.$$
 

@@ -14,9 +14,11 @@
 # shopping tours, the usual work location and car ownership.
 
 # %%
+import shutil
 import sys
 import tempfile
 import warnings
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -25,10 +27,9 @@ import yaml
 from aequilibrae.project.project import Project
 
 from simpletour import estimation
-from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 sys.path.insert(0, str(root))  # for the run module
 from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore

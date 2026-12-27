@@ -1,6 +1,11 @@
 ---
 title: "Setting up a model"
 description: "A model is its AequilibraE project: its code in the run module, and the demand model's files in demand_model/."
+aliases:
+  - files/assignment.html
+  - files/network.html
+  - files/vehicles.html
+  - files/background.html
 jupyter: python3
 execute:
   echo: false
@@ -19,25 +24,26 @@ and the demand model's files in `demand_model/`. Copying the folder copies the m
 
 ## The project folder
 
-That of the example model of Mount Isa, which [](`~simpletour.examples.create_example`) unpacks:
+That of the example model of Mount Isa ([download](downloads/mount_isa.7z)):
 
 ```text
 mount_isa/                          the AequilibraE project
-├── project_database.sqlite         network, centroids and, optionally, the zonal data
+├── project_database.sqlite         network, centroids and, optionally, the zonal data: here the land use
 ├── results_database.sqlite         assignment results, written by a run
 ├── parameters.yml                  AequilibraE's parameters; `run` lists the model's functions
 ├── run/
 │   ├── __init__.py                 imports the functions that parameters.yml lists
 │   ├── simpletour_aequilibrae.py   the run module: skims, assignment, feedback and calibration
-│   └── vehicles.py                 external trips
+│   └── population.py               the synthetic population, with PopulationSim
 ├── demand_model/
 │   ├── settings.yml                periods, purposes, modes, skim constants and file locations
-│   ├── assignment.yml              road assignment, other vehicles and modes, feedback
-│   ├── external.yml                external trips
-│   ├── coefficients/               one file per model step
-│   └── inputs/                     land use, households, persons, centroids and external vehicles
+│   ├── assignment.yml              the run module's: road assignment, walk and bike graphs, feedback
+│   ├── population.yml              the population's parameters: a run makes it first where this file is
+│   ├── populationsim/              PopulationSim's configuration
+│   └── coefficients/               one file per model step
+├── inputs/population/              the tables that the synthetic population is made from
 ├── development/                    what the model is made with: its calibration targets
-├── demand_results/                 tours, trips, choices, convergence, skims and state, written by a run
+├── demand_results/                 households, persons, tours, trips, skims, state and more, written by a run
 ├── matrices/                       demand matrices, written by a run
 └── README.md                       sources and licences of the data
 ```
@@ -48,18 +54,20 @@ The settings file names the other files of the demand model, with paths relative
 ## The run module {#run-module}
 
 simpletour takes skims and gives trips. The code around it is the model's own: AequilibraE imports `run/__init__.py` and
-calls its functions with the open project as `project`. The example's imports them from the run module beside it:
+calls its functions with the open project as `project`. The example's imports them from the run module and `population.py`
+beside it:
 
 ```{python}
 code("run/__init__.py", example(), "python")
 ```
 
 `simpletour_aequilibrae.py` puts simpletour in a [feedback loop](concepts/feedback.qmd) with AequilibraE's assignment,
-with the [other vehicles](files/vehicles.qmd) of `vehicles.py` and the [assignment settings](files/assignment.qmd). Copy
-the folder into your project and adapt it:
+with the settings of `assignment.yml` ([the example's run module](#example-run-module)). Copy the folder into your
+project and adapt it:
 
 | Function | What it does |
 | --- | --- |
+| `synthesise_population(project, parameters_path)` | makes the households and persons of `demand_results/` with [PopulationSim](https://activitysim.github.io/populationsim/), as `population.yml` says; `demand_model` does it first |
 | `demand_model(project, settings_path, year=None, warm_start=None, coefficients=None)` | runs the demand model and the assignment until they converge, writes the results, with `year` as the year of their records in the results database, and returns the [](`~simpletour.DemandModel`); `coefficients` names a folder of coefficient files to run with in place of those of the settings |
 | `calibrate(project, settings_path, targets_path, output_path, max_iterations, rounds=1)` | calibrates on the skims of the last run, and writes the coefficients and a report; with more than one round, it runs the model with the new coefficients and calibrates them again on its skims |
 | `elasticities(project, settings_path, output_path, coefficients=None)` | takes the [elasticities](concepts/scenarios.qmd) of the model on the skims of the last run, with the coefficients of the settings or of the folder `coefficients`, and writes `elasticities.csv` to `output_path` |
@@ -67,6 +75,22 @@ the folder into your project and adapt it:
 | `write_periods(project, settings)` | makes the periods of the settings those of the project, which a run checks |
 
 Whatever else the model does, such as preparing its inputs or summarising its results, goes here too.
+
+### The example's run module and assignment.yml {#example-run-module}
+
+`assignment.yml` and the fields of the project's links (times, distances, capacities, tolls and volume-delay
+parameters) belong to the example's run module, not to simpletour, which reads neither: it takes skims and gives trips.
+The comments of `assignment.yml` explain each key, among them the capacity factor of each period and the adjustments by
+link type, and the docstring of the run module says what the project must provide, what is assigned and what a run
+writes. A model with other needs, such as transit assignment or other vehicles, changes the run module.
+
+::: {.callout-note collapse="true" title="demand_model/assignment.yml"}
+
+```{python}
+code("assignment.yml")
+```
+
+:::
 
 ::: {.callout-note collapse="true" title="run/simpletour_aequilibrae.py"}
 
@@ -88,6 +112,12 @@ The rest of the file is AequilibraE's. Every name under `run` must be a function
 
 ## Running the model
 
+The example's synthetic population needs PopulationSim from GitHub, as its release on PyPI needs NumPy 1:
+
+```bash
+pip install "populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34"
+```
+
 `project.run` holds the listed functions, with the project and their arguments applied:
 
 ```python
@@ -107,12 +137,13 @@ project.run["demand_model"](settings_path="demand_model/settings_2031.yml", warm
 
 A scenario that keeps the results of its base runs in an AequilibraE scenario of its own, a copy of the project's
 databases in `scenarios/<name>/`. With that scenario active, `project.run` runs the same code, and paths are relative to
-its folder, which needs its own `demand_model/`:
+its folder, which needs its own `demand_model/` and, for its population, `inputs/`:
 
 ```python
 project.clone_scenario("slow_centre")
 project.use_scenario("slow_centre")
-shutil.copytree("mount_isa/demand_model", project.project_base_path / "demand_model")
+for folder in ("demand_model", "inputs"):
+    shutil.copytree(f"mount_isa/{folder}", project.project_base_path / folder)
 project.run["demand_model"](warm_start="../..")
 ```
 
@@ -142,7 +173,7 @@ file and column by column. None of them is written to the project's network.
 
 From data to a calibrated model, a line and a link each:
 
-1. **Zones, network and centroids** in an AequilibraE project ([road network](files/network.qmd),
+1. **Zones, network and centroids** in an AequilibraE project ([the run module](#example-run-module),
    [centroids](files/centroids.qmd)).
 2. **Land use** by zone ([land use](files/landuse.qmd)).
 3. **Population**: households and persons from PopulationSim ([households](files/households.qmd)) or from
@@ -155,7 +186,7 @@ From data to a calibrated model, a line and a link each:
    `project.project_parameters.write_back()`), and run `demand_model`.
 7. **Estimation**, where there is a household travel survey ([estimation](concepts/estimation.qmd)).
 8. **Calibration** to base-year targets ([calibration targets](files/calibration-targets.qmd)).
-9. **The road against counts**, by hand, with the [link types](files/assignment.qmd#link-types) and the [intrazonal
+9. **The road against counts**, by hand, with the link types of `assignment.yml` and the [intrazonal
    ratio](files/skims.qmd#intrazonal).
 10. **Scenarios**, with [`compare`](`~simpletour.compare`) and
     [`consumer_surplus`](`~simpletour.consumer_surplus`) ([scenarios](concepts/scenarios.qmd)).

@@ -7,6 +7,7 @@ bike-and-ride) and an e-bike, with the files of `region_files/medium_city`.
 """
 
 import shutil
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -48,6 +49,17 @@ ROAD_KM = (0.0, 3.0, 10.0, 1000.0)
 ROAD_MINUTES = tuple(np.cumsum((0.0, 3 / 30 * 60, 7 / 45 * 60, 990 / 70 * 60)))
 CORDON_TOLL = 3.0
 TRIPS_PER_HOUSEHOLD_HOUR = 0.9  # regional road capacity, vehicle trips per hour; the busiest hour is at about 1.2 of it
+# A period's capacity in hours of the busiest hour's, by period name
+CAPACITY_FACTORS = {
+    "early": 2.0,
+    "am1": 1.0,
+    "am2": 1.0,
+    "am3": 1.0,
+    "midday": 5.0,
+    "pm1": 2.0,
+    "pm2": 2.0,
+    "night": 4.0,
+}
 
 
 # Main centre, radius of the region and angles of the radial lines; the ring runs at half the radius
@@ -246,7 +258,7 @@ def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
     model.skims.set_active(matrix(ids, ACTIVE_FIELDS, supply.active_distances()))
 
 
-def matrix(ids: np.ndarray, cores: tuple[str, ...], values: np.ndarray) -> AequilibraeMatrix:
+def matrix(ids: np.ndarray, cores: tuple[str, ...], values: Iterable[np.ndarray]) -> AequilibraeMatrix:
     """An AequilibraeMatrix over `ids` with the arrays of `values`, (len(cores), N, N), as its cores"""
     result = AequilibraeMatrix(index=ids)
     result.update(dict(zip(cores, values, strict=True)))
@@ -269,7 +281,7 @@ class SyntheticSupply:
         zone_xy = land[["x", "y"]].to_numpy()
         centroids = pd.read_csv(folder / inputs["centroids"])
         self.xy = np.vstack([zone_xy, centroids[["lon", "lat"]].to_numpy(float)])
-        self.capacity_factor = [period["capacity_factor"] for period in settings["periods"]]
+        self.capacity_factor = [CAPACITY_FACTORS[period["name"]] for period in settings["periods"]]
         self.headway = [HEADWAYS[name] for name in settings["transit_periods"]]
         self.walk_speed = settings["skims"]["walk_speed_kmh"]
         self.capacity = TRIPS_PER_HOUSEHOLD_HOUR * land["households"].sum()

@@ -3,7 +3,6 @@
     python benchmarks/components.py --grid full     # on an idle machine
     python benchmarks/components.py --grid smoke    # tiny sizes, to test the harness
     python benchmarks/components.py --grid full --resume    # carry on after an interrupted run
-    python benchmarks/components.py --grid full --medium-city    # the regions as the design's medium city
 
 Each configuration runs in a fresh process, once other processes use less than 10% of the CPU:
 
@@ -14,9 +13,7 @@ Each configuration runs in a fresh process, once other processes use less than 1
 
 Times and errors of the model come from simpletour's log records. Memory is the process's working set, sampled every
 10 ms; 1 GB is 1e9 bytes. The regions are written once and reused. The results go to docs/benchmarks/results.json,
-which the documentation's Benchmarks page reads, after every configuration. With `--medium-city`, the regions have the
-modes of the design's medium city (bus, light rail and rail, three ways to reach rail stations and an e-bike), and the
-results go to docs/benchmarks/results_medium_city.json.
+which the documentation's Benchmarks page reads, after every configuration.
 """
 
 import argparse
@@ -25,7 +22,6 @@ import hashlib
 import json
 import logging
 import math
-import os
 import platform
 import subprocess
 import sys
@@ -47,7 +43,7 @@ from simpletour import DemandModel
 
 # The generator of the regions and its stand-in supply are the tests', outside the package
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
-from region import FILES, SyntheticSupply, make_region, set_skims
+from region import FILES, ROAD_FIELDS, SyntheticSupply, make_region, matrix, set_skims
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -195,8 +191,9 @@ def chain(model: DemandModel, supply: SyntheticSupply, iterations: int, recorder
         for p, period in enumerate(periods):
             car = recorder.time("demand", model.trip_matrices, period.name)["car"]
             times, distance, toll = recorder.time("assignment", supply.assign_road, p, car)
-            road = {"time": times, "distance": distance, "toll": toll, "weight": 1 / k, "demand": car}
-            change = recorder.time("skim averaging", model.skims.set_road, period.name, **road)
+            road = matrix(model.centroid_ids, ROAD_FIELDS, (times, distance, toll))
+            weights = {"weight": 1 / k, "demand": matrix(model.centroid_ids, ("car",), (car,))}
+            change = recorder.time("skim averaging", model.skims.set_road, period.name, road, **weights)
             skim_change = max(skim_change, change)
             total += float(car.sum())
             demand = car.astype(np.float32)
@@ -209,7 +206,7 @@ def chain(model: DemandModel, supply: SyntheticSupply, iterations: int, recorder
 
     def outputs() -> None:
         model.write_outputs(scratch)
-        model.save_state(scratch)
+        model.save_state(scratch / "state.npz")
 
     recorder.time("outputs", outputs)
 
@@ -221,7 +218,7 @@ def measure(kind: str, folder: Path, threads: int, iterations: int, scratch: Pat
     logger.addHandler(recorder)
     logger.setLevel(logging.DEBUG)
 
-    # the region's settings with a thread count: their 0, all cores, would override OMP_NUM_THREADS
+    # the region's settings with a thread count
     settings = yaml.safe_load((folder / "settings.yml").read_text(encoding="utf-8")) | {"threads": threads}
     path = folder / f"settings_{threads}_threads.yml"
     path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
@@ -231,7 +228,8 @@ def measure(kind: str, folder: Path, threads: int, iterations: int, scratch: Pat
     supply = SyntheticSupply(folder)
     if kind == "calibration":
         recorder.time("initial skims", set_skims, model, supply)
-        model.calibrate(folder / "calibration_targets.yml", CALIBRATION_ITERATIONS, CALIBRATION_TOLERANCE)
+        limits = {"max_iterations": CALIBRATION_ITERATIONS, "tolerance": CALIBRATION_TOLERANCE}
+        model.calibrate(folder / "calibration_targets.yml", **limits)
     else:
         chain(model, supply, iterations, recorder, scratch)
 
@@ -268,20 +266,20 @@ def run(kind: str, folder: Path, threads: int, iterations: int, max_wait: float)
     cpu, waited = wait_for_idle(max_wait)
     with tempfile.TemporaryDirectory(dir=folder.parent) as scratch:
         child = [sys.executable, __file__, "--child", kind, str(folder), str(threads), str(iterations), scratch]
-        subprocess.run(child, env=os.environ | {"OMP_NUM_THREADS": str(threads)}, check=True)
+        subprocess.run(child, check=True)
         text = Path(scratch, "result.json").read_text(encoding="utf-8")
     result = json.loads(text, parse_float=lambda value: float(f"{float(value):.5g}"))
     return {"cpu_before": cpu, "waited_s": waited} | result
 
 
-def region(root: Path, persons: int, zones: int, stations: int, medium_city: bool) -> Path:
+def region(root: Path, persons: int, zones: int, stations: int) -> Path:
     """Folder of a generated region, written on first use; a changed generator or file writes a new one"""
     sources = [FILES.with_name("region.py"), *sorted(FILES.rglob("*.yml"))]
     version = hashlib.sha256(b"".join(source.read_bytes() for source in sources)).hexdigest()[:8]
-    folder = root / f"{'medium_city_' if medium_city else ''}{persons}p_{zones}z_{stations}s_{version}"
+    folder = root / f"{persons}p_{zones}z_{stations}s_{version}"
     if not (folder / "settings.yml").exists():
         print(f"writing the region of {persons:,} persons and {zones:,} zones", flush=True)
-        make_region(folder, zones, persons, stations, medium_city=medium_city)
+        make_region(folder, zones, persons, stations)
     return folder
 
 
@@ -366,8 +364,7 @@ def main() -> None:
         default=Path(tempfile.gettempdir()) / "simpletour_benchmarks",
         help="folder of the generated regions, kept between runs; default: %(default)s",
     )
-    parser.add_argument("--medium-city", action="store_true", help="the regions as the design's medium city")
-    parser.add_argument("--output", type=Path, help="default: docs/benchmarks/results[_medium_city].json")
+    parser.add_argument("--output", type=Path, help="default: docs/benchmarks/results.json")
     parser.add_argument(
         "--resume", action="store_true", help="keep the runs of this grid and commit in the output, and do the rest"
     )
@@ -384,11 +381,11 @@ def main() -> None:
 
     start = time.monotonic()
     if args.output is None:
-        args.output = REPO / "docs" / "benchmarks" / f"results{'_medium_city' if args.medium_city else ''}.json"
+        args.output = REPO / "docs" / "benchmarks" / "results.json"
     grid = GRIDS[args.grid]
     max_wait = args.max_wait if args.max_wait is not None else 0 if args.grid == "smoke" else math.inf
     sizes = {persons: (zones, stations) for persons, zones, stations in grid["regions"]}
-    folders = {persons: region(args.regions, persons, *size, args.medium_city) for persons, size in sizes.items()}
+    folders = {persons: region(args.regions, persons, *size) for persons, size in sizes.items()}
     cores = psutil.cpu_count() or 1
 
     configurations = [

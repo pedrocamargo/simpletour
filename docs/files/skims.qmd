@@ -30,7 +30,7 @@ model.skims.get_road("am")["time"]  # over model.centroid_ids
 
 | Setter | Cores | Units | In the example's run module, from |
 | --- | --- | --- | --- |
-| [`set_road`](`~simpletour.SkimStore.set_road`), per period | `time`, `distance`, `toll` (optional) | minutes, km, currency | assignment on the [road network](network.qmd) |
+| [`set_road`](`~simpletour.SkimStore.set_road`), per period | `time`, `distance`, `toll` (optional) | minutes, km, currency | assignment on the project's road network |
 | [`set_transit`](`~simpletour.SkimStore.set_transit`), per transit period and group | `ivt`, `wait`, `walk`, `boardings` | minutes, minutes, minutes, count | none: skims made by other means ([below](#transit-omx-files)) |
 | [`set_active`](`~simpletour.SkimStore.set_active`), once | `walk_distance`, `bike_distance` | km | the walk and bike graphs of the project |
 
@@ -96,8 +96,8 @@ gives them back to a model, as they were stored, for calibration and warm starts
 state](../concepts/feedback.qmd#saved-state-and-warm-starts)). The example's run module saves those of a run in
 `demand_results/skims/`, and its `last_run` and `load_run` give them back.
 
-They keep the [link types](assignment.qmd#link-types) and intrazonal ratio of that run, so run the model again after
-changing either before calibrating on them.
+They keep the link types of the run module's `assignment.yml` and the intrazonal ratio of that run, so run the model
+again after changing either before calibrating on them.
 
 The store keeps them as float32 blocks between zones, from zones to stations and back. With `{python} periods` periods
 and `{python} zones` zones, the example model's road skims take `{python} f"{periods * 3 * zones**2 * 4 / 1e6:.1f}"` MB.

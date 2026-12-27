@@ -13,11 +13,10 @@ settings = load()
 ```
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
-`demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder.
-Every top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions` and
-`logsum_memory`, and unknown keys are errors.
-[](`~simpletour.DemandModel`) reads it. The settings of assignment and of the feedback loop are in
-[`assignment.yml`](assignment.qmd), which the run module reads.
+`demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder. Every
+top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions` and
+`logsum_memory`, and unknown keys are errors. [](`~simpletour.DemandModel`) reads it. The settings of assignment and of
+the feedback loop are in the [run module's](../setup.qmd#example-run-module) `assignment.yml`.
 
 ## The example's settings
 
@@ -84,7 +83,6 @@ long_term_decisions:  # the base's last iteration
 | --- | --- |
 | `name` | unique; names the period in the skim setters, `trip_matrices` and the run module's files |
 | `start` | clock hour, 0 to 23; the first period starts at `day_start` |
-| `capacity_factor` | multiplies the hourly link capacities for the period's assignment |
 | `transit_period` | optional, `all` if omitted: the transit service period whose skims the period uses |
 
 `transit_periods` is an optional list of the names of the transit service periods. Without it, they are those the periods
@@ -94,10 +92,9 @@ name; with it, the `transit_period` of every period must be in it. The example's
 periods = settings["periods"]
 ends = [period["start"] for period in periods[1:]] + [settings["day_start"]]
 rows = [
-    (p["name"], f"{p['start']:02d}:00–{end:02d}:00", p["capacity_factor"], p["transit_period"])
-    for p, end in zip(periods, ends)
+    (p["name"], f"{p['start']:02d}:00–{end:02d}:00", p["transit_period"]) for p, end in zip(periods, ends)
 ]
-table(["period", "hours", "capacity factor", "transit period"], rows, labels=2)
+table(["period", "hours", "transit period"], rows, labels=2)
 ```
 
 Departure time is chosen over [pairs of periods](../concepts/departure-time.qmd), so $P$ periods make $P(P+1)/2$
@@ -112,8 +109,7 @@ periods: {database: ../project_database.sqlite, table: periods}
 The table has a row per period, in `period_id` order, with `period_start` and `period_end` in seconds from midnight,
 past 86,400 for one that ends on the next day, as AequilibraE writes them. A row from 0 to 86,400, the project's default
 whole day, is skipped. The period's name is the column `name`, which you add, or else `period_description`, and
-`capacity_factor` and `transit_period` are columns of those names, which you add too; `transit_period` is optional, as
-above. The periods must start and end on whole hours, each where the one before it ends, and cover the day from
+`transit_period` is an optional column of that name, which you add too. The periods must start and end on whole hours, each where the one before it ends, and cover the day from
 `day_start`, as in the list.
 
 ### `purposes` {#purposes}

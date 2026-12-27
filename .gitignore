@@ -10,3 +10,10 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+# What a run of an example model writes in its folder
+/models/*/demand_results/
+/models/*/matrices/
+/models/*/path_files/
+/models/*/results_database.sqlite
+/models/*/development/*/
+/models/*/*.log

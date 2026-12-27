@@ -1,0 +1,51 @@
+# Transferred from an earlier estimation of a model of Toowoomba, Queensland: not estimated on Mount Isa data.
+# Detours: stop frequency per tour, stop purpose, stop location.
+# Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0).
+
+frequency:
+  all:
+    duration: [0.0, 0.189, 0.03382, 0.275]
+    transit: [0.0, -0.4556, -0.6664, -0.4449]
+    active: [0.0, -1.35, -1.757, -1.823]
+  work:
+    constant: [0.0, -1.758, -0.5348, -1.324]
+    duration: [0.0, -0.0434, -0.1199, -0.0782]
+  education:
+    constant: [0.0, -3.699, -1.686, -4.161]
+  escort:
+    constant: [0.0, -3.221, -2.24, -5.81]
+  shopping:
+    constant: [0.0, -1.661, -2.123, -3.036]
+  personal_business:
+    constant: [0.0, -2.734, -1.38, -3.458]
+  social:
+    constant: [0.0, -2.432, -2.115, -3.48]
+purpose:
+  work:
+    outbound: {work: 0.1724, escort: 0.624, shopping: 0.0554, personal_business: 0.0802, social: 0.0681}
+    return: {work: 0.1451, education: 0.0025, escort: 0.3291, shopping: 0.1805, personal_business: 0.0922, social: 0.2506}
+  education:
+    outbound: {education: 0.0724, escort: 0.7172, shopping: 0.0373, personal_business: 0.1305, social: 0.0426}
+    return: {education: 0.0504, escort: 0.3743, shopping: 0.1153, personal_business: 0.099, social: 0.361}
+  escort:
+    outbound: {escort: 1.0}
+    return: {escort: 1.0}
+  shopping:
+    outbound: {escort: 0.4281, shopping: 0.2113, personal_business: 0.2846, social: 0.076}
+    return: {escort: 0.1994, shopping: 0.3429, personal_business: 0.1809, social: 0.2768}
+  personal_business:
+    outbound: {escort: 0.6252, shopping: 0.1252, personal_business: 0.1554, social: 0.0942}
+    return: {escort: 0.282, shopping: 0.2926, personal_business: 0.2014, social: 0.2239}
+  social:
+    outbound: {escort: 0.3841, shopping: 0.1372, personal_business: 0.1281, social: 0.3507}
+    return: {escort: 0.1046, shopping: 0.3201, personal_business: 0.1493, social: 0.426}
+location:
+  impedance: {car: -0.1018, transit: -0.01982, walk: -1.036, bike: -1.036}
+  size:
+    work: {emp_retail: 1.0, emp_service: 1.847, emp_office: 2.673, emp_industrial: 3.588, emp_other: 0.001, households: 2.114}
+    education: {households: 1.0, enrol_primary: 3.982, enrol_secondary: 1.944, enrol_tertiary: 0.4035, emp_retail: 1.628,
+      emp_service: 0.168}
+    escort: {households: 1.0, enrol_primary: 3.982, enrol_secondary: 1.944, enrol_tertiary: 0.4035, emp_retail: 1.628, emp_service: 0.168}
+    shopping: {emp_retail: 1.0, emp_service: 0.001, households: 0.08301}
+    personal_business: {emp_service: 1.0, emp_retail: 5.599, emp_office: 0.001, households: 1.837}
+    social: {households: 1.0, emp_service: 0.6878, emp_retail: 1.913}

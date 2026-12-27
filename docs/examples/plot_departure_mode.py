@@ -12,8 +12,10 @@
 # person's earlier tours.
 
 # %%
+import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -21,10 +23,8 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 sys.path.insert(0, str(root))  # for the run module
 from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
@@ -97,17 +97,16 @@ _ = fig.colorbar(image, ax=ax, label="share")
 #
 # Add 10, in the model's currency, to the daily parking cost of the five zones with most jobs, and run the model again
 # on the same skims, those that the run saved. The errors are keyed, so every change comes from the charge: in mode and
-# time of day, and through the logsums in destinations, tour frequency and car ownership.
+# time of day, and through the logsums in destinations, tour frequency and car ownership. The settings of this run
+# take the land use from a file, in place of the project's zones layer.
 
 # %%
-landuse = pd.read_parquet(files / "inputs" / "landuse.parquet")
-jobs = landuse[[f"emp_{sector}" for sector in model.settings.sectors]].sum(axis=1)
-charged = landuse.zone_id[jobs.nlargest(5).index]
-column = model.settings.parking_cost_column
-landuse[column] = landuse[column] + 10 * landuse.zone_id.isin(charged)
-landuse.to_parquet(files / "inputs" / "landuse_charged.parquet")
+landuse = model.landuse
+charged = landuse[[f"emp_{sector}" for sector in model.settings.sectors]].sum(axis=1).nlargest(5).index
+landuse.loc[charged, model.settings.parking_cost_column] += 10
+landuse.reset_index().to_parquet(files / "landuse_charged.parquet")
 settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
-settings["inputs"]["landuse"] = "inputs/landuse_charged.parquet"
+settings["inputs"]["landuse"] = "landuse_charged.parquet"
 _ = (files / "settings_charged.yml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
 
 

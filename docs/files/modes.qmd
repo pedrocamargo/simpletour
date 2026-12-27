@@ -69,7 +69,7 @@ Every nest holds a mode, itself or in a nest below it. `root` is the top of the 
 The codes are the modeller's: 1 to 99 for a mode and 0 to 99 for a nest, each of no other mode, or of no other nest. A
 mode named after its kind has the kind's code, and the nests `car`, `transit` and `active` have 0, 1 and 2, unless they
 give another; any other mode or nest gives its own. A mode and a nest can have the same code, as `park_and_ride` and
-`rail_access` have in the [medium city](#a-medium-city).
+`rail_access` have in the [example with rail](#rail-and-buses).
 
 A code keys the [error terms](../concepts/error-terms.qmd#keys) of its mode or nest: of the mode's node and leaves, its
 period pairs, or of the nest's node. So a mode added to a model moves no other mode's draws, and two station-access
@@ -141,11 +141,10 @@ per band, as `<class>_vot1`, `<class>_vot2` and, with three bands, `<class>_vot3
 each band its own value of time. Each holds the trips of the travellers of its band, with their trips to and from the
 park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole.
 
-The example's [run module](../setup.qmd#run-module) assigns by class only in part, as
-[`assignment.yml`](assignment.qmd#what-the-run-module-assigns) says: the classes of the vehicle trips, those of the
-`car_driver` modes and the `access_assignment` of park-and-ride and kiss-and-ride, to the road, each as the sum of its
-bands; the class `transit` to a transit service; and, by mode and whatever their classes, the trips of the modes named
-`walk` and `bike` to the walk and bike networks.
+The example's [run module](../setup.qmd#example-run-module) assigns by class only in part: the classes of the vehicle
+trips, those of the `car_driver` modes and the `access_assignment` of park-and-ride and kiss-and-ride, to the road,
+each as the sum of its bands; and, by mode and whatever their classes, the trips of the modes named `walk` and `bike`
+to the walk and bike networks. It assigns no transit.
 
 ## Outputs {#outputs}
 
@@ -181,7 +180,7 @@ nests:
 Its [`departure_mode.yml`](departure-mode.qmd) has a scale for each of the two nests, and constants of its modes only.
 `trip_matrices` gives one core, `car`, of vehicle trips.
 
-### A medium city
+### Rail and buses {#rail-and-buses}
 
 A city with buses, light rail and rail, three ways to reach the rail stations, by car, dropped off and by bike, and an
 e-bike beside the bike:

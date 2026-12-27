@@ -3,8 +3,6 @@ py.install_sources(
     subdir: 'simpletour',
 )
 
-py.install_sources(['examples/__init__.py', 'examples/mount_isa.zip', 'examples/medium_city.zip'], subdir: 'simpletour/examples')
-
 subdir('_engine')
 subdir('_data')
 subdir('_steps')

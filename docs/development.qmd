@@ -3,6 +3,13 @@ title: "Development"
 description: "Building from source, tests, lint and these pages."
 ---
 
+## Licence and contributions
+
+simpletour is under the AGPL, version 3 or later, or a commercial licence:
+[LICENSE](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE). A contribution needs a signed
+[contributor agreement](https://github.com/pedrocamargo/simpletour/blob/main/CLA.md), which transfers its rights to the
+owner of the project; [CONTRIBUTING.md](https://github.com/pedrocamargo/simpletour/blob/main/CONTRIBUTING.md) says how.
+
 ## Building from source
 
 The package is built with [meson-python](https://mesonbuild.com/meson-python/): C++17 kernels with OpenMP and Cython
@@ -62,17 +69,19 @@ scripts\dev.bat python docs/scripts/build.py
 ```
 
 On Linux and macOS, `python docs/scripts/build.py`. The dependencies are in the `docs` group:
-`uv pip install --group docs`. The pages run the example model in its AequilibraE project, so they need AequilibraE,
-which the group brings, and mod_spatialite (`libsqlite3-mod-spatialite` on Ubuntu; on Windows AequilibraE downloads it).
+`uv pip install --group docs`. The pages run the example model of `models/mount_isa` in its AequilibraE project, so they
+need AequilibraE and PopulationSim, which the group brings (PopulationSim from GitHub), and mod_spatialite
+(`libsqlite3-mod-spatialite` on Ubuntu; on Windows AequilibraE downloads it).
 
 The group also brings Biogeme, for the estimation example, so the site is built with Python 3.12 or newer. Biogeme
 declares `pandas<3`: the `override-dependencies` of `[tool.uv]` in `pyproject.toml` let uv install it with pandas 3, so
 install the group with uv, from the checkout.
 
-The command has three steps, which can be run alone, for example `build.py api`:
+The command has four steps, which can be run alone, for example `build.py api`:
 
 | Step | What it does |
 | --- | --- |
+| `models` | Packs each model of `models/` into `docs/downloads/<name>.7z`, which the site serves, and copies Mount Isa to `docs/examples/mount_isa/` with its synthetic population, which the other steps but `api` read |
 | `examples` | Converts every `docs/examples/plot_*.py` to a notebook, executes it and saves its gallery thumbnail |
 | `api` | Writes the API reference from the docstrings |
 | `render` | Renders the site with Quarto |
@@ -83,7 +92,7 @@ Pages come from:
 | --- | --- |
 | `docs/concepts/` | Concept pages, with [mermaid](https://quarto.org/docs/authoring/diagrams.html) diagrams and citations from `references.bib` |
 | `docs/examples/` | Gallery examples, percent-format scripts |
-| `docs/benchmarks.qmd` | The [Benchmarks](benchmarks.qmd) page, drawn from `docs/benchmarks/results.json`, which `benchmarks/components.py` writes |
+| `docs/concepts/performance.qmd` | The [Performance and Benchmarks](concepts/performance.qmd) page, drawn from `docs/benchmarks/results.json`, which `benchmarks/components.py` writes |
 | `docs/_quarto.yml` | Navigation and the list of objects in the API reference |
 
 A new public function or class needs a line under `quartodoc.sections` in `docs/_quarto.yml`. A new example is a

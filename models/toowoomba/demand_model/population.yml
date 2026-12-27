@@ -1,0 +1,6 @@
+# The synthetic population, which every run makes first: run/population.py.
+seed: 20261222 # of the ages, industries and incomes, drawn after PopulationSim
+tables: ../inputs/population
+populationsim: populationsim # the folder of its configuration
+# person columns that mode choice reads (`person_columns` of departure_mode.yml): 1 below the age
+age_flags: {under_17: 17}

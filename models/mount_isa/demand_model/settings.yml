@@ -1,0 +1,52 @@
+# Settings of the Mount Isa example. Paths are relative to this file.
+# The coefficients are transferred from a model of Toowoomba, Queensland.
+seed: 20261222
+threads: 0 # OpenMP threads; 0 = all cores
+
+inputs:
+  landuse: {database: ../project_database.sqlite, table: zones} # the columns of the zones layer
+  households: ../demand_results/households.parquet # made by the run, as population.yml says
+  persons: ../demand_results/persons.parquet
+coefficients: coefficients
+
+day_start: 3
+periods:
+  - {name: early, start: 3, transit_period: offpeak}
+  - {name: am1, start: 6, transit_period: am}
+  - {name: am2, start: 7, transit_period: am}
+  - {name: am3, start: 8, transit_period: am}
+  - {name: midday, start: 9, transit_period: midday}
+  - {name: pm1, start: 15, transit_period: pm}
+  - {name: pm2, start: 16, transit_period: pm}
+  - {name: night, start: 19, transit_period: offpeak}
+transit_periods: [am, midday, pm, offpeak]
+
+purposes:
+  work: {max_tours: 2}
+  education: {max_tours: 1}
+  escort: {max_tours: 3}
+  shopping: {max_tours: 3}
+  personal_business: {max_tours: 3}
+  social: {max_tours: 2}
+modes: # no public transport in the open timetables
+  car_driver: {kind: car_driver, nest: car, assignment: car} # code 1; vehicle trips, in the class car
+  car_passenger: {kind: car_passenger, nest: car} # code 2; not assigned
+  walk: {kind: walk, nest: active} # code 6; 4.8 km/h up to 5 km, the speed and range of skims
+  bike: {kind: bike, nest: active} # code 7; 15 km/h up to 20 km
+nests:
+  car: {} # code 0
+  active: {} # code 2
+
+population:
+  driving_age: 17 # Queensland provisional licence
+  sectors: [retail, service, office, industrial, other]
+  school_levels: [primary, secondary, tertiary]
+
+skims:
+  reference_period: midday
+  operating_cost_per_km: 0.145 # AUD, fuel at the pump 2019-20 (Toowoomba)
+  walk_speed_kmh: 4.8
+  bike_speed_kmh: 15.0
+  max_walk_km: 5.0
+  max_bike_km: 20.0
+  parking_cost_column: parking_cost

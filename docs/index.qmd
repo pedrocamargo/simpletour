@@ -69,7 +69,7 @@ arrangement, subtour or activity scheduling; for those, use a model such as Acti
 | Explicit error terms | Gumbel errors from a [keyed hash](concepts/error-terms.qmd): never stored, never redrawn |
 | Full microsimulation | Every person of the synthetic population is simulated |
 | Skims in, trips out | The demand model is a Python object, [](`~simpletour.DemandModel`): skims go in as arrays, trip matrices come out. In an [AequilibraE project](setup.qmd) it runs in feedback with the assignment |
-| Scale | Designed for 4,000 zones and 8 time periods in under 20 GB including assignment ([memory budget](concepts/performance.qmd#memory)). The [Benchmarks](benchmarks.qmd) page shows the runs measured, with their sizes |
+| Scale | Designed for 4,000 zones and 8 time periods in under 20 GB including assignment ([Performance and Benchmarks](concepts/performance.qmd), [memory budget](concepts/performance.qmd#memory)) |
 | Easy to set up | A few [files](files/index.qmd) with every key documented; coefficients can be [estimated](concepts/estimation.qmd) from a household travel survey with Biogeme, and [calibration](files/calibration-targets.qmd) is built in |
 
 ## Installation
@@ -98,13 +98,18 @@ pip install .
 
 ## Quick start
 
-The package ships a small example model of Mount Isa, Queensland: an AequilibraE project with a simpletour demand model.
+The example model of Mount Isa, Queensland, is a small AequilibraE project with a simpletour demand model. Download
+[mount_isa.7z](downloads/mount_isa.7z), unpack it and install PopulationSim, which makes its synthetic population, from
+GitHub, as its release on PyPI needs NumPy 1:
+
+```bash
+pip install "populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34"
+```
 
 ```python
 from aequilibrae.project.project import Project
-from simpletour.examples import create_example
 
-with Project.open(create_example("mount_isa")) as project:  # unpacks the project into mount_isa/
+with Project.open("mount_isa") as project:
     model = project.run["demand_model"]()
 model.tours, model.trips  # also written to mount_isa/demand_results
 ```

@@ -1,0 +1,80 @@
+# Toowoomba model
+
+A tour-based model of Toowoomba, Queensland, for simpletour (https://github.com/pedrocamargo/simpletour): 350 zones and
+12 external stations, base year 2021, an average weekday. It is an AequilibraE project: simpletour makes the demand,
+AequilibraE 2.0 the skims and the assignments of cars, trucks, public transport and bicycles, and the code in `run/`
+joins them in a feedback loop. Its coefficients were estimated on the Household Travel Survey, Toowoomba 2019-20, and
+calibrated to it and to the Census. **The bus timetable is of 2027**, not of the base year: Translink's feed as
+downloaded in December 2026, on the service day 10 February 2027.
+
+## Running it
+
+With simpletour, AequilibraE 2.0 and PopulationSim installed (from GitHub: the 0.10.0 release on PyPI needs numpy
+older than 2, `pip install "populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34"`), from the
+folder that holds this one:
+
+```
+aeq -p toowoomba run demand_model            # the synthetic population, then the model
+aeq -p toowoomba run synthesise_population   # the population alone
+```
+
+A run makes the synthetic population first, from the tables of `inputs/population/`, and writes its results in
+`demand_results/`, `matrices/`, `path_files/` and `results_database.sqlite`, which this folder doesn't include.
+
+## Road network (ODbL 1.0)
+
+The network database, `project_database.sqlite`, is licensed under the Open Database License (ODbL) 1.0,
+https://opendatacommons.org/licenses/odbl/1-0/, **not** under the licence of the simpletour package. ODbL is
+share-alike: a database adapted from it that you use publicly must be offered under the ODbL too.
+
+It comes from the transportation theme of Overture Maps, release 2026-12-16.0, which derives from OpenStreetMap:
+
+- © OpenStreetMap contributors. Available under the Open Database License.
+- Data from TomTom.
+- Overture Maps Foundation, https://overturemaps.org
+
+It was cut to the study area, converted to an AequilibraE network with the posted speed limits and turn restrictions
+of the segments, given zone and external station centroids with their connectors, and cleared of the links that no trip
+would use. Its zone polygons are ABS SA1s, and the slopes of its links come from Geoscience Australia's elevation models
+(both CC BY 4.0, below).
+
+## Other data (CC BY 4.0)
+
+Licence: https://creativecommons.org/licenses/by/4.0/. All of it was processed for this model.
+
+The land use, in the `zones` layer of `project_database.sqlite`:
+
+- Australian Bureau of Statistics: Australian Statistical Geography Standard (ASGS) 2021 and Census 2021.
+- State of Queensland (Department of Education): state school enrolments, non-state school enrolments and school
+  details of May 2020.
+- University of Southern Queensland: annual report 2021 (CC BY 3.0 AU), for its enrolments.
+
+`public_transport.sqlite`: State of Queensland (Translink), General Transit Feed Specification feed of Toowoomba.
+
+`inputs/population/`, from which `run/population.py` makes the synthetic population with PopulationSim:
+
+- Australian Bureau of Statistics: Census 2021 (the controls, ages, industries and incomes of the zones).
+- State of Queensland (Department of Transport and Main Roads): Household Travel Survey, Toowoomba 2019-20 (the seed
+  households and persons).
+
+`inputs/districts.csv` and `district_flows.csv`: the surveyed tours between the SA2s of the study area, from the
+Household Travel Survey, Toowoomba 2019-20, State of Queensland (Department of Transport and Main Roads).
+
+`demand_model/external.yml` and `inputs/external_*.csv`: State of Queensland (Department of Transport and Main Roads),
+traffic census for the state-declared road network, and traffic data averaged by hour of day and day of week, 2021.
+
+Link slopes: Commonwealth of Australia (Geoscience Australia), SRTM 1 second hydro-enforced and LiDAR 5 m digital
+elevation models.
+
+`demand_model/coefficients/`: estimated and calibrated on the Household Travel Survey, Toowoomba 2019-20, State of
+Queensland (Department of Transport and Main Roads), and the Census 2021 of the Australian Bureau of Statistics.
+
+`development/calibration_targets_all.yml`: the same survey and Census.
+
+## Parameters from publications
+
+- Route choice of cyclists (`demand_model/cycling.yml`): Broach, Gliebe and Dill (2011), table 2.
+- Commercial vehicle trips (`demand_model/commercial.yml`) and the truck trips of a zone (`external.yml`): Federal
+  Highway Administration, Quick Response Freight Manual (1996) and Quick Response Freight Manual II (2007).
+- Passenger-car equivalents of trucks: Department of Transport and Main Roads, Cost-benefit Analysis Manual.
+- Delay function of the roads: Akçelik (1991), Travel time functions for transport planning purposes.

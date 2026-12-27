@@ -18,12 +18,14 @@ import yaml
 
 from simpletour import _terms as terms
 from simpletour._checks import check_model
+from simpletour._data import settings as model_settings
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.settings import _merge_purpose, load_settings
 from simpletour._views import choice_tree, model_diagram
 
 model = {}  # the open model: its settings path, settings and warnings
+ignored = {}  # the values of the unknown keys of the model's files, by file and key
 
 TITLES = {"landuse": "Land use", "departure_mode": "Departure time and mode"}
 
@@ -56,6 +58,36 @@ CHARTS = {
         ("Constant of each stop frequency alternative, against no stop", charts.stop_numbers),
     ],
 }
+
+
+check_mapping = model_settings.check_mapping
+
+
+def _ignore_unknown(value, where, allowed=None, required=(), what="key") -> dict:
+    """`check_mapping` that takes out the unknown keys, which a run refuses, and notes them in `ignored`"""
+    if isinstance(value, dict) and allowed is not None:
+        file, _, parent = where.partition(": ")
+        for key in [key for key in value if key not in allowed]:
+            values = ignored.setdefault((file, f"{parent}.{key}" if parent else str(key)), [])
+            if (found := value.pop(key)) not in values:
+                values.append(found)
+    return check_mapping(value, where, allowed, required, what)
+
+
+model_settings.check_mapping = _ignore_unknown  # ty: ignore[invalid-assignment]  # so that a model with keys of another version opens
+
+
+def _unknown_keys() -> list[dict]:
+    """The rows of `check_model` for the keys in `ignored`"""
+    message = "unknown to this version of simpletour, and ignored here; a run stops at it"
+    return [
+        {"file": file, "key": key, "value": ", ".join(map(_short, values)), "message": message}
+        for (file, key), values in ignored.items()
+    ]
+
+
+def _short(value) -> str:
+    return "{…}" if isinstance(value, dict) else "[…]" if isinstance(value, list) else str(value)
 
 
 def model_files(settings_path: str) -> str:
@@ -97,6 +129,7 @@ def find_pyarrow() -> None:
 def open_model(settings_path: str) -> str:
     """Check a model and draw its map: the diagram, the warnings and the nodes, or the error, as JSON"""
     path = Path(settings_path)
+    ignored.clear()
     try:
         warnings = check_model(path, population=False).to_dict("records")
         settings = load_settings(path)
@@ -107,6 +140,7 @@ def open_model(settings_path: str) -> str:
     except Exception as error:  # any failure means a file needs fixing
         message = str(error) if isinstance(error, ValueError) else f"{type(error).__name__}: {error}"
         return json.dumps({"error": message.replace("/model/", "")})
+    warnings = _unknown_keys() + warnings
     for row in warnings:
         row["node"] = _node(row["file"], settings)
     model.update(path=path, settings=settings, warnings=warnings)
@@ -175,7 +209,9 @@ def _warnings(rows: list[dict], links: bool = False) -> str:
         items.append(f"<li>{item}</li>")
     if items:
         head = f"<strong>{len(items)} warning{'s' * (len(items) > 1)}</strong>"
-        return f'<div class="alert alert-warning">{head}<ul class="mb-0">{"".join(items)}</ul></div>'
+        close = '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>'
+        style = "alert alert-warning alert-dismissible fade show"
+        return f'<div class="{style}">{head}<ul class="mb-0">{"".join(items)}</ul>{close}</div>'
     return '<div class="alert alert-success">The checks found no warnings.</div>' if links else ""
 
 
@@ -269,7 +305,7 @@ def _coefficients(node: str) -> str:
 
 def _settings() -> str:
     s = model["settings"]
-    periods = [(p.name, f"{p.start:02d}:00", p.capacity_factor, p.transit_period) for p in s.periods]
+    periods = [(p.name, f"{p.start:02d}:00", p.transit_period) for p in s.periods]
     purposes = list(zip(s.purposes, s.usual_location, s._purpose_codes.tolist(), s._max_tours.tolist(), strict=True))
     lines = [
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",
@@ -279,7 +315,7 @@ def _settings() -> str:
         "<h3>Person types</h3>",
         _person_types(s),
         "<h3>Periods</h3>",
-        _table(["period", "starts at", "capacity_factor", "transit_period"], periods, labels=2),
+        _table(["period", "starts at", "transit_period"], periods, labels=2),
     ]
     return "".join(lines)
 

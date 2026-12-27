@@ -2,7 +2,7 @@
 
 from importlib.metadata import version as _version
 
-from simpletour import estimation, examples, synthesis
+from simpletour import estimation, synthesis
 from simpletour._checks import check_model
 from simpletour._data.settings import Period, Settings
 from simpletour._data.skims import SkimStore
@@ -31,7 +31,6 @@ __all__ = [
     "departure_terms",
     "distance_decay",
     "estimation",
-    "examples",
     "model_diagram",
     "read_person_types",
     "synthesis",

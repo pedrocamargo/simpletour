@@ -316,11 +316,15 @@ class DemandModel:
         periods are categoricals in the order of the settings, missing where there is none; ids are -1 where there is
         none.
         """
+        return pd.DataFrame(self._tour_columns())
+
+    def _tour_columns(self) -> dict[str, Any]:
+        # Of `tours`; some are arrays of the model itself
         ctx, tours = self._context, self._context.tours
         population, settings = ctx.population, ctx.settings
         zone_ids, station_ids, purposes = self.zone_ids, ctx.stations.centroid_id, settings.purposes
         periods = [period.name for period in settings.periods]
-        columns = {
+        return {
             "tour_id": tours.tour_id,
             "person_id": population.person_id[tours.person_index],
             "household_id": population.household_id[tours.household_index],
@@ -341,7 +345,6 @@ class DemandModel:
             "stop_ret_zone_id": _ids(zone_ids, tours.stop_ret_zone),
             "income_band": population.income_band[tours.household_index] + 1,
         }
-        return pd.DataFrame(columns)
 
     @property
     def trips(self) -> pd.DataFrame:
@@ -354,11 +357,15 @@ class DemandModel:
         or back; `assignment_class`, missing where the trip is not assigned; and `income_band`, the household's, from 1.
         Purposes, modes, periods and classes are categoricals in the order of the settings.
         """
+        return pd.DataFrame(self._trip_columns())
+
+    def _trip_columns(self) -> dict[str, Any]:
+        # Of `trips`; some are arrays of the model itself
         ctx, tours, trip = self._context, self._context.tours, self._context.trips
         population, settings = ctx.population, ctx.settings
         tour, purposes, table = trip.tour_index, settings.purposes, settings._mode_table
         home = np.where(trip.dest_purpose >= 0, trip.dest_purpose, len(purposes))
-        columns = {
+        return {
             "trip_id": trip.trip_id,
             "tour_id": tours.tour_id[tour],
             "person_id": population.person_id[tours.person_index[tour]],
@@ -374,7 +381,6 @@ class DemandModel:
             "assignment_class": _named(trip.assignment_class.astype(np.int16) - 1, table.classes),
             "income_band": population.income_band[tours.household_index[tour]] + 1,
         }
-        return pd.DataFrame(columns)
 
     @property
     def households(self) -> pd.DataFrame:
@@ -616,19 +622,26 @@ class DemandModel:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         suffix = "" if iteration is None else f"_iter_{iteration:02d}"
-        frames = {"tours": self.tours, "trips": self.trips}
-        frames |= {"household_choices": self.households, "person_choices": self.persons}
-        if logsums:
-            self._ready()
-            frames["person_logsums"], frames["zone_accessibility"] = _welfare.tables(self._context)
-        if summary:
-            frames["summary"] = self.summary()
-        seed = {b"seed": str(self.settings.seed).encode()}
-        for name, frame in frames.items():
+        metadata = {b"seed": str(self.settings.seed).encode()}
+
+        def write(name: str, frame: pd.DataFrame) -> None:
             table = pa.Table.from_pandas(frame, preserve_index=False)
             digests = {str(key).encode(): str(value).encode() for key, value in frame.attrs.items()}
-            table = table.replace_schema_metadata(table.schema.metadata | seed | digests)
+            table = table.replace_schema_metadata(table.schema.metadata | metadata | digests)
             pq.write_table(table, folder / f"{name}{suffix}.parquet")
+
+        # One table at a time, without copies: together, those of a large region need more memory than the feedback loop
+        write("tours", pd.DataFrame(self._tour_columns(), copy=False))
+        write("trips", pd.DataFrame(self._trip_columns(), copy=False))
+        write("household_choices", self.households)
+        write("person_choices", self.persons)
+        if logsums:
+            self._ready()
+            person_logsums, zone_accessibility = _welfare.tables(self._context)
+            write("person_logsums", person_logsums)
+            write("zone_accessibility", zone_accessibility)
+        if summary:
+            write("summary", self.summary())
 
     def save_state(self, path: str | Path) -> None:
         """Write the shadow prices and the candidate stations, for `load_state`

@@ -72,8 +72,8 @@ seed's `per_num` ([persons](persons.qmd#person-ids)).
 
 ## Example
 
-The example model has `{python} f"{len(households):,}"` households, synthesised with PopulationSim for each zone to the Census controls
-from the households of Toowoomba's travel survey. Columns that no file names, such as `sa1_code` and `hts_household_id` (the zone's ABS code and the surveyed
+The example model has `{python} f"{len(households):,}"` households, which every run first synthesises with PopulationSim
+for each zone to the Census controls, from the households of Toowoomba's travel survey, into `demand_results/`. Columns that no file names, such as `sa1_code` and `hts_household_id` (the zone's ABS code and the surveyed
 household that seeded the row), are ignored.
 
 The first household of one, two, three and four persons:

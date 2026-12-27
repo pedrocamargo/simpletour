@@ -1,0 +1,11 @@
+terms:
+  constant: [0.0, -0.21429651944966507, -4.34401275202331, -6.739352769589686]
+  adults: [0.0, 0.6088, 2.03, 3.392]
+  workers: [0.0, 1.099, 1.852, 2.49]
+  children: [0.0, 0.0, 0.0, 0.0]
+  log_income: [0.0, 0.4971, 1.295, 0.5413]
+  work_accessibility: [0.0, 0.0, 0.0, 0.0]
+  shopping_accessibility: [0.0, 0.0, 0.0, 0.0]
+household_columns: {}
+zone_columns:
+  density: [0.0, 0.0001174, -0.0007312, -0.001827]

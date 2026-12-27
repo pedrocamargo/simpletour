@@ -44,8 +44,11 @@ pip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3
 ## Tests
 
 ```bash
-python -m pytest
+python -m pytest -n logical
 ```
+
+`-n logical` runs a test on each logical CPU, with pytest-xdist; without it they run one at a time. The test region
+runs the engine on one thread.
 
 The tests run the model on a generated region, `tests/region.py`, and need no AequilibraE. Those that estimate
 coefficients need [Biogeme](concepts/estimation.qmd#installing-biogeme), and are skipped without it; the `lint` group
@@ -82,7 +85,7 @@ The command has four steps, which can be run alone, for example `build.py api`:
 | Step | What it does |
 | --- | --- |
 | `models` | Packs each model of `models/` into `docs/downloads/<name>.7z`, which the site serves, and copies Mount Isa to `docs/examples/mount_isa/` with its synthetic population, which the other steps but `api` read |
-| `examples` | Converts every `docs/examples/plot_*.py` to a notebook, executes it and saves its gallery thumbnail |
+| `examples` | Converts every `docs/examples/plot_*.py` to a notebook, executes it and saves its gallery thumbnail, all of them at once |
 | `api` | Writes the API reference from the docstrings |
 | `render` | Renders the site with Quarto |
 
@@ -130,7 +133,8 @@ publishing settings:
 ### Cutting a release
 
 1. Set the version in `meson.build`, the only place where it is written. Merge into `main` and wait for the workflows
-   to pass. Running the `Wheels` workflow by hand builds and tests every wheel without publishing.
+   to pass. Running the `Wheels` workflow by hand builds every wheel and runs a test of the model with each, without
+   publishing.
 2. Tag that commit and push the tag:
 
    ```bash
@@ -142,7 +146,8 @@ publishing settings:
 
 Publishing the release runs two workflows:
 
-- `Wheels` builds the source distribution and the wheels, tests each wheel and uploads them all to PyPI.
+- `Wheels` builds the source distribution and each wheel in a job of its own, runs a test of the model with each wheel
+  and uploads them all to PyPI.
 - `Documentation` builds the site from the tag and publishes it.
 
 PyPI never accepts the same file twice, so a fix to a published release needs a new version.

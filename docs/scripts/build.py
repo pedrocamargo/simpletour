@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import zipfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -72,68 +73,74 @@ def models() -> None:
 
 
 def examples() -> None:
-    """Turn every examples/plot_<name>.py into an executed <name>.ipynb and its <name>.jpg thumbnail
+    """Turn every examples/plot_<name>.py into an executed <name>.ipynb and its <name>.jpg thumbnail, all at once: each
+    example works in a temporary copy of the model
 
     The thumbnail is the first image output, or the N-th one with a `# thumbnail: N` comment in the script. The other
     scripts of the folder are modules that the examples import, offered for download with the examples that do.
     Notebooks and thumbnails without a script are removed.
     """
-    import jupytext
-    import nbformat
-    from nbclient import NotebookClient
-    from PIL import Image
-
     os.environ["JUPYTER_PATH"] = str(Path(sys.prefix) / "share" / "jupyter")  # this environment's kernel
     os.environ["AEQ_SHOW_PROGRESS"] = "FALSE"  # no progress bars in the pages
     folder = DOCS / "examples"
-    modules = sorted(path for path in folder.glob("*.py") if not path.name.startswith("plot_"))
     scripts = sorted(folder.glob("plot_*.py"))
     names = {script.stem.removeprefix("plot_") for script in scripts}
     for output in [*folder.glob("*.ipynb"), *folder.glob("*.jpg")]:  # Quarto would still render a removed example
         if output.stem not in names:
             output.unlink()
-    for script in scripts:
-        start = time.perf_counter()
-        notebook = script.with_name(script.stem.removeprefix("plot_") + ".ipynb")
-        nb = jupytext.read(script)
-        nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
-        source = script.read_text(encoding="utf-8")
-        imported = [m.name for m in modules if re.search(rf"^(?:from|import) {m.stem}\b", source, re.MULTILINE)]
-        links = [
-            f'[Jupyter notebook]({notebook.name}){{download="{notebook.name}" data-noresolveinput="true"}}',
-            f'[Python script]({script.name}){{download="{script.name}"}}',
-            *(f'[{name}]({name}){{download="{name}"}}' for name in imported),
-            "[Mount Isa model](../downloads/mount_isa.7z), to unpack beside them",
-        ]
-        nb.cells.append(nbformat.v4.new_markdown_cell(f"## Download\n\n{' | '.join(links)}"))
-        NotebookClient(nb, timeout=300, kernel_name="python3", resources={"metadata": {"path": str(folder)}}).execute()
+    with ProcessPoolExecutor(min(len(scripts), os.cpu_count() or 1)) as pool:
+        for line in pool.map(example, scripts):
+            print(line, flush=True)
 
-        images = [
-            output["data"]["image/png"]
-            for cell in nb.cells
-            if cell.cell_type == "code"
-            for output in cell.outputs
-            if "image/png" in output.get("data", {})
-        ]
-        front_matter = nb.cells[0].source.split("\n")
-        front_matter[-1:-1] = [f"resources: [{', '.join([script.name, notebook.name, *imported])}]"]
-        if images:
-            marks = [
-                int(line.split(":")[1]) for c in nb.cells for line in c.source.split("\n") if "# thumbnail:" in line
-            ]
-            image = Image.open(io.BytesIO(base64.b64decode(images[marks[0] - 1 if marks else 0]))).convert("RGBA")
-            image = Image.alpha_composite(Image.new("RGBA", image.size, "white"), image)
-            image.thumbnail((800, 800))
-            image.convert("RGB").save(notebook.with_suffix(".jpg"), quality=85)
-            front_matter[-1:-1] = [f"image: {notebook.stem}.jpg"]
-        nb.cells[0].source = "\n".join(front_matter)
-        for cell in nb.cells:  # Quarto draws Mermaid from a {mermaid} fence, Jupyter and GitHub from a mermaid one
-            for output in cell.get("outputs", []):
-                text = output.get("data", {}).get("text/markdown", "")
-                if text.startswith("```mermaid"):
-                    output["data"]["text/markdown"] = text.replace("```mermaid", "```{mermaid}", 1)
-        nbformat.write(nb, notebook)
-        print(f"{time.perf_counter() - start:6.1f} s  {script.name}", flush=True)
+
+def example(script: Path) -> str:
+    """Execute one example into its notebook and thumbnail, and say how long it took"""
+    import jupytext
+    import nbformat
+    from nbclient import NotebookClient
+    from PIL import Image
+
+    start = time.perf_counter()
+    folder = script.parent
+    modules = sorted(path for path in folder.glob("*.py") if not path.name.startswith("plot_"))
+    notebook = script.with_name(script.stem.removeprefix("plot_") + ".ipynb")
+    nb = jupytext.read(script)
+    nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+    source = script.read_text(encoding="utf-8")
+    imported = [m.name for m in modules if re.search(rf"^(?:from|import) {m.stem}\b", source, re.MULTILINE)]
+    links = [
+        f'[Jupyter notebook]({notebook.name}){{download="{notebook.name}" data-noresolveinput="true"}}',
+        f'[Python script]({script.name}){{download="{script.name}"}}',
+        *(f'[{name}]({name}){{download="{name}"}}' for name in imported),
+        "[Mount Isa model](../downloads/mount_isa.7z), to unpack beside them",
+    ]
+    nb.cells.append(nbformat.v4.new_markdown_cell(f"## Download\n\n{' | '.join(links)}"))
+    NotebookClient(nb, timeout=600, kernel_name="python3", resources={"metadata": {"path": str(folder)}}).execute()
+
+    images = [
+        output["data"]["image/png"]
+        for cell in nb.cells
+        if cell.cell_type == "code"
+        for output in cell.outputs
+        if "image/png" in output.get("data", {})
+    ]
+    front_matter = nb.cells[0].source.split("\n")
+    front_matter[-1:-1] = [f"resources: [{', '.join([script.name, notebook.name, *imported])}]"]
+    if images:
+        marks = [int(line.split(":")[1]) for c in nb.cells for line in c.source.split("\n") if "# thumbnail:" in line]
+        image = Image.open(io.BytesIO(base64.b64decode(images[marks[0] - 1 if marks else 0]))).convert("RGBA")
+        image = Image.alpha_composite(Image.new("RGBA", image.size, "white"), image)
+        image.thumbnail((800, 800))
+        image.convert("RGB").save(notebook.with_suffix(".jpg"), quality=85)
+        front_matter[-1:-1] = [f"image: {notebook.stem}.jpg"]
+    nb.cells[0].source = "\n".join(front_matter)
+    for cell in nb.cells:  # Quarto draws Mermaid from a {mermaid} fence, Jupyter and GitHub from a mermaid one
+        for output in cell.get("outputs", []):
+            text = output.get("data", {}).get("text/markdown", "")
+            if text.startswith("```mermaid"):
+                output["data"]["text/markdown"] = text.replace("```mermaid", "```{mermaid}", 1)
+    nbformat.write(nb, notebook)
+    return f"{time.perf_counter() - start:6.1f} s  {script.name}"
 
 
 def api() -> None:

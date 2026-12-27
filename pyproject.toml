@@ -45,7 +45,7 @@ Repository = "https://github.com/pedrocamargo/simpletour"
 Issues = "https://github.com/pedrocamargo/simpletour/issues"
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "pytest-xdist"]
 
 [dependency-groups]
 docs = [
@@ -102,7 +102,7 @@ build = ["cp311-*", "cp312-*", "cp313-*", "cp314-*"]
 skip = ["*-musllinux*"]  # AequilibraE, a dependency, has no musllinux wheels
 archs = ["auto64"]
 test-extras = ["test"]
-test-command = "pytest {project}/tests"
+test-command = "pytest {project}/tests/test_model.py"  # the Tests workflow runs them all on every platform
 
 [tool.cibuildwheel.windows]
 # The kernels need the C++ and OpenMP runtimes of Visual C++, msvcp140.dll and vcomp140.dll, which CPython doesn't ship:

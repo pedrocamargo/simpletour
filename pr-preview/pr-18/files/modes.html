@@ -536,7 +536,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a>
   <ul class="collapse">
   <li><a href="#mount-isa" id="toc-mount-isa" class="nav-link" data-scroll-target="#mount-isa">Mount Isa</a></li>
-  <li><a href="#a-medium-city" id="toc-a-medium-city" class="nav-link" data-scroll-target="#a-medium-city">A medium city</a></li>
+  <li><a href="#rail-and-buses" id="toc-rail-and-buses" class="nav-link" data-scroll-target="#rail-and-buses">Rail and buses</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -743,7 +743,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="codes" class="level2">
 <h2 class="anchored" data-anchor-id="codes">Codes</h2>
-<p>The codes are the modeller’s: 1 to 99 for a mode and 0 to 99 for a nest, each of no other mode, or of no other nest. A mode named after its kind has the kind’s code, and the nests <code>car</code>, <code>transit</code> and <code>active</code> have 0, 1 and 2, unless they give another; any other mode or nest gives its own. A mode and a nest can have the same code, as <code>park_and_ride</code> and <code>rail_access</code> have in the <a href="#a-medium-city">medium city</a>.</p>
+<p>The codes are the modeller’s: 1 to 99 for a mode and 0 to 99 for a nest, each of no other mode, or of no other nest. A mode named after its kind has the kind’s code, and the nests <code>car</code>, <code>transit</code> and <code>active</code> have 0, 1 and 2, unless they give another; any other mode or nest gives its own. A mode and a nest can have the same code, as <code>park_and_ride</code> and <code>rail_access</code> have in the <a href="#rail-and-buses">example with rail</a>.</p>
 <p>A code keys the <a href="../concepts/error-terms.html#keys">error terms</a> of its mode or nest: of the mode’s node and leaves, its period pairs, or of the nest’s node. So a mode added to a model moves no other mode’s draws, and two station-access modes draw their stations independently. A code must never change once a model has results: a new code gives its mode or nest new error terms, which moves choices all over the model. The tours and trips give their mode by its code (<a href="#outputs">outputs</a>).</p>
 </section>
 <section id="tree" class="level2">
@@ -821,8 +821,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <p>Its <a href="../files/departure-mode.html"><code>departure_mode.yml</code></a> has a scale for each of the two nests, and constants of its modes only. <code>trip_matrices</code> gives one core, <code>car</code>, of vehicle trips.</p>
 </section>
-<section id="a-medium-city" class="level3">
-<h3 class="anchored" data-anchor-id="a-medium-city">A medium city</h3>
+<section id="rail-and-buses" class="level3">
+<h3 class="anchored" data-anchor-id="rail-and-buses">Rail and buses</h3>
 <p>A city with buses, light rail and rail, three ways to reach the rail stations, by car, dropped off and by bike, and an e-bike beside the bike:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">

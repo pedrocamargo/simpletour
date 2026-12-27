@@ -642,13 +642,15 @@ div.csl-indent {
 </section>
 <section id="the-example-models" class="level2">
 <h2 class="anchored" data-anchor-id="the-example-models">The example models</h2>
-<p>The files shown on these pages are those of the <strong>example model</strong> of Mount Isa, Queensland, read as the site is built. <a href="../api/create_example.html#simpletour.examples.create_example"><code>create_example</code></a> unpacks it, an AequilibraE project whose <code>demand_model/</code> holds these files:</p>
+<p>The files shown on these pages are those of the <strong>example model</strong> of Mount Isa, Queensland, read as the site is built. It is an AequilibraE project (<a href="../downloads/mount_isa.7z">download</a>) whose <code>demand_model/</code> holds these files:</p>
 <pre class="text"><code>demand_model/
 ├── settings.yml            periods, purposes, modes, skim constants and file locations
 ├── assignment.yml          the run module's: road assignment, walk and bike graphs, feedback
-├── coefficients/           the values that the model applies
-└── inputs/                 land use, households and persons</code></pre>
-<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s or a format and say so. The <strong>medium city</strong>, a generated model that <a href="../api/create_medium_city.html#simpletour.examples.create_medium_city"><code>create_medium_city</code></a> unpacks with its skims, has bus, light rail and rail, the three station-access modes, a toll and paid parking.</p>
+├── population.yml          the run module's: the synthetic population, which every run makes first
+├── populationsim/          the configuration of PopulationSim, which makes it
+└── coefficients/           the values that the model applies</code></pre>
+<p>Its land use is in the <code>zones</code> layer of the project database, and a run writes its households and persons to <code>demand_results/</code>.</p>
+<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s or a format and say so. The <strong>Toowoomba model</strong> itself (<a href="../downloads/toowoomba.7z">download</a>), of 350 zones and 12 external stations, has buses and paid parking.</p>
 </section>
 <section id="data-and-licences" class="level2">
 <h2 class="anchored" data-anchor-id="data-and-licences">Data and licences</h2>
@@ -760,7 +762,7 @@ div.csl-indent {
 <h2 class="anchored" data-anchor-id="merging-purpose-entries">Merging purpose entries</h2>
 <p>Sections with an <code>all</code> entry and entries by purpose (<code>tour_frequency.yml</code>, <code>tour_destination.yml</code>, the frequency section of <code>stops.yml</code> and the sections of <code>departure_mode.yml</code>) merge the two: <strong>a purpose’s entry replaces values of <code>all</code> key by key, one level deep</strong>. A mapping such as <code>distance</code> merges by key; numbers and lists replace.</p>
 <p>In the example model’s <a href="../files/departure-mode.html">departure time and mode</a> file, for example, work tours change some of the utility coefficients of <code>all</code>:</p>
-<div id="a2410d96" class="cell" data-execution_count="2">
+<div id="8f3b2621" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -773,7 +775,7 @@ div.csl-indent {
 </div>
 </div>
 </div>
-<div id="cd0ae5ad" class="cell" data-execution_count="3">
+<div id="79f6ef70" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -785,7 +787,7 @@ div.csl-indent {
 </div>
 </div>
 <p>so work tours are chosen with</p>
-<div id="84dede2f" class="cell" data-execution_count="4">
+<div id="17928d8b" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <table class="caption-top table table-sm table-striped small">
 <thead>

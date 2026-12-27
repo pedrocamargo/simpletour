@@ -738,16 +738,16 @@ window.Quarto = {
 </header>
 
 
-<p>The examples run on a small model of Mount Isa, Queensland, that comes with simpletour: an AequilibraE project whose <code>demand_model/</code> holds land use and a synthetic population by Census SA1, and the model’s settings and coefficients. It has no public transport. Its coefficients are transferred from a model of Toowoomba, Queensland, and are not calibrated, so read its numbers as illustrations. Each example unpacks it, opens the project and runs the model from its <a href="../setup.html">run module</a>:</p>
+<p>The examples run on a small model of Mount Isa, Queensland: an AequilibraE project whose zones hold the land use by Census SA1, with the model’s settings and coefficients and the tables from which each run makes its synthetic population. It has no public transport. Its coefficients are transferred from a model of Toowoomba, Queensland, and are not calibrated, so read its numbers as illustrations.</p>
+<p>To run an example, download <a href="../downloads/mount_isa.7z">mount_isa.7z</a>, unpack it beside the script and install <a href="../setup.html#running-the-model">PopulationSim</a>. Each example works on a copy of the folder, opens the project and runs the model from its <a href="../setup.html">run module</a>:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(create_example(<span class="st">"mount_isa"</span>)) <span class="im">as</span> project:  <span class="co"># unpacks the project into mount_isa/</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The <a href="../examples/elasticities.html">elasticities</a> run on a second model, the <strong>medium city</strong>: a generated region with bus, light rail and rail, park-and-ride, kiss-and-ride and bike-and-ride, a toll and paid parking, which <a href="../api/create_medium_city.html#simpletour.examples.create_medium_city"><code>create_medium_city</code></a> unpacks with its skims, so that it needs no AequilibraE project.</p>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(<span class="st">"mount_isa"</span>) <span class="im">as</span> project:</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <a href="../downloads/toowoomba.7z">Toowoomba model</a>, of 350 zones with buses and paid parking, runs the same way. The examples don’t use it.</p>
 <section id="data-and-licences" class="level2">
 <h2 class="anchored" data-anchor-id="data-and-licences">Data and licences</h2>
-<p>The road network is © OpenStreetMap contributors, with data from TomTom, through <a href="https://overturemaps.org">Overture Maps</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>, not the licence of the package. The other data were processed from those of the Australian Bureau of Statistics and the State of Queensland, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The <code>README.md</code> of the unpacked folder lists every source.</p>
+<p>The road network is © OpenStreetMap contributors, with data from TomTom, through <a href="https://overturemaps.org">Overture Maps</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>, not the licence of the package. The other data were processed from those of the Australian Bureau of Statistics and the State of Queensland, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The <code>README.md</code> of each model’s folder lists every source.</p>
 </section>
 <section id="model-application" class="level2">
 <h2 class="anchored" data-anchor-id="model-application">Model application</h2>
@@ -777,7 +777,7 @@ window.Quarto = {
 <img class="gallery-image" src="../examples/elasticities.jpg" alt="" loading="lazy">
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/elasticities.html">Elasticities</a></h4>
-<p>How the trips and distances of a city with transit respond to times, costs, tolls, parking and fares.</p>
+<p>How the tours, trips and distances of a model respond to car times and costs.</p>
 </div>
 </article>
 

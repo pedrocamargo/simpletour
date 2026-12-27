@@ -1,7 +1,7 @@
 # %% [raw]
 # ---
 # title: "Elasticities"
-# description: "How the trips and distances of a city with transit respond to times, costs, tolls, parking and fares."
+# description: "How the tours, trips and distances of a model respond to car times and costs."
 # categories: [Full example]
 # order: 3
 # ---
@@ -13,37 +13,36 @@
 # change of congestion. A test with feedback is a scenario run and [`compare`](`~simpletour.compare`)
 # ([scenarios](../concepts/scenarios.qmd)).
 #
-# This example runs on the medium city, a generated model that ships with its skims: bus, light rail and rail,
-# park-and-ride, kiss-and-ride and bike-and-ride, a cordon toll and paid parking, so that all seven tests apply.
+# There are seven tests: car time, operating cost, tolls, parking costs, transit fares, in-vehicle time and waits. Those
+# of what a model doesn't have are skipped. The example has no public transport, tolls or paid parking, so two apply:
+# car time and operating cost.
 
 # %%
+import shutil
 import tempfile
+from pathlib import Path
 
 import pandas as pd
-
-from simpletour import DemandModel
-from simpletour.examples import create_medium_city
+from aequilibrae.project.project import Project
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-settings = create_medium_city(temporary.name)  # the settings file of the medium city
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 
 # %% [markdown]
 # ## The base run
 #
-# The model takes the skims that come with it ([saved skims](../files/skims.qmd#saved-skims)) and runs. Its share of
-# tours by mode:
+# A run of the model in its project ([a full run](aequilibrae_project.ipynb)), which returns it with the averaged skims
+# of its last iteration. Its share of tours by mode:
 
 # %%
-model = DemandModel(settings)
-model.skims.load(settings.parent / "skims")
-model.run()
+with Project.open(root) as project:
+    model = project.run["demand_model"]()
 model.tours["mode"].value_counts(normalize=True, sort=False).round(3)
 
 # %% [markdown]
 # ## The short run
 #
-# The usual locations, work from home and the cars are held. Each test changes one input: car time, operating cost,
-# tolls, parking costs, transit fares, in-vehicle time and waits. The elasticities of trips:
+# The usual locations, work from home and the cars are held. The elasticities of trips:
 
 # %%
 table = model.elasticities()
@@ -52,7 +51,7 @@ trips.round(3)
 
 # %%
 # thumbnail: 1
-ax = trips.drop(index="all").plot.barh(figsize=(8, 7), width=0.8)
+ax = trips.drop(index="all").plot.barh(figsize=(8, 4), width=0.8)
 ax.axvline(0, color="grey", linewidth=0.8)
 _ = ax.set(title="Elasticity of trips", xlabel="elasticity", ylabel="")
 
@@ -63,20 +62,21 @@ _ = ax.set(title="Elasticity of trips", xlabel="elasticity", ylabel="")
 # of the [run module](../setup.qmd#run-module) does the same on the skims of the last run and writes the table to
 # `demand_results/elasticities.csv`.
 #
-# Car kilometres against car time and cost, and transit trips against fares and times, by test:
+# The distances travelled by all modes, and by vehicle, by test:
 
 # %%
-car_km = table[(table.measure == "vehicle_km") & (table["mode"] == "all")].set_index("test").elasticity
-transit = trips.loc[["bus", "light_rail", "rail"]].sum(axis=0) / 3
-pd.DataFrame({"vehicle km, all modes": car_km, "transit trips, mean of the three": transit}).round(3)
+distances = table[(table["mode"] == "all") & table.measure.isin(["person_km", "vehicle_km"])]
+distances.pivot(index="test", columns="measure", values="elasticity").round(3)
 
 # %% [markdown]
 # ## The long run
 #
-# With `long_term=True`, each test also makes the usual locations, work from home and the cars again:
+# With `long_term=True`, each test also makes the usual locations, work from home and the cars again. Here travel times
+# and costs barely move them, as the commute's logsum coefficient is 0 and car ownership has no accessibility terms.
+# The vehicle kilometres of the two runs:
 
 # %%
 long_run = model.elasticities(long_term=True)
 both = pd.concat([table.assign(run="short"), long_run.assign(run="long")])
-all_modes = both[(both.measure == "trips") & (both["mode"] == "all")]
-all_modes.pivot(index="test", columns="run", values="elasticity")[["short", "long"]].round(3)
+vehicle_km = both[(both.measure == "vehicle_km") & (both["mode"] == "all")]
+vehicle_km.pivot(index="test", columns="run", values="elasticity")[["short", "long"]].round(3)

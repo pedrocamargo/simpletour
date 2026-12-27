@@ -608,7 +608,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>The <a href="../files/skims.html#transit-omx-files">transit skims</a> must cover the zones and every station (<a href="../api/DemandModel.html#simpletour.DemandModel.station_ids"><code>DemandModel.station_ids</code></a>). Other centroids may be missing and get no transit.</li>
 <li>The candidate stations of a mode, and the (outbound, return) pairs of those of kiss-and-ride, are <a href="../concepts/error-terms.html#lots">alternatives of the departure time and mode choice</a>, with the scale <code>lot_scale</code> of <a href="../files/departure-mode.html#nesting"><code>departure_mode.yml</code></a>: a change to one only moves tours to or from it.</li>
 </ul>
-<p>The stations of a medium city’s rail, which its tours reach by car, dropped off or by bike, with car parks at some and bike parks at all:</p>
+<p>The stations of a rail line, which tours reach by car, dropped off or by bike, with car parks at some and bike parks at all:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>settings.yml (excerpt, format only)</strong></pre>
@@ -639,103 +639,57 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<p>The example model of Mount Isa has no centroids beyond its zones, and no centroids table. Those of the medium city, which <a href="../api/create_medium_city.html#simpletour.examples.create_medium_city"><code>create_medium_city</code></a> unpacks, are its stations:</p>
-<div id="ef2a66f9" class="cell" data-execution_count="2">
+<p>The example model of Mount Isa has no centroids beyond its zones, and no centroids table. Those of the <a href="../downloads/toowoomba.7z">Toowoomba model</a> are its external stations, where roads leave the study area. It has no station-access mode, so simpletour reads only their ids, and the model’s run module adds their traffic:</p>
+<div id="b753faca" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-<col style="width: 11%">
-</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: right;">centroid_id</th>
-<th style="text-align: right;">lon</th>
-<th style="text-align: right;">lat</th>
-<th style="text-align: right;">capacity</th>
-<th style="text-align: right;">daily_cost</th>
-<th style="text-align: right;">park_and_ride</th>
-<th style="text-align: right;">kiss_and_ride</th>
-<th style="text-align: right;">bike_and_ride</th>
-<th style="text-align: right;">bike_spaces</th>
+<th style="text-align: right;">kind</th>
+<th style="text-align: right;">pnr</th>
+<th style="text-align: right;">knr</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: right;">121</td>
-<td style="text-align: right;">7.61</td>
-<td style="text-align: right;">6.892</td>
-<td style="text-align: right;">28</td>
-<td style="text-align: right;">6.5</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">7</td>
+<td style="text-align: right;">1001</td>
+<td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: right;">122</td>
-<td style="text-align: right;">4.092</td>
-<td style="text-align: right;">7.552</td>
-<td style="text-align: right;">22</td>
-<td style="text-align: right;">6.5</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
+<td style="text-align: right;">1002</td>
+<td style="text-align: right;">external station</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: right;">123</td>
-<td style="text-align: right;">3.433</td>
-<td style="text-align: right;">4.035</td>
-<td style="text-align: right;">25</td>
-<td style="text-align: right;">6.5</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">7</td>
+<td style="text-align: right;">1003</td>
+<td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
-<td style="text-align: right;">124</td>
-<td style="text-align: right;">6.95</td>
-<td style="text-align: right;">3.375</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">1</td>
+<td style="text-align: right;">1004</td>
+<td style="text-align: right;">external station</td>
 <td style="text-align: right;">0</td>
 <td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
-<td style="text-align: right;">125</td>
-<td style="text-align: right;">8.38</td>
-<td style="text-align: right;">7.419</td>
-<td style="text-align: right;">33</td>
-<td style="text-align: right;">5</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">9</td>
+<td style="text-align: right;">1005</td>
+<td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
 <p>The columns over all of them:</p>
-<div id="c3ced6f5" class="cell" data-execution_count="3">
+<div id="cbee407c" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 33%">
-<col style="width: 33%">
-<col style="width: 33%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>column</th>
@@ -747,47 +701,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>centroid_id</code></td>
 <td>int64</td>
-<td>121 to 132, unique</td>
+<td>1001 to 1012, unique</td>
 </tr>
 <tr class="even">
-<td><code>lon</code></td>
-<td>float64</td>
-<td>1.893 to 9.149, mean 5.521</td>
+<td><code>kind</code></td>
+<td>str</td>
+<td>external station</td>
 </tr>
 <tr class="odd">
-<td><code>lat</code></td>
-<td>float64</td>
-<td>1.836 to 9.091, mean 5.463</td>
+<td><code>pnr</code></td>
+<td>int64</td>
+<td>0 (100.0%)</td>
 </tr>
 <tr class="even">
-<td><code>capacity</code></td>
+<td><code>knr</code></td>
 <td>int64</td>
-<td>0 to 37, mean 21.42</td>
-</tr>
-<tr class="odd">
-<td><code>daily_cost</code></td>
-<td>float64</td>
-<td>0 (25.0%), 3.5 (25.0%), 5 (25.0%), 6.5 (25.0%)</td>
-</tr>
-<tr class="even">
-<td><code>park_and_ride</code></td>
-<td>int64</td>
-<td>0 (25.0%), 1 (75.0%)</td>
-</tr>
-<tr class="odd">
-<td><code>kiss_and_ride</code></td>
-<td>int64</td>
-<td>1 (100.0%)</td>
-</tr>
-<tr class="even">
-<td><code>bike_and_ride</code></td>
-<td>int64</td>
-<td>0 (50.0%), 1 (50.0%)</td>
-</tr>
-<tr class="odd">
-<td><code>bike_spaces</code></td>
-<td>int64</td>
-<td>0 (50.0%), 5 (8.3%), 7 (16.7%), 8 (8.3%), 9 (8.3%), 10 (8.3%)</td>
+<td>0 (100.0%)</td>
 </tr>
 </tbody>
 </table>

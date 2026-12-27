@@ -576,26 +576,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Work and education tours go to the person’s usual location. The other purposes choose among all zones, by a multinomial logit on size terms, the departure-time and mode logsum, road distance and an intrazonal constant.</p>
-<div id="202524e9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.387905Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.387745Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:40.547793Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:40.546937Z&quot;}}" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> maps</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
+<div id="653b6158" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:22:21.396823Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:22:21.396623Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:22:22.502136Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:22:22.501382Z&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> maps</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(temporary.name)  <span class="co"># the example's AequilibraE project</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span>  <span class="co"># the demand model's files</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(shutil.copytree(<span class="st">"mount_isa"</span>, Path(temporary.name) <span class="op">/</span> <span class="st">"mount_isa"</span>))  <span class="co"># a copy of the example's project</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The coefficients are those of <a href="../files/tour-destination.html"><code>tour_destination.yml</code></a>, whose page prints the example’s.</p>
 <section id="run" class="level2">
 <h2 class="anchored" data-anchor-id="run">Run</h2>
 <p>The model runs from the run module of its project (<a href="../setup.html">setting up a model</a>). The destination kernel groups the choosers by home zone, purpose and logsum segment, so each group’s utilities are computed once.</p>
-<div id="c98c0ce9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:40.549815Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:40.549481Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:42.713659Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:42.712833Z&quot;}}" data-execution_count="2">
+<div id="5297e231" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:22:22.504208Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:22:22.503917Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:22:51.336063Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:22:51.335441Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -640,45 +639,52 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">4466</th>
-<td>404441</td>
-<td>shopping</td>
+<td>404211</td>
+<td>work</td>
 <td>13</td>
-<td>4</td>
+<td>52</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">6699</th>
-<td>617031</td>
-<td>escort</td>
+<td>616861</td>
+<td>social</td>
 <td>20</td>
-<td>12</td>
+<td>13</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">8932</th>
-<td>814042</td>
-<td>shopping</td>
+<td>814011</td>
+<td>work</td>
 <td>25</td>
-<td>31</td>
+<td>34</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">11165</th>
-<td>1026861</td>
-<td>social</td>
+<td>1026732</td>
+<td>escort</td>
 <td>30</td>
-<td>30</td>
+<td>28</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">13398</th>
-<td>1231221</td>
-<td>education</td>
+<td>1231051</td>
+<td>personal_business</td>
 <td>38</td>
-<td>12</td>
+<td>33</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">15631</th>
-<td>1441621</td>
+<td>1441341</td>
+<td>shopping</td>
+<td>44</td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">17864</th>
+<td>1648721</td>
 <td>education</td>
-<td>44</td>
-<td>44</td>
+<td>52</td>
+<td>4</td>
 </tr>
 </tbody>
 </table>
@@ -690,7 +696,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="distances" class="level2">
 <h2 class="anchored" data-anchor-id="distances">Distances</h2>
 <p>Road distance of the reference period from home to the primary destination.</p>
-<div id="3d0eb079" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:42.715223Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:42.715047Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:42.737247Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:42.736464Z&quot;}}" data-execution_count="3">
+<div id="f964d791" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:22:51.338073Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:22:51.337895Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:22:51.363299Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:22:51.362635Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>skim <span class="op">=</span> model.skims.get_road(model.settings.reference_period)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>at <span class="op">=</span> pd.Index(skim.index)  <span class="co"># the centroid ids of the skims</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>distance <span class="op">=</span> skim[<span class="st">"distance"</span>][at.get_indexer(tours.origin_id), at.get_indexer(tours.destination_id)]</span>
@@ -718,7 +724,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <th data-quarto-table-cell-role="th">education</th>
 <td>2752.0</td>
 <td>2.26</td>
-<td>1.58</td>
+<td>1.57</td>
 <td>0.17</td>
 <td>1.00</td>
 <td>1.93</td>
@@ -732,7 +738,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <td>1.38</td>
 <td>0.17</td>
 <td>0.75</td>
-<td>1.56</td>
+<td>1.57</td>
 <td>2.48</td>
 <td>7.49</td>
 </tr>
@@ -749,7 +755,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">shopping</th>
-<td>1418.0</td>
+<td>1419.0</td>
 <td>2.03</td>
 <td>1.16</td>
 <td>0.17</td>
@@ -760,7 +766,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">social</th>
-<td>2398.0</td>
+<td>2400.0</td>
 <td>2.17</td>
 <td>1.48</td>
 <td>0.17</td>
@@ -771,7 +777,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">work</th>
-<td>6530.0</td>
+<td>6529.0</td>
 <td>2.94</td>
 <td>1.47</td>
 <td>0.17</td>
@@ -786,7 +792,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 </div>
-<div id="63a433b1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:42.739383Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:42.739221Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:43.275139Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:43.274361Z&quot;}}" data-execution_count="4">
+<div id="30d88e90" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:22:51.365098Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:22:51.364928Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:22:51.916026Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:22:51.915311Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># thumbnail: 1</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">2</span>, <span class="dv">3</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="fl">5.5</span>), sharex<span class="op">=</span><span class="va">True</span>, sharey<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>limits <span class="op">=</span> (<span class="dv">0</span>, np.quantile(distance, <span class="fl">0.99</span>))</span>
@@ -807,8 +813,8 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="where-tours-go" class="level2">
 <h2 class="anchored" data-anchor-id="where-tours-go">Where tours go</h2>
 <p>Shopping and social tours arriving in each zone, next to the retail jobs that draw shoppers.</p>
-<div id="ddb6cf45" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:43.277083Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:43.276887Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:44.657035Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:44.656410Z&quot;}}" data-execution_count="5">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>landuse <span class="op">=</span> pd.read_parquet(files <span class="op">/</span> <span class="st">"inputs"</span> <span class="op">/</span> <span class="st">"landuse.parquet"</span>).set_index(<span class="st">"zone_id"</span>).loc[model.zone_ids]</span>
+<div id="fefd780d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:22:51.917563Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:22:51.917386Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:22:53.343647Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:22:53.341378Z&quot;}}" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>landuse <span class="op">=</span> model.landuse</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> arrivals(purpose):</span>
@@ -834,7 +840,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </section>
 <section id="download" class="level2">
 <h2 class="anchored" data-anchor-id="download">Download</h2>
-<p><a href="../examples/tour_destination.ipynb" download="tour_destination.ipynb">Jupyter notebook</a> | <a href="plot_tour_destination.py" download="plot_tour_destination.py">Python script</a> | <a href="maps.py" download="maps.py">maps.py</a></p>
+<p><a href="../examples/tour_destination.ipynb" download="tour_destination.ipynb">Jupyter notebook</a> | <a href="plot_tour_destination.py" download="plot_tour_destination.py">Python script</a> | <a href="maps.py" download="maps.py">maps.py</a> | <a href="../downloads/mount_isa.7z">Mount Isa model</a>, to unpack beside them</p>
 
 
 </section>

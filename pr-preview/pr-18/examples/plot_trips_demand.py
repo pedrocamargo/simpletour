@@ -11,7 +11,9 @@
 # trips. The matrices of each period go to assignment.
 
 # %%
+import shutil
 import tempfile
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -21,10 +23,8 @@ from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from aequilibrae.project.project import Project
 from matplotlib.collections import LineCollection
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]

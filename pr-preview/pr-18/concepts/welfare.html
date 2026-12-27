@@ -649,21 +649,21 @@ window.Quarto = {
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<p>Car operating costs 20% lower in the example model of Mount Isa, on the skims and long-term decisions of its base. The base is a full run of its <a href="../setup.html">run module</a>, with income bands added to its settings to report by:</p>
-<div id="1059b089" class="cell" data-execution_count="2">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> DemandModel, consumer_surplus</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
+<p>Car operating costs 20% lower in the <a href="../downloads/mount_isa.7z">example model of Mount Isa</a>, on the skims and long-term decisions of its base. The base is a full run of its <a href="../setup.html">run module</a>, with income bands added to its settings to report by:</p>
+<div id="70a3b382" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> DemandModel, consumer_surplus</span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>folder <span class="op">=</span> Path(temporary.name)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(folder <span class="op">/</span> <span class="st">"mount_isa"</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(shutil.copytree(<span class="st">"mount_isa"</span>, folder <span class="op">/</span> <span class="st">"mount_isa"</span>))  <span class="co"># a copy of the example's project</span></span>
 <span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>settings_path <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span> <span class="op">/</span> <span class="st">"settings.yml"</span></span>
 <span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> yaml.safe_load(settings_path.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
 <span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"population"</span>][<span class="st">"income_bands"</span>] <span class="op">=</span> [<span class="dv">52_000</span>, <span class="dv">104_000</span>]</span>
@@ -676,7 +676,7 @@ window.Quarto = {
 <span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>base.write_outputs(folder <span class="op">/</span> <span class="st">"base"</span>, logsums<span class="op">=</span><span class="va">True</span>)  <span class="co"># its choices and person logsums</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The scenario is the same model with the lower cost, given the base’s skims and long-term decisions, so nothing else differs. Its surplus, in Australian dollars a day:</p>
-<div id="517b7892" class="cell" data-execution_count="3">
+<div id="325733cb" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"skims"</span>][<span class="st">"operating_cost_per_km"</span>] <span class="op">*=</span> <span class="fl">0.8</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>cheaper <span class="op">=</span> settings_path.with_name(<span class="st">"settings_cheaper.yml"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>cheaper.write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
@@ -712,7 +712,7 @@ window.Quarto = {
 <th data-quarto-table-cell-role="th">work</th>
 <td>56.0</td>
 <td>170.9</td>
-<td>808.8</td>
+<td>809.0</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">education</th>
@@ -736,7 +736,7 @@ window.Quarto = {
 <th data-quarto-table-cell-role="th">personal_business</th>
 <td>23.4</td>
 <td>33.7</td>
-<td>104.1</td>
+<td>104.0</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">social</th>
@@ -751,7 +751,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The whole day, with the expected tours of each run, and the base against itself, which gives exactly zero:</p>
-<div id="44f456fe" class="cell" data-execution_count="4">
+<div id="9666b2e8" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>pd.concat(</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    {</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cheaper car"</span>: consumer_surplus(base, scenario, by<span class="op">=</span>()),</span>
@@ -776,18 +776,18 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">cheaper car</th>
-<td>17892.54</td>
-<td>17899.63</td>
-<td>5643.28</td>
-<td>1663.7</td>
+<td>17893.33</td>
+<td>17900.42</td>
+<td>5642.79</td>
+<td>1663.56</td>
 <td>0</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">the base</th>
-<td>17892.54</td>
-<td>17892.54</td>
+<td>17893.33</td>
+<td>17893.33</td>
 <td>0.00</td>
-<td>0.0</td>
+<td>0.00</td>
 <td>0</td>
 </tr>
 </tbody>

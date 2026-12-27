@@ -594,13 +594,13 @@ window.Quarto = {
 <p>The file has sections <code>all</code> and by purpose, <a href="../files/index.html#merging-purpose-entries">merged key by key</a>.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="67e6b9f6" class="cell" data-execution_count="2">
+<div id="fd16b6b4" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>coefficients/tour_destination.yml</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="coefficients/tour_destination.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Transferred from a model of Toowoomba, Queensland, unchanged: not estimated on Mount Isa data.</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="coefficients/tour_destination.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Transferred from an earlier estimation of a model of Toowoomba, Queensland: not estimated on Mount Isa data.</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0).</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">escort</span><span class="kw">:</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">size</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">households</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">enrol_primary</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.083</span><span class="kw">,</span><span class="at"> </span><span class="fu">enrol_secondary</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.447</span><span class="kw">}</span></span>
@@ -694,7 +694,7 @@ window.Quarto = {
 <section id="by-purpose" class="level2">
 <h2 class="anchored" data-anchor-id="by-purpose">By purpose</h2>
 <p>The merged values that the example applies; a size column absent from a purpose’s size term has weight 0.</p>
-<div id="091a99f9" class="cell" data-execution_count="3">
+<div id="b76e58b3" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -780,7 +780,7 @@ window.Quarto = {
 <section id="distance-decay" class="level3">
 <h3 class="anchored" data-anchor-id="distance-decay">Distance decay</h3>
 <p>The factor by which distance alone multiplies the odds of a destination of each purpose, against an equal zone at 0 km (<a href="../api/distance_decay.html#simpletour.distance_decay"><code>distance_decay</code></a>): the lower the curve, the closer to home the purpose’s tours stay. The size, logsum and intrazonal terms are not in it.</p>
-<div id="4bef0cf0" class="cell" data-execution_count="4">
+<div id="829e09d3" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -793,7 +793,7 @@ window.Quarto = {
 <section id="size-terms" class="level3">
 <h3 class="anchored" data-anchor-id="size-terms">Size terms</h3>
 <p>What each land-use column adds to the size term of a purpose, summed over the example’s zones: its weight <span class="math inline">\(\gamma_c\)</span> times the column’s total, as a share of the whole. Read a bar as what draws the tours of the purpose, before distance and the logsum.</p>
-<div id="679170f9" class="cell" data-execution_count="5">
+<div id="9bd8bd85" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">

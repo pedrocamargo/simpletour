@@ -1408,14 +1408,21 @@
     "href": "development.html",
     "title": "Development",
     "section": "",
-    "text": "The package is built with meson-python: C++17 kernels with OpenMP and Cython bindings. It needs MSVC, GCC or Clang with OpenMP.\nOn Windows with Visual Studio, scripts\\setup_dev.bat creates .venv with an editable install, once, and scripts\\dev.bat runs commands in it with the compiler environment:\nscripts\\setup_dev.bat\nscripts\\dev.bat python -m pytest\nOn Linux and macOS:\nuv venv\nuv pip install meson-python ninja \"cython&gt;=3.1\" --group lint\nuv pip install --no-build-isolation -e \".[test]\"\nsource .venv/bin/activate\nThe extension modules rebuild on import. The meson option x86_64_baseline sets the minimum x86_64 instruction set of the kernels: v2 (the default, no AVX2 needed), v3 (AVX2 and FMA) or none for the compiler’s default. Pass it with -Csetup-args=-Dx86_64_baseline=v3. On Windows, with a processor that has AVX2, a build for v3 makes the destination logsums about 20% faster, with the same results:\npip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3"
+    "text": "simpletour is under the AGPL, version 3 or later, or a commercial licence: LICENSE. A contribution needs a signed contributor agreement, which transfers its rights to the owner of the project; CONTRIBUTING.md says how."
+  },
+  {
+    "objectID": "development.html#licence-and-contributions",
+    "href": "development.html#licence-and-contributions",
+    "title": "Development",
+    "section": "",
+    "text": "simpletour is under the AGPL, version 3 or later, or a commercial licence: LICENSE. A contribution needs a signed contributor agreement, which transfers its rights to the owner of the project; CONTRIBUTING.md says how."
   },
   {
     "objectID": "development.html#building-from-source",
     "href": "development.html#building-from-source",
     "title": "Development",
-    "section": "",
-    "text": "The package is built with meson-python: C++17 kernels with OpenMP and Cython bindings. It needs MSVC, GCC or Clang with OpenMP.\nOn Windows with Visual Studio, scripts\\setup_dev.bat creates .venv with an editable install, once, and scripts\\dev.bat runs commands in it with the compiler environment:\nscripts\\setup_dev.bat\nscripts\\dev.bat python -m pytest\nOn Linux and macOS:\nuv venv\nuv pip install meson-python ninja \"cython&gt;=3.1\" --group lint\nuv pip install --no-build-isolation -e \".[test]\"\nsource .venv/bin/activate\nThe extension modules rebuild on import. The meson option x86_64_baseline sets the minimum x86_64 instruction set of the kernels: v2 (the default, no AVX2 needed), v3 (AVX2 and FMA) or none for the compiler’s default. Pass it with -Csetup-args=-Dx86_64_baseline=v3. On Windows, with a processor that has AVX2, a build for v3 makes the destination logsums about 20% faster, with the same results:\npip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3"
+    "section": "Building from source",
+    "text": "Building from source\nThe package is built with meson-python: C++17 kernels with OpenMP and Cython bindings. It needs MSVC, GCC or Clang with OpenMP.\nOn Windows with Visual Studio, scripts\\setup_dev.bat creates .venv with an editable install, once, and scripts\\dev.bat runs commands in it with the compiler environment:\nscripts\\setup_dev.bat\nscripts\\dev.bat python -m pytest\nOn Linux and macOS:\nuv venv\nuv pip install meson-python ninja \"cython&gt;=3.1\" --group lint\nuv pip install --no-build-isolation -e \".[test]\"\nsource .venv/bin/activate\nThe extension modules rebuild on import. The meson option x86_64_baseline sets the minimum x86_64 instruction set of the kernels: v2 (the default, no AVX2 needed), v3 (AVX2 and FMA) or none for the compiler’s default. Pass it with -Csetup-args=-Dx86_64_baseline=v3. On Windows, with a processor that has AVX2, a build for v3 makes the destination logsums about 20% faster, with the same results:\npip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3"
   },
   {
     "objectID": "development.html#tests",
@@ -4526,7 +4533,7 @@
     "href": "examples/long_term_decisions.html#the-base",
     "title": "A scenario with long-term decisions fixed",
     "section": "The base",
-    "text": "The base\nA run of the model as it is (a full run), with its number of feedback iterations and its run time:\n\ndef run(**arguments):\n    \"\"\"The model of a run in the active scenario, its feedback iterations and the seconds it took\"\"\"\n    start = time.perf_counter()\n    model = project.run[\"demand_model\"](**arguments)\n    seconds = time.perf_counter() - start\n    iterations = len(pd.read_csv(project.project_base_path / \"demand_results\" / \"convergence.csv\"))\n    return model, iterations, seconds\n\n\nproject = Project.open(root)\nruns = {\"base\": run()}\nbase, iterations, seconds = runs[\"base\"]\nprint(f\"{iterations} iterations in {seconds:.1f} s\")\n\nwork_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination\nschool_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination\ntour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination\ntour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination\ntour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015\ntour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015\n\n\n2 iterations in 1.9 s",
+    "text": "The base\nA run of the model as it is (a full run), with its number of feedback iterations and its run time:\n\ndef run(**arguments):\n    \"\"\"The model of a run in the active scenario, its feedback iterations and the seconds it took\"\"\"\n    start = time.perf_counter()\n    model = project.run[\"demand_model\"](**arguments)\n    seconds = time.perf_counter() - start\n    iterations = len(pd.read_csv(project.project_base_path / \"demand_results\" / \"convergence.csv\"))\n    return model, iterations, seconds\n\n\nproject = Project.open(root)\nruns = {\"base\": run()}\nbase, iterations, seconds = runs[\"base\"]\nprint(f\"{iterations} iterations in {seconds:.1f} s\")\n\nwork_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination\nschool_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination\ntour_destination.yml: escort.logsum = 0.0: the travel times and costs of the modes don't affect the destination\ntour_destination.yml: social.logsum = 0.0: the travel times and costs of the modes don't affect the destination\ntour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies the odds of a tour by 0.015\ntour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015\n\n\n2 iterations in 1.2 s",
     "crumbs": [
       "Examples",
       "Full runs",
@@ -4622,7 +4629,7 @@
     "href": "examples/long_term_decisions.html#run-times",
     "title": "A scenario with long-term decisions fixed",
     "section": "Run times",
-    "text": "Run times\nBoth scenarios start from the base’s skims. With the long-term decisions fixed, no iteration chooses work and school locations or car ownership. On a model this small those choices are a minor part of a run, whose time is mostly the assignment’s, so the number of iterations matters more.\n\ntimes = {name: {\"iterations\": n, \"seconds\": round(s, 1)} for name, (_, n, s) in runs.items()}\npd.DataFrame.from_dict(times, orient=\"index\")\n\n\n\n\n\n\n\n\niterations\nseconds\n\n\n\n\nbase\n2\n1.9\n\n\nfixed\n3\n2.6\n\n\nsimulated\n3\n2.5",
+    "text": "Run times\nBoth scenarios start from the base’s skims. With the long-term decisions fixed, no iteration chooses work and school locations or car ownership. On a model this small those choices are a minor part of a run, whose time is mostly the assignment’s, so the number of iterations matters more.\n\ntimes = {name: {\"iterations\": n, \"seconds\": round(s, 1)} for name, (_, n, s) in runs.items()}\npd.DataFrame.from_dict(times, orient=\"index\")\n\n\n\n\n\n\n\n\niterations\nseconds\n\n\n\n\nbase\n2\n1.2\n\n\nfixed\n3\n1.5\n\n\nsimulated\n3\n1.5",
     "crumbs": [
       "Examples",
       "Full runs",

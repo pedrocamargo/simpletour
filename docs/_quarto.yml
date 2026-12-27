@@ -140,7 +140,9 @@ website:
             - examples/calibration.ipynb
   page-footer:
     left:
-      - text: "© 2026 simpletour Developers"
+      - text: "© 2026 Pedro Camargo"
+      - text: "Licence"
+        href: https://github.com/pedrocamargo/simpletour/blob/main/LICENSE
       - text: "References"
         href: references.qmd
     right: "Works well with [AequilibraE](https://www.aequilibrae.com)"

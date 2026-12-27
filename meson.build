@@ -5,8 +5,8 @@ project(
     default_options: ['cpp_std=c++17', 'cython_language=cpp', 'buildtype=release', 'b_ndebug=if-release'],
     version: '0.6.0',
     meson_version: '>=1.1',  # for meson.options
-    license: 'LicenseRef-simpletour',
-    license_files: ['LICENSE'],
+    license: 'AGPL-3.0-or-later OR LicenseRef-simpletour-commercial',
+    license_files: ['LICENSE', 'LICENSE-COMMERCIAL.md', 'COPYING'],
 )
 
 add_project_arguments('-X', 'embedsignature=True', language: 'cython')

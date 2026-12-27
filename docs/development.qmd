@@ -3,6 +3,13 @@ title: "Development"
 description: "Building from source, tests, lint and these pages."
 ---
 
+## Licence and contributions
+
+simpletour is under the AGPL, version 3 or later, or a commercial licence:
+[LICENSE](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE). A contribution needs a signed
+[contributor agreement](https://github.com/pedrocamargo/simpletour/blob/main/CLA.md), which transfers its rights to the
+owner of the project; [CONTRIBUTING.md](https://github.com/pedrocamargo/simpletour/blob/main/CONTRIBUTING.md) says how.
+
 ## Building from source
 
 The package is built with [meson-python](https://mesonbuild.com/meson-python/): C++17 kernels with OpenMP and Cython

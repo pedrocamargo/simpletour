@@ -10,7 +10,7 @@ name = "simpletour"
 dynamic = ["version", "license", "license-files"]  # from meson.build
 description = "Simple tour-based travel demand model: highly performant, easy to estimate and calibrate, for small-to-medium cities"
 readme = "README.md"
-authors = [{ name = "simpletour Developers" }]
+authors = [{ name = "Pedro Camargo" }]
 requires-python = ">=3.11"
 keywords = [
     "AequilibraE",

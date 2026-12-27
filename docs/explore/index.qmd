@@ -1,49 +1,55 @@
 ---
 title: "Explore your model"
-description: "Open a model folder in the browser to see its steps, its parameters and what the model's checks find."
+description: "Open a model folder in the browser to see its steps, its parameters, what they do to an example traveller and what the model's checks find."
 toc: false
+page-layout: full
+css: explore.css
 resources:
   - explore.js
+  - simulate.js
+  - engine.js
+  - charts.js
   - simpletour_views.zip
   - mount_isa.zip
 ---
 
-YAML model specifications are not particularly easy to digest at first look. So why not visualise it in a interative
+::: {#explore-intro}
+
+YAML model specifications are not particularly easy to digest at first look. So why not visualise it in an interactive
 graphical interface?
 
-Just open the folder of your model, or the Mount Isa example, to see the map of its steps, what the model's checks find, and
-the charts and values of each step's parameters. 
-
-Click a step or an input of the map to see it below.
+Just open the folder of your model, or the Mount Isa example, to see the map of its steps, what the model's checks find,
+the charts and values of each step's parameters, and what an example traveller would choose with them. You can also drop
+the folder on the page.
 
 ```{mermaid}
 flowchart LR
   folder[("Your model folder")] --> python["simpletour's Python,<br/>in your browser"]
-  python --> checks["Checks"] --> views["Map and<br/>parameter views"]
+  python --> checks["Checks"] --> views["Steps, parameters<br/>and travellers"]
 ```
 
+For a model in an AequilibraE project, open the project folder: the page needs the folder that holds every file that the
+settings name, such as the inputs in `demand_model/inputs` and the project database. If not working with AequilibraE,
+just open the folder where your simpletour `settings.yml` file is. A `calibration_targets.yml` in the folder is shown
+beside the parameters that it calibrates. The files never leave your browser.
+
+:::
+
 ```{=html}
-<p class="d-flex flex-wrap gap-2">
+<p class="d-flex flex-wrap gap-2" id="explore-open">
   <input type="file" class="btn-check" id="explore-folder" webkitdirectory>
   <label class="btn btn-primary" for="explore-folder">Open a model folder</label>
   <button type="button" class="btn btn-outline-primary" id="explore-example">Try the example</button>
 </p>
 <p id="explore-status" role="status"></p>
 <div id="explore-error" class="alert alert-danger" hidden></div>
-<div id="explore-warnings"></div>
-```
-
-::: {.column-page}
-
-```{=html}
-<div id="explore-map"></div>
-<div id="explore-panel"></div>
+<div id="explore-app" hidden>
+  <div class="explore-side">
+    <label class="btn btn-sm btn-outline-primary w-100 mb-2" for="explore-folder">Open another model</label>
+    <input type="search" class="form-control form-control-sm" id="explore-search" placeholder="Search columns and coefficients" aria-label="Search columns and coefficients">
+    <nav id="explore-list"></nav>
+  </div>
+  <div id="explore-detail"></div>
+</div>
 <script type="module" src="explore.js"></script>
 ```
-
-:::
-
-
-For a model in an AequilibraE project, open the project folder: the page needs the folder that holds every file that the
-settings name, such as the inputs in `demand_model/inputs` and the project database. If not working with AequilibraE, just 
-open the folder where the your simpletour `settings.yml` file is. 

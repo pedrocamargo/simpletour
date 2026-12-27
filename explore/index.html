@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Open a model folder in the browser to see its steps, its parameters and what the model’s checks find.">
+<meta name="description" content="Open a model folder in the browser to see its steps, its parameters, what they do to an example traveller and what the model’s checks find.">
 
 <title>Explore your model – simpletour</title>
 <style>
@@ -84,9 +84,10 @@ ul.task-list li input[type="checkbox"] {
 
 <link rel="stylesheet" href="../theme/tokens.css">
 <link rel="stylesheet" href="../theme/site.css">
+<link rel="stylesheet" href="explore.css">
 </head>
 
-<body class="nav-fixed fullcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
     const toggleBodyColorMode = (bsSheetEl) => {
       const mode = bsSheetEl.getAttribute("data-mode");
       const bodyEl = window.document.querySelector("body");
@@ -327,12 +328,12 @@ ul.task-list li input[type="checkbox"] {
     </nav>
 </header>
 <!-- content -->
-<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-full page-navbar">
 <!-- sidebar -->
 <!-- margin-sidebar -->
     
 <!-- main -->
-<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+<main class="content column-page" id="quarto-document-content" tabindex="-1">
 
 
 <header id="title-block-header" class="quarto-title-block default">
@@ -342,12 +343,12 @@ ul.task-list li input[type="checkbox"] {
 
 <div>
   <div class="description">
-    Open a model folder in the browser to see its steps, its parameters and what the model’s checks find.
+    Open a model folder in the browser to see its steps, its parameters, what they do to an example traveller and what the model’s checks find.
   </div>
 </div>
 
 
-<div class="quarto-title-meta">
+<div class="quarto-title-meta column-page">
 
     
   
@@ -359,9 +360,9 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>YAML model specifications are not particularly easy to digest at first look. So why not visualise it in a interative graphical interface?</p>
-<p>Just open the folder of your model, or the Mount Isa example, to see the map of its steps, what the model’s checks find, and the charts and values of each step’s parameters.</p>
-<p>Click a step or an input of the map to see it below.</p>
+<div id="explore-intro">
+<p>YAML model specifications are not particularly easy to digest at first look. So why not visualise it in an interactive graphical interface?</p>
+<p>Just open the folder of your model, or the Mount Isa example, to see the map of its steps, what the model’s checks find, the charts and values of each step’s parameters, and what an example traveller would choose with them. You can also drop the folder on the page.</p>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
@@ -370,27 +371,31 @@ ul.task-list li input[type="checkbox"] {
 
 <pre class="mermaid mermaid-js">flowchart LR
   folder[("Your model folder")] --&gt; python["simpletour's Python,&lt;br/&gt;in your browser"]
-  python --&gt; checks["Checks"] --&gt; views["Map and&lt;br/&gt;parameter views"]
+  python --&gt; checks["Checks"] --&gt; views["Steps, parameters&lt;br/&gt;and travellers"]
 </pre>
 </div>
 <p></p></figure><p></p>
 </div>
 </div>
 </div>
-<p class="d-flex flex-wrap gap-2">
+<p>For a model in an AequilibraE project, open the project folder: the page needs the folder that holds every file that the settings name, such as the inputs in <code>demand_model/inputs</code> and the project database. If not working with AequilibraE, just open the folder where your simpletour <code>settings.yml</code> file is. A <code>calibration_targets.yml</code> in the folder is shown beside the parameters that it calibrates. The files never leave your browser.</p>
+</div>
+<p class="d-flex flex-wrap gap-2" id="explore-open">
   <input type="file" class="btn-check" id="explore-folder" webkitdirectory="">
   <label class="btn btn-primary" for="explore-folder">Open a model folder</label>
   <button type="button" class="btn btn-outline-primary" id="explore-example">Try the example</button>
 </p>
 <p id="explore-status" role="status"></p>
 <div id="explore-error" class="alert alert-danger" hidden=""></div>
-<div id="explore-warnings"></div>
-<div class="column-page">
-<div id="explore-map"></div>
-<div id="explore-panel"></div>
-<script type="module" src="explore.js"></script>
+<div id="explore-app" hidden="">
+  <div class="explore-side">
+    <label class="btn btn-sm btn-outline-primary w-100 mb-2" for="explore-folder">Open another model</label>
+    <input type="search" class="form-control form-control-sm" id="explore-search" placeholder="Search columns and coefficients" aria-label="Search columns and coefficients">
+    <nav id="explore-list"></nav>
+  </div>
+  <div id="explore-detail"></div>
 </div>
-<p>For a model in an AequilibraE project, open the project folder: the page needs the folder that holds every file that the settings name, such as the inputs in <code>demand_model/inputs</code> and the project database. If not working with AequilibraE, just open the folder where the your simpletour <code>settings.yml</code> file is.</p>
+<script type="module" src="explore.js"></script>
 
 
 

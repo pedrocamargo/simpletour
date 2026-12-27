@@ -43,7 +43,7 @@ from simpletour import DemandModel
 
 # The generator of the regions and its stand-in supply are the tests', outside the package
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
-from region import FILES, SyntheticSupply, make_region, set_skims
+from region import FILES, ROAD_FIELDS, SyntheticSupply, make_region, matrix, set_skims
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -191,8 +191,9 @@ def chain(model: DemandModel, supply: SyntheticSupply, iterations: int, recorder
         for p, period in enumerate(periods):
             car = recorder.time("demand", model.trip_matrices, period.name)["car"]
             times, distance, toll = recorder.time("assignment", supply.assign_road, p, car)
-            road = {"time": times, "distance": distance, "toll": toll, "weight": 1 / k, "demand": car}
-            change = recorder.time("skim averaging", model.skims.set_road, period.name, **road)
+            road = matrix(model.centroid_ids, ROAD_FIELDS, (times, distance, toll))
+            weights = {"weight": 1 / k, "demand": matrix(model.centroid_ids, ("car",), (car,))}
+            change = recorder.time("skim averaging", model.skims.set_road, period.name, road, **weights)
             skim_change = max(skim_change, change)
             total += float(car.sum())
             demand = car.astype(np.float32)
@@ -205,7 +206,7 @@ def chain(model: DemandModel, supply: SyntheticSupply, iterations: int, recorder
 
     def outputs() -> None:
         model.write_outputs(scratch)
-        model.save_state(scratch)
+        model.save_state(scratch / "state.npz")
 
     recorder.time("outputs", outputs)
 
@@ -227,7 +228,8 @@ def measure(kind: str, folder: Path, threads: int, iterations: int, scratch: Pat
     supply = SyntheticSupply(folder)
     if kind == "calibration":
         recorder.time("initial skims", set_skims, model, supply)
-        model.calibrate(folder / "calibration_targets.yml", CALIBRATION_ITERATIONS, CALIBRATION_TOLERANCE)
+        limits = {"max_iterations": CALIBRATION_ITERATIONS, "tolerance": CALIBRATION_TOLERANCE}
+        model.calibrate(folder / "calibration_targets.yml", **limits)
     else:
         chain(model, supply, iterations, recorder, scratch)
 

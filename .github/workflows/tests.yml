@@ -65,15 +65,20 @@ jobs:
           uv venv --python ${{ matrix.python-version }} --python-preference only-managed
           uv pip install ".[test]"
 
-      # On every core: the tests write only to their own temporary folders
+      # A test on each logical CPU, each with one engine thread: the tests write only to their own temporary folders
       - name: Test
-        run: uv run --no-project pytest -n auto
+        run: uv run --no-project pytest -n logical
 
   # The tests that need Biogeme skip in the jobs above, which don't install it
+  # In two jobs of about the same length: the mode choice's, and all the others
   estimation:
-    name: Estimation tests
+    name: Estimation tests (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [mode choice, others]
     steps:
       - uses: actions/checkout@v7
 
@@ -89,4 +94,9 @@ jobs:
           uv pip install ".[test]" biogeme==3.3.5 numpyro==0.22.0
 
       - name: Test
-        run: uv run --no-project pytest -n auto tests/test_estimation_*.py
+        run: |
+          if [ "${{ matrix.part }}" = "mode choice" ]; then
+            uv run --no-project pytest tests/test_estimation_mode_choice.py
+          else
+            uv run --no-project pytest tests/test_estimation_*.py --deselect tests/test_estimation_mode_choice.py
+          fi

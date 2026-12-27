@@ -1,6 +1,6 @@
 # simpletour settings of the test region. Paths are relative to this file.
 seed: 20261222
-threads: 0 # OpenMP threads; 0 = all cores
+threads: 1 # OpenMP threads, 0 for all cores: one, as pytest-xdist runs the tests on every core
 
 inputs:
   landuse: landuse.parquet # one row per zone: zone_id plus the columns the coefficient files name

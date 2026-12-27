@@ -44,10 +44,11 @@ pip install simpletour --no-binary simpletour -Csetup-args=-Dx86_64_baseline=v3
 ## Tests
 
 ```bash
-python -m pytest -n auto
+python -m pytest -n logical
 ```
 
-`-n auto` runs them on every core, with pytest-xdist; without it they run one at a time.
+`-n logical` runs a test on each logical CPU, with pytest-xdist; without it they run one at a time. The test region
+runs the engine on one thread.
 
 The tests run the model on a generated region, `tests/region.py`, and need no AequilibraE. Those that estimate
 coefficients need [Biogeme](concepts/estimation.qmd#installing-biogeme), and are skipped without it; the `lint` group

@@ -85,9 +85,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -325,19 +325,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../setup.html"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../examples/index.html" aria-current="page"> 
@@ -350,6 +342,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -581,7 +577,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Each leg of a tour has no stop or one. A choice among none, outbound, return and both decides how many, the stop’s purpose is drawn from a table by tour purpose and leg, and its zone by a multinomial logit over all zones on the impedance the stop adds to the leg, with the size terms of the stop’s purpose.</p>
-<div id="dcbfc8e8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:06:59.104068Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:06:59.103933Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:06:59.952448Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:06:59.951838Z&quot;}}" data-execution_count="1">
+<div id="dba85213" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:25:55.917370Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:25:55.917235Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:25:56.878835Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:25:56.878214Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> maps</span>
@@ -599,7 +595,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="run" class="level2">
 <h2 class="anchored" data-anchor-id="run">Run</h2>
 <p>The model runs from the run module of its project (<a href="../setup.html">setting up a model</a>): all seven steps, in feedback with the assignment.</p>
-<div id="6ee50f4e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:06:59.953893Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:06:59.953656Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:07:01.388747Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:07:01.388119Z&quot;}}" data-execution_count="2">
+<div id="8d09cd7a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:25:56.880192Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:25:56.879955Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:25:59.858102Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:25:59.857573Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -617,7 +613,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="stops-per-tour" class="level2">
 <h2 class="anchored" data-anchor-id="stops-per-tour">Stops per tour</h2>
 <p>Share of tours with a stop, by tour purpose and leg:</p>
-<div id="dd98c847" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:07:01.390111Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:07:01.389963Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:07:01.397874Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:07:01.397418Z&quot;}}" data-execution_count="3">
+<div id="5089b58b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:25:59.859734Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:25:59.859590Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:25:59.868147Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:25:59.867536Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>has_stop <span class="op">=</span> pd.DataFrame({<span class="st">"outbound"</span>: tours.stop_out_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>, <span class="st">"return"</span>: tours.stop_ret_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>})</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>has_stop.groupby(tours.purpose, observed<span class="op">=</span><span class="va">False</span>).mean().<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="3">
@@ -675,7 +671,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 <p>What the stops are for, on both legs together:</p>
-<div id="c150e398" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:07:01.398999Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:07:01.398854Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:07:01.415542Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:07:01.415048Z&quot;}}" data-execution_count="4">
+<div id="162f6455" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:25:59.869231Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:25:59.869110Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:25:59.886534Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:25:59.885953Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>stops <span class="op">=</span> pd.concat(</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    [</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        pd.DataFrame({<span class="st">"tour"</span>: tours.purpose[chosen], <span class="st">"stop"</span>: what[chosen]})</span>
@@ -776,7 +772,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="the-distance-a-stop-adds" class="level2">
 <h2 class="anchored" data-anchor-id="the-distance-a-stop-adds">The distance a stop adds</h2>
 <p>Road distance from the start of the leg to the stop and on to its end, less the direct distance.</p>
-<div id="81a38449" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:07:01.416620Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:07:01.416504Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:07:01.526830Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:07:01.526235Z&quot;}}" data-execution_count="5">
+<div id="4eb98675" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:25:59.887597Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:25:59.887480Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:26:00.009683Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:26:00.009109Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>skim <span class="op">=</span> model.skims.get_road(model.settings.reference_period)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>road_km <span class="op">=</span> pd.DataFrame(skim[<span class="st">"distance"</span>], index<span class="op">=</span>skim.index, columns<span class="op">=</span>skim.index)  <span class="co"># by centroid id</span></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -864,7 +860,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="one-tour" class="level2">
 <h2 class="anchored" data-anchor-id="one-tour">One tour</h2>
 <p>A car driver tour with a stop on each leg, among the longer ones.</p>
-<div id="8a602bea" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:07:01.528080Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:07:01.527839Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:07:01.894765Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:07:01.894195Z&quot;}}" data-execution_count="6">
+<div id="ef109bc2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T01:26:00.010940Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T01:26:00.010785Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T01:26:00.413968Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T01:26:00.413345Z&quot;}}" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># thumbnail: 2</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>columns <span class="op">=</span> [<span class="st">"origin_id"</span>, <span class="st">"stop_out_zone_id"</span>, <span class="st">"destination_id"</span>, <span class="st">"stop_ret_zone_id"</span>]</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>apart <span class="op">=</span> (tours.stop_out_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&amp;</span> (tours.stop_ret_zone_id <span class="op">&gt;=</span> <span class="dv">0</span>) <span class="op">&amp;</span> (tours[<span class="st">"mode"</span>] <span class="op">==</span> <span class="st">"car_driver"</span>)</span>

@@ -28,10 +28,8 @@ website:
     left:
       - text: "Concepts"
         href: concepts/index.qmd
-      - text: "Model setup"
+      - text: "Model structure"
         href: setup.qmd
-      - text: "Model files"
-        href: files/index.qmd
       - text: "Synthetic populations"
         href: synthesis/index.qmd
       - text: "Explore"
@@ -71,33 +69,35 @@ website:
             - concepts/estimation.qmd
             - concepts/scenarios.qmd
             - concepts/welfare.qmd
-    - id: files
-      title: "Model files"
+    - id: structure
+      title: "Model structure"
       style: docked
       contents:
         - setup.qmd
-        - files/index.qmd
-        - section: "Input data"
+        - section: "Model files"
+          href: files/index.qmd
           contents:
-            - files/landuse.qmd
-            - files/households.qmd
-            - files/persons.qmd
-            - files/centroids.qmd
-            - files/skims.qmd
-        - files/settings.qmd
-        - files/modes.qmd
-        - section: "Coefficient files"
-          contents:
-            - files/work-location.qmd
-            - files/school-location.qmd
-            - files/car-ownership.qmd
-            - files/tour-frequency.qmd
-            - files/tour-destination.qmd
-            - files/departure-mode.qmd
-            - files/stops.qmd
-        - files/calibration-targets.qmd
-        - files/checks.qmd
-        - files/outputs.qmd
+            - section: "Input data"
+              contents:
+                - files/landuse.qmd
+                - files/households.qmd
+                - files/persons.qmd
+                - files/centroids.qmd
+                - files/skims.qmd
+            - files/settings.qmd
+            - files/modes.qmd
+            - section: "Coefficient files"
+              contents:
+                - files/work-location.qmd
+                - files/school-location.qmd
+                - files/car-ownership.qmd
+                - files/tour-frequency.qmd
+                - files/tour-destination.qmd
+                - files/departure-mode.qmd
+                - files/stops.qmd
+            - files/calibration-targets.qmd
+            - files/checks.qmd
+            - files/outputs.qmd
     - id: synthesis
       title: "Synthetic populations"
       style: docked

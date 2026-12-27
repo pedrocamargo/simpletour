@@ -99,6 +99,33 @@ def api() -> None:
             if f"{{ #{anchor} }}" not in text:
                 text = text.replace(f"[{name}](#{anchor})", f"[{name}]{{#{anchor}}}")
         heading = text.partition("\n")[0].removeprefix("# ").partition(" {")[0]
+        if page.name == "index.qmd":
+            text += (
+                "\n<script>\n"
+                "(function () {\n"
+                '  var index = document.querySelector("main.content .doc-index");\n'
+                "  if (!index) return;\n"
+                '  var filter = document.createElement("input");\n'
+                '  filter.type = "search";\n'
+                '  filter.className = "api-filter";\n'
+                '  filter.placeholder = "Filter classes and functions";\n'
+                '  filter.setAttribute("aria-label", "Filter classes and functions");\n'
+                '  index.insertBefore(filter, index.querySelector(":scope > section"));\n'
+                '  filter.addEventListener("input", function () {\n'
+                "    var q = filter.value.trim().toLowerCase();\n"
+                '    index.querySelectorAll(":scope > section").forEach(function (s) {\n'
+                '      var section = s.querySelector("h2").textContent.toLowerCase().indexOf(q) !== -1;\n'
+                "      var shown = 0;\n"
+                '      s.querySelectorAll("tbody tr").forEach(function (tr) {\n'
+                "        tr.hidden = !(section || tr.textContent.toLowerCase().indexOf(q) !== -1);\n"
+                "        if (!tr.hidden) shown++;\n"
+                "      });\n"
+                "      s.hidden = !shown;\n"
+                "    });\n"
+                "  });\n"
+                "})();\n"
+                "</script>\n"
+            )
         page.write_text(f'---\npagetitle: "{heading}"\n---\n\n{text}', encoding="utf-8")
 
 

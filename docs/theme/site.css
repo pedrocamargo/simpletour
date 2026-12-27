@@ -55,3 +55,21 @@ main.content .decision .step p { margin: 0.2rem 0; }
 .decision .step-last { border: 2px solid var(--accent); background: var(--accent-soft); }
 .decision .step-last .step-number { color: var(--on-accent); background: var(--accent); }
 .decision .step-last .btn { margin: 0.6rem 0.5rem 0.1rem 0; }
+
+/* API reference index: one card per section, with a filter, as on the AequilibraE site */
+.doc-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); align-items: start; }
+.doc-index > :not(section) { grid-column: 1 / -1; }
+.doc-index > section { margin: 0; padding: var(--space-4) 20px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); }
+main.content .doc-index > section > h2 { margin: 0 0 var(--space-1); padding: 0; border: 0; font: 600 18px/24px var(--font-display); letter-spacing: -.01em; }
+main.content .doc-index > section > p { margin: 0 0 12px; color: var(--ink-muted); font-size: 14px; line-height: 20px; }
+.doc-index thead { display: none; }
+.doc-index table, .doc-index tbody, .doc-index tr, .doc-index td { display: block; margin: 0; }
+.doc-index .table > :not(caption) > * > * { padding: 0; border: 0; box-shadow: none; background: transparent; }
+.doc-index tr { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.doc-index td:first-child a { font: 500 14px/20px var(--font-mono); }
+.doc-index td + td { color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.doc-index table { border: 0; }
+main.content .doc-index td a { text-decoration: none; }
+main.content .doc-index td a:hover { text-decoration: underline; }
+.api-filter { max-width: 420px; margin-bottom: var(--space-2); padding: 8px 12px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); font: 400 15px/22px var(--font-sans); }
+.api-filter:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }

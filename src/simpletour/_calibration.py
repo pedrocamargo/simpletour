@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
@@ -409,8 +410,7 @@ def _adjust(
         r = settings.purposes.index(purpose)
         if measure == "tour_distances":
             for distance in _distance_terms(coefficients, settings.usual_location[r], purpose):
-                for term in distance:
-                    distance[term] *= math.exp(-exponent[i] * shift)  # (model / target) ** exponent
+                _forms.scale(distance, math.exp(-exponent[i] * shift))  # (model / target) ** exponent
         elif measure == "tour_rates":
             section = coefficients.tour_frequency[purpose]
             if category == "all":

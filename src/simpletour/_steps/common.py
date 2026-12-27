@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 # Distance given to zone pairs without a road path, km
 UNREACHABLE_KM = 10_000.0
+UNREACHABLE = {"distance": UNREACHABLE_KM, "time": 10_000.0}  # of the road skims that the location choices read
 # Earlier shadow price updates that the next one extrapolates from
 ACCELERATION_DEPTH = 3
 
@@ -26,12 +27,19 @@ def od_terms(ctx: ModelContext) -> np.ndarray:
     float32 [2, Z, Z]
         Distance in km and ln(1 + distance); pairs without a road path are 10,000 km apart.
     """
-    road = ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index("distance")]
+    road = road_matrix(ctx, "distance")
     terms = np.empty((2, *road.shape), np.float32)
     terms[0] = road
-    terms[0][~np.isfinite(road)] = UNREACHABLE_KM
     np.log1p(terms[0], out=terms[1])
     return terms
+
+
+def road_matrix(ctx: ModelContext, field: str) -> np.ndarray:
+    """A road skim of the reference period, float32 [Z, Z]: `distance` in km or `time` in minutes; pairs without a road
+    path are 10,000 apart"""
+    road = ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index(field)].astype(np.float32)
+    road[~np.isfinite(road)] = UNREACHABLE[field]
+    return road
 
 
 def ln_size(landuse: LandUse, weights: dict[str, float]) -> np.ndarray:

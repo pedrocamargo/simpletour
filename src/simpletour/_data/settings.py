@@ -22,6 +22,7 @@ from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse, Source, _read_database, read_table
 from simpletour._data.modes import ModeTable, load_modes
 from simpletour._data.population import LAYOUT_COLUMNS, check_columns
+from simpletour._forms import FORMS, Term
 
 # The usual location of the tours of a known purpose: the zone that work or school location chooses
 USUAL_LOCATIONS = {"work": "work", "education": "school"}
@@ -299,9 +300,11 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     """Validate a coefficient entry against `spec`, reading missing terms as zero
 
     `spec` is `float` or `int` (a number), `n` (a list of n numbers; 0: one or more), `[n]` (a number, or a list of
-    one for each of n income bands; read as the list), a dict of specs (those keys only) or a tuple (allowed keys or
-    None, spec of each value, what a key is called).
+    one for each of n income bands; read as the list), a `Term` (a number or a functional form), a dict of specs (those
+    keys only) or a tuple (allowed keys or None, spec of each value, what a key is called).
     """
+    if isinstance(spec, (Term, Segments)):
+        return spec.parse(value, where)
     if isinstance(spec, dict):
         value = check_mapping(value, where, spec)
         return {k: _fill(value.get(k), s, _sub(where, k)) for k, s in spec.items()}
@@ -322,12 +325,46 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     return [check_number(v, where) for v in values]
 
 
+class Segments:
+    """The spec of a location entry's `segments`: other distance and time terms for the choosers of some segments
+
+    `by` is income_band (1 to the number of bands), person_type (a name of the settings) or car_sufficiency (0 no car,
+    1 fewer cars than adults, 2 at least one per adult); `values` maps a segment to its `distance` and `time` terms,
+    which replace those of the entry for its choosers. Parsed: {"by": ..., "values": {segment: {key: term}}}, with only
+    the keys a segment gives.
+    """
+
+    BY = ("income_band", "person_type", "car_sufficiency")
+
+    def __init__(self, terms: dict[str, Term], segments: dict[str, tuple]):
+        self.terms, self.segments = terms, segments
+
+    def parse(self, value: Any, where: str) -> dict:
+        value = check_mapping(value, where, ("by", "values"))
+        if not value.get("values"):
+            return {"by": None, "values": {}}
+        by = value.get("by")
+        if by not in self.BY:
+            raise ValueError(f"{where}.by: expected one of {', '.join(self.BY)}, got {by!r}")
+        allowed = self.segments[by]
+        values = check_mapping(value.get("values"), f"{where}.values")
+        out = {}
+        for segment, entry in values.items():
+            if segment not in allowed:
+                expected = ", ".join(map(str, allowed))
+                raise ValueError(f"{where}.values: unknown {by} {segment!r}; expected one of {expected}")
+            entry = check_mapping(entry, _sub(f"{where}.values", segment), tuple(self.terms))
+            out[segment] = {k: self.terms[k].parse(v, _sub(f"{where}.values.{segment}", k)) for k, v in entry.items()}
+        return {"by": by, "values": out}
+
+
 def _merge_purpose(section: dict, purpose: str) -> dict:
     """The `all` entry with the purpose's on top, key by key, one level deep"""
     entry = dict(section.get("all") or {})
     for key, new in (section.get(purpose) or {}).items():
         old = entry.get(key)
-        entry[key] = old | new if isinstance(old, dict) and isinstance(new, dict) else new
+        mergeable = isinstance(old, dict) and isinstance(new, dict) and "form" not in old and "form" not in new
+        entry[key] = old | new if mergeable else new  # a functional form replaces the term as a whole
     return entry
 
 
@@ -810,7 +847,14 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         raise ValueError(f"{settings.file}: coefficients: no folder {folder}")
     columns = (tuple(landuse.columns), float, "numeric land-use column")
     named = (None, float, "column")
-    location = {"logsum": float, "distance": {"linear": float, "log": float}, "intrazonal": float}
+    impedance = tuple(form for form in FORMS if form != "categories")
+    impedances = {"distance": Term(forms=impedance, default="linear_log"), "time": Term(forms=impedance)}
+    segments = {
+        "income_band": tuple(range(1, len(settings.income_bands) + 2)),
+        "person_type": settings.person_types,
+        "car_sufficiency": tuple(range(terms.N_SEGMENTS)),
+    }
+    location = {"logsum": float, **impedances, "intrazonal": float, "segments": Segments(impedances, segments)}
     shadow = {"max_iterations": int, "tolerance": float, "damping": float}
 
     def location_file(file: str, spec: dict) -> dict:

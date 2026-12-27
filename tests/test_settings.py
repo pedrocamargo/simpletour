@@ -295,8 +295,8 @@ def test_sections_merge_one_level_deep(folder):
     _, coefficients = load(folder)
     destination = coefficients.tour_destination
     assert set(destination) == {"escort", "shopping", "personal_business", "social"}
-    assert destination["shopping"]["distance"] == {"linear": -0.12, "log": -0.35}
-    assert destination["escort"]["distance"] == {"linear": -0.25, "log": -0.4}
+    assert destination["shopping"]["distance"] == {"form": "linear_log", "linear": -0.12, "log": -0.35}
+    assert destination["escort"]["distance"] == {"form": "linear_log", "linear": -0.25, "log": -0.4}
     assert destination["escort"]["logsum"] == 0.6
     frequency = coefficients.tour_frequency
     assert frequency["work"]["constant"] == [2.6, -3.5] and frequency["work"]["log_income"] == 0.05

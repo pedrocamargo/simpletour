@@ -199,7 +199,8 @@ def _destinations(settings: Settings, landuse: LandUse, coefficients: Coefficien
         choices.append(("tour_destination.yml", purpose, entry, {f"{purpose}.size": (entry["size"], None)}))
 
     for file, key, entry, sizes in choices:
-        if message := _distance_effect(**entry["distance"]):
+        distance = entry["distance"]
+        if distance["form"] == "linear_log" and (message := _distance_effect(distance["linear"], distance["log"])):
             yield file, f"{key}.distance", entry["distance"], message
         logsum = entry["logsum"]
         if not 0 < logsum <= MAX_LOGSUM:

@@ -325,19 +325,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../setup.html"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../examples/index.html" aria-current="page"> 
@@ -350,6 +342,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -585,32 +581,33 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p><a href="../api/Survey.html#simpletour.estimation.Survey"><code>simpletour.estimation</code></a> estimates coefficients from a household travel survey with Biogeme, on data that the model’s own code computes (<a href="../concepts/estimation.html">estimation</a>). Mount Isa has no survey, so this example takes a sample of a run of the model as one. The coefficients that generated the choices are then known, and the estimates should be close to them. It goes through the departure hours, mode and destination of shopping tours, the usual work location and car ownership.</p>
-<div id="5f3528df" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:01:41.019250Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:01:41.018987Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:01:42.436731Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:01:42.436070Z&quot;}}" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> warnings</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> estimation</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(temporary.name)  <span class="co"># the example's AequilibraE project</span></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span>  <span class="co"># the demand model's files</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="bu">str</span>(root))  <span class="co"># for the run module</span></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> run.simpletour_aequilibrae <span class="im">import</span> last_run  <span class="co"># noqa: E402  # ty: ignore</span></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>warnings.filterwarnings(<span class="st">"ignore"</span>, message<span class="op">=</span><span class="st">"IProgress not found"</span>)  <span class="co"># of the progress bar that Biogeme imports</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="ed582bb4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:43:48.585735Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:43:48.585609Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:43:49.630423Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:43:49.629975Z&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> warnings</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> estimation</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(shutil.copytree(<span class="st">"mount_isa"</span>, Path(temporary.name) <span class="op">/</span> <span class="st">"mount_isa"</span>))  <span class="co"># a copy of the example's project</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span>  <span class="co"># the demand model's files</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="bu">str</span>(root))  <span class="co"># for the run module</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> run.simpletour_aequilibrae <span class="im">import</span> last_run  <span class="co"># noqa: E402  # ty: ignore</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>warnings.filterwarnings(<span class="st">"ignore"</span>, message<span class="op">=</span><span class="st">"IProgress not found"</span>)  <span class="co"># of the progress bar that Biogeme imports</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <section id="the-survey" class="level2">
 <h2 class="anchored" data-anchor-id="the-survey">The survey</h2>
 <p>Estimation works on the skims of a run. After the full run, the model makes its choices once more on the saved skims, those that the estimation will use.</p>
-<div id="79a6cc98" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:01:42.438711Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:01:42.438354Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:01:45.178382Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:01:45.177646Z&quot;}}" data-execution_count="2">
+<div id="7a671036" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:43:49.632197Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:43:49.631970Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:44:11.808410Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:44:11.807673Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    project.run[<span class="st">"demand_model"</span>]()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -632,7 +629,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 <p>A <a href="../api/Survey.html#simpletour.estimation.Survey"><code>Survey</code></a> is three tables: households and persons in the population’s layout, with the observed cars, and tours like those of <code>tours.parquet</code>. Here they are 4,000 households of the run, with all their persons and tours, and the run’s choices as the observed ones.</p>
-<div id="6be88e4b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:01:45.180206Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:01:45.180007Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:01:45.228481Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:01:45.227334Z&quot;}}" data-execution_count="3">
+<div id="e831a35e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:44:11.809921Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:44:11.809708Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:44:11.843574Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:44:11.842993Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> pd.read_parquet(model.settings.households_path).drop(columns<span class="op">=</span><span class="st">"cars"</span>).sample(<span class="dv">4_000</span>, random_state<span class="op">=</span><span class="dv">1</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> households.merge(model.households[[<span class="st">"household_id"</span>, <span class="st">"cars"</span>]], on<span class="op">=</span><span class="st">"household_id"</span>)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>persons <span class="op">=</span> pd.read_parquet(model.settings.persons_path)</span>
@@ -721,15 +718,15 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="departure-hours" class="level2">
 <h2 class="anchored" data-anchor-id="departure-hours">Departure hours</h2>
 <p><a href="../api/estimation_data_functions.html#simpletour.estimation.departure_time"><code>departure_time</code></a> returns one row per shopping tour, a choice among the 300 pairs of departure and return hours. <a href="../api/estimation_fitting.html#simpletour.estimation.check_likelihood"><code>check_likelihood</code></a> evaluates its likelihood at the coefficients of the files and returns the largest difference from the engine’s log-probability of the observed choices, which should be rounding error.</p>
-<div id="c9ee1e86" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:01:45.230160Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:01:45.229974Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:01:56.916340Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:01:56.915525Z&quot;}}" data-execution_count="4">
+<div id="bf58a9d3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:44:11.844898Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:44:11.844768Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:44:20.746139Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:44:20.745633Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.departure_time(survey, <span class="st">"shopping"</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(data.table)<span class="sc">}</span><span class="ss"> tours, largest difference </span><span class="sc">{</span>estimation<span class="sc">.</span>check_likelihood(data)<span class="sc">:.1e}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>909 tours, largest difference 6.3e-08</code></pre>
+<pre><code>910 tours, largest difference 6.1e-08</code></pre>
 </div>
 </div>
 <p>The specification puts the 24 hourly constants of departure, of return and of duration on <a href="../api/estimation_hour_bases.html#simpletour.estimation.piecewise_linear">piecewise linear</a> bases, with knots at a few clock hours, and the durations at a few hours from 0. <a href="../api/estimation_fitting.html#simpletour.estimation.estimate"><code>estimate</code></a> checks again, then runs Biogeme. <a href="../api/Result.html#simpletour.estimation.Result.write"><code>write</code></a> puts the estimates in a copy of the coefficient files and gives them to the model, so that the next data function reads them.</p>
-<div id="2becd87e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:01:56.918504Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:01:56.918074Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:03:06.151498Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:03:06.150700Z&quot;}}" data-execution_count="5">
+<div id="588e2afb" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:44:20.747764Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:44:20.747420Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:45:13.988073Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:45:13.987464Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>spec.hours(</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"shopping"</span>,</span>
@@ -743,7 +740,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>departure.write(estimated)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The hours don’t identify each of the three curves, only their sum for a pair of departure and return, and that up to a constant. So compare the sum: the utility of leaving at each hour and returning an hour later, less its mean, with the estimated coefficients and with those that generated the survey.</p>
-<div id="010d9eb1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:03:06.153409Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:03:06.153211Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:03:06.329437Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:03:06.328576Z&quot;}}" data-execution_count="6">
+<div id="fe73e677" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:45:13.989820Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:45:13.989686Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:45:14.142743Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:45:14.142133Z&quot;}}" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>generating <span class="op">=</span> yaml.safe_load((files <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"departure_mode.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>clock <span class="op">=</span> np.arange(<span class="dv">7</span>, <span class="dv">20</span>)</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>leave <span class="op">=</span> clock <span class="op">-</span> model.settings.day_start</span>
@@ -773,7 +770,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="mode" class="level2">
 <h2 class="anchored" data-anchor-id="mode">Mode</h2>
 <p><a href="../api/estimation_data_functions.html#simpletour.estimation.mode_choice"><code>mode_choice</code></a> holds the tours of all purposes. The walk and bike times are shared by all of them; the constants freed are those of shopping. Each constant has a value by car sufficiency: no car, fewer cars than adults, one per adult. The first stays as it is: without a car there is no car driver to compare the other modes with. The free values start at 0, not at the values to recover.</p>
-<div id="8b421eed" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:03:06.331044Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:03:06.330852Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:03:49.811254Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:03:49.810589Z&quot;}}" data-execution_count="7">
+<div id="7467788b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:45:14.144057Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:45:14.143923Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:45:46.718104Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:45:46.717505Z&quot;}}" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.mode_choice(survey)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>truth <span class="op">=</span> {}  <span class="co"># the generating value of each beta</span></span>
@@ -793,7 +790,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="destination" class="level2">
 <h2 class="anchored" data-anchor-id="destination">Destination</h2>
 <p><a href="../api/estimation_data_functions.html#simpletour.estimation.tour_destination"><code>tour_destination</code></a> reads the logsums of the mode choice, now with the estimated coefficients. Free are the logsum, the log of the distance and the intrazonal constant.</p>
-<div id="2831dc3d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:03:49.814281Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:03:49.814049Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:10.064551Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:10.063814Z&quot;}}" data-execution_count="8">
+<div id="fad322ee" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:45:46.719695Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:45:46.719564Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:46:02.293115Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:46:02.292072Z&quot;}}" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.tour_destination(survey, <span class="st">"shopping"</span>)</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>spec.<span class="bu">set</span>(<span class="st">"shopping.logsum"</span>, spec.beta(<span class="st">"logsum"</span>, <span class="fl">1.0</span>))</span>
@@ -813,7 +810,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="usual-work-location" class="level2">
 <h2 class="anchored" data-anchor-id="usual-work-location">Usual work location</h2>
 <p>The shadow prices of the usual locations depend on the coefficients being estimated, so <a href="../api/estimation_fitting.html#simpletour.estimation.estimate_usual_location"><code>estimate_usual_location</code></a> prices the zones again at every trial value and takes the likelihood at those prices. It needs the prices of the current coefficients to start from, which <code>run_long_term</code> gives. Free are the log of the distance and the intrazonal constant.</p>
-<div id="881e1cea" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:10.066466Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:10.066264Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:10.888584Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:10.887809Z&quot;}}" data-execution_count="9">
+<div id="87a83134" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:46:02.294312Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:46:02.294183Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:46:02.929255Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:46:02.928694Z&quot;}}" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>model.run_long_term()</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.work_location(survey)</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
@@ -828,7 +825,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="car-ownership" class="level2">
 <h2 class="anchored" data-anchor-id="car-ownership">Car ownership</h2>
 <p><a href="../api/estimation_data_functions.html#simpletour.estimation.car_ownership"><code>car_ownership</code></a> has a value of each term for 0, 1, 2 and 3 or more cars, the first of which stays at 0. Free are the workers’ values, starting at 0.</p>
-<div id="4048e50e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:10.890228Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:10.890034Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:12.775156Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:12.774433Z&quot;}}" data-execution_count="10">
+<div id="3dd006f5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:46:02.930843Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:46:02.930715Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:46:04.321513Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:46:04.320918Z&quot;}}" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>model.run_long_term()  <span class="co"># the prices of the estimated work location, which the accessibilities read</span></span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.car_ownership(survey)</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
@@ -843,7 +840,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="estimates-against-the-generating-values" class="level2">
 <h2 class="anchored" data-anchor-id="estimates-against-the-generating-values">Estimates against the generating values</h2>
 <p>An estimate from a sample is not the generating value: it should be within about two robust standard errors of it. The wider the standard error, the less this survey says about the coefficient. The logsum is the least known of the destination’s, as it and the log of the distance both tell near zones from far ones.</p>
-<div id="51182594" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:12.777035Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:12.776843Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:12.786930Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:12.786313Z&quot;}}" data-execution_count="11">
+<div id="fdbaf255" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:46:04.323029Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:46:04.322898Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:46:04.331731Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:46:04.331203Z&quot;}}" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> pd.concat([mode_result.estimates, destination.estimates, work.estimates, cars.estimates])</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>comparison <span class="op">=</span> results[[<span class="st">"value"</span>, <span class="st">"robust_std_err"</span>]].assign(generating<span class="op">=</span>pd.Series(truth))</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>comparison[<span class="st">"errors_away"</span>] <span class="op">=</span> (comparison.value <span class="op">-</span> comparison.generating) <span class="op">/</span> comparison.robust_std_err</span>
@@ -872,24 +869,24 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">walk, fewer cars</th>
-<td>0.662</td>
+<td>0.661</td>
 <td>0.223</td>
 <td>0.954</td>
-<td>-1.309</td>
+<td>-1.314</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">walk, car per adult</th>
-<td>-0.118</td>
+<td>-0.127</td>
 <td>0.140</td>
 <td>-0.225</td>
-<td>0.767</td>
+<td>0.698</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">walk_time</th>
 <td>-0.072</td>
 <td>0.001</td>
 <td>-0.072</td>
-<td>-0.081</td>
+<td>-0.052</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">bike, fewer cars</th>
@@ -900,66 +897,66 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">bike, car per adult</th>
-<td>-3.522</td>
+<td>-3.525</td>
 <td>0.341</td>
 <td>-3.459</td>
-<td>-0.186</td>
+<td>-0.193</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">bike_time</th>
 <td>-0.053</td>
 <td>0.004</td>
 <td>-0.057</td>
-<td>1.016</td>
+<td>1.012</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">car_passenger, fewer cars</th>
 <td>-0.793</td>
 <td>0.096</td>
 <td>-0.720</td>
-<td>-0.758</td>
+<td>-0.757</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">car_passenger, car per adult</th>
-<td>-1.128</td>
-<td>0.070</td>
+<td>-1.127</td>
+<td>0.069</td>
 <td>-1.112</td>
-<td>-0.227</td>
+<td>-0.214</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">logsum</th>
-<td>0.181</td>
-<td>0.367</td>
+<td>0.236</td>
+<td>0.366</td>
 <td>0.415</td>
-<td>-0.638</td>
+<td>-0.488</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">log of distance</th>
-<td>-2.743</td>
+<td>-2.704</td>
 <td>0.280</td>
 <td>-2.360</td>
-<td>-1.368</td>
+<td>-1.229</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">intrazonal</th>
-<td>-1.217</td>
-<td>0.207</td>
+<td>-1.188</td>
+<td>0.204</td>
 <td>-0.847</td>
-<td>-1.789</td>
+<td>-1.671</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">commute.distance.log</th>
-<td>-0.568</td>
-<td>0.052</td>
+<td>-0.562</td>
+<td>0.053</td>
 <td>-0.631</td>
-<td>1.210</td>
+<td>1.314</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">commute.intrazonal</th>
-<td>0.037</td>
+<td>0.042</td>
 <td>0.111</td>
 <td>0.000</td>
-<td>0.336</td>
+<td>0.376</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">terms.workers[1]</th>
@@ -988,7 +985,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 </div>
-<div id="4457e041" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:12.788785Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:12.788589Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:12.995479Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:12.994252Z&quot;}}" data-execution_count="12">
+<div id="0c2fd9f4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:46:04.332871Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:46:04.332749Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:46:04.502734Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:46:04.502124Z&quot;}}" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">4.5</span>))</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>ax.axvspan(<span class="op">-</span><span class="dv">2</span>, <span class="dv">2</span>, color<span class="op">=</span><span class="st">"grey"</span>, alpha<span class="op">=</span><span class="fl">0.15</span>, label<span class="op">=</span><span class="st">"within 2 standard errors"</span>)</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>ax.axvline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"grey"</span>, linewidth<span class="op">=</span><span class="fl">0.8</span>)</span>
@@ -1008,21 +1005,21 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="the-estimated-model" class="level2">
 <h2 class="anchored" data-anchor-id="the-estimated-model">The estimated model</h2>
 <p>The folder holds the model’s coefficient files with the estimates in them:</p>
-<div id="8970506d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:12.997116Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:12.996923Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:13.004147Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:13.003264Z&quot;}}" data-execution_count="13">
+<div id="2fbdad4e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:46:04.504022Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:46:04.503897Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:46:04.508951Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:46:04.508407Z&quot;}}" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>written <span class="op">=</span> yaml.safe_load((estimated <span class="op">/</span> <span class="st">"tour_destination.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(yaml.safe_dump({<span class="st">"shopping"</span>: written[<span class="st">"shopping"</span>]}, sort_keys<span class="op">=</span><span class="va">False</span>, default_flow_style<span class="op">=</span><span class="va">None</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>shopping:
   size: {emp_retail: 1.0}
-  logsum: 0.180698
-  distance: {linear: 0.0, log: -2.74344}
-  intrazonal: -1.21703
+  logsum: 0.236474
+  distance: {linear: 0.0, log: -2.70354}
+  intrazonal: -1.18786
   zone_columns: {}
 </code></pre>
 </div>
 </div>
 <p>The model already holds them, so it runs with them. Shares of the modes of the shopping tours, next to the survey’s:</p>
-<div id="ba8c4084" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:13.005637Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:13.005461Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:13.108056Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:13.107364Z&quot;}}" data-execution_count="14">
+<div id="9b3171e9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:46:04.510075Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:46:04.509959Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:46:04.592600Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:46:04.591969Z&quot;}}" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>model.run()</span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>shares <span class="op">=</span> {</span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    name: table[<span class="st">"mode"</span>][table.purpose <span class="op">==</span> <span class="st">"shopping"</span>].value_counts(normalize<span class="op">=</span><span class="va">True</span>)</span>
@@ -1050,12 +1047,12 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="odd">
 <th data-quarto-table-cell-role="th">car_driver</th>
 <td>0.589</td>
-<td>0.581</td>
+<td>0.579</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">car_passenger</th>
-<td>0.260</td>
-<td>0.260</td>
+<td>0.259</td>
+<td>0.262</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">walk</th>
@@ -1077,7 +1074,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </section>
 <section id="download" class="level2">
 <h2 class="anchored" data-anchor-id="download">Download</h2>
-<p><a href="../examples/estimation.ipynb" download="estimation.ipynb">Jupyter notebook</a> | <a href="plot_estimation.py" download="plot_estimation.py">Python script</a></p>
+<p><a href="../examples/estimation.ipynb" download="estimation.ipynb">Jupyter notebook</a> | <a href="plot_estimation.py" download="plot_estimation.py">Python script</a> | <a href="../downloads/mount_isa.7z">Mount Isa model</a>, to unpack beside them</p>
 
 
 </section>
@@ -1625,7 +1622,12 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

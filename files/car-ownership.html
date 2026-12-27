@@ -351,19 +351,11 @@ window.Quarto = {
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../setup.html" aria-current="page"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -376,6 +368,10 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -415,18 +411,21 @@ window.Quarto = {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Model files</span></a>
-  </div>
-</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -453,48 +452,30 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/network.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Road network</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../files/skims.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Other vehicles</span></a>
-  </div>
-</li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Assignment settings</span></a>
-  </div>
-</li>
-        <li class="sidebar-item sidebar-item-section">
+          <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -539,24 +520,26 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Outputs</span></a>
   </div>
 </li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -608,13 +591,13 @@ window.Quarto = {
 <p><code>car_ownership.yml</code> is read by <a href="../concepts/index.html#long-term">step 2</a>, a multinomial logit of each household over 0, 1, 2 and 3 or more cars. Every term is a list of four coefficients, one per alternative.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="8457cb86" class="cell" data-execution_count="2">
+<div id="863f7098" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>coefficients/car_ownership.yml</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="coefficients/car_ownership.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Transferred from a model of Toowoomba, Queensland, unchanged: not estimated on Mount Isa data.</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="coefficients/car_ownership.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Transferred from an earlier estimation of a model of Toowoomba, Queensland: not estimated on Mount Isa data.</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Household car ownership, MNL over 0, 1, 2 and 3+ cars.</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0).</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
@@ -694,7 +677,7 @@ window.Quarto = {
 <section id="coefficients-by-number-of-cars" class="level3">
 <h3 class="anchored" data-anchor-id="coefficients-by-number-of-cars">Coefficients by number of cars</h3>
 <p>Each term’s coefficient in the utility of 0, 1, 2 and 3 or more cars, 0 cars being the base; terms that are zero for every number are left out. Read a row from left to right to see how its variable moves households between numbers of cars. The colours are scaled within each row, as the terms have different units.</p>
-<div id="90f64601" class="cell" data-execution_count="3">
+<div id="f5812ca3" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1255,7 +1238,12 @@ window.Quarto = {
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

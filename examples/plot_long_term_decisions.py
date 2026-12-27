@@ -17,6 +17,7 @@
 import shutil
 import tempfile
 import time
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -24,10 +25,9 @@ import pandas as pd
 from aequilibrae.project.project import Project
 
 from simpletour import compare, consumer_surplus
-from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 
 # %% [markdown]
 # ## The base
@@ -75,9 +75,10 @@ _ = slowed.plot(ax=ax, color="crimson", linewidth=1)
 # %% [markdown]
 # Each way of running it is an AequilibraE scenario: a copy of the project's databases in `scenarios/<name>/`, with its
 # own results database, `demand_results/` and `matrices/`. The roads are slowed in the scenario's network, and the
-# scenario gets its own copy of the demand model's files, whose settings can then differ from the base's. With a
-# scenario active, `project.run` runs the same code on it. The run starts from the road skims and shadow prices of the
-# base (`warm_start`).
+# scenario gets its own copy of the demand model's files, whose settings can then differ from the base's, and of the
+# population's tables, from which its run makes the base's population again, with the same seed. With a scenario
+# active, `project.run` runs the same code on it. The run starts from the road skims and shadow prices of the base
+# (`warm_start`).
 
 
 # %%
@@ -92,6 +93,7 @@ def scenario(name, settings=""):
             [(link,) for link in slowed.link_id.tolist()],
         )
     files = shutil.copytree(root / "demand_model", project.project_base_path / "demand_model")
+    shutil.copytree(root / "inputs", project.project_base_path / "inputs")
     with (files / "settings.yml").open("a", encoding="utf-8") as file:
         file.write(settings)
     return run(warm_start="../..")
@@ -215,8 +217,8 @@ consumer_surplus(base, models["fixed"], by=["purpose"]).round(0)
 # ## Run times
 #
 # Both scenarios start from the base's skims. With the long-term decisions fixed, no iteration chooses work and school
-# locations or car ownership. On a model this small those choices are a minor part of a run, whose time is mostly the
-# assignment's, so the number of iterations matters more.
+# locations or car ownership. On a model this small those choices are a minor part of a run, most of whose time goes
+# into making the synthetic population, so these times say little about what fixing them saves.
 
 # %%
 times = {name: {"iterations": n, "seconds": round(s, 1)} for name, (_, n, s) in runs.items()}

@@ -12,7 +12,9 @@
 # impedance the stop adds to the leg, with the size terms of the stop's purpose.
 
 # %%
+import shutil
 import tempfile
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -20,10 +22,8 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 
 # %% [markdown]
 # The coefficients are those of [`stops.yml`](../files/stops.qmd), whose page prints the example's.
@@ -60,7 +60,8 @@ stops = pd.concat(
             (tours.stop_out_purpose, tours.stop_out_zone_id >= 0),
             (tours.stop_ret_purpose, tours.stop_ret_zone_id >= 0),
         )
-    ]
+    ],
+    ignore_index=True,
 )
 pd.crosstab(stops.tour, stops["stop"], normalize="index").round(3)
 

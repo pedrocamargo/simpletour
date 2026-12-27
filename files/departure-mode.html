@@ -354,19 +354,11 @@ window.Quarto = {
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../setup.html" aria-current="page"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -379,6 +371,10 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -418,18 +414,21 @@ window.Quarto = {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Model files</span></a>
-  </div>
-</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -456,48 +455,30 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/network.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Road network</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../files/skims.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Other vehicles</span></a>
-  </div>
-</li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Assignment settings</span></a>
-  </div>
-</li>
-        <li class="sidebar-item sidebar-item-section">
+          <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -542,24 +523,26 @@ window.Quarto = {
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Outputs</span></a>
   </div>
 </li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -628,13 +611,13 @@ window.Quarto = {
 <p><code>departure_mode.yml</code> is read by <a href="../concepts/departure-time.html">steps 5 and 6</a>, where each tour chooses its outbound and return periods and its mode, and by the <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> that every destination choice, car ownership and tour frequency use.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="e9ae5233" class="cell" data-execution_count="2">
+<div id="65958369" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>coefficients/departure_mode.yml</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="coefficients/departure_mode.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Transferred from a model of Toowoomba, Queensland, unchanged: not estimated on Mount Isa data.</span></span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="coefficients/departure_mode.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Transferred from an earlier estimation of a model of Toowoomba, Queensland: not estimated on Mount Isa data.</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Departure time and tour mode, estimated from the Queensland Household Travel Survey 2019-20</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># (DTMR, CC BY 4.0). Imposed, with their sources:</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># in-vehicle times (NCHRP 716), wait, walk and boarding weights and parking shares (Sydney Strategic Travel</span></span>
@@ -867,7 +850,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>All scales are needed, with <span class="math inline">\(0 &lt;\)</span> <code>lot_scale</code> <span class="math inline">\(\le\)</span> <code>time_scale</code> <span class="math inline">\(\le\)</span> the scale of every nest that holds a mode, and every nest’s scale at most that of its parent, and at most 1 (<a href="../files/modes.html#tree">the tree</a>). The kernels work in single precision, so alternatives more than about 87 scaled units below the best legs of their mode drop out. A smaller scale makes the scaled differences larger: below about 0.1, typical utilities start to lose accuracy, and <a href="../files/checks.html"><code>check_model</code></a> warns.</p>
-<div id="5254b8bb" class="cell" data-execution_count="3">
+<div id="08a95138" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -1134,7 +1117,7 @@ window.Quarto = {
 <section id="constants" class="level2">
 <h2 class="anchored" data-anchor-id="constants"><code>constants</code></h2>
 <p><code>&lt;mode&gt;: [no car, fewer cars than adults, a car per adult]</code>, three constants by <a href="../files/households.html#columns">car sufficiency</a>, for the modes of the settings; those left out are 0. A purpose’s list replaces that of <code>all</code>. The example’s:</p>
-<div id="4eacacf4" class="cell" data-execution_count="5">
+<div id="91012182" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -1213,7 +1196,7 @@ window.Quarto = {
 <p>An hour pair of outbound hour <span class="math inline">\(h_1\)</span> and return hour <span class="math inline">\(h_2\)</span> has <span class="math inline">\(X = \text{out\_hour}[h_1] + \text{ret\_hour}[h_2]
 + \text{duration}[h_2 - h_1]\)</span>, and a period pair has <span class="math inline">\(D_{pq} = \tau \ln \sum \exp (X / \tau)\)</span> over its hour pairs (<a href="../concepts/departure-time.html">departure time</a>).</p>
 <p>The positions, clock hours and values of the example’s work tours:</p>
-<div id="9b5afb50" class="cell" data-execution_count="6">
+<div id="de1a5d3a" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="6">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1527,7 +1510,7 @@ shopping,retired,duration,1,0.2</code></pre>
 <section id="departure-and-return-hours" class="level3">
 <h3 class="anchored" data-anchor-id="departure-and-return-hours">Departure and return hours</h3>
 <p>Each cell is the share of a purpose’s tours that would leave home in the hour of its row and start back in the hour of its column if travel times and costs were the same all day (<a href="../api/departure_terms.html#simpletour.departure_shares"><code>departure_shares</code></a>). Read the darkest cells as the hours that the departure terms prefer; the colours of each panel run up to its largest share, given in its title.</p>
-<div id="958e148b" class="cell" data-execution_count="8">
+<div id="11a433e2" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1540,7 +1523,7 @@ shopping,retired,duration,1,0.2</code></pre>
 <section id="values-of-time" class="level3">
 <h3 class="anchored" data-anchor-id="values-of-time">Values of time</h3>
 <p>Each time coefficient over the cost coefficient, in the model’s currency per hour (<a href="../api/values_of_time.html#simpletour.values_of_time"><code>values_of_time</code></a>). They are the same for every purpose in the example. The last row is a boarding beyond the first, in minutes of in-vehicle time.</p>
-<div id="c5426bc5" class="cell" data-execution_count="9">
+<div id="1cbef692" class="cell" data-execution_count="9">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="9">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1594,7 +1577,7 @@ shopping,retired,duration,1,0.2</code></pre>
 <section id="mode-constants" class="level3">
 <h3 class="anchored" data-anchor-id="mode-constants">Mode constants</h3>
 <p>The constant of each mode by purpose and car sufficiency. Car driver, at 0, is the reference: with everything else equal, a blue mode is preferred to it and an orange one is not. Households without a car can’t choose car driver, so compare their other modes with one another.</p>
-<div id="f9b667ff" class="cell" data-execution_count="10">
+<div id="e61132f4" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -2161,7 +2144,12 @@ shopping,retired,duration,1,0.2</code></pre>
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

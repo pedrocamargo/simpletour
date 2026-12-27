@@ -13,8 +13,10 @@
 # is written out, with the run module's road network, to look inside it.
 
 # %%
+import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -23,14 +25,12 @@ import pandas as pd
 from aequilibrae.project.project import Project
 
 from simpletour import DemandModel
-from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 sys.path.insert(0, str(root))  # for the run module
 from run.simpletour_aequilibrae import RoadNetwork, matrix, read_assignment, set_initial_skims  # noqa: E402  # ty: ignore
-from run.vehicles import OtherVehicles  # noqa: E402  # ty: ignore
 
 # %% [markdown]
 # ## The run
@@ -45,17 +45,14 @@ pd.read_csv(root / "demand_results" / "convergence.csv").set_index("iteration").
 # %% [markdown]
 # ## Free flow
 #
-# `set_initial_skims` fills the model's skims with free-flow road times and the walk and bike distances. `OtherVehicles`
-# makes the external trips on the free-flow times.
+# `set_initial_skims` fills the model's skims with free-flow road times and the walk and bike distances.
 
 # %%
 model = DemandModel(files / "settings.yml")
 assignment = read_assignment(files / "assignment.yml")
 project = Project.open(root)
-vehicles = assignment["vehicles"]
-road = RoadNetwork(project, assignment["road"], model.centroid_ids, vehicles["classes"])
-skims = set_initial_skims(model, road, assignment)
-others = OtherVehicles(model, vehicles, files, skims["time"])
+road = RoadNetwork(project, assignment["road"], model.centroid_ids)
+set_initial_skims(model, road, assignment)
 periods = [period.name for period in model.settings.periods]
 n_zones = len(model.zone_ids)
 
@@ -71,8 +68,8 @@ list(model.skims.get_road(periods[0])), free_flow.shape
 # %% [markdown]
 # ## The loop
 #
-# Each iteration runs the demand model on the current skims, then for every period assigns the car trips with the
-# external traffic and blends the congested skims in. `set_road` returns the change of the car times, weighted by
+# Each iteration runs the demand model on the current skims, then for every period assigns the car trips and blends the
+# congested skims in. `set_road` returns the change of the car times, weighted by
 # demand. The times that each assignment returned are kept as well.
 
 # %%
@@ -82,7 +79,7 @@ for iteration in range(1, 5):
     change, times = {}, []
     for i, period in enumerate(periods):
         demand = model.trip_matrices(period, classes=["car"])
-        new = road.assign(model.settings.periods[i], {"car": demand["car"], **others.trips[i]})
+        new = road.assign(model.settings.periods[i], {"car": demand["car"]})
         change[period] = model.skims.set_road(period, matrix(model, new), weight=1 / iteration, demand=demand)
         times.append(new["time"][:n_zones, :n_zones].astype(np.float32))
     changes.append(change)

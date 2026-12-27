@@ -342,19 +342,11 @@ div.csl-indent {
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./setup.html"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="./examples/index.html"> 
@@ -367,6 +359,10 @@ div.csl-indent {
   <li class="nav-item">
     <a class="nav-link" href="./development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -499,7 +495,7 @@ div.csl-indent {
 </tr>
 <tr class="odd">
 <td>Scale</td>
-<td>Designed for 4,000 zones and 8 time periods in under 20 GB including assignment (<a href="./concepts/performance.html#memory">memory budget</a>). The <a href="./benchmarks.html">Benchmarks</a> page shows the runs measured, with their sizes</td>
+<td>Designed for 4,000 zones and 8 time periods in under 20 GB including assignment (<a href="./concepts/performance.html">Performance and Benchmarks</a>, <a href="./concepts/performance.html#memory">memory budget</a>)</td>
 </tr>
 <tr class="even">
 <td>Easy to set up</td>
@@ -523,13 +519,13 @@ div.csl-indent {
 </section>
 <section id="quick-start" class="level2">
 <h2 class="anchored" data-anchor-id="quick-start">Quick start</h2>
-<p>The package ships a small example model of Mount Isa, Queensland: an AequilibraE project with a simpletour demand model.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(create_example(<span class="st">"mount_isa"</span>)) <span class="im">as</span> project:  <span class="co"># unpacks the project into mount_isa/</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>model.tours, model.trips  <span class="co"># also written to mount_isa/demand_results</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The example model of Mount Isa, Queensland, is a small AequilibraE project with a simpletour demand model. Download <a href="downloads/mount_isa.7z">mount_isa.7z</a>, unpack it and install PopulationSim, which makes its synthetic population, from GitHub, as its release on PyPI needs NumPy 1:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">"populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(<span class="st">"mount_isa"</span>) <span class="im">as</span> project:</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>model.tours, model.trips  <span class="co"># also written to mount_isa/demand_results</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><a href="./setup.html">Setting up a model</a> shows how the project holds the model, how to set up your own, and how to run the demand model <a href="./setup.html#without-a-project">without a project</a>. <a href="./files/index.html">Model files</a> explains each of its files.</p>
 </section>
 <section id="where-next" class="level2">
@@ -1090,7 +1086,12 @@ Gargiulo, Floriana, Sônia Ternes, Sylvie Huet, and Guillaume Deffuant. 2010. <s
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="./references.html">

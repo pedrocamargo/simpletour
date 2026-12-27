@@ -2,334 +2,310 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/usual_locations.html</loc>
-    <lastmod>2026-12-27T08:05:23.535Z</lastmod>
+    <lastmod>2026-12-27T10:51:05.965Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/tour_frequency.html</loc>
-    <lastmod>2026-12-27T08:05:11.731Z</lastmod>
+    <lastmod>2026-12-27T10:50:16.496Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/synthetic_population.html</loc>
-    <lastmod>2026-12-27T08:04:59.813Z</lastmod>
+    <lastmod>2026-12-27T10:49:26.968Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/skim_averaging.html</loc>
-    <lastmod>2026-12-27T08:04:51.216Z</lastmod>
+    <lastmod>2026-12-27T10:48:35.973Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/outputs.html</loc>
-    <lastmod>2026-12-27T08:04:40.181Z</lastmod>
+    <lastmod>2026-12-27T10:48:07.952Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/keyed_draws.html</loc>
-    <lastmod>2026-12-27T08:04:21.065Z</lastmod>
+    <lastmod>2026-12-27T10:46:31.448Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/elasticities.html</loc>
-    <lastmod>2026-12-27T08:01:40.484Z</lastmod>
+    <lastmod>2026-12-27T10:43:48.110Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/car_ownership.html</loc>
-    <lastmod>2026-12-27T08:01:14.399Z</lastmod>
+    <lastmod>2026-12-27T10:42:57.115Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/aequilibrae_project.html</loc>
-    <lastmod>2026-12-27T08:00:54.818Z</lastmod>
+    <lastmod>2026-12-27T10:41:19.960Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/synthesis/generator.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/references.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/files/work-location.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/tour-frequency.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/stops.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/settings.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/persons.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/network.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/landuse.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/households.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/checks.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/car-ownership.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/assignment.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/examples/index.html</loc>
-    <lastmod>2026-12-27T07:59:06.642Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/welfare.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/scenarios.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/park-and-ride.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/feedback.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/error-terms.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/departure-time.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/values_of_time.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/read_person_types.html</loc>
-    <lastmod>2026-12-27T08:05:30.210Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/index.html</loc>
-    <lastmod>2026-12-27T08:05:30.214Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/estimation_fitting.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/distance_decay.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/create_medium_city.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/consumer_surplus.html</loc>
-    <lastmod>2026-12-27T08:05:30.214Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/choice_tree.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/SyntheticPopulation.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/Spec.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/Settings.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/Period.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/DemandModel.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/EstimationData.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/Result.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/SkimStore.html</loc>
-    <lastmod>2026-12-27T08:05:30.210Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/Survey.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/check_model.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/compare.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/create_example.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/departure_terms.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/estimation_data_functions.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/estimation_hour_bases.html</loc>
-    <lastmod>2026-12-27T08:05:30.210Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/model_diagram.html</loc>
-    <lastmod>2026-12-27T08:05:30.213Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/api/synthesise_population.html</loc>
-    <lastmod>2026-12-27T08:05:30.211Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/benchmarks.html</loc>
-    <lastmod>2026-12-27T07:59:06.639Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/destination-choice.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/estimation.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/index.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/performance.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/concepts/skims-memory.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/development.html</loc>
-    <lastmod>2026-12-27T07:59:06.641Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/explore/index.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/calibration-targets.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/centroids.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/departure-mode.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/index.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/modes.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/outputs.html</loc>
-    <lastmod>2026-12-27T07:59:06.643Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/school-location.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
-  </url>
-  <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/skims.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/files/tour-destination.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
   </url>
   <url>
-    <loc>https://pedrocamargo.github.io/simpletour/files/vehicles.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
+    <loc>https://pedrocamargo.github.io/simpletour/files/skims.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/school-location.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/outputs.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/landuse.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/households.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/checks.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/car-ownership.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/explore/index.html</loc>
+    <lastmod>2026-12-27T10:38:35.817Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/development.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/skims-memory.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/performance.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/index.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/estimation.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/destination-choice.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/values_of_time.html</loc>
+    <lastmod>2026-12-27T10:51:10.689Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/read_person_types.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/index.html</loc>
+    <lastmod>2026-12-27T10:51:10.690Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/estimation_fitting.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/distance_decay.html</loc>
+    <lastmod>2026-12-27T10:51:10.689Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/consumer_surplus.html</loc>
+    <lastmod>2026-12-27T10:51:10.690Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/choice_tree.html</loc>
+    <lastmod>2026-12-27T10:51:10.690Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/SyntheticPopulation.html</loc>
+    <lastmod>2026-12-27T10:51:10.689Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/Spec.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/Settings.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/Period.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/DemandModel.html</loc>
+    <lastmod>2026-12-27T10:51:10.689Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/EstimationData.html</loc>
+    <lastmod>2026-12-27T10:51:10.689Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/Result.html</loc>
+    <lastmod>2026-12-27T10:51:10.688Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/SkimStore.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/Survey.html</loc>
+    <lastmod>2026-12-27T10:51:10.690Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/check_model.html</loc>
+    <lastmod>2026-12-27T10:51:10.688Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/compare.html</loc>
+    <lastmod>2026-12-27T10:51:10.689Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/departure_terms.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/estimation_data_functions.html</loc>
+    <lastmod>2026-12-27T10:51:10.690Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/estimation_hour_bases.html</loc>
+    <lastmod>2026-12-27T10:51:10.687Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/model_diagram.html</loc>
+    <lastmod>2026-12-27T10:51:10.689Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/api/synthesise_population.html</loc>
+    <lastmod>2026-12-27T10:51:10.688Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/departure-time.html</loc>
+    <lastmod>2026-12-27T10:38:35.815Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/error-terms.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/feedback.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/park-and-ride.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/scenarios.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/concepts/welfare.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/examples/index.html</loc>
+    <lastmod>2026-12-27T10:38:35.816Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/calibration-targets.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/centroids.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/departure-mode.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/index.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/modes.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/persons.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/settings.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/stops.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
+  </url>
+  <url>
+    <loc>https://pedrocamargo.github.io/simpletour/files/tour-frequency.html</loc>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/index.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/setup.html</loc>
-    <lastmod>2026-12-27T07:59:06.644Z</lastmod>
+    <lastmod>2026-12-27T10:38:35.818Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/synthesis/index.html</loc>
-    <lastmod>2026-12-27T07:59:06.645Z</lastmod>
+    <lastmod>2026-12-27T10:38:35.819Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/calibration.html</loc>
-    <lastmod>2026-12-27T08:01:07.734Z</lastmod>
+    <lastmod>2026-12-27T10:42:31.634Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/departure_mode.html</loc>
-    <lastmod>2026-12-27T08:01:21.045Z</lastmod>
+    <lastmod>2026-12-27T10:43:22.680Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/estimation.html</loc>
-    <lastmod>2026-12-27T08:04:14.533Z</lastmod>
+    <lastmod>2026-12-27T10:46:05.815Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/long_term_decisions.html</loc>
-    <lastmod>2026-12-27T08:04:34.608Z</lastmod>
+    <lastmod>2026-12-27T10:47:43.456Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/parameter_views.html</loc>
-    <lastmod>2026-12-27T08:04:42.982Z</lastmod>
+    <lastmod>2026-12-27T10:48:10.158Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/stops.html</loc>
-    <lastmod>2026-12-27T08:04:57.162Z</lastmod>
+    <lastmod>2026-12-27T10:49:03.023Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/tour_destination.html</loc>
-    <lastmod>2026-12-27T08:05:06.324Z</lastmod>
+    <lastmod>2026-12-27T10:49:52.380Z</lastmod>
   </url>
   <url>
     <loc>https://pedrocamargo.github.io/simpletour/examples/trips_demand.html</loc>
-    <lastmod>2026-12-27T08:05:17.113Z</lastmod>
+    <lastmod>2026-12-27T10:50:41.007Z</lastmod>
   </url>
 </urlset>

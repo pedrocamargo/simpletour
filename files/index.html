@@ -344,19 +344,11 @@ div.csl-indent {
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../setup.html" aria-current="page"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -369,6 +361,10 @@ div.csl-indent {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -408,18 +404,21 @@ div.csl-indent {
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/index.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">Model files</span></a>
-  </div>
-</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="../files/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -446,48 +445,30 @@ div.csl-indent {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/network.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Road network</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../files/skims.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Other vehicles</span></a>
-  </div>
-</li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Assignment settings</span></a>
-  </div>
-</li>
-        <li class="sidebar-item sidebar-item-section">
+          <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -532,24 +513,26 @@ div.csl-indent {
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Outputs</span></a>
   </div>
 </li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -598,7 +581,7 @@ div.csl-indent {
 </header>
 
 
-<p>A demand model is a <a href="../files/settings.html">settings file</a> and the files it names, in the <code>demand_model/</code> folder of the model’s AequilibraE project (<a href="../setup.html">setting up a model</a>), with the <a href="../files/assignment.html">run module’s settings</a> beside it. The pages of this section give the keys or columns of each one, with their types, units and allowed values, say which step reads it and how its terms enter the choices, and show the example model’s.</p>
+<p>A demand model is a <a href="../files/settings.html">settings file</a> and the files it names, in the <code>demand_model/</code> folder of the model’s AequilibraE project (<a href="../setup.html">setting up a model</a>). These pages cover what simpletour reads and writes; the <code>assignment.yml</code> beside the settings belongs to the example’s <a href="../setup.html#example-run-module">run module</a>. The pages of this section give the keys or columns of each one, with their types, units and allowed values, say which step reads it and how its terms enter the choices, and show the example model’s.</p>
 <p>The files are YAML, like AequilibraE’s <code>parameters.yml</code>, with tables in Parquet or CSV where they are large. A coefficient file holds values only: each step has a fixed vocabulary of terms implemented in code, so there is no expression language. Linear terms on any numeric column of the land-use, household or person tables need no code, and are added in the files; new interactions and functional forms are code changes.</p>
 <section id="map-of-the-model" class="level2">
 <h2 class="anchored" data-anchor-id="map-of-the-model">Map of the model</h2>
@@ -616,7 +599,6 @@ div.csl-indent {
     landuse[("Land use&lt;br/&gt;52 zones")]
     households[("Households")]
     persons[("Persons")]
-    centroids[("Centroids&lt;br/&gt;4 besides the zones")]
   end
   skims[("Skims&lt;br/&gt;road, walk and bike")]
   inputs --&gt; logsums["Destination logsums&lt;br/&gt;departure_mode.yml"]
@@ -640,7 +622,6 @@ div.csl-indent {
   click landuse href "landuse.html"
   click households href "households.html"
   click persons href "persons.html"
-  click centroids href "centroids.html"
   click skims href "skims.html"
   click logsums href "departure-mode.html"
   click work_location href "work-location.html"
@@ -650,7 +631,7 @@ div.csl-indent {
   click tour_destination href "tour-destination.html"
   click departure_mode href "departure-mode.html"
   click stops href "stops.html"
-  click assignment href "assignment.html"
+  click assignment href "../setup.html"
   click trips href "outputs.html#trips"
 </pre>
 </div>
@@ -661,14 +642,15 @@ div.csl-indent {
 </section>
 <section id="the-example-models" class="level2">
 <h2 class="anchored" data-anchor-id="the-example-models">The example models</h2>
-<p>The files shown on these pages are those of the <strong>example model</strong> of Mount Isa, Queensland, read as the site is built. <a href="../api/create_example.html#simpletour.examples.create_example"><code>create_example</code></a> unpacks it, an AequilibraE project whose <code>demand_model/</code> holds these files:</p>
+<p>The files shown on these pages are those of the <strong>example model</strong> of Mount Isa, Queensland, read as the site is built. It is an AequilibraE project (<a href="../downloads/mount_isa.7z">download</a>) whose <code>demand_model/</code> holds these files:</p>
 <pre class="text"><code>demand_model/
 ├── settings.yml            periods, purposes, modes, skim constants and file locations
-├── assignment.yml          road assignment, other vehicles, walk and bike modes, feedback
-├── external.yml            external trips
-├── coefficients/           the values that the model applies
-└── inputs/                 land use, households, persons, centroids and external vehicles</code></pre>
-<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s or a format and say so. The <strong>medium city</strong>, a generated model that <a href="../api/create_medium_city.html#simpletour.examples.create_medium_city"><code>create_medium_city</code></a> unpacks with its skims, has bus, light rail and rail, the three station-access modes, a toll and paid parking.</p>
+├── assignment.yml          the run module's: road assignment, walk and bike graphs, feedback
+├── population.yml          the run module's: the synthetic population, which every run makes first
+├── populationsim/          the configuration of PopulationSim, which makes it
+└── coefficients/           the values that the model applies</code></pre>
+<p>Its land use is in the <code>zones</code> layer of the project database, and a run writes its households and persons to <code>demand_results/</code>.</p>
+<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s or a format and say so. The <strong>Toowoomba model</strong> itself (<a href="../downloads/toowoomba.7z">download</a>), of 350 zones and 12 external stations, has buses and paid parking.</p>
 </section>
 <section id="data-and-licences" class="level2">
 <h2 class="anchored" data-anchor-id="data-and-licences">Data and licences</h2>
@@ -701,19 +683,9 @@ div.csl-indent {
 <td>skims and trip matrices; the station-access modes</td>
 </tr>
 <tr class="even">
-<td><a href="../files/network.html">Road network</a></td>
-<td>free-flow and congested car skims, walk and bike distances</td>
-<td>run module</td>
-</tr>
-<tr class="odd">
 <td><a href="../files/skims.html">Skims</a></td>
-<td>transit times and boardings; what the store holds</td>
+<td>road, transit, walk and bike skims; what the store holds</td>
 <td>every choice with a logsum</td>
-</tr>
-<tr class="even">
-<td><a href="../files/vehicles.html">Other vehicles</a>, optional</td>
-<td>external trips and given matrices, assigned with the car trips</td>
-<td>run module</td>
 </tr>
 <tr class="odd">
 <td><a href="../files/settings.html#long-term-decisions">Long-term decisions</a>, optional</td>
@@ -724,11 +696,6 @@ div.csl-indent {
 <td><a href="../files/settings.html"><code>settings.yml</code></a></td>
 <td>structure of the model, its <a href="../files/modes.html">modes and nests</a>, constants and file locations</td>
 <td>everything</td>
-</tr>
-<tr class="odd">
-<td><a href="../files/assignment.html"><code>assignment.yml</code></a></td>
-<td>road assignment, other vehicles, walk and bike graphs, feedback</td>
-<td>run module</td>
 </tr>
 </tbody>
 </table>
@@ -795,7 +762,7 @@ div.csl-indent {
 <h2 class="anchored" data-anchor-id="merging-purpose-entries">Merging purpose entries</h2>
 <p>Sections with an <code>all</code> entry and entries by purpose (<code>tour_frequency.yml</code>, <code>tour_destination.yml</code>, the frequency section of <code>stops.yml</code> and the sections of <code>departure_mode.yml</code>) merge the two: <strong>a purpose’s entry replaces values of <code>all</code> key by key, one level deep</strong>. A mapping such as <code>distance</code> merges by key; numbers and lists replace.</p>
 <p>In the example model’s <a href="../files/departure-mode.html">departure time and mode</a> file, for example, work tours change some of the utility coefficients of <code>all</code>:</p>
-<div id="ce8f9589" class="cell" data-execution_count="2">
+<div id="8a606cca" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -808,7 +775,7 @@ div.csl-indent {
 </div>
 </div>
 </div>
-<div id="fdffe208" class="cell" data-execution_count="3">
+<div id="521c3395" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -820,7 +787,7 @@ div.csl-indent {
 </div>
 </div>
 <p>so work tours are chosen with</p>
-<div id="d259e372" class="cell" data-execution_count="4">
+<div id="bcb80554" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1460,7 +1427,12 @@ Department of Transport and Main Roads. n.d. <span>“Queensland Household Trave
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

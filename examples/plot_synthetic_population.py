@@ -17,19 +17,22 @@
 
 # %%
 import io
+import shutil
 import tempfile
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
 from simpletour.synthesis import synthesise_population
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-inputs = create_example(temporary.name) / "demand_model" / "inputs"
-households = pd.read_parquet(inputs / "households.parquet")
-persons = pd.read_parquet(inputs / "persons.parquet").merge(households[["household_id", "home_zone_id"]])
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
+with Project.open(root) as project:  # the example's own population, which PopulationSim makes
+    households, persons = project.run["synthesise_population"]()
+persons = persons.merge(households[["household_id", "home_zone_id"]])
 
 # %% [markdown]
 # ## The Census's households and families
@@ -200,4 +203,4 @@ print(f"other zones unchanged: {elsewhere(population).equals(elsewhere(again))}"
 # number in the household. The settings' `inputs` name the files that a model reads.
 
 # %%
-population.write(inputs)
+population.write(root / "synthetic")

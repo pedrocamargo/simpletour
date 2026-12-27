@@ -373,19 +373,11 @@ window.Quarto = {
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../setup.html"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -398,6 +390,10 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -490,13 +486,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Performance</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../benchmarks.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Benchmarks</span></a>
+ <span class="menu-text">Performance and Benchmarks</span></a>
   </div>
 </li>
       </ul>
@@ -574,21 +564,21 @@ window.Quarto = {
 
 
 <p>Each tour chooses a pair of outbound and return periods, return not earlier than outbound, together with its mode. With <span class="math inline">\(P\)</span> periods there are <span class="math inline">\(P(P+1)/2\)</span> pairs: 36 for the 8 periods of the example model, which split the morning peak into single hours.</p>
-<div id="14dcd467" class="cell" data-execution_count="2">
+<div id="5e7332cc" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>settings.yml (excerpt)</strong></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="settings.yml (excerpt)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">periods</span><span class="kw">:</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> early</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">6</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">7</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am3</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">8</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">9</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">4.7</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">}</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">15</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">16</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.4</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> night</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">19</span><span class="kw">,</span><span class="at"> </span><span class="fu">capacity_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">2.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> early</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">6</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">7</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> am3</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">8</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> am</span><span class="kw">}</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">9</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> midday</span><span class="kw">}</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm1</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">15</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> pm2</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">16</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> pm</span><span class="kw">}</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">name</span><span class="kw">:</span><span class="at"> night</span><span class="kw">,</span><span class="at"> </span><span class="fu">start</span><span class="kw">:</span><span class="at"> </span><span class="dv">19</span><span class="kw">,</span><span class="at"> </span><span class="fu">transit_period</span><span class="kw">:</span><span class="at"> offpeak</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -626,7 +616,7 @@ window.Quarto = {
 </div>
 <p>The example has no public transport. A model’s tree is its own (<a href="../files/modes.html">modes and nests</a>): nests of any depth, with modes under them or under the root. The station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, end in their candidate stations with the scale <code>lot_scale</code> (<a href="../concepts/park-and-ride.html">Park-and-ride</a>).</p>
 <p>The nest scales (<code>nest_scale</code>) and the scale of the period pairs within a mode (<code>time_scale</code>) are <a href="../files/departure-mode.html#nesting">ordered</a> from the root down. Nesting time under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example model’s scales, estimated on Toowoomba, are:</p>
-<div id="53eed4d1" class="cell" data-execution_count="4">
+<div id="96ed3bd0" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -1216,7 +1206,12 @@ Ben-Akiva, Moshe, and Steven R. Lerman. 1985. <em>Discrete Choice Analysis: Theo
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

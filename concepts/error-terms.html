@@ -338,19 +338,11 @@ window.Quarto = {
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../setup.html"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -363,6 +355,10 @@ window.Quarto = {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -455,13 +451,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Performance</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../benchmarks.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Benchmarks</span></a>
+ <span class="menu-text">Performance and Benchmarks</span></a>
   </div>
 </li>
       </ul>
@@ -654,7 +644,7 @@ u &amp;= \mathrm{uniform}(\mathrm{mix}(K \oplus A)), \qquad \varepsilon = -\ln(-
 </section>
 <section id="bound-test" class="level2">
 <h2 class="anchored" data-anchor-id="bound-test">The bound test</h2>
-<p>Destination choice over every zone would need two logarithms for every chooser and zone. Most zones can be ruled out without any. Let <span class="math inline">\(B\)</span> be the best value found so far. Alternative <span class="math inline">\(j\)</span> beats it only if <span class="math inline">\(V_j - \ln(-\ln u_j) &gt; B\)</span>, that is</p>
+<p>Destination choice over every zone would need two logarithms for every chooser and zone. Most zones can be ruled out without them. Let <span class="math inline">\(B\)</span> be the best value found so far. Alternative <span class="math inline">\(j\)</span> beats it only if <span class="math inline">\(V_j - \ln(-\ln u_j) &gt; B\)</span>, that is</p>
 <p><span class="math display">\[u_j &gt; \exp\left(-e^{V_j - B}\right) \ge 1 - e^{V_j - B}.\]</span></p>
 <p>With <span class="math inline">\(w_j = e^{V_j - V_{max}}\)</span> computed once for a group of choosers with the same utilities, the test <span class="math inline">\(u_j &gt; 1 - w_j\,e^{V_{max} - B}\)</span> is one multiplication and one comparison. The exact Gumbel error is computed only for the few zones that pass it, about 3.9 of 3,000 per chooser in a test. The choices are the same as computing every error.</p>
 </section>
@@ -1271,7 +1261,12 @@ Yellott, John I. 1977. <span>“The Relationship Between <span class="nocase">Lu
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

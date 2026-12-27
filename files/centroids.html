@@ -71,7 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../files/network.html" rel="next">
+<link href="../files/skims.html" rel="next">
 <link href="../files/persons.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -322,19 +322,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../setup.html" aria-current="page"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -347,6 +339,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -386,18 +382,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Model files</span></a>
-  </div>
-</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -424,48 +423,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/network.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Road network</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../files/skims.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Other vehicles</span></a>
-  </div>
-</li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Assignment settings</span></a>
-  </div>
-</li>
-        <li class="sidebar-item sidebar-item-section">
+          <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -510,24 +491,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Outputs</span></a>
   </div>
 </li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -572,7 +555,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>The model works over centroids: the zones, then the other centroids of the network (stations, traffic generators, external stations, etc.), in the order of their table. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel.centroid_ids</code></a> holds their ids, and skim arrays and trip matrices are over them.</p>
+<p>The model works over centroids: the zones, then the other centroids of the network (stations, traffic generators, etc.), in the order of their table. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel.centroid_ids</code></a> holds their ids, and skim arrays and trip matrices are over them.</p>
 <p>The centroids table, <code>inputs.centroids</code> in the <a href="../files/settings.html">settings</a>, is Parquet or CSV, with one row per centroid beyond the zones. A model with a station-access mode needs it, for the mode’s stations; others may leave it out.</p>
 <section id="columns" class="level2">
 <h2 class="anchored" data-anchor-id="columns">Columns</h2>
@@ -613,7 +596,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>Other columns are ignored. The <a href="../files/modes.html">modes</a> name the columns of each station-access mode, and a station is a centroid with 1 in the column of one or more of them. Two modes can name the same column, and then share their stations, such as a rail station with a car park and a drop-off point.</p>
-<p>Centroids that aren’t stations, such as traffic generators and external stations, have no role in the demand model. They are listed so that skims and trip matrices share one index with the network’s centroids; their rows and columns of the trip matrices are zero.</p>
+<p>Centroids that aren’t stations, such as traffic generators, have no role in the demand model. They are listed so that skims and trip matrices share one index with the network’s centroids; their rows and columns of the trip matrices are zero.</p>
 </section>
 <section id="stations" class="level2">
 <h2 class="anchored" data-anchor-id="stations">Stations</h2>
@@ -621,11 +604,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>Every station-access mode of the settings needs at least one station.</li>
 <li>The modes that park, park-and-ride and bike-and-ride, have the capacities and daily costs of their own columns. A bike-and-ride mode without <code>capacity</code> has no limit, and without <code>daily_cost</code> no cost; park-and-ride has both, the columns <code>capacity</code> and <code>daily_cost</code> unless it names others.</li>
 <li>Each home zone considers the nearest <code>candidates</code> stations of a mode: by free-flow car time for park-and-ride and kiss-and-ride, and by bike distance, within the mode’s <code>max_km</code>, for bike-and-ride. They are fixed when the model first uses its skims, so set the free-flow road skims, and the walk and bike distances, before the first run.</li>
-<li>The <a href="../files/network.html#centroids">road network</a> needs each station of park-and-ride and kiss-and-ride as a centroid with car connectors, and bike-and-ride needs the bike distances from the zones to its stations and back.</li>
+<li>The road skims need each station of park-and-ride and kiss-and-ride as a centroid, and bike-and-ride needs the bike distances from the zones to its stations and back: in the example’s <a href="../setup.html#example-run-module">run module</a>, centroids of the project with car connectors, and bike connectors for bike-and-ride.</li>
 <li>The <a href="../files/skims.html#transit-omx-files">transit skims</a> must cover the zones and every station (<a href="../api/DemandModel.html#simpletour.DemandModel.station_ids"><code>DemandModel.station_ids</code></a>). Other centroids may be missing and get no transit.</li>
 <li>The candidate stations of a mode, and the (outbound, return) pairs of those of kiss-and-ride, are <a href="../concepts/error-terms.html#lots">alternatives of the departure time and mode choice</a>, with the scale <code>lot_scale</code> of <a href="../files/departure-mode.html#nesting"><code>departure_mode.yml</code></a>: a change to one only moves tours to or from it.</li>
 </ul>
-<p>The stations of a medium city’s rail, which its tours reach by car, dropped off or by bike, with car parks at some and bike parks at all:</p>
+<p>The stations of a rail line, which tours reach by car, dropped off or by bike, with car parks at some and bike parks at all:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>settings.yml (excerpt, format only)</strong></pre>
@@ -651,51 +634,62 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <pre class="text" data-filename="centroids.csv (format only)"><code>centroid_id,park_and_ride,kiss_and_ride,bike_and_ride,capacity,daily_cost,bike_spaces,kind
 2001,1,1,1,200,4.0,40,station
 2002,0,1,1,,,20,station
-3001,0,0,0,,,,external station</code></pre>
+3001,0,0,0,,,,traffic generator</code></pre>
 </div>
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<p>The example model’s centroids beyond its zones are the external stations of its <a href="../files/vehicles.html#external">external trips</a>, with no station-access mode:</p>
-<div id="6841860c" class="cell" data-execution_count="2">
+<p>The example model of Mount Isa has no centroids beyond its zones, and no centroids table. Those of the <a href="../downloads/toowoomba.7z">Toowoomba model</a> are its external stations, where roads leave the study area. It has no station-access mode, so simpletour reads only their ids, and the model’s run module adds their traffic:</p>
+<div id="20891f78" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th style="text-align: right;">centroid_id</th>
 <th style="text-align: right;">kind</th>
+<th style="text-align: right;">pnr</th>
+<th style="text-align: right;">knr</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td style="text-align: right;">1001</td>
 <td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">1002</td>
 <td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="odd">
 <td style="text-align: right;">1003</td>
 <td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 <tr class="even">
 <td style="text-align: right;">1004</td>
 <td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1005</td>
+<td style="text-align: right;">external station</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
 <p>The columns over all of them:</p>
-<div id="df88f318" class="cell" data-execution_count="3">
+<div id="9510d38c" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
-<colgroup>
-<col style="width: 33%">
-<col style="width: 33%">
-<col style="width: 33%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>column</th>
@@ -707,12 +701,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>centroid_id</code></td>
 <td>int64</td>
-<td>1001 (25.0%), 1002 (25.0%), 1003 (25.0%), 1004 (25.0%)</td>
+<td>1001 to 1012, unique</td>
 </tr>
 <tr class="even">
 <td><code>kind</code></td>
 <td>str</td>
 <td>external station</td>
+</tr>
+<tr class="odd">
+<td><code>pnr</code></td>
+<td>int64</td>
+<td>0 (100.0%)</td>
+</tr>
+<tr class="even">
+<td><code>knr</code></td>
+<td>int64</td>
+<td>0 (100.0%)</td>
 </tr>
 </tbody>
 </table>
@@ -1254,8 +1258,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../files/network.html" class="pagination-link" aria-label="Road network">
-        <span class="nav-page-text">Road network</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../files/skims.html" class="pagination-link" aria-label="Skims">
+        <span class="nav-page-text">Skims</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1265,7 +1269,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

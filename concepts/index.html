@@ -343,19 +343,11 @@ div.csl-indent {
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../setup.html"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -368,6 +360,10 @@ div.csl-indent {
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -460,13 +456,7 @@ div.csl-indent {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Performance</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../benchmarks.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Benchmarks</span></a>
+ <span class="menu-text">Performance and Benchmarks</span></a>
   </div>
 </li>
       </ul>
@@ -565,7 +555,6 @@ div.csl-indent {
     landuse[("Land use&lt;br/&gt;52 zones")]
     households[("Households")]
     persons[("Persons")]
-    centroids[("Centroids&lt;br/&gt;4 besides the zones")]
   end
   skims[("Skims&lt;br/&gt;road, walk and bike")]
   inputs --&gt; logsums["Destination logsums&lt;br/&gt;departure_mode.yml"]
@@ -589,7 +578,6 @@ div.csl-indent {
   click landuse href "../files/landuse.html"
   click households href "../files/households.html"
   click persons href "../files/persons.html"
-  click centroids href "../files/centroids.html"
   click skims href "feedback.html"
   click logsums href "destination-choice.html#destination-logsums"
   click work_location href "destination-choice.html"
@@ -753,7 +741,7 @@ div.csl-indent {
 <dl>
 <dt>Centroids</dt>
 <dd>
-The zones, then the other centroids (stations, traffic generators, external stations, etc.), in the order of the <a href="../files/centroids.html">centroids table</a>. Skims and trip matrices are over them.
+The zones, then the other centroids (stations, traffic generators, etc.), in the order of the <a href="../files/centroids.html">centroids table</a>. Skims and trip matrices are over them.
 </dd>
 <dt>Purposes</dt>
 <dd>
@@ -777,7 +765,7 @@ The model’s, from rules or a persons column of the <a href="../files/settings.
 </dd>
 <dt>Periods</dt>
 <dd>
-Contiguous ranges of hours that cover the day from <code>day_start</code>, each with a capacity factor and a transit service period.
+Contiguous ranges of hours that cover the day from <code>day_start</code>, each with a transit service period.
 </dd>
 </dl>
 
@@ -1332,7 +1320,12 @@ Train, Kenneth E. 2009. <em>Discrete Choice Methods with Simulation</em>. 2nd ed
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

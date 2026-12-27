@@ -325,19 +325,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../setup.html"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../examples/index.html" aria-current="page"> 
@@ -350,6 +342,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -583,28 +579,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>A run writes its results to <code>demand_results/</code> and <code>matrices/</code> in the folder of the project, or of its active scenario, and saves its assignments in the results database of that folder (<a href="../setup.html">setting up a model</a>). The names end in the number of the feedback iteration; with <code>last_iteration_only</code> in the <a href="../files/assignment.html#feedback">assignment settings</a>, only the last iteration is kept. This example runs the model and reads the results of the last iteration.</p>
-<div id="3f3eff38" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:35.160470Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:35.160256Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.129443Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.128664Z&quot;}}" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.matrix.aequilibrae_matrix <span class="im">import</span> AequilibraeMatrix</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour.examples <span class="im">import</span> create_example</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> create_example(temporary.name)  <span class="co"># the example's AequilibraE project</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    links <span class="op">=</span> project.tables.links.data.set_index(<span class="st">"link_id"</span>)</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>periods <span class="op">=</span> [period.name <span class="cf">for</span> period <span class="kw">in</span> model.settings.periods]</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>results, matrices <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_results"</span>, root <span class="op">/</span> <span class="st">"matrices"</span></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(path.name <span class="cf">for</span> path <span class="kw">in</span> [<span class="op">*</span>results.iterdir(), <span class="op">*</span>matrices.iterdir()])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A run writes its results to <code>demand_results/</code> and <code>matrices/</code> in the folder of the project, or of its active scenario, and saves its assignments in the results database of that folder (<a href="../setup.html">setting up a model</a>). The names end in the number of the feedback iteration; with <code>feedback.last_iteration_only</code> in the run module’s <code>assignment.yml</code>, only the last iteration is kept. This example runs the model and reads the results of the last iteration.</p>
+<div id="aa827201" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:47:43.920133Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:47:43.920013Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.133793Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.133239Z&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.matrix.aequilibrae_matrix <span class="im">import</span> AequilibraeMatrix</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(shutil.copytree(<span class="st">"mount_isa"</span>, Path(temporary.name) <span class="op">/</span> <span class="st">"mount_isa"</span>))  <span class="co"># a copy of the example's project</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    links <span class="op">=</span> project.tables.links.data.set_index(<span class="st">"link_id"</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>periods <span class="op">=</span> [period.name <span class="cf">for</span> period <span class="kw">in</span> model.settings.periods]</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>results, matrices <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_results"</span>, root <span class="op">/</span> <span class="st">"matrices"</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(path.name <span class="cf">for</span> path <span class="kw">in</span> [<span class="op">*</span>results.iterdir(), <span class="op">*</span>matrices.iterdir()])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>work_location.yml: commute.logsum = 0.0: the travel times and costs of the modes don't affect the destination
 school_location.yml: levels.tertiary.logsum = 0.0: the travel times and costs of the modes don't affect the destination
@@ -633,8 +628,11 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
  'demand_pm2_iter_02.omx',
  'household_choices_iter_01.parquet',
  'household_choices_iter_02.parquet',
+ 'households.parquet',
  'person_choices_iter_01.parquet',
  'person_choices_iter_02.parquet',
+ 'persons.parquet',
+ 'population_controls.csv',
  'skims',
  'state.npz',
  'summary_iter_01.parquet',
@@ -648,7 +646,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="convergence" class="level2">
 <h2 class="anchored" data-anchor-id="convergence">Convergence</h2>
 <p>One row per iteration of the feedback loop, the last of which the rest of this example reads.</p>
-<div id="db61c6c2" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.131356Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.131153Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.145794Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.144936Z&quot;}}" data-execution_count="2">
+<div id="57d91005" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.135138Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.135002Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.145746Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.145005Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>convergence <span class="op">=</span> pd.read_csv(results <span class="op">/</span> <span class="st">"convergence.csv"</span>).set_index(<span class="st">"iteration"</span>)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>last <span class="op">=</span> <span class="ss">f"_iter_</span><span class="sc">{</span>convergence<span class="sc">.</span>index[<span class="op">-</span><span class="dv">1</span>]<span class="sc">:02d}</span><span class="ss">"</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>convergence.<span class="bu">round</span>(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -674,15 +672,15 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">1</th>
-<td>24405.0</td>
-<td>0.01722</td>
+<td>24407.0</td>
+<td>0.01400</td>
 <td>NaN</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">2</th>
-<td>24407.0</td>
-<td>0.00091</td>
-<td>0.00311</td>
+<td>24409.0</td>
+<td>0.00066</td>
+<td>0.00238</td>
 </tr>
 </tbody>
 </table>
@@ -694,7 +692,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="tours" class="level2">
 <h2 class="anchored" data-anchor-id="tours">Tours</h2>
 <p>One row per tour, the columns of <code>model.tours</code>: person, household, zone and centroid ids (-1 where there is no stop, lot or station), clock hours, and purposes, modes and periods by name, as categoricals in the order of the settings.</p>
-<div id="245848bc" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.147372Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.147195Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.161219Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.160171Z&quot;}}" data-execution_count="3">
+<div id="36c713a1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.146856Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.146736Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.155759Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.155213Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>tours <span class="op">=</span> pd.read_parquet(results <span class="op">/</span> <span class="ss">f"tours</span><span class="sc">{</span>last<span class="sc">}</span><span class="ss">.parquet"</span>)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>tours[[<span class="st">"tour_id"</span>, <span class="st">"person_id"</span>, <span class="st">"purpose"</span>, <span class="st">"origin_id"</span>, <span class="st">"destination_id"</span>, <span class="st">"mode"</span>, <span class="st">"out_hour"</span>]].head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="3">
@@ -771,7 +769,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 </div>
-<div id="5ea7f091" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.162679Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.162487Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.168995Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.168376Z&quot;}}" data-execution_count="4">
+<div id="5a8e2da9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.156885Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.156759Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.161514Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.161042Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>tours[[<span class="st">"stop_out_zone_id"</span>, <span class="st">"stop_ret_zone_id"</span>, <span class="st">"out_station_id"</span>, <span class="st">"ret_station_id"</span>]].head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="4">
 <div>
@@ -829,7 +827,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 </div>
-<div id="29d1b5db" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.170490Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.170316Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.190684Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.189919Z&quot;}}" data-execution_count="5">
+<div id="817695b0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.162860Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.162738Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.177763Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.177197Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>pd.crosstab(tours.purpose, tours[<span class="st">"mode"</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="5">
 <div>
@@ -856,7 +854,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="odd">
 <th data-quarto-table-cell-role="th">work</th>
 <td>5779</td>
-<td>373</td>
+<td>372</td>
 <td>296</td>
 <td>82</td>
 </tr>
@@ -870,13 +868,13 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="odd">
 <th data-quarto-table-cell-role="th">escort</th>
 <td>1578</td>
-<td>955</td>
-<td>434</td>
+<td>956</td>
+<td>433</td>
 <td>6</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">shopping</th>
-<td>835</td>
+<td>836</td>
 <td>367</td>
 <td>192</td>
 <td>24</td>
@@ -891,8 +889,8 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <tr class="even">
 <th data-quarto-table-cell-role="th">social</th>
 <td>1066</td>
-<td>675</td>
-<td>623</td>
+<td>676</td>
+<td>624</td>
 <td>34</td>
 </tr>
 </tbody>
@@ -904,7 +902,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </section>
 <section id="trips" class="level2">
 <h2 class="anchored" data-anchor-id="trips">Trips</h2>
-<div id="e260b025" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.192398Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.192212Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.207423Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.206368Z&quot;}}" data-execution_count="6">
+<div id="8554f0ec" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.179095Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.178967Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.189837Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.189276Z&quot;}}" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>trips <span class="op">=</span> pd.read_parquet(results <span class="op">/</span> <span class="ss">f"trips</span><span class="sc">{</span>last<span class="sc">}</span><span class="ss">.parquet"</span>)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>trips[[<span class="st">"trip_id"</span>, <span class="st">"tour_id"</span>, <span class="st">"origin_id"</span>, <span class="st">"destination_id"</span>, <span class="st">"period"</span>, <span class="st">"hour"</span>, <span class="st">"assignment_class"</span>]].head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="6">
@@ -985,7 +983,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="households-and-persons" class="level2">
 <h2 class="anchored" data-anchor-id="households-and-persons">Households and persons</h2>
 <p>The long-term choices: each household’s cars and each person’s usual work and school zones (-1 for none).</p>
-<div id="d46c0133" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.208865Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.208685Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.216289Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.215349Z&quot;}}" data-execution_count="7">
+<div id="de8c7f69" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.190984Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.190860Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.196403Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.195677Z&quot;}}" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>households <span class="op">=</span> pd.read_parquet(results <span class="op">/</span> <span class="ss">f"household_choices</span><span class="sc">{</span>last<span class="sc">}</span><span class="ss">.parquet"</span>)</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>households.cars.value_counts(normalize<span class="op">=</span><span class="va">True</span>).sort_index()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="7">
@@ -997,7 +995,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 Name: proportion, dtype: float64</code></pre>
 </div>
 </div>
-<div id="58e790d1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.217646Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.217478Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.227790Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.227066Z&quot;}}" data-execution_count="8">
+<div id="06c894e0" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.197507Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.197387Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.204609Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.204082Z&quot;}}" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>persons <span class="op">=</span> pd.read_parquet(results <span class="op">/</span> <span class="ss">f"person_choices</span><span class="sc">{</span>last<span class="sc">}</span><span class="ss">.parquet"</span>)</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>persons.head()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="8">
@@ -1095,8 +1093,8 @@ Name: proportion, dtype: float64</code></pre>
 </section>
 <section id="demand-matrices" class="level2">
 <h2 class="anchored" data-anchor-id="demand-matrices">Demand matrices</h2>
-<p>One OMX file per period over the centroids, written by the run module: vehicle trips of the residents (<code>car</code>) and of the external classes, and person trips by the other modes.</p>
-<div id="fc4470b3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.229303Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.229139Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.260980Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.260314Z&quot;}}" data-execution_count="9">
+<p>One OMX file per period over the centroids, written by the run module: vehicle trips of the residents (<code>car</code>) and person trips by the other modes.</p>
+<div id="c11d4173" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.205898Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.205778Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.225608Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.225073Z&quot;}}" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>demand <span class="op">=</span> {}</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name <span class="kw">in</span> periods:</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    matrix <span class="op">=</span> AequilibraeMatrix.from_omx(matrices <span class="op">/</span> <span class="ss">f"demand_</span><span class="sc">{</span>name<span class="sc">}{</span>last<span class="sc">}</span><span class="ss">.omx"</span>)</span>
@@ -1113,8 +1111,6 @@ Name: proportion, dtype: float64</code></pre>
 <th data-quarto-table-cell-role="th">bike</th>
 <th data-quarto-table-cell-role="th">car</th>
 <th data-quarto-table-cell-role="th">car_passenger</th>
-<th data-quarto-table-cell-role="th">heavy</th>
-<th data-quarto-table-cell-role="th">light</th>
 <th data-quarto-table-cell-role="th">walk</th>
 </tr>
 </thead>
@@ -1122,28 +1118,22 @@ Name: proportion, dtype: float64</code></pre>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">early</th>
 <td>9</td>
-<td>779</td>
+<td>780</td>
 <td>152</td>
-<td>41</td>
-<td>143</td>
-<td>99</td>
+<td>97</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">am1</th>
 <td>19</td>
-<td>1419</td>
-<td>231</td>
-<td>73</td>
-<td>260</td>
+<td>1418</td>
+<td>233</td>
 <td>137</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">am2</th>
 <td>77</td>
-<td>3468</td>
-<td>1319</td>
-<td>55</td>
-<td>197</td>
+<td>3472</td>
+<td>1320</td>
 <td>524</td>
 </tr>
 <tr class="even">
@@ -1151,35 +1141,27 @@ Name: proportion, dtype: float64</code></pre>
 <td>106</td>
 <td>3123</td>
 <td>2575</td>
-<td>50</td>
-<td>175</td>
 <td>849</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">midday</th>
 <td>96</td>
 <td>4877</td>
-<td>1786</td>
-<td>294</td>
-<td>1042</td>
-<td>844</td>
+<td>1785</td>
+<td>848</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">pm1</th>
 <td>110</td>
-<td>2160</td>
+<td>2156</td>
 <td>2721</td>
-<td>49</td>
-<td>175</td>
 <td>816</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">pm2</th>
 <td>126</td>
-<td>7154</td>
+<td>7156</td>
 <td>2190</td>
-<td>179</td>
-<td>682</td>
 <td>1116</td>
 </tr>
 <tr class="even">
@@ -1187,9 +1169,7 @@ Name: proportion, dtype: float64</code></pre>
 <td>31</td>
 <td>1427</td>
 <td>485</td>
-<td>72</td>
-<td>271</td>
-<td>372</td>
+<td>370</td>
 </tr>
 </tbody>
 </table>
@@ -1200,17 +1180,15 @@ Name: proportion, dtype: float64</code></pre>
 </section>
 <section id="link-flows" class="level2">
 <h2 class="anchored" data-anchor-id="link-flows">Link flows</h2>
-<p>The results database holds each period’s assignment as <code>traffic_&lt;period&gt;_iter_&lt;nn&gt;</code>, by <code>link_id</code>: flows by class (the residents’ cars and the external classes), congested times and volume over capacity. <code>walk_&lt;period&gt;_iter_&lt;nn&gt;</code> and <code>bike_&lt;period&gt;_iter_&lt;nn&gt;</code> have the pedestrians and cyclists of the last iteration. The busiest named roads of the day:</p>
-<div id="48dc8d06" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.262507Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.262328Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.388429Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.387671Z&quot;}}" data-execution_count="10">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>assignment <span class="op">=</span> yaml.safe_load((root <span class="op">/</span> <span class="st">"demand_model"</span> <span class="op">/</span> <span class="st">"assignment.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>classes <span class="op">=</span> [<span class="st">"car"</span>, <span class="op">*</span>assignment.get(<span class="st">"vehicles"</span>, {}).get(<span class="st">"classes"</span>, {})]</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    flows <span class="op">=</span> {name: project.results.get_results(<span class="ss">f"traffic_</span><span class="sc">{</span>name<span class="sc">}{</span>last<span class="sc">}</span><span class="ss">"</span>).set_index(<span class="st">"link_id"</span>) <span class="cf">for</span> name <span class="kw">in</span> periods}</span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>links[<span class="st">"vehicles"</span>] <span class="op">=</span> <span class="bu">sum</span>(frame[[<span class="ss">f"</span><span class="sc">{</span>c<span class="sc">}</span><span class="ss">_tot"</span> <span class="cf">for</span> c <span class="kw">in</span> classes]].<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">1</span>) <span class="cf">for</span> frame <span class="kw">in</span> flows.values())</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>links[<span class="st">"max V/C"</span>] <span class="op">=</span> pd.concat([frame.VOC_max <span class="cf">for</span> frame <span class="kw">in</span> flows.values()], axis<span class="op">=</span><span class="dv">1</span>).<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>named <span class="op">=</span> links.dropna(subset<span class="op">=</span>[<span class="st">"name"</span>, <span class="st">"vehicles"</span>])</span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>named <span class="op">=</span> named[named[<span class="st">"name"</span>] <span class="op">!=</span> <span class="st">""</span>].sort_values(<span class="st">"vehicles"</span>, ascending<span class="op">=</span><span class="va">False</span>).drop_duplicates(<span class="st">"name"</span>)</span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>named[[<span class="st">"name"</span>, <span class="st">"link_type"</span>, <span class="st">"vehicles"</span>, <span class="st">"max V/C"</span>]].head(<span class="dv">10</span>).<span class="bu">round</span>(<span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The results database holds each period’s assignment as <code>traffic_&lt;period&gt;_iter_&lt;nn&gt;</code>, by <code>link_id</code>: flows by class (the residents’ cars), congested times and volume over capacity. <code>walk_&lt;period&gt;_iter_&lt;nn&gt;</code> and <code>bike_&lt;period&gt;_iter_&lt;nn&gt;</code> have the pedestrians and cyclists of the last iteration. The busiest named roads of the day:</p>
+<div id="99cc26db" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.226986Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.226867Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.289871Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.289225Z&quot;}}" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    flows <span class="op">=</span> {name: project.results.get_results(<span class="ss">f"traffic_</span><span class="sc">{</span>name<span class="sc">}{</span>last<span class="sc">}</span><span class="ss">"</span>).set_index(<span class="st">"link_id"</span>) <span class="cf">for</span> name <span class="kw">in</span> periods}</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>links[<span class="st">"vehicles"</span>] <span class="op">=</span> <span class="bu">sum</span>(frame[<span class="st">"car_tot"</span>] <span class="cf">for</span> frame <span class="kw">in</span> flows.values())</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>links[<span class="st">"max V/C"</span>] <span class="op">=</span> pd.concat([frame.VOC_max <span class="cf">for</span> frame <span class="kw">in</span> flows.values()], axis<span class="op">=</span><span class="dv">1</span>).<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>named <span class="op">=</span> links.dropna(subset<span class="op">=</span>[<span class="st">"name"</span>, <span class="st">"vehicles"</span>])</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>named <span class="op">=</span> named[named[<span class="st">"name"</span>] <span class="op">!=</span> <span class="st">""</span>].sort_values(<span class="st">"vehicles"</span>, ascending<span class="op">=</span><span class="va">False</span>).drop_duplicates(<span class="st">"name"</span>)</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>named[[<span class="st">"name"</span>, <span class="st">"link_type"</span>, <span class="st">"vehicles"</span>, <span class="st">"max V/C"</span>]].head(<span class="dv">10</span>).<span class="bu">round</span>(<span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="10">
 <div>
 
@@ -1237,71 +1215,71 @@ Name: proportion, dtype: float64</code></pre>
 <th data-quarto-table-cell-role="th">1987</th>
 <td>Isa Street</td>
 <td>secondary</td>
-<td>3569.92</td>
-<td>0.42</td>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">1743</th>
-<td>Grace Street</td>
-<td>trunk</td>
-<td>3272.15</td>
-<td>0.23</td>
-</tr>
-<tr class="odd">
-<th data-quarto-table-cell-role="th">2096</th>
-<td>Camooweal Street</td>
-<td>tertiary</td>
-<td>2988.64</td>
-<td>0.51</td>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">2092</th>
-<td>Duchess Road</td>
-<td>tertiary</td>
-<td>2988.64</td>
-<td>0.51</td>
-</tr>
-<tr class="odd">
-<th data-quarto-table-cell-role="th">3058</th>
-<td>Marian Street</td>
-<td>trunk</td>
-<td>2959.51</td>
-<td>0.19</td>
+<td>3309.0</td>
+<td>0.37</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">1914</th>
 <td>Constance Street</td>
 <td>residential</td>
-<td>2916.11</td>
+<td>2755.0</td>
 <td>0.55</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2096</th>
+<td>Camooweal Street</td>
+<td>tertiary</td>
+<td>2720.0</td>
+<td>0.49</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">2091</th>
+<td>Duchess Road</td>
+<td>tertiary</td>
+<td>2720.0</td>
+<td>0.49</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2254</th>
+<td>Grace Street</td>
+<td>trunk</td>
+<td>2557.0</td>
+<td>0.19</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">2749</th>
+<td>Marian Street</td>
+<td>trunk</td>
+<td>2380.0</td>
+<td>0.17</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">1075</th>
 <td>Camphor Street</td>
 <td>unclassified</td>
-<td>2771.52</td>
-<td>0.93</td>
+<td>2331.0</td>
+<td>0.85</td>
 </tr>
 <tr class="even">
-<th data-quarto-table-cell-role="th">1386</th>
+<th data-quarto-table-cell-role="th">1384</th>
 <td>Fourth Avenue</td>
 <td>secondary</td>
-<td>2460.66</td>
-<td>0.22</td>
+<td>2206.0</td>
+<td>0.20</td>
 </tr>
 <tr class="odd">
-<th data-quarto-table-cell-role="th">1176</th>
-<td>Railway Avenue</td>
-<td>primary</td>
-<td>2452.27</td>
-<td>0.24</td>
+<th data-quarto-table-cell-role="th">2604</th>
+<td>Thomson Road</td>
+<td>residential</td>
+<td>2125.0</td>
+<td>0.40</td>
 </tr>
 <tr class="even">
-<th data-quarto-table-cell-role="th">1521</th>
-<td>Diamantina Developmental Road</td>
+<th data-quarto-table-cell-role="th">1573</th>
+<td>Railway Avenue</td>
 <td>primary</td>
-<td>2318.31</td>
-<td>0.19</td>
+<td>2052.0</td>
+<td>0.22</td>
 </tr>
 </tbody>
 </table>
@@ -1313,7 +1291,7 @@ Name: proportion, dtype: float64</code></pre>
 <section id="skims-and-shadow-prices" class="level2">
 <h2 class="anchored" data-anchor-id="skims-and-shadow-prices">Skims and shadow prices</h2>
 <p>The averaged skims of the last iteration, as <a href="../api/SkimStore.html#simpletour.SkimStore.save"><code>skims.save</code></a> writes them in <code>demand_results/skims/</code>, and the shadow prices of <code>save_state</code>, which the run module’s <code>last_run</code> reads back: a calibration runs on them and a scenario can start from them (<code>warm_start</code>).</p>
-<div id="ee22ae77" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.390065Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.389874Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.399401Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.398549Z&quot;}}" data-execution_count="11">
+<div id="c419538f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.291216Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.291089Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.298495Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.298025Z&quot;}}" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>peak <span class="op">=</span> trips.period.value_counts().idxmax()</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>skims <span class="op">=</span> AequilibraeMatrix.from_omx(results <span class="op">/</span> <span class="st">"skims"</span> <span class="op">/</span> <span class="ss">f"road_</span><span class="sc">{</span>peak<span class="sc">}</span><span class="ss">.omx"</span>)</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"road skims, </span><span class="sc">{</span>peak<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span><span class="bu">list</span>(skims)<span class="sc">}</span><span class="ss"> between </span><span class="sc">{</span><span class="bu">len</span>(skims.index)<span class="sc">}</span><span class="ss"> centroids"</span>)</span>
@@ -1321,7 +1299,7 @@ Name: proportion, dtype: float64</code></pre>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> name <span class="kw">in</span> state.files:</span>
 <span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>state[name]<span class="sc">.</span>shape<span class="sc">}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>road skims, pm2: ['distance', 'time', 'toll'] between 56 centroids
+<pre><code>road skims, pm2: ['distance', 'time', 'toll'] between 52 centroids
 seed: ()
 zone_id: (52,)
 station_id: (0,)
@@ -1329,7 +1307,7 @@ work: (5, 52)
 school: (3, 52)</code></pre>
 </div>
 </div>
-<div id="17431501" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T08:04:39.400908Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T08:04:39.400738Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T08:04:39.648228Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T08:04:39.647379Z&quot;}}" data-execution_count="12">
+<div id="fbd0ab7a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T10:48:07.299844Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T10:48:07.299723Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T10:48:07.520903Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T10:48:07.520232Z&quot;}}" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>time <span class="op">=</span> skims[<span class="st">"time"</span>]</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>fig, (left, right) <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">11</span>, <span class="dv">4</span>))</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>left.hist(time[np.isfinite(time)], bins<span class="op">=</span><span class="dv">30</span>)</span>
@@ -1348,7 +1326,7 @@ school: (3, 52)</code></pre>
 </section>
 <section id="download" class="level2">
 <h2 class="anchored" data-anchor-id="download">Download</h2>
-<p><a href="../examples/outputs.ipynb" download="outputs.ipynb">Jupyter notebook</a> | <a href="plot_outputs.py" download="plot_outputs.py">Python script</a></p>
+<p><a href="../examples/outputs.ipynb" download="outputs.ipynb">Jupyter notebook</a> | <a href="plot_outputs.py" download="plot_outputs.py">Python script</a> | <a href="../downloads/mount_isa.7z">Mount Isa model</a>, to unpack beside them</p>
 
 
 </section>
@@ -1896,7 +1874,12 @@ school: (3, 52)</code></pre>
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

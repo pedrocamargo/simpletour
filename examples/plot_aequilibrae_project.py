@@ -13,8 +13,10 @@
 
 # %%
 import logging
+import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import geopandas as gpd
 import maps
@@ -23,10 +25,8 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
@@ -44,36 +44,16 @@ sorted(path.relative_to(root).as_posix() for path in [*root.iterdir(), *(root / 
 print((files / "settings.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
-# The [assignment settings](../files/assignment.qmd), which the run module reads:
+# The assignment settings, which belong to the [run module](../setup.qmd#example-run-module), not to simpletour; their
+# comments explain them:
 
 # %%
 print((files / "assignment.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
-# ## Inputs
-#
-# The land use has a row per zone. Households and persons are the synthetic population. The centroids beyond the zones,
-# here the external stations, are listed in their own table.
-
-# %%
-pd.read_parquet(files / "inputs" / "landuse.parquet").head().T
-
-# %%
-households = pd.read_parquet(files / "inputs" / "households.parquet")
-persons = pd.read_parquet(files / "inputs" / "persons.parquet")
-print(f"{len(households):,} households, {len(persons):,} persons")
-households.head()
-
-# %%
-persons.head()
-
-# %%
-pd.read_csv(files / "inputs" / "centroids.csv").head()
-
-# %% [markdown]
 # ## The project
 #
-# The road network carries the centroids: the zones', whose node ids are the zone ids, and the others.
+# The road network carries the centroids, the zones', whose node ids are the zone ids.
 
 # %%
 project = Project.open(root)
@@ -81,9 +61,29 @@ links = project.tables.links.data
 links.link_type.value_counts()
 
 # %% [markdown]
+# ## Inputs
+#
+# The land use has a row per zone, in the columns of the project's `zones` layer.
+
+# %%
+project.tables.zones.data.drop(columns="geometry").head().T
+
+# %% [markdown]
+# Households and persons are the synthetic population, which every run makes first, with PopulationSim, from the tables
+# of `inputs/population/`. Here it is made alone:
+
+# %%
+households, persons = project.run["synthesise_population"]()
+print(f"{len(households):,} households, {len(persons):,} persons")
+households.head()
+
+# %%
+persons.head()
+
+# %% [markdown]
 # ## Run
 #
-# `run/__init__.py` imports the functions of the [run module](../setup.qmd#run-module) beside it:
+# `run/__init__.py` imports the functions of the [run module](../setup.qmd#run-module) and of `population.py` beside it:
 
 # %%
 print((root / "run" / "__init__.py").read_text(encoding="utf-8"))
@@ -110,8 +110,8 @@ model = project.run["demand_model"]()
 # %% [markdown]
 # ## Convergence
 #
-# Each iteration assigns the car trips of every period, with any external traffic, and averages the new road times into
-# the skims (MSA). The loop stops once both changes are below the thresholds of `feedback` in `assignment.yml`.
+# Each iteration assigns the car trips of every period and averages the new road times into the skims (MSA). The loop
+# stops once both changes are below the thresholds of `feedback` in `assignment.yml`.
 
 # %%
 results = root / "demand_results"
@@ -132,15 +132,13 @@ sorted(path.name for path in [*results.iterdir(), *(root / "matrices").iterdir()
 # ## Link flows
 #
 # The link flows of the last iteration's assignments, `traffic_<period>_iter_<nn>` in the results database, add up to
-# daily volumes of the residents' cars and of the external vehicle classes.
+# daily car volumes.
 
 # %%
-assignment = yaml.safe_load((files / "assignment.yml").read_text(encoding="utf-8"))
-classes = ["car", *assignment.get("vehicles", {}).get("classes", {})]
 last = convergence.index[-1]
 names = [period.name for period in model.settings.periods]
 flows = [project.results.get_results(f"traffic_{name}_iter_{last:02d}").set_index("link_id") for name in names]
-daily = sum(frame[[f"{c}_tot" for c in classes]].sum(axis=1) for frame in flows)
+daily = sum(frame["car_tot"] for frame in flows)
 project.close()
 
 # %%

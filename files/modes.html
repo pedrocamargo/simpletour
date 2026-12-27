@@ -71,7 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../files/assignment.html" rel="next">
+<link href="../files/work-location.html" rel="next">
 <link href="../files/settings.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -325,19 +325,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="../setup.html" aria-current="page"> 
-<span class="menu-text">Model setup</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../files/index.html"> 
-<span class="menu-text">Model files</span></a>
+<span class="menu-text">Model structure</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../synthesis/index.html"> 
 <span class="menu-text">Synthetic populations</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../explore/index.html"> 
-<span class="menu-text">Explore</span></a>
   </li>  
   <li class="nav-item">
     <a class="nav-link" href="../examples/index.html"> 
@@ -350,6 +342,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li class="nav-item">
     <a class="nav-link" href="../development.html"> 
 <span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -389,18 +385,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">Setting up a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Model files</span></a>
-  </div>
-</li>
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
       </div>
       <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
@@ -427,48 +426,30 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../files/network.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Road network</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
   <a href="../files/skims.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Skims</span></a>
   </div>
 </li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/vehicles.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Other vehicles</span></a>
-  </div>
-</li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Settings</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/modes.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../files/assignment.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Assignment settings</span></a>
-  </div>
-</li>
-        <li class="sidebar-item sidebar-item-section">
+          <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
@@ -513,24 +494,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
       </ul>
   </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Checking a model</span></a>
   </div>
 </li>
-        <li class="sidebar-item">
+          <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Outputs</span></a>
   </div>
 </li>
+      </ul>
+  </li>
     </ul>
     </div>
 </nav>
@@ -553,7 +536,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a>
   <ul class="collapse">
   <li><a href="#mount-isa" id="toc-mount-isa" class="nav-link" data-scroll-target="#mount-isa">Mount Isa</a></li>
-  <li><a href="#a-medium-city" id="toc-a-medium-city" class="nav-link" data-scroll-target="#a-medium-city">A medium city</a></li>
+  <li><a href="#rail-and-buses" id="toc-rail-and-buses" class="nav-link" data-scroll-target="#rail-and-buses">Rail and buses</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -760,7 +743,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="codes" class="level2">
 <h2 class="anchored" data-anchor-id="codes">Codes</h2>
-<p>The codes are the modeller’s: 1 to 99 for a mode and 0 to 99 for a nest, each of no other mode, or of no other nest. A mode named after its kind has the kind’s code, and the nests <code>car</code>, <code>transit</code> and <code>active</code> have 0, 1 and 2, unless they give another; any other mode or nest gives its own. A mode and a nest can have the same code, as <code>park_and_ride</code> and <code>rail_access</code> have in the <a href="#a-medium-city">medium city</a>.</p>
+<p>The codes are the modeller’s: 1 to 99 for a mode and 0 to 99 for a nest, each of no other mode, or of no other nest. A mode named after its kind has the kind’s code, and the nests <code>car</code>, <code>transit</code> and <code>active</code> have 0, 1 and 2, unless they give another; any other mode or nest gives its own. A mode and a nest can have the same code, as <code>park_and_ride</code> and <code>rail_access</code> have in the <a href="#rail-and-buses">example with rail</a>.</p>
 <p>A code keys the <a href="../concepts/error-terms.html#keys">error terms</a> of its mode or nest: of the mode’s node and leaves, its period pairs, or of the nest’s node. So a mode added to a model moves no other mode’s draws, and two station-access modes draw their stations independently. A code must never change once a model has results: a new code gives its mode or nest new error terms, which moves choices all over the model. The tours and trips give their mode by its code (<a href="#outputs">outputs</a>).</p>
 </section>
 <section id="tree" class="level2">
@@ -811,7 +794,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>matrices <span class="op">=</span> model.trip_matrices(<span class="st">"am1"</span>)  <span class="co"># every class, in the order of their numbers</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>car <span class="op">=</span> model.trip_matrices(<span class="st">"am1"</span>, classes<span class="op">=</span>[<span class="st">"car"</span>])[<span class="st">"car"</span>]  <span class="co"># the class car only, for the road assignment</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>In a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, <code>by_vot_band=True</code> gives a class that <code>car_driver</code> feeds once per band, as <code>&lt;class&gt;_vot1</code>, <code>&lt;class&gt;_vot2</code> and, with three bands, <code>&lt;class&gt;_vot3</code>, so that the road assignment can give each band its own value of time. Each holds the trips of the travellers of its band, with their trips to and from the park-and-ride lots and the trips of their kiss-and-ride drivers. The other classes come whole.</p>
-<p>The example’s <a href="../setup.html#run-module">run module</a> assigns by class only in part, as <a href="../files/assignment.html#what-the-run-module-assigns"><code>assignment.yml</code></a> says: the classes of the vehicle trips, those of the <code>car_driver</code> modes and the <code>access_assignment</code> of park-and-ride and kiss-and-ride, to the road, each as the sum of its bands; the class <code>transit</code> to a transit service; and, by mode and whatever their classes, the trips of the modes named <code>walk</code> and <code>bike</code> to the walk and bike networks.</p>
+<p>The example’s <a href="../setup.html#example-run-module">run module</a> assigns by class only in part: the classes of the vehicle trips, those of the <code>car_driver</code> modes and the <code>access_assignment</code> of park-and-ride and kiss-and-ride, to the road, each as the sum of its bands; and, by mode and whatever their classes, the trips of the modes named <code>walk</code> and <code>bike</code> to the walk and bike networks. It assigns no transit.</p>
 </section>
 <section id="outputs" class="level2">
 <h2 class="anchored" data-anchor-id="outputs">Outputs</h2>
@@ -838,8 +821,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <p>Its <a href="../files/departure-mode.html"><code>departure_mode.yml</code></a> has a scale for each of the two nests, and constants of its modes only. <code>trip_matrices</code> gives one core, <code>car</code>, of vehicle trips.</p>
 </section>
-<section id="a-medium-city" class="level3">
-<h3 class="anchored" data-anchor-id="a-medium-city">A medium city</h3>
+<section id="rail-and-buses" class="level3">
+<h3 class="anchored" data-anchor-id="rail-and-buses">Rail and buses</h3>
 <p>A city with buses, light rail and rail, three ways to reach the rail stations, by car, dropped off and by bike, and an e-bike beside the bike:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -1472,8 +1455,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../files/assignment.html" class="pagination-link" aria-label="Assignment settings">
-        <span class="nav-page-text">Assignment settings</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../files/work-location.html" class="pagination-link" aria-label="Work location">
+        <span class="nav-page-text">Work location</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>
@@ -1483,7 +1466,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <div class="nav-footer-left">
       <ul class="footer-items list-unstyled">
     <li class="nav-item">
- © 2026 simpletour Developers
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
   </li>  
     <li class="nav-item">
     <a class="nav-link" href="../references.html">

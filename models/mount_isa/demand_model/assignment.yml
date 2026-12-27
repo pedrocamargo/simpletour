@@ -1,0 +1,48 @@
+# Assignment, skims and feedback of the Mount Isa example, read and checked by run/simpletour_aequilibrae.py, not by
+# simpletour: unknown keys are errors. Adapt it with the run module.
+road: # the road network of the project and its assignment
+  mode: c # mode letter of the links that cars use
+  time_field: free_flow_time # link free-flow time, minutes
+  distance_field: distance # link length, metres, as AequilibraE keeps it; skims are in km
+  capacity_field: capacity # link capacity, vehicles per hour per direction, times the period's capacity factor
+  capacity_factors: # by period of the settings, every one: car driver departures of the period over its busiest hour
+    # (Toowoomba survey 2019-20), which turns hourly capacity into the period's
+    early: 1.5
+    am1: 1.0
+    am2: 1.0
+    am3: 1.0
+    midday: 4.7
+    pm1: 1.0
+    pm2: 2.4
+    night: 2.5
+  algorithm: bfw # AequilibraE assignment algorithm: bfw, cfw, fw or msa
+  max_iter: 100 # assignment stopping criteria
+  rgap: 0.00001
+  vdf: BPR # volume-delay function: bpr, bpr2, conical, inrets or akcelik
+  vdf_parameters: {alpha: b, beta: power} # each a number or a link field
+  # toll_field: link toll, currency per crossing (empty values are 0); with it, value_of_time, currency per vehicle-hour,
+  # at which route choice and the skims weigh tolls against time
+  block_centroid_flows: true # no paths through centroids; false where zone centroids are ordinary road nodes
+  link_types: # by link_type, so that calibrating the road needs no change to the project: capacity, a factor on
+    # capacity_field; speed, a factor on free-flow speed (time_field is divided by it); or a number in place of one of
+    # vdf_parameters. Unlisted types keep their fields; a type that no link of `mode` has is an error.
+    # These are the free-flow speeds of the Toowoomba model, whose coefficients these are.
+    trunk: {speed: 0.85}
+    primary: {speed: 0.85}
+    secondary: {speed: 0.85}
+    tertiary: {speed: 0.85}
+    unclassified: {speed: 0.85}
+    residential: {speed: 0.85}
+    living_street: {speed: 0.85}
+    service: {speed: 0.85}
+# Modes of the walk and bike graphs: their shortest distances are the walk and bike skims, and the walk and bike trips
+# of the last iteration take their shortest paths. Without one, the free-flow road distance is the skim and the trips
+# are not assigned.
+walk_mode: w
+bike_mode: b
+
+feedback: # when the demand and assignment loop stops, compared from the second iteration on
+  max_iterations: 10
+  skim_change: 0.01 # demand-weighted mean relative change of car time between iterations below this
+  demand_change: 0.005 # and the sum of absolute changes of car trips by OD pair and period, over the previous trips
+  last_iteration_only: false # true keeps the results of the last iteration only

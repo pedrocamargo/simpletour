@@ -41,23 +41,24 @@ listing:
     page-size: 100
 ---
 
-The examples run on a small model of Mount Isa, Queensland, that comes with simpletour: an AequilibraE project whose
-`demand_model/` holds land use and a synthetic population by Census SA1, and the model's settings and coefficients. It
-has no public transport. Its coefficients are transferred from a model of Toowoomba, Queensland, and are not calibrated,
-so read its numbers as illustrations. Each example unpacks it, opens the project and runs the model from its [run
-module](../setup.qmd):
+The examples run on a small model of Mount Isa, Queensland: an AequilibraE project whose zones hold the land use by
+Census SA1, with the model's settings and coefficients and the tables from which each run makes its synthetic population.
+It has no public transport. Its coefficients are transferred from a model of Toowoomba, Queensland, and are not
+calibrated, so read its numbers as illustrations.
+
+To run an example, download [mount_isa.7z](../downloads/mount_isa.7z), unpack it beside the script and install
+[PopulationSim](../setup.qmd#running-the-model). Each example works on a copy of the folder, opens the project and runs
+the model from its [run module](../setup.qmd):
 
 ```python
 from aequilibrae.project.project import Project
-from simpletour.examples import create_example
 
-with Project.open(create_example("mount_isa")) as project:  # unpacks the project into mount_isa/
+with Project.open("mount_isa") as project:
     model = project.run["demand_model"]()
 ```
 
-The [elasticities](elasticities.ipynb) run on a second model, the **medium city**: a generated region with bus, light
-rail and rail, park-and-ride, kiss-and-ride and bike-and-ride, a toll and paid parking, which
-[](`~simpletour.examples.create_medium_city`) unpacks with its skims, so that it needs no AequilibraE project.
+The [Toowoomba model](../downloads/toowoomba.7z), of 350 zones with buses and paid parking, runs the same way. The
+examples don't use it.
 
 ## Data and licences
 
@@ -65,7 +66,7 @@ The road network is © OpenStreetMap contributors, with data from TomTom, throug
 [Overture Maps](https://overturemaps.org), under the
 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), not the licence of the package. The other
 data were processed from those of the Australian Bureau of Statistics and the State of Queensland, under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The `README.md` of the unpacked folder lists every source.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The `README.md` of each model's folder lists every source.
 
 ## Model application
 

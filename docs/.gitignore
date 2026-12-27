@@ -5,3 +5,5 @@
 /objects.json
 /api/*
 /explore/*.zip
+/downloads/
+/examples/mount_isa/

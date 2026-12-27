@@ -12,7 +12,9 @@
 
 # %%
 import copy
+import shutil
 import tempfile
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -21,9 +23,9 @@ import yaml
 from matplotlib.ticker import PercentFormatter
 
 from simpletour import choice_tree, departure_shares, distance_decay, model_diagram, values_of_time
-from simpletour.examples import create_example
 
-settings = create_example(tempfile.mkdtemp()) / "demand_model" / "settings.yml"
+root = Path(shutil.copytree("mount_isa", Path(tempfile.mkdtemp()) / "mount_isa"))  # a copy of the example's project
+settings = root / "demand_model" / "settings.yml"
 
 # %% [markdown]
 # ## The model

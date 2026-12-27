@@ -1,0 +1,179 @@
+# Calibration targets from the Household Travel Survey, with the Census car ownership and the
+# education rates of the school types per person
+tour_rates:
+  work:
+    full_time_worker: 0.7185
+    part_time_worker: 0.6128
+    university_student: 0.2897
+  education:
+    school_child: 0.871
+    driving_age_student: 0.7996
+  escort:
+    all: 0.1712
+    full_time_worker: 0.0954
+    part_time_worker: 0.2316
+    non_worker: 0.3126
+    preschool: 0.6184
+  shopping:
+    all: 0.1367
+    full_time_worker: 0.0703
+    part_time_worker: 0.1565
+    non_worker: 0.2642
+    retired: 0.292
+  personal_business:
+    all: 0.1297
+    full_time_worker: 0.0628
+    part_time_worker: 0.122
+    non_worker: 0.2724
+    retired: 0.2597
+  social:
+    all: 0.2323
+    full_time_worker: 0.1531
+    part_time_worker: 0.2841
+    non_worker: 0.2902
+    retired: 0.3517
+    school_child: 0.1841
+mode_shares:
+  work:
+    car_driver: 0.9001
+    car_passenger: 0.071
+    bike: 0.0105
+  education:
+    car_passenger: 0.698
+    walk: 0.0906
+    walk_transit: 0.1424
+    bike: 0.0105
+  escort:
+    car_driver: 0.5936
+    car_passenger: 0.3381
+    bike: 0.0105
+  shopping:
+    car_driver: 0.6302
+    car_passenger: 0.2276
+    walk: 0.0969
+    bike: 0.0105
+  personal_business:
+    car_driver: 0.6457
+    car_passenger: 0.3009
+    bike: 0.0105
+  social:
+    car_driver: 0.4643
+    car_passenger: 0.3251
+    walk: 0.1887
+    bike: 0.0105
+tour_distances:
+  work: 7.06
+  education: 4.8
+  escort: 3.94
+  shopping: 3.24
+  personal_business: 5.5
+  social: 4.8
+departure_hours:
+  work:
+    5: 0.0669
+    6: 0.177
+    7: 0.336
+    8: 0.2028
+    9: 0.0466
+    13: 0.0396
+  education:
+    7: 0.3124
+    8: 0.6325
+  escort:
+    7: 0.1548
+    8: 0.2736
+    14: 0.2102
+    15: 0.1
+    16: 0.0816
+  shopping:
+    8: 0.1511
+    9: 0.1403
+    10: 0.1647
+    11: 0.0769
+  personal_business:
+    8: 0.1397
+    9: 0.1501
+    10: 0.0975
+    14: 0.0849
+    15: 0.0839
+  social:
+    5: 0.056
+    6: 0.0331
+    7: 0.0513
+    8: 0.0909
+    9: 0.1026
+    10: 0.0577
+    11: 0.0414
+    15: 0.0615
+    16: 0.1119
+    17: 0.1552
+    18: 0.1051
+    19: 0.043
+return_hours:
+  work:
+    12: 0.0402
+    13: 0.0426
+    14: 0.0866
+    15: 0.1261
+    16: 0.2409
+    17: 0.2493
+    18: 0.0702
+  education:
+    15: 0.8173
+  escort:
+    8: 0.2524
+    15: 0.3079
+    17: 0.1338
+  shopping:
+    9: 0.0834
+    10: 0.123
+    11: 0.1347
+    12: 0.1025
+    13: 0.0671
+    14: 0.071
+    15: 0.0766
+    16: 0.095
+  personal_business:
+    9: 0.0877
+    10: 0.0905
+    11: 0.1108
+    12: 0.0793
+    14: 0.1082
+    15: 0.1151
+    16: 0.1063
+  social:
+    6: 0.048
+    7: 0.0385
+    10: 0.0744
+    11: 0.051
+    12: 0.0591
+    13: 0.0555
+    16: 0.0845
+    17: 0.1109
+    18: 0.1163
+    19: 0.0742
+    20: 0.069
+    21: 0.0483
+stop_rates:
+  work:
+    outbound: 0.1811
+    return: 0.2546
+  education:
+    outbound: 0.139
+    return: 0.2127
+  escort:
+    return: 0.0903
+  shopping:
+    outbound: 0.2139
+    return: 0.1313
+  personal_business:
+    outbound: 0.1129
+    return: 0.2149
+  social:
+    outbound: 0.1235
+    return: 0.1223
+car_ownership:
+  0: 0.0588
+  1: 0.3702
+  2: 0.3778
+  3: 0.1933

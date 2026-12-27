@@ -1,0 +1,32 @@
+# Warnings on the console, the rest in output/populationsim.log
+logging:
+  version: 1
+  disable_existing_loggers: true
+  root:
+    level: WARNING
+    handlers: [console]
+  loggers:
+    populationsim:
+      level: INFO
+      handlers: [console, logfile]
+      propagate: false
+    orca:
+      level: WARNING
+      handlers: [console, logfile]
+      propagate: false
+  handlers:
+    logfile:
+      class: logging.FileHandler
+      filename: !!python/object/apply:populationsim.core.config.log_file_path ['populationsim.log']
+      mode: w
+      formatter: file
+    console:
+      class: logging.StreamHandler
+      stream: ext://sys.stdout
+      level: WARNING
+      formatter: console
+  formatters:
+    console:
+      format: '%(levelname)s - %(message)s'
+    file:
+      format: '%(asctime)s - %(levelname)s - %(name)s - %(message)s'

@@ -14,16 +14,16 @@
 # purposes, the destination logsum of the home zone.
 
 # %%
+import shutil
 import tempfile
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 
 # %% [markdown]
 # The coefficients are those of [`tour_frequency.yml`](../files/tour-frequency.qmd), whose page prints the example's:

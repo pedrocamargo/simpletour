@@ -11,8 +11,10 @@
 # its zone, the logsums of its workers' commutes and the shopping accessibility of its home.
 
 # %%
+import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -20,10 +22,8 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 sys.path.insert(0, str(root))  # for the run module
 from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
@@ -50,8 +50,8 @@ model.households.head()
 # step.
 
 # %%
-inputs = pd.read_parquet(files / "inputs" / "households.parquet")
-persons = pd.read_parquet(files / "inputs" / "persons.parquet")
+inputs = pd.read_parquet(root / "demand_results" / "households.parquet")  # the synthetic population of the run
+persons = pd.read_parquet(root / "demand_results" / "persons.parquet")
 households = inputs.merge(model.households, on="household_id", suffixes=("_synthetic", ""))
 labels = ["0", "1", "2", "3+"]
 table = pd.DataFrame(
@@ -96,9 +96,9 @@ maps.zone_map(ax, root, model.zone_ids, share.to_numpy(), "Share of households w
 # household, so the only households that change cars are those whose best alternative changed.
 
 # %%
-inputs.assign(income=inputs.income * 1.1).to_parquet(files / "inputs" / "households_richer.parquet")
+inputs.assign(income=inputs.income * 1.1).to_parquet(root / "demand_results" / "households_richer.parquet")
 settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
-settings["inputs"]["households"] = "inputs/households_richer.parquet"
+settings["inputs"]["households"] = "../demand_results/households_richer.parquet"
 _ = (files / "settings_richer.yml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
 
 

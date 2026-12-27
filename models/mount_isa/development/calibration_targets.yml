@@ -1,0 +1,10 @@
+# Calibration targets of the Mount Isa example, from the ABS Census 2021
+# (table G62, CC BY 4.0): method of travel to work of the study area's residents, excluding bus, other and
+# multiple methods, work at home and those who did not go. The model is not calibrated to them.
+
+mode_shares: # share of the purpose's tours
+  work:
+    car_driver: 0.8490 # n = 6651
+    car_passenger: 0.0956 # n = 749
+    walk: 0.0480 # n = 376
+    bike: 0.0074 # n = 58

@@ -8,9 +8,9 @@ execute:
 
 ```{python}
 import pandas as pd
-from _model import frame_table, medium_city, summary
+from _model import frame_table, summary
 
-table = pd.read_csv(medium_city().parent / "inputs" / "centroids.csv")
+table = pd.read_csv("../../models/toowoomba/inputs/centroids.csv")
 ```
 
 The model works over centroids: the zones, then the other centroids of the network (stations, traffic generators,
@@ -56,8 +56,8 @@ the trip matrices are zero.
   departure time and mode choice](../concepts/error-terms.qmd#lots), with the scale `lot_scale` of
   [`departure_mode.yml`](departure-mode.qmd#nesting): a change to one only moves tours to or from it.
 
-The stations of a medium city's rail, which its tours reach by car, dropped off or by bike, with car parks at some and
-bike parks at all:
+The stations of a rail line, which tours reach by car, dropped off or by bike, with car parks at some and bike parks at
+all:
 
 ```{.yaml filename="settings.yml (excerpt, format only)"}
 inputs:
@@ -84,8 +84,9 @@ centroid_id,park_and_ride,kiss_and_ride,bike_and_ride,capacity,daily_cost,bike_s
 
 ## Example
 
-The example model of Mount Isa has no centroids beyond its zones, and no centroids table. Those of the medium city,
-which [](`~simpletour.examples.create_medium_city`) unpacks, are its stations:
+The example model of Mount Isa has no centroids beyond its zones, and no centroids table. Those of the
+[Toowoomba model](../downloads/toowoomba.7z) are its external stations, where roads leave the study area. It has no
+station-access mode, so simpletour reads only their ids, and the model's run module adds their traffic:
 
 ```{python}
 frame_table(table.head())

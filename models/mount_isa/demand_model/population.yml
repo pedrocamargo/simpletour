@@ -1,0 +1,4 @@
+# The synthetic population, which every run makes first: run/population.py.
+seed: 20261222 # of the ages, industries and incomes, drawn after PopulationSim
+tables: ../inputs/population
+populationsim: populationsim # the folder of its configuration

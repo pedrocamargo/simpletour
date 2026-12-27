@@ -12,8 +12,10 @@
 # changes.
 
 # %%
+import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -23,10 +25,9 @@ import yaml
 from aequilibrae.project.project import Project
 
 from simpletour import DemandModel
-from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 sys.path.insert(0, str(root))  # for the run module
 from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
@@ -62,13 +63,12 @@ print(f"{len(base.tours):,} tours, the same with one thread: {base.tours.equals(
 # Add 500 retail jobs to a zone with many households and few shops, and run the model again.
 
 # %%
-landuse = pd.read_parquet(files / "inputs" / "landuse.parquet")
-households = pd.read_parquet(files / "inputs" / "households.parquet").home_zone_id.value_counts()
-ratio = households.reindex(landuse.zone_id, fill_value=0).to_numpy() / (1 + landuse.emp_retail.to_numpy())
-new = landuse.zone_id.iloc[np.argmax(ratio)]
-landuse.loc[landuse.zone_id == new, "emp_retail"] += 500
-landuse.to_parquet(files / "inputs" / "landuse_centre.parquet")
-centre = run("centre", inputs=settings["inputs"] | {"landuse": "inputs/landuse_centre.parquet"})
+landuse = base.landuse
+households = pd.read_parquet(root / "demand_results" / "households.parquet").home_zone_id.value_counts()
+new = (households.reindex(landuse.index, fill_value=0) / (1 + landuse.emp_retail)).idxmax()
+landuse.loc[new, "emp_retail"] += 500
+landuse.reset_index().to_parquet(files / "landuse_centre.parquet")  # in place of the project's zones layer
+centre = run("centre", inputs=settings["inputs"] | {"landuse": "landuse_centre.parquet"})
 
 
 def compare(scenario):

@@ -12,6 +12,7 @@ import os
 
 os.environ["AEQ_SHOW_PROGRESS"] = "FALSE"  # no progress bars in the page
 logging.getLogger("simpletour").setLevel(logging.ERROR)  # nor the example model's warnings
+os.chdir("../examples")  # where the build has the example model, mount_isa
 ```
 
 A scenario changes what travellers face, and the model's choices respond. Its benefit to them is the change of their
@@ -117,11 +118,13 @@ between runs with the same coefficients do.
 
 ## Example
 
-Car operating costs 20% lower in the example model of Mount Isa, on the skims and long-term decisions of its base. The
-base is a full run of its [run module](../setup.qmd), with income bands added to its settings to report by:
+Car operating costs 20% lower in the [example model of Mount Isa](../downloads/mount_isa.7z), on the skims and long-term
+decisions of its base. The base is a full run of its [run module](../setup.qmd), with income bands added to its settings
+to report by:
 
 ```{python}
 #| echo: true
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -130,11 +133,10 @@ import yaml
 from aequilibrae.project.project import Project
 
 from simpletour import DemandModel, consumer_surplus
-from simpletour.examples import create_example
 
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 folder = Path(temporary.name)
-root = create_example(folder / "mount_isa")
+root = Path(shutil.copytree("mount_isa", folder / "mount_isa"))  # a copy of the example's project
 settings_path = root / "demand_model" / "settings.yml"
 settings = yaml.safe_load(settings_path.read_text(encoding="utf-8"))
 settings["population"]["income_bands"] = [52_000, 104_000]

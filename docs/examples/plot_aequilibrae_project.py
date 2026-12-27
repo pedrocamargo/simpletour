@@ -13,8 +13,10 @@
 
 # %%
 import logging
+import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 import geopandas as gpd
 import maps
@@ -23,10 +25,8 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
@@ -51,23 +51,6 @@ print((files / "settings.yml").read_text(encoding="utf-8"))
 print((files / "assignment.yml").read_text(encoding="utf-8"))
 
 # %% [markdown]
-# ## Inputs
-#
-# The land use has a row per zone. Households and persons are the synthetic population.
-
-# %%
-pd.read_parquet(files / "inputs" / "landuse.parquet").head().T
-
-# %%
-households = pd.read_parquet(files / "inputs" / "households.parquet")
-persons = pd.read_parquet(files / "inputs" / "persons.parquet")
-print(f"{len(households):,} households, {len(persons):,} persons")
-households.head()
-
-# %%
-persons.head()
-
-# %% [markdown]
 # ## The project
 #
 # The road network carries the centroids, the zones', whose node ids are the zone ids.
@@ -78,9 +61,29 @@ links = project.tables.links.data
 links.link_type.value_counts()
 
 # %% [markdown]
+# ## Inputs
+#
+# The land use has a row per zone, in the columns of the project's `zones` layer.
+
+# %%
+project.tables.zones.data.drop(columns="geometry").head().T
+
+# %% [markdown]
+# Households and persons are the synthetic population, which every run makes first, with PopulationSim, from the tables
+# of `inputs/population/`. Here it is made alone:
+
+# %%
+households, persons = project.run["synthesise_population"]()
+print(f"{len(households):,} households, {len(persons):,} persons")
+households.head()
+
+# %%
+persons.head()
+
+# %% [markdown]
 # ## Run
 #
-# `run/__init__.py` imports the functions of the [run module](../setup.qmd#run-module) beside it:
+# `run/__init__.py` imports the functions of the [run module](../setup.qmd#run-module) and of `population.py` beside it:
 
 # %%
 print((root / "run" / "__init__.py").read_text(encoding="utf-8"))

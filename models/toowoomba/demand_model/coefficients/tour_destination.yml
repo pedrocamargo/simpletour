@@ -1,0 +1,24 @@
+escort:
+  size: {households: 1.0, enrol_primary: 4.083, enrol_secondary: 1.447}
+  logsum: 0.0
+  distance: {linear: 0.0, log: -2.3227293840702723}
+  intrazonal: -0.7265
+  zone_columns: {}
+shopping:
+  size: {emp_retail: 1.0}
+  logsum: 0.415
+  distance: {linear: 0.0, log: -2.391550104247624}
+  intrazonal: -0.8467
+  zone_columns: {}
+personal_business:
+  size: {emp_service: 1.0, emp_retail: 1.294, households: 0.2667}
+  logsum: 0.6943
+  distance: {linear: 0.0, log: -0.9120684971528982}
+  intrazonal: 0.0
+  zone_columns: {}
+social:
+  size: {households: 1.0, emp_service: 0.7221, emp_retail: 2.827}
+  logsum: 0.0
+  distance: {linear: 0.0, log: -1.5981694043335997}
+  intrazonal: 0.0
+  zone_columns: {}

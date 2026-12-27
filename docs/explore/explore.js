@@ -58,13 +58,6 @@ async function loadPyarrow(python, paths) {
   python.explore.find_pyarrow();
 }
 
-// Pyodide leaves Python's sqlite3 out until asked for, which the land use of a database needs
-async function loadSqlite(python, needed) {
-  if (!needed?.databases.length) return;
-  status.textContent = "Downloading sqlite3, for the land use in a database…";
-  await python.pyodide.loadPackage("sqlite3");
-}
-
 // Opens the model that `provide` writes into the file system, returning the path of its settings
 async function openModel(provide) {
   explore = undefined;
@@ -79,7 +72,6 @@ async function openModel(provide) {
     const settings = await provide(python);
     const needed = JSON.parse(python.explore.model_files(settings));
     await loadPyarrow(python, needed?.tables ?? []);
-    await loadSqlite(python, needed);
     status.textContent = "Checking the model…";
     await paint();
     const result = JSON.parse(python.explore.open_model(settings));

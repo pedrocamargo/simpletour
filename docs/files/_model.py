@@ -1,12 +1,10 @@
 """The example model's files, read while the pages render so that the pages follow them.
 
 Every page reads model files through this module: from the `demand_model/` folder of the example model's AequilibraE
-project, `example()`.
+project, `example()`, the copy of `models/mount_isa` with its population that `scripts/build.py` makes.
 """
 
 import re
-import tempfile
-from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -17,22 +15,13 @@ from _charts import PAGES, by_column, text  # noqa: F401, the pages import PAGES
 from aequilibrae.matrix.aequilibrae_matrix import AequilibraeMatrix
 from IPython.display import Markdown
 
+from simpletour._data.landuse import read_table
 from simpletour._data.settings import _merge_purpose as merged  # noqa: F401, the pages import it from here
-from simpletour.examples import create_example, create_medium_city
-
-TEMPORARY = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the page's kernel exits
 
 
-@cache
 def example() -> Path:
     """The example model's project folder"""
-    return create_example(TEMPORARY.name)
-
-
-@cache
-def medium_city() -> Path:
-    """The medium city's settings file"""
-    return create_medium_city(Path(TEMPORARY.name) / "medium_city")
+    return Path(__file__).resolve().parents[1] / "examples" / "mount_isa"
 
 
 def _model_file(file: str, root: Path | None = None) -> Path:
@@ -142,8 +131,11 @@ def summary(frame: pd.DataFrame) -> Markdown:
 
 def input_table(name: str) -> pd.DataFrame:
     """An input table of the example model's settings"""
-    path = _model_file(load()["inputs"][name])
-    return pd.read_csv(path) if path.suffix == ".csv" else pd.read_parquet(path)
+    source = load()["inputs"][name]
+    if isinstance(source, dict):  # the land use, a table of the project database, with AequilibraE's own columns
+        table = read_table(_model_file(source["database"]), ("zone_id",), "inputs.landuse", table=source["table"])
+        return table.drop(columns="ogc_fid").select_dtypes("number")
+    return pd.read_parquet(_model_file(source))
 
 
 def sample_zones(zones: pd.DataFrame) -> pd.DataFrame:

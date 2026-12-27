@@ -1,8 +1,9 @@
-"""Build the documentation site: execute the gallery examples, generate the API reference and render with Quarto.
+"""Build the documentation site: pack and prepare the example models, execute the gallery examples, generate the API
+reference and render with Quarto.
 
-    scripts\\dev.bat python docs/scripts/build.py [examples] [api] [render]
+    scripts\\dev.bat python docs/scripts/build.py [models] [examples] [api] [render]
 
-Without arguments the three steps run in that order. The site is written to docs/_site.
+Without arguments the four steps run in that order. The site is written to docs/_site.
 """
 
 import argparse
@@ -16,8 +17,58 @@ import sys
 import time
 import zipfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 DOCS = Path(__file__).resolve().parents[1]
+MODELS = DOCS.parent / "models"
+EXAMPLE = DOCS / "examples" / "mount_isa"  # the copy of the Mount Isa model that the examples and pages read
+FIXED_TIME = (1980, 1, 1, 0, 0, 0)  # of every file in the archives, so that unchanged files pack into the same bytes
+
+
+def model_files(folder: Path) -> dict[str, Path]:
+    """The files of a model, by their path in it: those in git and new ones that git doesn't ignore, none of a run's"""
+    listed = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "."],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return {name: folder / name for name in sorted(listed.split("\0")) if name and (folder / name).is_file()}
+
+
+def write_zip(path: Path, files: dict[str, bytes]) -> None:
+    """A zip of `files`, by their names in it, with FIXED_TIME"""
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in files.items():
+            archive.writestr(zipfile.ZipInfo(name, FIXED_TIME), data, zipfile.ZIP_DEFLATED)
+
+
+def models() -> None:
+    """Pack each model of models/ into downloads/<name>.7z, and copy Mount Isa to EXAMPLE with its synthetic
+    population"""
+    from aequilibrae.project.project import Project
+    from py7zr import SevenZipFile
+
+    (DOCS / "downloads").mkdir(exist_ok=True)
+    fixed = time.mktime((*FIXED_TIME, 0, 0, -1))
+    for folder in sorted(MODELS.iterdir()):
+        with TemporaryDirectory() as temporary:  # a copy with FIXED_TIME, which 7z keeps
+            for name, path in model_files(folder).items():
+                copy = Path(temporary) / name
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, copy)
+                os.utime(copy, (fixed, fixed))
+            with SevenZipFile(DOCS / "downloads" / f"{folder.name}.7z", "w") as archive:
+                for path in sorted(Path(temporary).rglob("*")):
+                    if path.is_file():
+                        archive.write(path, f"{folder.name}/{path.relative_to(temporary).as_posix()}")
+    shutil.rmtree(EXAMPLE, ignore_errors=True)
+    for name, path in model_files(MODELS / "mount_isa").items():
+        (EXAMPLE / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, EXAMPLE / name)
+    with Project.open(EXAMPLE) as project:
+        project.run["synthesise_population"]()
 
 
 def examples() -> None:
@@ -52,6 +103,7 @@ def examples() -> None:
             f'[Jupyter notebook]({notebook.name}){{download="{notebook.name}" data-noresolveinput="true"}}',
             f'[Python script]({script.name}){{download="{script.name}"}}',
             *(f'[{name}]({name}){{download="{name}"}}' for name in imported),
+            "[Mount Isa model](../downloads/mount_isa.7z), to unpack beside them",
         ]
         nb.cells.append(nbformat.v4.new_markdown_cell(f"## Download\n\n{' | '.join(links)}"))
         NotebookClient(nb, timeout=300, kernel_name="python3", resources={"metadata": {"path": str(folder)}}).execute()
@@ -130,18 +182,20 @@ def api() -> None:
 
 
 def bundle() -> None:
-    """Write the Python that the Explore page runs in the browser, and copy the example model it offers"""
+    """Write the Python that the Explore page runs in the browser, and zip the example model it offers"""
     package = DOCS.parent / "src" / "simpletour"
-    with zipfile.ZipFile(DOCS / "explore" / "simpletour_views.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(package.rglob("*.py")):
-            name = path.relative_to(package)
-            if name == Path("__init__.py"):  # the package's own imports the compiled engine
-                archive.writestr("simpletour/__init__.py", "")
-            elif name.parts[0] != "_engine":
-                archive.write(path, Path("simpletour") / name)
-        archive.write(DOCS / "files" / "_charts.py", "_charts.py")
-        archive.write(DOCS / "explore" / "explore.py", "explore.py")
-    shutil.copy(package / "examples" / "mount_isa.zip", DOCS / "explore")
+    views = {
+        f"simpletour/{path.relative_to(package).as_posix()}": path.read_bytes()
+        for path in sorted(package.rglob("*.py"))
+        if path.relative_to(package).parts[0] != "_engine"
+    }
+    views["simpletour/__init__.py"] = b""  # the package's own imports the compiled engine
+    views["_charts.py"] = (DOCS / "files" / "_charts.py").read_bytes()
+    views["explore.py"] = (DOCS / "explore" / "explore.py").read_bytes()
+    write_zip(DOCS / "explore" / "simpletour_views.zip", views)
+    # A zip, as Pyodide can't read 7z
+    model = model_files(MODELS / "mount_isa")
+    write_zip(DOCS / "explore" / "mount_isa.zip", {name: path.read_bytes() for name, path in model.items()})
 
 
 def render() -> None:
@@ -155,7 +209,7 @@ def render() -> None:
 
 
 def main() -> None:
-    steps = {"examples": examples, "api": api, "render": render}
+    steps = {"models": models, "examples": examples, "api": api, "render": render}
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("steps", nargs="*", metavar="step", help=f"{', '.join(steps)} (default: all)")
     chosen = parser.parse_args().steps or list(steps)

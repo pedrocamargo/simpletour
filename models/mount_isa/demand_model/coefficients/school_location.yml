@@ -1,0 +1,19 @@
+# Transferred from an earlier estimation of a model of Toowoomba, Queensland: not estimated on Mount Isa data.
+# Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0).
+levels:
+  primary:
+    size: {enrol_primary: 1.0}
+    logsum: 0.6488
+    distance: {linear: 0.0, log: -1.829}
+    intrazonal: 0.0
+  secondary:
+    size: {enrol_secondary: 1.0}
+    logsum: 0.796
+    distance: {linear: 0.0, log: -1.099}
+    intrazonal: 0.0
+  tertiary:
+    size: {enrol_tertiary: 1.0}
+    logsum: 0.0
+    distance: {linear: 0.0, log: -0.631}
+    intrazonal: 0.0
+shadow_pricing: {max_iterations: 20, tolerance: 0.01, damping: 1.0}

@@ -121,8 +121,8 @@ calibrated again, as its constants held the missing cost.
 
 ## Example
 
-The example model has `{python} len(zones)` zones, the 2021 Census SA1s, with jobs by sector at the place of work, built from
-open data. The example's coefficient files also name `households` and `enrol_*` in
+The example model keeps its land use in the zones layer of its project database. It has `{python} len(zones)` zones,
+the 2021 Census SA1s, with jobs by sector at the place of work, built from open data. The example's coefficient files also name `households` and `enrol_*` in
 size terms and `density` (households per km²) in car ownership.
 
 A few zones, one per column: the first, those with the most jobs of the first two sectors and the most enrolments of

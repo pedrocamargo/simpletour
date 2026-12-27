@@ -98,13 +98,18 @@ pip install .
 
 ## Quick start
 
-The package ships a small example model of Mount Isa, Queensland: an AequilibraE project with a simpletour demand model.
+The example model of Mount Isa, Queensland, is a small AequilibraE project with a simpletour demand model. Download
+[mount_isa.7z](downloads/mount_isa.7z), unpack it and install PopulationSim, which makes its synthetic population, from
+GitHub, as its release on PyPI needs NumPy 1:
+
+```bash
+pip install "populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34"
+```
 
 ```python
 from aequilibrae.project.project import Project
-from simpletour.examples import create_example
 
-with Project.open(create_example("mount_isa")) as project:  # unpacks the project into mount_isa/
+with Project.open("mount_isa") as project:
     model = project.run["demand_model"]()
 model.tours, model.trips  # also written to mount_isa/demand_results
 ```

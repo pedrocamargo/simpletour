@@ -1,0 +1,25 @@
+# The routes of cyclists, for run/cycling.py, which has the formula and the sources.
+# explains the model and looks at its results.
+# coefficients: Broach, Gliebe and Dill (2011), table 2, for trips to or from work and others: of the logarithm of the
+#   miles, the turns per mile, and the shares of the length with an upslope of 2-4, 4-6 and 6 % or more, with traffic of
+#   each class, and on a bicycle path. Those of trips to or from work are the paper's base values plus its interactions
+# path_size: of the logarithm of the path size, also from there
+# traffic_classes: vehicles a day, in both directions, where the classes of traffic start, also from there
+# The others are this example's:
+# routes, bands_km: routes of a pair of zones, and the bands of shortest distance to linearise the utility
+# turn_degrees: the change of heading that makes a turn
+# fast_kmh, fast_min_traffic: above the first speed a road counts one class of traffic higher, and from the second two, if
+#   it has so many vehicles a day. An assumption: the paper has no speed
+# bike_path_types: the link types of bicycle paths
+coefficients:
+  commute: {ln_miles: -8.98, turns_per_mile: -0.371, upslope: [-2.85, -7.11, -13.0], traffic: [-2.82, -7.88, -18.89], bike_path: 1.57}
+  other: {ln_miles: -5.22, turns_per_mile: -0.371, upslope: [-2.85, -7.11, -13.0], traffic: [-1.05, -4.51, -10.3], bike_path: 1.57}
+path_size: 1.81
+traffic_classes: [10000, 20000, 30000]
+routes: 10
+bands_km: [1, 1.5, 2, 3, 4, 6, 9, 14]
+turn_degrees: 50
+fast_kmh: [60, 80]
+fast_min_traffic: 1000
+bike_path_types: [cycleway]
+projected_crs: EPSG:7856 # MGA zone 56, metres

@@ -1,0 +1,44 @@
+target,geography,seed_table,importance,control_field,expression
+households,ZONE,households,1000000,households,households.weight > 0
+size_1,ZONE,households,1000,size_1,households.hh_size == 1
+size_2,ZONE,households,1000,size_2,households.hh_size == 2
+size_3,ZONE,households,1000,size_3,households.hh_size == 3
+size_4,ZONE,households,1000,size_4,households.hh_size == 4
+size_5,ZONE,households,1000,size_5,households.hh_size == 5
+size_6,ZONE,households,1000,size_6,households.hh_size >= 6
+cars_0,ZONE,households,1000,cars_0,households.cars == 0
+cars_1,ZONE,households,1000,cars_1,households.cars == 1
+cars_2,ZONE,households,1000,cars_2,households.cars == 2
+cars_3,ZONE,households,1000,cars_3,households.cars >= 3
+age_0_M,ZONE,persons,1000,age_0_M,(persons.sex == 0) & (persons.age_lo == 0)
+age_5_M,ZONE,persons,1000,age_5_M,(persons.sex == 0) & (persons.age_lo == 5)
+age_10_M,ZONE,persons,1000,age_10_M,(persons.sex == 0) & (persons.age_lo == 10)
+age_15_M,ZONE,persons,1000,age_15_M,(persons.sex == 0) & (persons.age_lo == 15)
+age_20_M,ZONE,persons,1000,age_20_M,(persons.sex == 0) & (persons.age_lo == 20)
+age_25_M,ZONE,persons,1000,age_25_M,(persons.sex == 0) & (persons.age_lo >= 25) & (persons.age_lo < 35)
+age_35_M,ZONE,persons,1000,age_35_M,(persons.sex == 0) & (persons.age_lo >= 35) & (persons.age_lo < 45)
+age_45_M,ZONE,persons,1000,age_45_M,(persons.sex == 0) & (persons.age_lo >= 45) & (persons.age_lo < 55)
+age_55_M,ZONE,persons,1000,age_55_M,(persons.sex == 0) & (persons.age_lo >= 55) & (persons.age_lo < 65)
+age_65_M,ZONE,persons,1000,age_65_M,(persons.sex == 0) & (persons.age_lo >= 65) & (persons.age_lo < 75)
+age_75_M,ZONE,persons,1000,age_75_M,(persons.sex == 0) & (persons.age_lo >= 75) & (persons.age_lo < 85)
+age_85_M,ZONE,persons,1000,age_85_M,(persons.sex == 0) & (persons.age_lo >= 85)
+age_0_F,ZONE,persons,1000,age_0_F,(persons.sex == 1) & (persons.age_lo == 0)
+age_5_F,ZONE,persons,1000,age_5_F,(persons.sex == 1) & (persons.age_lo == 5)
+age_10_F,ZONE,persons,1000,age_10_F,(persons.sex == 1) & (persons.age_lo == 10)
+age_15_F,ZONE,persons,1000,age_15_F,(persons.sex == 1) & (persons.age_lo == 15)
+age_20_F,ZONE,persons,1000,age_20_F,(persons.sex == 1) & (persons.age_lo == 20)
+age_25_F,ZONE,persons,1000,age_25_F,(persons.sex == 1) & (persons.age_lo >= 25) & (persons.age_lo < 35)
+age_35_F,ZONE,persons,1000,age_35_F,(persons.sex == 1) & (persons.age_lo >= 35) & (persons.age_lo < 45)
+age_45_F,ZONE,persons,1000,age_45_F,(persons.sex == 1) & (persons.age_lo >= 45) & (persons.age_lo < 55)
+age_55_F,ZONE,persons,1000,age_55_F,(persons.sex == 1) & (persons.age_lo >= 55) & (persons.age_lo < 65)
+age_65_F,ZONE,persons,1000,age_65_F,(persons.sex == 1) & (persons.age_lo >= 65) & (persons.age_lo < 75)
+age_75_F,ZONE,persons,1000,age_75_F,(persons.sex == 1) & (persons.age_lo >= 75) & (persons.age_lo < 85)
+age_85_F,ZONE,persons,1000,age_85_F,(persons.sex == 1) & (persons.age_lo >= 85)
+ft_M,ZONE,persons,1000,ft_M,(persons.sex == 0) & (persons.worker == 1)
+pt_M,ZONE,persons,1000,pt_M,(persons.sex == 0) & (persons.worker == 2)
+ft_F,ZONE,persons,1000,ft_F,(persons.sex == 1) & (persons.worker == 1)
+pt_F,ZONE,persons,1000,pt_F,(persons.sex == 1) & (persons.worker == 2)
+workers_65,ZONE,persons,1000,workers_65,(persons.worker > 0) & (persons.age_lo >= 65)
+primary,ZONE,persons,1000,primary,persons.student == 1
+secondary,ZONE,persons,1000,secondary,persons.student == 2
+tertiary,ZONE,persons,1000,tertiary,persons.student == 3

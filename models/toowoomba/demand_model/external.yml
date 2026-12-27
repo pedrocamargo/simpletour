@@ -1,0 +1,11 @@
+# External trips, which every run makes: ExternalTrips of run/vehicles.py.
+# stations: vehicles of an average weekday of 2021 that enter and leave at each external station, by class and period
+# through: those of them that pass from a station to another, a transferred share of the counts
+# zone_size: weights of the land use in the choice of the zone of the others, which also depends on the time to it.
+#   Light vehicles: households and jobs, one for one. Heavy: the truck trip rates of the Quick Response Freight
+#   Manual II (US Federal Highway Administration, FHWA-HOP-08-010), table 4.1
+stations: ../inputs/external_stations.csv
+through: ../inputs/external_through.csv
+zone_size:
+  light: {households: 1.0, emp_retail: 1.0, emp_industrial: 1.0, emp_service: 1.0, emp_office: 1.0, emp_other: 1.0}
+  heavy: {households: 0.137, emp_retail: 0.318, emp_industrial: 0.405, emp_service: 0.077, emp_office: 0.077, emp_other: 0.077}

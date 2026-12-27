@@ -1,0 +1,32 @@
+# Commercial vehicle trips within the study area: CommercialVehicles of run/vehicles.py.
+# Classes: lcv, light commercial vehicles (four tyres); mcv, rigid trucks (single unit); hcv, articulated trucks and
+# B-doubles (combinations).
+# QRFM: Quick Response Freight Manual, US Federal Highway Administration, 1996 (DOT-T-97-10,
+# https://rosap.ntl.bts.gov/view/dot/37257). QRFM II, 2007 (FHWA-HOP-08-010,
+# https://rosap.ntl.bts.gov/view/dot/67831) gives the same trip rates.
+
+# On every trip rate, calibrated to give as many heavy vehicles at the count sites as
+# counted
+scale: 0.94
+
+# QRFM table 4.1: daily trips from a zone, and as many to it, per job and per household, by land-use column. Jobs of
+# unstated industry (emp_other) take the mean rate of the others.
+trip_rates:
+  jobs_agriculture_mining_construction: {lcv: 1.110, mcv: 0.289, hcv: 0.174}
+  jobs_manufacturing_transport_wholesale: {lcv: 0.938, mcv: 0.242, hcv: 0.104}
+  emp_retail: {lcv: 0.888, mcv: 0.253, hcv: 0.065}
+  emp_office: &office_services {lcv: 0.437, mcv: 0.068, hcv: 0.009}
+  emp_service: *office_services
+  households: {lcv: 0.251, mcv: 0.099, hcv: 0.038}
+
+# QRFM table F-1a: percent of the daily truck trips in each hour of the day, 0 to 23
+hourly:
+  lcv: [0.0, 0.0, 0.0, 0.0, 0.1, 0.6, 0.5, 1.0, 1.4, 2.1, 2.0, 2.2, 2.8, 3.0, 1.6, 1.4, 1.0, 1.1, 0.6, 0.4, 0.3, 0.1,
+        0.0, 0.0]
+  mcv: [0.0, 0.0, 0.1, 0.0, 0.2, 0.6, 0.7, 1.1, 2.2, 2.9, 3.0, 3.2, 2.0, 2.3, 2.1, 1.7, 1.4, 1.1, 0.4, 0.2, 0.1, 0.1,
+        0.1, 0.0]
+  hcv: [0.1, 0.1, 0.3, 0.2, 1.2, 1.9, 2.3, 3.4, 4.7, 4.7, 4.3, 4.2, 3.6, 3.3, 3.3, 2.6, 1.7, 0.8, 0.8, 0.5, 0.4, 0.1,
+        0.1, 0.0]
+
+# QRFM section 4.4: friction factors exp(-beta t) of the gravity model, t in minutes
+beta: {lcv: 0.08, mcv: 0.1, hcv: 0.03}

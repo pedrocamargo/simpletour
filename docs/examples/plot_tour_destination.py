@@ -11,7 +11,9 @@
 # multinomial logit on size terms, the departure-time and mode logsum, road distance and an intrazonal constant.
 
 # %%
+import shutil
 import tempfile
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -19,11 +21,8 @@ import numpy as np
 import pandas as pd
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
-files = root / "demand_model"  # the demand model's files
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 
 # %% [markdown]
 # The coefficients are those of [`tour_destination.yml`](../files/tour-destination.qmd), whose page prints the
@@ -69,7 +68,7 @@ fig.tight_layout()
 # Shopping and social tours arriving in each zone, next to the retail jobs that draw shoppers.
 
 # %%
-landuse = pd.read_parquet(files / "inputs" / "landuse.parquet").set_index("zone_id").loc[model.zone_ids]
+landuse = model.landuse
 
 
 def arrivals(purpose):

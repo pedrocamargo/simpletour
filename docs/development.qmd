@@ -69,17 +69,19 @@ scripts\dev.bat python docs/scripts/build.py
 ```
 
 On Linux and macOS, `python docs/scripts/build.py`. The dependencies are in the `docs` group:
-`uv pip install --group docs`. The pages run the example model in its AequilibraE project, so they need AequilibraE,
-which the group brings, and mod_spatialite (`libsqlite3-mod-spatialite` on Ubuntu; on Windows AequilibraE downloads it).
+`uv pip install --group docs`. The pages run the example model of `models/mount_isa` in its AequilibraE project, so they
+need AequilibraE and PopulationSim, which the group brings (PopulationSim from GitHub), and mod_spatialite
+(`libsqlite3-mod-spatialite` on Ubuntu; on Windows AequilibraE downloads it).
 
 The group also brings Biogeme, for the estimation example, so the site is built with Python 3.12 or newer. Biogeme
 declares `pandas<3`: the `override-dependencies` of `[tool.uv]` in `pyproject.toml` let uv install it with pandas 3, so
 install the group with uv, from the checkout.
 
-The command has three steps, which can be run alone, for example `build.py api`:
+The command has four steps, which can be run alone, for example `build.py api`:
 
 | Step | What it does |
 | --- | --- |
+| `models` | Packs each model of `models/` into `docs/downloads/<name>.7z`, which the site serves, and copies Mount Isa to `docs/examples/mount_isa/` with its synthetic population, which the other steps but `api` read |
 | `examples` | Converts every `docs/examples/plot_*.py` to a notebook, executes it and saves its gallery thumbnail |
 | `api` | Writes the API reference from the docstrings |
 | `render` | Renders the site with Quarto |

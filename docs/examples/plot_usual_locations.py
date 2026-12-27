@@ -13,7 +13,9 @@
 
 # %%
 import logging
+import shutil
 import tempfile
+from pathlib import Path
 
 import maps
 import matplotlib.pyplot as plt
@@ -22,10 +24,8 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
-from simpletour.examples import create_example
-
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
-root = create_example(temporary.name)  # the example's AequilibraE project
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
 
 # %% [markdown]
@@ -105,7 +105,7 @@ by_sector.reindex(config.sectors).round(3)
 # its students.
 
 # %%
-landuse = pd.read_parquet(files / "inputs" / "landuse.parquet").set_index("zone_id").loc[model.zone_ids]
+landuse = model.landuse
 commuters = persons[persons.work_zone_id >= 0]
 students = persons[persons.school_zone_id >= 0]
 fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.8))

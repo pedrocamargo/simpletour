@@ -1,6 +1,8 @@
 project:
   type: website
   output-dir: _site
+  resources:
+    - downloads/*.7z
   render:
     - "*.qmd"
     - "concepts/*.qmd"
@@ -262,12 +264,6 @@ quartodoc:
             - RELATIONSHIPS
         - name: SyntheticPopulation
           package: simpletour.synthesis
-    - title: "Example models"
-      desc: "The model of Mount Isa and the medium city that ship with the package."
-      package: simpletour.examples
-      contents:
-        - create_example
-        - create_medium_city
 
 format:
   html:

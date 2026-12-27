@@ -694,7 +694,7 @@ Warning
 <section id="time-per-component" class="level2">
 <h2 class="anchored" data-anchor-id="time-per-component">Time per component</h2>
 <p>Seconds of a typical feedback iteration against the number of persons. Zones and stations grow with the persons, so these are not scaling laws in the persons alone. Each panel has its own scale.</p>
-<div id="b930b0e5" class="cell" data-execution_count="6">
+<div id="f9b22fed" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -863,7 +863,7 @@ Warning
 <section id="share-of-each-component" class="level2">
 <h2 class="anchored" data-anchor-id="share-of-each-component">Share of each component</h2>
 <p>Where the demand model’s time goes in a typical iteration. Demand matrices are counted with the trips, and car ownership with skim averaging.</p>
-<div id="23491fde" class="cell" data-execution_count="8">
+<div id="c77046c9" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -875,7 +875,7 @@ Warning
 </section>
 <section id="memory" class="level2">
 <h2 class="anchored" data-anchor-id="memory">Memory</h2>
-<div id="421b97de" class="cell" data-execution_count="9">
+<div id="3bd668b6" class="cell" data-execution_count="9">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -955,7 +955,7 @@ Warning
 <section id="shadow-pricing" class="level3">
 <h3 class="anchored" data-anchor-id="shadow-pricing">Shadow pricing of work and school locations</h3>
 <p><a href="../concepts/destination-choice.html">Shadow prices</a> make the expected choosers of each zone match its employment or enrolment (a similar concept to “doubly constraining” gravity models, for those more accustomed to 4-step models). An iteration computes the expected choosers at the current prices and moves the prices; for work location, it redoes the work-from-home choice too. The first feedback iteration starts from zero prices and later ones from the previous iteration’s. The first also chooses the locations twice, the second time with the cars of the model, so its iterations are those of both. The error is the largest of any zone, |expected - target| / target.</p>
-<div id="e7da386a" class="cell" data-execution_count="10">
+<div id="8b443d1a" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1043,7 +1043,7 @@ Warning
 <section id="feedback-loop" class="level3">
 <h3 class="anchored" data-anchor-id="feedback-loop">Feedback loop</h3>
 <p>Each <a href="../concepts/feedback.html">feedback iteration</a> runs the model and the supply and averages the skims. The dashed lines are the thresholds of the runs’ settings, below which a run would have stopped.</p>
-<div id="0c1ecc01" class="cell" data-execution_count="13">
+<div id="737e5bc3" class="cell" data-execution_count="13">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1056,7 +1056,7 @@ Warning
 <section id="calibration" class="level3">
 <h3 class="anchored" data-anchor-id="calibration">Calibration</h3>
 <p><a href="../files/calibration-targets.html">Calibration</a> runs the model on fixed skims, here the free-flow ones of the synthetic supply, and adjusts the coefficients towards made-up targets, up to ten times or until every value is within 1% of its target. An iteration is one run of the model, after the first with one adjustment. The targets are the same at every size, so the errors show how calibration behaves, not how well the model fits.</p>
-<div id="b23d6e33" class="cell" data-execution_count="14">
+<div id="3c5d92ab" class="cell" data-execution_count="14">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1139,7 +1139,7 @@ Warning
 <section id="thread-scaling" class="level2">
 <h2 class="anchored" data-anchor-id="thread-scaling">Thread scaling</h2>
 <p>The model on 2,500,000 persons and 2,000 zones, with the second of two feedback iterations. Threads are set with <code>threads</code> in the settings, and are not pinned to cores. The processor has 8 performance cores (the grey line) and 16 efficiency cores. More threads than performance cores need efficiency cores, which are slower, so the ideal speed-up of alike cores (dashed) is out of reach.</p>
-<div id="e1acc9ae" class="cell" data-execution_count="17">
+<div id="a6e187d1" class="cell" data-execution_count="17">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1168,7 +1168,7 @@ Warning
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> benchmarks/components.py <span class="at">--grid</span> smoke    <span class="co"># tiny sizes, to test the code</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> docs/scripts/build.py                    <span class="co"># rebuild these pages from the results</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>tests/region.py</code> generates the regions, from the files in <code>tests/region_files/</code>, and they are written to the temporary folder, once. A run’s outputs go there too and are deleted after it. The results go to <code>docs/benchmarks/results.json</code> after every configuration, and <code>--resume</code> carries on an interrupted grid. <code>--max-wait</code> limits the seconds that the script waits for an idle machine before each configuration.</p>
-<div id="39ac320e" class="cell" data-execution_count="18">
+<div id="42a5f729" class="cell" data-execution_count="18">
 <details class="code-fold">
 <summary>benchmarks/components.py</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">"""Benchmarks of each component of simpletour on generated regions of 250,000 to 20 million persons.</span></span>
@@ -1216,7 +1216,7 @@ Warning
 <span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a><span class="co"># The generator of the regions and its stand-in supply are the tests', outside the package</span></span>
 <span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="bu">str</span>(Path(<span class="va">__file__</span>).resolve().parents[<span class="dv">1</span>] <span class="op">/</span> <span class="st">"tests"</span>))</span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> region <span class="im">import</span> FILES, SyntheticSupply, make_region, set_skims</span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> region <span class="im">import</span> FILES, ROAD_FIELDS, SyntheticSupply, make_region, matrix, set_skims</span>
 <span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>REPO <span class="op">=</span> Path(<span class="va">__file__</span>).resolve().parents[<span class="dv">1</span>]</span>
 <span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a></span>
@@ -1364,252 +1364,254 @@ Warning
 <span id="cb2-191"><a href="#cb2-191" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> p, period <span class="kw">in</span> <span class="bu">enumerate</span>(periods):</span>
 <span id="cb2-192"><a href="#cb2-192" aria-hidden="true" tabindex="-1"></a>            car <span class="op">=</span> recorder.time(<span class="st">"demand"</span>, model.trip_matrices, period.name)[<span class="st">"car"</span>]</span>
 <span id="cb2-193"><a href="#cb2-193" aria-hidden="true" tabindex="-1"></a>            times, distance, toll <span class="op">=</span> recorder.time(<span class="st">"assignment"</span>, supply.assign_road, p, car)</span>
-<span id="cb2-194"><a href="#cb2-194" aria-hidden="true" tabindex="-1"></a>            road <span class="op">=</span> {<span class="st">"time"</span>: times, <span class="st">"distance"</span>: distance, <span class="st">"toll"</span>: toll, <span class="st">"weight"</span>: <span class="dv">1</span> <span class="op">/</span> k, <span class="st">"demand"</span>: car}</span>
-<span id="cb2-195"><a href="#cb2-195" aria-hidden="true" tabindex="-1"></a>            change <span class="op">=</span> recorder.time(<span class="st">"skim averaging"</span>, model.skims.set_road, period.name, <span class="op">**</span>road)</span>
-<span id="cb2-196"><a href="#cb2-196" aria-hidden="true" tabindex="-1"></a>            skim_change <span class="op">=</span> <span class="bu">max</span>(skim_change, change)</span>
-<span id="cb2-197"><a href="#cb2-197" aria-hidden="true" tabindex="-1"></a>            total <span class="op">+=</span> <span class="bu">float</span>(car.<span class="bu">sum</span>())</span>
-<span id="cb2-198"><a href="#cb2-198" aria-hidden="true" tabindex="-1"></a>            demand <span class="op">=</span> car.astype(np.float32)</span>
-<span id="cb2-199"><a href="#cb2-199" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> previous[p] <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
-<span id="cb2-200"><a href="#cb2-200" aria-hidden="true" tabindex="-1"></a>                moved <span class="op">+=</span> <span class="bu">float</span>(np.<span class="bu">abs</span>(demand <span class="op">-</span> previous[p]).<span class="bu">sum</span>(dtype<span class="op">=</span>np.float64))</span>
-<span id="cb2-201"><a href="#cb2-201" aria-hidden="true" tabindex="-1"></a>            previous[p] <span class="op">=</span> demand</span>
-<span id="cb2-202"><a href="#cb2-202" aria-hidden="true" tabindex="-1"></a>        demand_change <span class="op">=</span> moved <span class="op">/</span> <span class="bu">max</span>(previous_total, <span class="fl">1.0</span>) <span class="cf">if</span> k <span class="op">&gt;</span> <span class="dv">1</span> <span class="cf">else</span> math.nan</span>
-<span id="cb2-203"><a href="#cb2-203" aria-hidden="true" tabindex="-1"></a>        recorder.iteration(total, skim_change, demand_change)</span>
-<span id="cb2-204"><a href="#cb2-204" aria-hidden="true" tabindex="-1"></a>        previous_total <span class="op">=</span> total</span>
-<span id="cb2-205"><a href="#cb2-205" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-206"><a href="#cb2-206" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> outputs() <span class="op">-&gt;</span> <span class="va">None</span>:</span>
-<span id="cb2-207"><a href="#cb2-207" aria-hidden="true" tabindex="-1"></a>        model.write_outputs(scratch)</span>
-<span id="cb2-208"><a href="#cb2-208" aria-hidden="true" tabindex="-1"></a>        model.save_state(scratch)</span>
-<span id="cb2-209"><a href="#cb2-209" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-210"><a href="#cb2-210" aria-hidden="true" tabindex="-1"></a>    recorder.time(<span class="st">"outputs"</span>, outputs)</span>
-<span id="cb2-211"><a href="#cb2-211" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-194"><a href="#cb2-194" aria-hidden="true" tabindex="-1"></a>            road <span class="op">=</span> matrix(model.centroid_ids, ROAD_FIELDS, (times, distance, toll))</span>
+<span id="cb2-195"><a href="#cb2-195" aria-hidden="true" tabindex="-1"></a>            weights <span class="op">=</span> {<span class="st">"weight"</span>: <span class="dv">1</span> <span class="op">/</span> k, <span class="st">"demand"</span>: matrix(model.centroid_ids, (<span class="st">"car"</span>,), (car,))}</span>
+<span id="cb2-196"><a href="#cb2-196" aria-hidden="true" tabindex="-1"></a>            change <span class="op">=</span> recorder.time(<span class="st">"skim averaging"</span>, model.skims.set_road, period.name, road, <span class="op">**</span>weights)</span>
+<span id="cb2-197"><a href="#cb2-197" aria-hidden="true" tabindex="-1"></a>            skim_change <span class="op">=</span> <span class="bu">max</span>(skim_change, change)</span>
+<span id="cb2-198"><a href="#cb2-198" aria-hidden="true" tabindex="-1"></a>            total <span class="op">+=</span> <span class="bu">float</span>(car.<span class="bu">sum</span>())</span>
+<span id="cb2-199"><a href="#cb2-199" aria-hidden="true" tabindex="-1"></a>            demand <span class="op">=</span> car.astype(np.float32)</span>
+<span id="cb2-200"><a href="#cb2-200" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> previous[p] <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb2-201"><a href="#cb2-201" aria-hidden="true" tabindex="-1"></a>                moved <span class="op">+=</span> <span class="bu">float</span>(np.<span class="bu">abs</span>(demand <span class="op">-</span> previous[p]).<span class="bu">sum</span>(dtype<span class="op">=</span>np.float64))</span>
+<span id="cb2-202"><a href="#cb2-202" aria-hidden="true" tabindex="-1"></a>            previous[p] <span class="op">=</span> demand</span>
+<span id="cb2-203"><a href="#cb2-203" aria-hidden="true" tabindex="-1"></a>        demand_change <span class="op">=</span> moved <span class="op">/</span> <span class="bu">max</span>(previous_total, <span class="fl">1.0</span>) <span class="cf">if</span> k <span class="op">&gt;</span> <span class="dv">1</span> <span class="cf">else</span> math.nan</span>
+<span id="cb2-204"><a href="#cb2-204" aria-hidden="true" tabindex="-1"></a>        recorder.iteration(total, skim_change, demand_change)</span>
+<span id="cb2-205"><a href="#cb2-205" aria-hidden="true" tabindex="-1"></a>        previous_total <span class="op">=</span> total</span>
+<span id="cb2-206"><a href="#cb2-206" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-207"><a href="#cb2-207" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> outputs() <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb2-208"><a href="#cb2-208" aria-hidden="true" tabindex="-1"></a>        model.write_outputs(scratch)</span>
+<span id="cb2-209"><a href="#cb2-209" aria-hidden="true" tabindex="-1"></a>        model.save_state(scratch <span class="op">/</span> <span class="st">"state.npz"</span>)</span>
+<span id="cb2-210"><a href="#cb2-210" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-211"><a href="#cb2-211" aria-hidden="true" tabindex="-1"></a>    recorder.time(<span class="st">"outputs"</span>, outputs)</span>
 <span id="cb2-212"><a href="#cb2-212" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-213"><a href="#cb2-213" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> measure(kind: <span class="bu">str</span>, folder: Path, threads: <span class="bu">int</span>, iterations: <span class="bu">int</span>, scratch: Path) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb2-214"><a href="#cb2-214" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One configuration, in this process"""</span></span>
-<span id="cb2-215"><a href="#cb2-215" aria-hidden="true" tabindex="-1"></a>    recorder <span class="op">=</span> Recorder()</span>
-<span id="cb2-216"><a href="#cb2-216" aria-hidden="true" tabindex="-1"></a>    logger <span class="op">=</span> logging.getLogger(<span class="st">"simpletour"</span>)</span>
-<span id="cb2-217"><a href="#cb2-217" aria-hidden="true" tabindex="-1"></a>    logger.addHandler(recorder)</span>
-<span id="cb2-218"><a href="#cb2-218" aria-hidden="true" tabindex="-1"></a>    logger.setLevel(logging.DEBUG)</span>
-<span id="cb2-219"><a href="#cb2-219" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-220"><a href="#cb2-220" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the region's settings with a thread count</span></span>
-<span id="cb2-221"><a href="#cb2-221" aria-hidden="true" tabindex="-1"></a>    settings <span class="op">=</span> yaml.safe_load((folder <span class="op">/</span> <span class="st">"settings.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>)) <span class="op">|</span> {<span class="st">"threads"</span>: threads}</span>
-<span id="cb2-222"><a href="#cb2-222" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> folder <span class="op">/</span> <span class="ss">f"settings_</span><span class="sc">{</span>threads<span class="sc">}</span><span class="ss">_threads.yml"</span></span>
-<span id="cb2-223"><a href="#cb2-223" aria-hidden="true" tabindex="-1"></a>    path.write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
-<span id="cb2-224"><a href="#cb2-224" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-225"><a href="#cb2-225" aria-hidden="true" tabindex="-1"></a>    since <span class="op">=</span> cpu_seconds()</span>
-<span id="cb2-226"><a href="#cb2-226" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> recorder.time(<span class="st">"load"</span>, DemandModel, path)</span>
-<span id="cb2-227"><a href="#cb2-227" aria-hidden="true" tabindex="-1"></a>    supply <span class="op">=</span> SyntheticSupply(folder)</span>
-<span id="cb2-228"><a href="#cb2-228" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> kind <span class="op">==</span> <span class="st">"calibration"</span>:</span>
-<span id="cb2-229"><a href="#cb2-229" aria-hidden="true" tabindex="-1"></a>        recorder.time(<span class="st">"initial skims"</span>, set_skims, model, supply)</span>
-<span id="cb2-230"><a href="#cb2-230" aria-hidden="true" tabindex="-1"></a>        model.calibrate(folder <span class="op">/</span> <span class="st">"calibration_targets.yml"</span>, CALIBRATION_ITERATIONS, CALIBRATION_TOLERANCE)</span>
-<span id="cb2-231"><a href="#cb2-231" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
-<span id="cb2-232"><a href="#cb2-232" aria-hidden="true" tabindex="-1"></a>        chain(model, supply, iterations, recorder, scratch)</span>
-<span id="cb2-233"><a href="#cb2-233" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-234"><a href="#cb2-234" aria-hidden="true" tabindex="-1"></a>    recorder.peak()</span>
-<span id="cb2-235"><a href="#cb2-235" aria-hidden="true" tabindex="-1"></a>    peak <span class="op">=</span> <span class="bu">getattr</span>(psutil.Process().memory_info(), <span class="st">"peak_wset"</span>, recorder.top)  <span class="co"># before the tables below</span></span>
-<span id="cb2-236"><a href="#cb2-236" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
-<span id="cb2-237"><a href="#cb2-237" aria-hidden="true" tabindex="-1"></a>        <span class="st">"background_cpu"</span>: background(since),</span>
-<span id="cb2-238"><a href="#cb2-238" aria-hidden="true" tabindex="-1"></a>        <span class="st">"peak_gb"</span>: peak <span class="op">/</span> <span class="fl">1e9</span>,</span>
-<span id="cb2-239"><a href="#cb2-239" aria-hidden="true" tabindex="-1"></a>        <span class="st">"tours"</span>: <span class="bu">len</span>(model.tours),</span>
-<span id="cb2-240"><a href="#cb2-240" aria-hidden="true" tabindex="-1"></a>        <span class="st">"trips"</span>: <span class="bu">len</span>(model.trips),</span>
-<span id="cb2-241"><a href="#cb2-241" aria-hidden="true" tabindex="-1"></a>        <span class="st">"once"</span>: recorder.once,</span>
-<span id="cb2-242"><a href="#cb2-242" aria-hidden="true" tabindex="-1"></a>        <span class="st">"iterations"</span>: recorder.iterations,</span>
-<span id="cb2-243"><a href="#cb2-243" aria-hidden="true" tabindex="-1"></a>        <span class="st">"shadow_pricing"</span>: recorder.shadow_pricing,</span>
-<span id="cb2-244"><a href="#cb2-244" aria-hidden="true" tabindex="-1"></a>        <span class="st">"lots"</span>: recorder.lots,</span>
-<span id="cb2-245"><a href="#cb2-245" aria-hidden="true" tabindex="-1"></a>        <span class="st">"calibration"</span>: recorder.calibration,</span>
-<span id="cb2-246"><a href="#cb2-246" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb2-247"><a href="#cb2-247" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-248"><a href="#cb2-248" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-249"><a href="#cb2-249" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wait_for_idle(max_wait: <span class="bu">float</span>) <span class="op">-&gt;</span> <span class="bu">tuple</span>[<span class="bu">float</span>, <span class="bu">int</span>]:</span>
-<span id="cb2-250"><a href="#cb2-250" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Sample the CPU until it is idle or `max_wait` seconds have passed: the last sample and the seconds waited"""</span></span>
-<span id="cb2-251"><a href="#cb2-251" aria-hidden="true" tabindex="-1"></a>    start, report <span class="op">=</span> time.monotonic(), <span class="fl">0.0</span></span>
-<span id="cb2-252"><a href="#cb2-252" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="va">True</span>:</span>
-<span id="cb2-253"><a href="#cb2-253" aria-hidden="true" tabindex="-1"></a>        cpu <span class="op">=</span> psutil.cpu_percent(interval<span class="op">=</span>SAMPLE_SECONDS)</span>
-<span id="cb2-254"><a href="#cb2-254" aria-hidden="true" tabindex="-1"></a>        waited <span class="op">=</span> time.monotonic() <span class="op">-</span> start</span>
-<span id="cb2-255"><a href="#cb2-255" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> cpu <span class="op">&lt;=</span> IDLE_CPU <span class="kw">or</span> waited <span class="op">&gt;=</span> max_wait:</span>
-<span id="cb2-256"><a href="#cb2-256" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> cpu, <span class="bu">round</span>(waited)</span>
-<span id="cb2-257"><a href="#cb2-257" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> waited <span class="op">&gt;=</span> report:</span>
-<span id="cb2-258"><a href="#cb2-258" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"the machine is busy (</span><span class="sc">{</span>cpu<span class="sc">:.0f}</span><span class="ss">% CPU): waiting"</span>, flush<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-259"><a href="#cb2-259" aria-hidden="true" tabindex="-1"></a>            report <span class="op">=</span> waited <span class="op">+</span> <span class="dv">60</span></span>
-<span id="cb2-260"><a href="#cb2-260" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-261"><a href="#cb2-261" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-262"><a href="#cb2-262" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(kind: <span class="bu">str</span>, folder: Path, threads: <span class="bu">int</span>, iterations: <span class="bu">int</span>, max_wait: <span class="bu">float</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb2-263"><a href="#cb2-263" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One configuration, in a fresh process once the machine is idle"""</span></span>
-<span id="cb2-264"><a href="#cb2-264" aria-hidden="true" tabindex="-1"></a>    cpu, waited <span class="op">=</span> wait_for_idle(max_wait)</span>
-<span id="cb2-265"><a href="#cb2-265" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> tempfile.TemporaryDirectory(<span class="bu">dir</span><span class="op">=</span>folder.parent) <span class="im">as</span> scratch:</span>
-<span id="cb2-266"><a href="#cb2-266" aria-hidden="true" tabindex="-1"></a>        child <span class="op">=</span> [sys.executable, <span class="va">__file__</span>, <span class="st">"--child"</span>, kind, <span class="bu">str</span>(folder), <span class="bu">str</span>(threads), <span class="bu">str</span>(iterations), scratch]</span>
-<span id="cb2-267"><a href="#cb2-267" aria-hidden="true" tabindex="-1"></a>        subprocess.run(child, check<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-268"><a href="#cb2-268" aria-hidden="true" tabindex="-1"></a>        text <span class="op">=</span> Path(scratch, <span class="st">"result.json"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
-<span id="cb2-269"><a href="#cb2-269" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> json.loads(text, parse_float<span class="op">=</span><span class="kw">lambda</span> value: <span class="bu">float</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">float</span>(value)<span class="sc">:.5g}</span><span class="ss">"</span>))</span>
-<span id="cb2-270"><a href="#cb2-270" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"cpu_before"</span>: cpu, <span class="st">"waited_s"</span>: waited} <span class="op">|</span> result</span>
-<span id="cb2-271"><a href="#cb2-271" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-272"><a href="#cb2-272" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-273"><a href="#cb2-273" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> region(root: Path, persons: <span class="bu">int</span>, zones: <span class="bu">int</span>, stations: <span class="bu">int</span>) <span class="op">-&gt;</span> Path:</span>
-<span id="cb2-274"><a href="#cb2-274" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Folder of a generated region, written on first use; a changed generator or file writes a new one"""</span></span>
-<span id="cb2-275"><a href="#cb2-275" aria-hidden="true" tabindex="-1"></a>    sources <span class="op">=</span> [FILES.with_name(<span class="st">"region.py"</span>), <span class="op">*</span><span class="bu">sorted</span>(FILES.rglob(<span class="st">"*.yml"</span>))]</span>
-<span id="cb2-276"><a href="#cb2-276" aria-hidden="true" tabindex="-1"></a>    version <span class="op">=</span> hashlib.sha256(<span class="st">b""</span>.join(source.read_bytes() <span class="cf">for</span> source <span class="kw">in</span> sources)).hexdigest()[:<span class="dv">8</span>]</span>
-<span id="cb2-277"><a href="#cb2-277" aria-hidden="true" tabindex="-1"></a>    folder <span class="op">=</span> root <span class="op">/</span> <span class="ss">f"</span><span class="sc">{</span>persons<span class="sc">}</span><span class="ss">p_</span><span class="sc">{</span>zones<span class="sc">}</span><span class="ss">z_</span><span class="sc">{</span>stations<span class="sc">}</span><span class="ss">s_</span><span class="sc">{</span>version<span class="sc">}</span><span class="ss">"</span></span>
-<span id="cb2-278"><a href="#cb2-278" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (folder <span class="op">/</span> <span class="st">"settings.yml"</span>).exists():</span>
-<span id="cb2-279"><a href="#cb2-279" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"writing the region of </span><span class="sc">{</span>persons<span class="sc">:,}</span><span class="ss"> persons and </span><span class="sc">{</span>zones<span class="sc">:,}</span><span class="ss"> zones"</span>, flush<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-280"><a href="#cb2-280" aria-hidden="true" tabindex="-1"></a>        make_region(folder, zones, persons, stations)</span>
-<span id="cb2-281"><a href="#cb2-281" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> folder</span>
-<span id="cb2-282"><a href="#cb2-282" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-283"><a href="#cb2-283" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-284"><a href="#cb2-284" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cpu_name() <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
-<span id="cb2-285"><a href="#cb2-285" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> sys.platform <span class="op">==</span> <span class="st">"win32"</span>:</span>
-<span id="cb2-286"><a href="#cb2-286" aria-hidden="true" tabindex="-1"></a>        <span class="im">import</span> winreg</span>
-<span id="cb2-287"><a href="#cb2-287" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-288"><a href="#cb2-288" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, <span class="vs">r"HARDWARE</span><span class="dv">\D</span><span class="vs">ESCRIPTION</span><span class="dv">\S</span><span class="vs">ystem</span><span class="er">\</span><span class="vs">CentralProcessor</span><span class="ch">\0</span><span class="vs">"</span>) <span class="im">as</span> key:</span>
-<span id="cb2-289"><a href="#cb2-289" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> winreg.QueryValueEx(key, <span class="st">"ProcessorNameString"</span>)[<span class="dv">0</span>].strip()</span>
-<span id="cb2-290"><a href="#cb2-290" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> platform.processor()</span>
-<span id="cb2-291"><a href="#cb2-291" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-292"><a href="#cb2-292" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-293"><a href="#cb2-293" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hybrid_cores() <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">int</span>]:</span>
-<span id="cb2-294"><a href="#cb2-294" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Performance and efficiency cores of a hybrid processor, as Windows classes them; empty elsewhere"""</span></span>
-<span id="cb2-295"><a href="#cb2-295" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> sys.platform <span class="op">!=</span> <span class="st">"win32"</span>:</span>
-<span id="cb2-296"><a href="#cb2-296" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {}</span>
-<span id="cb2-297"><a href="#cb2-297" aria-hidden="true" tabindex="-1"></a>    kernel32 <span class="op">=</span> ctypes.windll.kernel32</span>
-<span id="cb2-298"><a href="#cb2-298" aria-hidden="true" tabindex="-1"></a>    length <span class="op">=</span> ctypes.c_ulong()</span>
-<span id="cb2-299"><a href="#cb2-299" aria-hidden="true" tabindex="-1"></a>    kernel32.GetSystemCpuSetInformation(<span class="va">None</span>, <span class="dv">0</span>, ctypes.byref(length), <span class="va">None</span>, <span class="dv">0</span>)</span>
-<span id="cb2-300"><a href="#cb2-300" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> ctypes.create_string_buffer(length.value)</span>
-<span id="cb2-301"><a href="#cb2-301" aria-hidden="true" tabindex="-1"></a>    kernel32.GetSystemCpuSetInformation(data, length, ctypes.byref(length), <span class="va">None</span>, <span class="dv">0</span>)</span>
-<span id="cb2-302"><a href="#cb2-302" aria-hidden="true" tabindex="-1"></a>    classes, offset <span class="op">=</span> {}, <span class="dv">0</span></span>
-<span id="cb2-303"><a href="#cb2-303" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> offset <span class="op">&lt;</span> length.value:  <span class="co"># SYSTEM_CPU_SET_INFORMATION records: group, core index and efficiency class</span></span>
-<span id="cb2-304"><a href="#cb2-304" aria-hidden="true" tabindex="-1"></a>        classes[data.raw[offset <span class="op">+</span> <span class="dv">12</span>], data.raw[offset <span class="op">+</span> <span class="dv">15</span>]] <span class="op">=</span> data.raw[offset <span class="op">+</span> <span class="dv">18</span>]</span>
-<span id="cb2-305"><a href="#cb2-305" aria-hidden="true" tabindex="-1"></a>        offset <span class="op">+=</span> <span class="bu">int</span>.from_bytes(data.raw[offset : offset <span class="op">+</span> <span class="dv">4</span>], <span class="st">"little"</span>)</span>
-<span id="cb2-306"><a href="#cb2-306" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(<span class="bu">set</span>(classes.values())) <span class="op">&lt;</span> <span class="dv">2</span>:</span>
-<span id="cb2-307"><a href="#cb2-307" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {}</span>
-<span id="cb2-308"><a href="#cb2-308" aria-hidden="true" tabindex="-1"></a>    performance <span class="op">=</span> <span class="bu">list</span>(classes.values()).count(<span class="bu">max</span>(classes.values()))</span>
-<span id="cb2-309"><a href="#cb2-309" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"performance_cores"</span>: performance, <span class="st">"efficiency_cores"</span>: <span class="bu">len</span>(classes) <span class="op">-</span> performance}</span>
-<span id="cb2-310"><a href="#cb2-310" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-311"><a href="#cb2-311" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-312"><a href="#cb2-312" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> environment() <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb2-313"><a href="#cb2-313" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The machine and the software"""</span></span>
-<span id="cb2-314"><a href="#cb2-314" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-315"><a href="#cb2-315" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> git(<span class="op">*</span>args: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
-<span id="cb2-316"><a href="#cb2-316" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> subprocess.run([<span class="st">"git"</span>, <span class="op">*</span>args], cwd<span class="op">=</span>REPO, capture_output<span class="op">=</span><span class="va">True</span>, text<span class="op">=</span><span class="va">True</span>).stdout.strip()</span>
-<span id="cb2-317"><a href="#cb2-317" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-318"><a href="#cb2-318" aria-hidden="true" tabindex="-1"></a>    changed <span class="op">=</span> git(<span class="st">"status"</span>, <span class="st">"--porcelain"</span>, <span class="st">"src"</span>, <span class="st">"benchmarks"</span>, <span class="st">"tests/region.py"</span>, <span class="st">"tests/region_files"</span>, <span class="st">"meson.build"</span>)</span>
-<span id="cb2-319"><a href="#cb2-319" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
-<span id="cb2-320"><a href="#cb2-320" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cpu"</span>: cpu_name(),</span>
-<span id="cb2-321"><a href="#cb2-321" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cores"</span>: psutil.cpu_count(logical<span class="op">=</span><span class="va">False</span>),</span>
-<span id="cb2-322"><a href="#cb2-322" aria-hidden="true" tabindex="-1"></a>        <span class="st">"threads"</span>: psutil.cpu_count(),</span>
-<span id="cb2-323"><a href="#cb2-323" aria-hidden="true" tabindex="-1"></a>        <span class="op">**</span>hybrid_cores(),</span>
-<span id="cb2-324"><a href="#cb2-324" aria-hidden="true" tabindex="-1"></a>        <span class="st">"ram_gb"</span>: <span class="bu">round</span>(psutil.virtual_memory().total <span class="op">/</span> <span class="fl">1e9</span>),</span>
-<span id="cb2-325"><a href="#cb2-325" aria-hidden="true" tabindex="-1"></a>        <span class="st">"os"</span>: platform.platform(),</span>
-<span id="cb2-326"><a href="#cb2-326" aria-hidden="true" tabindex="-1"></a>        <span class="st">"python"</span>: platform.python_version(),</span>
-<span id="cb2-327"><a href="#cb2-327" aria-hidden="true" tabindex="-1"></a>        <span class="st">"numpy"</span>: np.__version__,</span>
-<span id="cb2-328"><a href="#cb2-328" aria-hidden="true" tabindex="-1"></a>        <span class="st">"simpletour"</span>: metadata.version(<span class="st">"simpletour"</span>),</span>
-<span id="cb2-329"><a href="#cb2-329" aria-hidden="true" tabindex="-1"></a>        <span class="st">"commit"</span>: git(<span class="st">"rev-parse"</span>, <span class="st">"--short"</span>, <span class="st">"HEAD"</span>) <span class="op">+</span> (<span class="st">" with uncommitted changes"</span> <span class="cf">if</span> changed <span class="cf">else</span> <span class="st">""</span>),</span>
-<span id="cb2-330"><a href="#cb2-330" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb2-331"><a href="#cb2-331" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-332"><a href="#cb2-332" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-333"><a href="#cb2-333" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tolerances() <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]:</span>
-<span id="cb2-334"><a href="#cb2-334" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The convergence criteria of the loop, of shadow pricing and of calibration"""</span></span>
-<span id="cb2-335"><a href="#cb2-335" aria-hidden="true" tabindex="-1"></a>    work <span class="op">=</span> yaml.safe_load((FILES <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"work_location.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
-<span id="cb2-336"><a href="#cb2-336" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
-<span id="cb2-337"><a href="#cb2-337" aria-hidden="true" tabindex="-1"></a>        <span class="st">"skim_change"</span>: SKIM_CHANGE,</span>
-<span id="cb2-338"><a href="#cb2-338" aria-hidden="true" tabindex="-1"></a>        <span class="st">"demand_change"</span>: DEMAND_CHANGE,</span>
-<span id="cb2-339"><a href="#cb2-339" aria-hidden="true" tabindex="-1"></a>        <span class="st">"shadow_pricing"</span>: work[<span class="st">"shadow_pricing"</span>][<span class="st">"tolerance"</span>],</span>
-<span id="cb2-340"><a href="#cb2-340" aria-hidden="true" tabindex="-1"></a>        <span class="st">"calibration"</span>: CALIBRATION_TOLERANCE,</span>
-<span id="cb2-341"><a href="#cb2-341" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb2-342"><a href="#cb2-342" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-343"><a href="#cb2-343" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-344"><a href="#cb2-344" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> save(path: Path, header: <span class="bu">dict</span>, runs: <span class="bu">list</span>[<span class="bu">dict</span>]) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
-<span id="cb2-345"><a href="#cb2-345" aria-hidden="true" tabindex="-1"></a>    <span class="co"># One line per run, so that the file stays readable</span></span>
-<span id="cb2-346"><a href="#cb2-346" aria-hidden="true" tabindex="-1"></a>    lines <span class="op">=</span> <span class="st">",</span><span class="ch">\n</span><span class="st">"</span>.join(<span class="st">"  "</span> <span class="op">+</span> json.dumps(result) <span class="cf">for</span> result <span class="kw">in</span> runs)</span>
-<span id="cb2-347"><a href="#cb2-347" aria-hidden="true" tabindex="-1"></a>    text <span class="op">=</span> json.dumps(header, indent<span class="op">=</span><span class="dv">1</span>)[:<span class="op">-</span><span class="dv">2</span>] <span class="op">+</span> <span class="ss">f',</span><span class="ch">\n</span><span class="ss"> "runs": [</span><span class="ch">\n</span><span class="sc">{</span>lines<span class="sc">}</span><span class="ch">\n</span><span class="ss"> ]</span><span class="ch">\n}}\n</span><span class="ss">'</span></span>
-<span id="cb2-348"><a href="#cb2-348" aria-hidden="true" tabindex="-1"></a>    path.parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-349"><a href="#cb2-349" aria-hidden="true" tabindex="-1"></a>    temporary <span class="op">=</span> path.with_suffix(<span class="st">".tmp"</span>)  <span class="co"># so that an interruption never leaves half a file</span></span>
-<span id="cb2-350"><a href="#cb2-350" aria-hidden="true" tabindex="-1"></a>    temporary.write_text(text, encoding<span class="op">=</span><span class="st">"utf-8"</span>, newline<span class="op">=</span><span class="st">"</span><span class="ch">\n</span><span class="st">"</span>)</span>
-<span id="cb2-351"><a href="#cb2-351" aria-hidden="true" tabindex="-1"></a>    temporary.replace(path)</span>
-<span id="cb2-352"><a href="#cb2-352" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-353"><a href="#cb2-353" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-354"><a href="#cb2-354" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main() <span class="op">-&gt;</span> <span class="va">None</span>:</span>
-<span id="cb2-355"><a href="#cb2-355" aria-hidden="true" tabindex="-1"></a>    parser <span class="op">=</span> argparse.ArgumentParser(description<span class="op">=</span>(__doc__ <span class="kw">or</span> <span class="st">""</span>).splitlines()[<span class="dv">0</span>])</span>
-<span id="cb2-356"><a href="#cb2-356" aria-hidden="true" tabindex="-1"></a>    what <span class="op">=</span> parser.add_mutually_exclusive_group(required<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-357"><a href="#cb2-357" aria-hidden="true" tabindex="-1"></a>    what.add_argument(<span class="st">"--grid"</span>, choices<span class="op">=</span>GRIDS)</span>
-<span id="cb2-358"><a href="#cb2-358" aria-hidden="true" tabindex="-1"></a>    what.add_argument(<span class="st">"--child"</span>, nargs<span class="op">=</span><span class="dv">5</span>, <span class="bu">help</span><span class="op">=</span>argparse.SUPPRESS)</span>
-<span id="cb2-359"><a href="#cb2-359" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(</span>
-<span id="cb2-360"><a href="#cb2-360" aria-hidden="true" tabindex="-1"></a>        <span class="st">"--regions"</span>,</span>
-<span id="cb2-361"><a href="#cb2-361" aria-hidden="true" tabindex="-1"></a>        <span class="bu">type</span><span class="op">=</span>Path,</span>
-<span id="cb2-362"><a href="#cb2-362" aria-hidden="true" tabindex="-1"></a>        default<span class="op">=</span>Path(tempfile.gettempdir()) <span class="op">/</span> <span class="st">"simpletour_benchmarks"</span>,</span>
-<span id="cb2-363"><a href="#cb2-363" aria-hidden="true" tabindex="-1"></a>        <span class="bu">help</span><span class="op">=</span><span class="st">"folder of the generated regions, kept between runs; default: </span><span class="sc">%(default)s</span><span class="st">"</span>,</span>
-<span id="cb2-364"><a href="#cb2-364" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb2-365"><a href="#cb2-365" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(<span class="st">"--output"</span>, <span class="bu">type</span><span class="op">=</span>Path, <span class="bu">help</span><span class="op">=</span><span class="st">"default: docs/benchmarks/results.json"</span>)</span>
-<span id="cb2-366"><a href="#cb2-366" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(</span>
-<span id="cb2-367"><a href="#cb2-367" aria-hidden="true" tabindex="-1"></a>        <span class="st">"--resume"</span>, action<span class="op">=</span><span class="st">"store_true"</span>, <span class="bu">help</span><span class="op">=</span><span class="st">"keep the runs of this grid and commit in the output, and do the rest"</span></span>
-<span id="cb2-368"><a href="#cb2-368" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb2-369"><a href="#cb2-369" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(</span>
-<span id="cb2-370"><a href="#cb2-370" aria-hidden="true" tabindex="-1"></a>        <span class="st">"--max-wait"</span>, <span class="bu">type</span><span class="op">=</span><span class="bu">float</span>, <span class="bu">help</span><span class="op">=</span><span class="st">"seconds to wait for an idle machine; default: no limit (smoke: 0)"</span></span>
-<span id="cb2-371"><a href="#cb2-371" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb2-372"><a href="#cb2-372" aria-hidden="true" tabindex="-1"></a>    args <span class="op">=</span> parser.parse_args()</span>
-<span id="cb2-373"><a href="#cb2-373" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-374"><a href="#cb2-374" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> args.child:</span>
-<span id="cb2-375"><a href="#cb2-375" aria-hidden="true" tabindex="-1"></a>        kind, folder, threads, iterations, scratch <span class="op">=</span> args.child</span>
-<span id="cb2-376"><a href="#cb2-376" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> measure(kind, Path(folder), <span class="bu">int</span>(threads), <span class="bu">int</span>(iterations), Path(scratch))</span>
-<span id="cb2-377"><a href="#cb2-377" aria-hidden="true" tabindex="-1"></a>        Path(scratch, <span class="st">"result.json"</span>).write_text(json.dumps(result), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
-<span id="cb2-378"><a href="#cb2-378" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
-<span id="cb2-379"><a href="#cb2-379" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-380"><a href="#cb2-380" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> time.monotonic()</span>
-<span id="cb2-381"><a href="#cb2-381" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> args.output <span class="kw">is</span> <span class="va">None</span>:</span>
-<span id="cb2-382"><a href="#cb2-382" aria-hidden="true" tabindex="-1"></a>        args.output <span class="op">=</span> REPO <span class="op">/</span> <span class="st">"docs"</span> <span class="op">/</span> <span class="st">"benchmarks"</span> <span class="op">/</span> <span class="st">"results.json"</span></span>
-<span id="cb2-383"><a href="#cb2-383" aria-hidden="true" tabindex="-1"></a>    grid <span class="op">=</span> GRIDS[args.grid]</span>
-<span id="cb2-384"><a href="#cb2-384" aria-hidden="true" tabindex="-1"></a>    max_wait <span class="op">=</span> args.max_wait <span class="cf">if</span> args.max_wait <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="cf">else</span> <span class="dv">0</span> <span class="cf">if</span> args.grid <span class="op">==</span> <span class="st">"smoke"</span> <span class="cf">else</span> math.inf</span>
-<span id="cb2-385"><a href="#cb2-385" aria-hidden="true" tabindex="-1"></a>    sizes <span class="op">=</span> {persons: (zones, stations) <span class="cf">for</span> persons, zones, stations <span class="kw">in</span> grid[<span class="st">"regions"</span>]}</span>
-<span id="cb2-386"><a href="#cb2-386" aria-hidden="true" tabindex="-1"></a>    folders <span class="op">=</span> {persons: region(args.regions, persons, <span class="op">*</span>size) <span class="cf">for</span> persons, size <span class="kw">in</span> sizes.items()}</span>
-<span id="cb2-387"><a href="#cb2-387" aria-hidden="true" tabindex="-1"></a>    cores <span class="op">=</span> psutil.cpu_count() <span class="kw">or</span> <span class="dv">1</span></span>
-<span id="cb2-388"><a href="#cb2-388" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-389"><a href="#cb2-389" aria-hidden="true" tabindex="-1"></a>    configurations <span class="op">=</span> [</span>
-<span id="cb2-390"><a href="#cb2-390" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"chain"</span>, persons, cores, ITERATIONS)</span>
-<span id="cb2-391"><a href="#cb2-391" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> persons <span class="kw">in</span> sizes</span>
-<span id="cb2-392"><a href="#cb2-392" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span> <span class="cf">if</span> persons <span class="op">&lt;=</span> grid[<span class="st">"repeated"</span>] <span class="cf">else</span> <span class="dv">1</span>)</span>
-<span id="cb2-393"><a href="#cb2-393" aria-hidden="true" tabindex="-1"></a>    ]</span>
-<span id="cb2-394"><a href="#cb2-394" aria-hidden="true" tabindex="-1"></a>    configurations <span class="op">+=</span> [(<span class="st">"calibration"</span>, persons, cores, <span class="dv">1</span>) <span class="cf">for</span> persons <span class="kw">in</span> sizes]</span>
-<span id="cb2-395"><a href="#cb2-395" aria-hidden="true" tabindex="-1"></a>    counts <span class="op">=</span> <span class="bu">sorted</span>({cores, <span class="op">*</span>(n <span class="cf">for</span> n <span class="kw">in</span> THREADS <span class="cf">if</span> n <span class="op">&lt;</span> cores)})</span>
-<span id="cb2-396"><a href="#cb2-396" aria-hidden="true" tabindex="-1"></a>    configurations <span class="op">+=</span> [(<span class="st">"threads"</span>, grid[<span class="st">"threaded"</span>], n, <span class="dv">2</span>) <span class="cf">for</span> n <span class="kw">in</span> counts]</span>
-<span id="cb2-397"><a href="#cb2-397" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-398"><a href="#cb2-398" aria-hidden="true" tabindex="-1"></a>    header <span class="op">=</span> {</span>
-<span id="cb2-399"><a href="#cb2-399" aria-hidden="true" tabindex="-1"></a>        <span class="st">"grid"</span>: args.grid,</span>
-<span id="cb2-400"><a href="#cb2-400" aria-hidden="true" tabindex="-1"></a>        <span class="st">"date"</span>: datetime.now().isoformat(sep<span class="op">=</span><span class="st">" "</span>, timespec<span class="op">=</span><span class="st">"minutes"</span>),</span>
-<span id="cb2-401"><a href="#cb2-401" aria-hidden="true" tabindex="-1"></a>        <span class="st">"idle_cpu_percent"</span>: IDLE_CPU,</span>
-<span id="cb2-402"><a href="#cb2-402" aria-hidden="true" tabindex="-1"></a>        <span class="st">"tolerances"</span>: tolerances(),</span>
-<span id="cb2-403"><a href="#cb2-403" aria-hidden="true" tabindex="-1"></a>        <span class="st">"environment"</span>: environment(),</span>
-<span id="cb2-404"><a href="#cb2-404" aria-hidden="true" tabindex="-1"></a>        <span class="st">"configurations"</span>: <span class="bu">len</span>(configurations),</span>
-<span id="cb2-405"><a href="#cb2-405" aria-hidden="true" tabindex="-1"></a>        <span class="st">"minutes"</span>: <span class="fl">0.0</span>,</span>
-<span id="cb2-406"><a href="#cb2-406" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb2-407"><a href="#cb2-407" aria-hidden="true" tabindex="-1"></a>    runs <span class="op">=</span> []</span>
-<span id="cb2-408"><a href="#cb2-408" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> args.resume <span class="kw">and</span> args.output.exists():</span>
-<span id="cb2-409"><a href="#cb2-409" aria-hidden="true" tabindex="-1"></a>        previous <span class="op">=</span> json.loads(args.output.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
-<span id="cb2-410"><a href="#cb2-410" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (previous[<span class="st">"grid"</span>], previous[<span class="st">"environment"</span>][<span class="st">"commit"</span>]) <span class="op">==</span> (args.grid, header[<span class="st">"environment"</span>][<span class="st">"commit"</span>]):</span>
-<span id="cb2-411"><a href="#cb2-411" aria-hidden="true" tabindex="-1"></a>            runs <span class="op">=</span> previous[<span class="st">"runs"</span>]</span>
-<span id="cb2-412"><a href="#cb2-412" aria-hidden="true" tabindex="-1"></a>            header[<span class="st">"date"</span>], header[<span class="st">"minutes"</span>] <span class="op">=</span> previous[<span class="st">"date"</span>], previous[<span class="st">"minutes"</span>]</span>
-<span id="cb2-413"><a href="#cb2-413" aria-hidden="true" tabindex="-1"></a>            start <span class="op">-=</span> <span class="dv">60</span> <span class="op">*</span> previous[<span class="st">"minutes"</span>]</span>
-<span id="cb2-414"><a href="#cb2-414" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
-<span id="cb2-415"><a href="#cb2-415" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>args<span class="sc">.</span>output<span class="sc">}</span><span class="ss"> holds another grid or commit: doing every configuration"</span>)</span>
-<span id="cb2-416"><a href="#cb2-416" aria-hidden="true" tabindex="-1"></a>    done <span class="op">=</span> Counter((result[<span class="st">"kind"</span>], result[<span class="st">"persons"</span>], result[<span class="st">"threads"</span>]) <span class="cf">for</span> result <span class="kw">in</span> runs)</span>
-<span id="cb2-417"><a href="#cb2-417" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> number, (kind, persons, threads, iterations) <span class="kw">in</span> <span class="bu">enumerate</span>(configurations, start<span class="op">=</span><span class="dv">1</span>):</span>
-<span id="cb2-418"><a href="#cb2-418" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> done[kind, persons, threads]:</span>
-<span id="cb2-419"><a href="#cb2-419" aria-hidden="true" tabindex="-1"></a>            done[kind, persons, threads] <span class="op">-=</span> <span class="dv">1</span></span>
-<span id="cb2-420"><a href="#cb2-420" aria-hidden="true" tabindex="-1"></a>            <span class="cf">continue</span></span>
-<span id="cb2-421"><a href="#cb2-421" aria-hidden="true" tabindex="-1"></a>        zones, stations <span class="op">=</span> sizes[persons]</span>
-<span id="cb2-422"><a href="#cb2-422" aria-hidden="true" tabindex="-1"></a>        label <span class="op">=</span> <span class="ss">f"[</span><span class="sc">{</span>number<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span><span class="bu">len</span>(configurations)<span class="sc">}</span><span class="ss">] </span><span class="sc">{</span>kind<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>persons<span class="sc">:,}</span><span class="ss"> persons, </span><span class="sc">{</span>threads<span class="sc">}</span><span class="ss"> threads"</span></span>
-<span id="cb2-423"><a href="#cb2-423" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(label, flush<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-424"><a href="#cb2-424" aria-hidden="true" tabindex="-1"></a>        begun <span class="op">=</span> time.monotonic()</span>
-<span id="cb2-425"><a href="#cb2-425" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> run(kind, folders[persons], threads, iterations, max_wait)</span>
-<span id="cb2-426"><a href="#cb2-426" aria-hidden="true" tabindex="-1"></a>        setup <span class="op">=</span> {<span class="st">"kind"</span>: kind, <span class="st">"persons"</span>: persons, <span class="st">"zones"</span>: zones, <span class="st">"stations"</span>: stations, <span class="st">"threads"</span>: threads}</span>
-<span id="cb2-427"><a href="#cb2-427" aria-hidden="true" tabindex="-1"></a>        runs.append(setup <span class="op">|</span> result)</span>
-<span id="cb2-428"><a href="#cb2-428" aria-hidden="true" tabindex="-1"></a>        header[<span class="st">"minutes"</span>] <span class="op">=</span> <span class="bu">round</span>((time.monotonic() <span class="op">-</span> start) <span class="op">/</span> <span class="dv">60</span>, <span class="dv">1</span>)</span>
-<span id="cb2-429"><a href="#cb2-429" aria-hidden="true" tabindex="-1"></a>        save(args.output, header, runs)</span>
-<span id="cb2-430"><a href="#cb2-430" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(</span>
-<span id="cb2-431"><a href="#cb2-431" aria-hidden="true" tabindex="-1"></a>            <span class="ss">f"    </span><span class="sc">{</span>time<span class="sc">.</span>monotonic() <span class="op">-</span> begun<span class="sc">:.0f}</span><span class="ss"> s, peak </span><span class="sc">{</span>result[<span class="st">'peak_gb'</span>]<span class="sc">:.1f}</span><span class="ss"> GB, "</span></span>
-<span id="cb2-432"><a href="#cb2-432" aria-hidden="true" tabindex="-1"></a>            <span class="ss">f"</span><span class="sc">{</span>result[<span class="st">'background_cpu'</span>]<span class="sc">:.0f}</span><span class="ss">% of the CPU used by other processes"</span>,</span>
-<span id="cb2-433"><a href="#cb2-433" aria-hidden="true" tabindex="-1"></a>            flush<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb2-434"><a href="#cb2-434" aria-hidden="true" tabindex="-1"></a>        )</span>
-<span id="cb2-435"><a href="#cb2-435" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>args<span class="sc">.</span>output<span class="sc">}</span><span class="ss"> holds </span><span class="sc">{</span><span class="bu">len</span>(runs)<span class="sc">}</span><span class="ss"> runs, after </span><span class="sc">{</span>header[<span class="st">'minutes'</span>]<span class="sc">}</span><span class="ss"> minutes"</span>)</span>
-<span id="cb2-436"><a href="#cb2-436" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-437"><a href="#cb2-437" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-438"><a href="#cb2-438" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
-<span id="cb2-439"><a href="#cb2-439" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-213"><a href="#cb2-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-214"><a href="#cb2-214" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> measure(kind: <span class="bu">str</span>, folder: Path, threads: <span class="bu">int</span>, iterations: <span class="bu">int</span>, scratch: Path) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb2-215"><a href="#cb2-215" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One configuration, in this process"""</span></span>
+<span id="cb2-216"><a href="#cb2-216" aria-hidden="true" tabindex="-1"></a>    recorder <span class="op">=</span> Recorder()</span>
+<span id="cb2-217"><a href="#cb2-217" aria-hidden="true" tabindex="-1"></a>    logger <span class="op">=</span> logging.getLogger(<span class="st">"simpletour"</span>)</span>
+<span id="cb2-218"><a href="#cb2-218" aria-hidden="true" tabindex="-1"></a>    logger.addHandler(recorder)</span>
+<span id="cb2-219"><a href="#cb2-219" aria-hidden="true" tabindex="-1"></a>    logger.setLevel(logging.DEBUG)</span>
+<span id="cb2-220"><a href="#cb2-220" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-221"><a href="#cb2-221" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the region's settings with a thread count</span></span>
+<span id="cb2-222"><a href="#cb2-222" aria-hidden="true" tabindex="-1"></a>    settings <span class="op">=</span> yaml.safe_load((folder <span class="op">/</span> <span class="st">"settings.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>)) <span class="op">|</span> {<span class="st">"threads"</span>: threads}</span>
+<span id="cb2-223"><a href="#cb2-223" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> folder <span class="op">/</span> <span class="ss">f"settings_</span><span class="sc">{</span>threads<span class="sc">}</span><span class="ss">_threads.yml"</span></span>
+<span id="cb2-224"><a href="#cb2-224" aria-hidden="true" tabindex="-1"></a>    path.write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb2-225"><a href="#cb2-225" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-226"><a href="#cb2-226" aria-hidden="true" tabindex="-1"></a>    since <span class="op">=</span> cpu_seconds()</span>
+<span id="cb2-227"><a href="#cb2-227" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> recorder.time(<span class="st">"load"</span>, DemandModel, path)</span>
+<span id="cb2-228"><a href="#cb2-228" aria-hidden="true" tabindex="-1"></a>    supply <span class="op">=</span> SyntheticSupply(folder)</span>
+<span id="cb2-229"><a href="#cb2-229" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> kind <span class="op">==</span> <span class="st">"calibration"</span>:</span>
+<span id="cb2-230"><a href="#cb2-230" aria-hidden="true" tabindex="-1"></a>        recorder.time(<span class="st">"initial skims"</span>, set_skims, model, supply)</span>
+<span id="cb2-231"><a href="#cb2-231" aria-hidden="true" tabindex="-1"></a>        limits <span class="op">=</span> {<span class="st">"max_iterations"</span>: CALIBRATION_ITERATIONS, <span class="st">"tolerance"</span>: CALIBRATION_TOLERANCE}</span>
+<span id="cb2-232"><a href="#cb2-232" aria-hidden="true" tabindex="-1"></a>        model.calibrate(folder <span class="op">/</span> <span class="st">"calibration_targets.yml"</span>, <span class="op">**</span>limits)</span>
+<span id="cb2-233"><a href="#cb2-233" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb2-234"><a href="#cb2-234" aria-hidden="true" tabindex="-1"></a>        chain(model, supply, iterations, recorder, scratch)</span>
+<span id="cb2-235"><a href="#cb2-235" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-236"><a href="#cb2-236" aria-hidden="true" tabindex="-1"></a>    recorder.peak()</span>
+<span id="cb2-237"><a href="#cb2-237" aria-hidden="true" tabindex="-1"></a>    peak <span class="op">=</span> <span class="bu">getattr</span>(psutil.Process().memory_info(), <span class="st">"peak_wset"</span>, recorder.top)  <span class="co"># before the tables below</span></span>
+<span id="cb2-238"><a href="#cb2-238" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb2-239"><a href="#cb2-239" aria-hidden="true" tabindex="-1"></a>        <span class="st">"background_cpu"</span>: background(since),</span>
+<span id="cb2-240"><a href="#cb2-240" aria-hidden="true" tabindex="-1"></a>        <span class="st">"peak_gb"</span>: peak <span class="op">/</span> <span class="fl">1e9</span>,</span>
+<span id="cb2-241"><a href="#cb2-241" aria-hidden="true" tabindex="-1"></a>        <span class="st">"tours"</span>: <span class="bu">len</span>(model.tours),</span>
+<span id="cb2-242"><a href="#cb2-242" aria-hidden="true" tabindex="-1"></a>        <span class="st">"trips"</span>: <span class="bu">len</span>(model.trips),</span>
+<span id="cb2-243"><a href="#cb2-243" aria-hidden="true" tabindex="-1"></a>        <span class="st">"once"</span>: recorder.once,</span>
+<span id="cb2-244"><a href="#cb2-244" aria-hidden="true" tabindex="-1"></a>        <span class="st">"iterations"</span>: recorder.iterations,</span>
+<span id="cb2-245"><a href="#cb2-245" aria-hidden="true" tabindex="-1"></a>        <span class="st">"shadow_pricing"</span>: recorder.shadow_pricing,</span>
+<span id="cb2-246"><a href="#cb2-246" aria-hidden="true" tabindex="-1"></a>        <span class="st">"lots"</span>: recorder.lots,</span>
+<span id="cb2-247"><a href="#cb2-247" aria-hidden="true" tabindex="-1"></a>        <span class="st">"calibration"</span>: recorder.calibration,</span>
+<span id="cb2-248"><a href="#cb2-248" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb2-249"><a href="#cb2-249" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-250"><a href="#cb2-250" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-251"><a href="#cb2-251" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wait_for_idle(max_wait: <span class="bu">float</span>) <span class="op">-&gt;</span> <span class="bu">tuple</span>[<span class="bu">float</span>, <span class="bu">int</span>]:</span>
+<span id="cb2-252"><a href="#cb2-252" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Sample the CPU until it is idle or `max_wait` seconds have passed: the last sample and the seconds waited"""</span></span>
+<span id="cb2-253"><a href="#cb2-253" aria-hidden="true" tabindex="-1"></a>    start, report <span class="op">=</span> time.monotonic(), <span class="fl">0.0</span></span>
+<span id="cb2-254"><a href="#cb2-254" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="va">True</span>:</span>
+<span id="cb2-255"><a href="#cb2-255" aria-hidden="true" tabindex="-1"></a>        cpu <span class="op">=</span> psutil.cpu_percent(interval<span class="op">=</span>SAMPLE_SECONDS)</span>
+<span id="cb2-256"><a href="#cb2-256" aria-hidden="true" tabindex="-1"></a>        waited <span class="op">=</span> time.monotonic() <span class="op">-</span> start</span>
+<span id="cb2-257"><a href="#cb2-257" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> cpu <span class="op">&lt;=</span> IDLE_CPU <span class="kw">or</span> waited <span class="op">&gt;=</span> max_wait:</span>
+<span id="cb2-258"><a href="#cb2-258" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> cpu, <span class="bu">round</span>(waited)</span>
+<span id="cb2-259"><a href="#cb2-259" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> waited <span class="op">&gt;=</span> report:</span>
+<span id="cb2-260"><a href="#cb2-260" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"the machine is busy (</span><span class="sc">{</span>cpu<span class="sc">:.0f}</span><span class="ss">% CPU): waiting"</span>, flush<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-261"><a href="#cb2-261" aria-hidden="true" tabindex="-1"></a>            report <span class="op">=</span> waited <span class="op">+</span> <span class="dv">60</span></span>
+<span id="cb2-262"><a href="#cb2-262" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-263"><a href="#cb2-263" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-264"><a href="#cb2-264" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(kind: <span class="bu">str</span>, folder: Path, threads: <span class="bu">int</span>, iterations: <span class="bu">int</span>, max_wait: <span class="bu">float</span>) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb2-265"><a href="#cb2-265" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One configuration, in a fresh process once the machine is idle"""</span></span>
+<span id="cb2-266"><a href="#cb2-266" aria-hidden="true" tabindex="-1"></a>    cpu, waited <span class="op">=</span> wait_for_idle(max_wait)</span>
+<span id="cb2-267"><a href="#cb2-267" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> tempfile.TemporaryDirectory(<span class="bu">dir</span><span class="op">=</span>folder.parent) <span class="im">as</span> scratch:</span>
+<span id="cb2-268"><a href="#cb2-268" aria-hidden="true" tabindex="-1"></a>        child <span class="op">=</span> [sys.executable, <span class="va">__file__</span>, <span class="st">"--child"</span>, kind, <span class="bu">str</span>(folder), <span class="bu">str</span>(threads), <span class="bu">str</span>(iterations), scratch]</span>
+<span id="cb2-269"><a href="#cb2-269" aria-hidden="true" tabindex="-1"></a>        subprocess.run(child, check<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-270"><a href="#cb2-270" aria-hidden="true" tabindex="-1"></a>        text <span class="op">=</span> Path(scratch, <span class="st">"result.json"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb2-271"><a href="#cb2-271" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> json.loads(text, parse_float<span class="op">=</span><span class="kw">lambda</span> value: <span class="bu">float</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">float</span>(value)<span class="sc">:.5g}</span><span class="ss">"</span>))</span>
+<span id="cb2-272"><a href="#cb2-272" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"cpu_before"</span>: cpu, <span class="st">"waited_s"</span>: waited} <span class="op">|</span> result</span>
+<span id="cb2-273"><a href="#cb2-273" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-274"><a href="#cb2-274" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-275"><a href="#cb2-275" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> region(root: Path, persons: <span class="bu">int</span>, zones: <span class="bu">int</span>, stations: <span class="bu">int</span>) <span class="op">-&gt;</span> Path:</span>
+<span id="cb2-276"><a href="#cb2-276" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Folder of a generated region, written on first use; a changed generator or file writes a new one"""</span></span>
+<span id="cb2-277"><a href="#cb2-277" aria-hidden="true" tabindex="-1"></a>    sources <span class="op">=</span> [FILES.with_name(<span class="st">"region.py"</span>), <span class="op">*</span><span class="bu">sorted</span>(FILES.rglob(<span class="st">"*.yml"</span>))]</span>
+<span id="cb2-278"><a href="#cb2-278" aria-hidden="true" tabindex="-1"></a>    version <span class="op">=</span> hashlib.sha256(<span class="st">b""</span>.join(source.read_bytes() <span class="cf">for</span> source <span class="kw">in</span> sources)).hexdigest()[:<span class="dv">8</span>]</span>
+<span id="cb2-279"><a href="#cb2-279" aria-hidden="true" tabindex="-1"></a>    folder <span class="op">=</span> root <span class="op">/</span> <span class="ss">f"</span><span class="sc">{</span>persons<span class="sc">}</span><span class="ss">p_</span><span class="sc">{</span>zones<span class="sc">}</span><span class="ss">z_</span><span class="sc">{</span>stations<span class="sc">}</span><span class="ss">s_</span><span class="sc">{</span>version<span class="sc">}</span><span class="ss">"</span></span>
+<span id="cb2-280"><a href="#cb2-280" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> (folder <span class="op">/</span> <span class="st">"settings.yml"</span>).exists():</span>
+<span id="cb2-281"><a href="#cb2-281" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"writing the region of </span><span class="sc">{</span>persons<span class="sc">:,}</span><span class="ss"> persons and </span><span class="sc">{</span>zones<span class="sc">:,}</span><span class="ss"> zones"</span>, flush<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-282"><a href="#cb2-282" aria-hidden="true" tabindex="-1"></a>        make_region(folder, zones, persons, stations)</span>
+<span id="cb2-283"><a href="#cb2-283" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> folder</span>
+<span id="cb2-284"><a href="#cb2-284" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-285"><a href="#cb2-285" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-286"><a href="#cb2-286" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cpu_name() <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb2-287"><a href="#cb2-287" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> sys.platform <span class="op">==</span> <span class="st">"win32"</span>:</span>
+<span id="cb2-288"><a href="#cb2-288" aria-hidden="true" tabindex="-1"></a>        <span class="im">import</span> winreg</span>
+<span id="cb2-289"><a href="#cb2-289" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-290"><a href="#cb2-290" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, <span class="vs">r"HARDWARE</span><span class="dv">\D</span><span class="vs">ESCRIPTION</span><span class="dv">\S</span><span class="vs">ystem</span><span class="er">\</span><span class="vs">CentralProcessor</span><span class="ch">\0</span><span class="vs">"</span>) <span class="im">as</span> key:</span>
+<span id="cb2-291"><a href="#cb2-291" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> winreg.QueryValueEx(key, <span class="st">"ProcessorNameString"</span>)[<span class="dv">0</span>].strip()</span>
+<span id="cb2-292"><a href="#cb2-292" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> platform.processor()</span>
+<span id="cb2-293"><a href="#cb2-293" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-294"><a href="#cb2-294" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-295"><a href="#cb2-295" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hybrid_cores() <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">int</span>]:</span>
+<span id="cb2-296"><a href="#cb2-296" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Performance and efficiency cores of a hybrid processor, as Windows classes them; empty elsewhere"""</span></span>
+<span id="cb2-297"><a href="#cb2-297" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> sys.platform <span class="op">!=</span> <span class="st">"win32"</span>:</span>
+<span id="cb2-298"><a href="#cb2-298" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {}</span>
+<span id="cb2-299"><a href="#cb2-299" aria-hidden="true" tabindex="-1"></a>    kernel32 <span class="op">=</span> ctypes.windll.kernel32</span>
+<span id="cb2-300"><a href="#cb2-300" aria-hidden="true" tabindex="-1"></a>    length <span class="op">=</span> ctypes.c_ulong()</span>
+<span id="cb2-301"><a href="#cb2-301" aria-hidden="true" tabindex="-1"></a>    kernel32.GetSystemCpuSetInformation(<span class="va">None</span>, <span class="dv">0</span>, ctypes.byref(length), <span class="va">None</span>, <span class="dv">0</span>)</span>
+<span id="cb2-302"><a href="#cb2-302" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> ctypes.create_string_buffer(length.value)</span>
+<span id="cb2-303"><a href="#cb2-303" aria-hidden="true" tabindex="-1"></a>    kernel32.GetSystemCpuSetInformation(data, length, ctypes.byref(length), <span class="va">None</span>, <span class="dv">0</span>)</span>
+<span id="cb2-304"><a href="#cb2-304" aria-hidden="true" tabindex="-1"></a>    classes, offset <span class="op">=</span> {}, <span class="dv">0</span></span>
+<span id="cb2-305"><a href="#cb2-305" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> offset <span class="op">&lt;</span> length.value:  <span class="co"># SYSTEM_CPU_SET_INFORMATION records: group, core index and efficiency class</span></span>
+<span id="cb2-306"><a href="#cb2-306" aria-hidden="true" tabindex="-1"></a>        classes[data.raw[offset <span class="op">+</span> <span class="dv">12</span>], data.raw[offset <span class="op">+</span> <span class="dv">15</span>]] <span class="op">=</span> data.raw[offset <span class="op">+</span> <span class="dv">18</span>]</span>
+<span id="cb2-307"><a href="#cb2-307" aria-hidden="true" tabindex="-1"></a>        offset <span class="op">+=</span> <span class="bu">int</span>.from_bytes(data.raw[offset : offset <span class="op">+</span> <span class="dv">4</span>], <span class="st">"little"</span>)</span>
+<span id="cb2-308"><a href="#cb2-308" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">len</span>(<span class="bu">set</span>(classes.values())) <span class="op">&lt;</span> <span class="dv">2</span>:</span>
+<span id="cb2-309"><a href="#cb2-309" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> {}</span>
+<span id="cb2-310"><a href="#cb2-310" aria-hidden="true" tabindex="-1"></a>    performance <span class="op">=</span> <span class="bu">list</span>(classes.values()).count(<span class="bu">max</span>(classes.values()))</span>
+<span id="cb2-311"><a href="#cb2-311" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">"performance_cores"</span>: performance, <span class="st">"efficiency_cores"</span>: <span class="bu">len</span>(classes) <span class="op">-</span> performance}</span>
+<span id="cb2-312"><a href="#cb2-312" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-313"><a href="#cb2-313" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-314"><a href="#cb2-314" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> environment() <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb2-315"><a href="#cb2-315" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The machine and the software"""</span></span>
+<span id="cb2-316"><a href="#cb2-316" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-317"><a href="#cb2-317" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> git(<span class="op">*</span>args: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb2-318"><a href="#cb2-318" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> subprocess.run([<span class="st">"git"</span>, <span class="op">*</span>args], cwd<span class="op">=</span>REPO, capture_output<span class="op">=</span><span class="va">True</span>, text<span class="op">=</span><span class="va">True</span>).stdout.strip()</span>
+<span id="cb2-319"><a href="#cb2-319" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-320"><a href="#cb2-320" aria-hidden="true" tabindex="-1"></a>    changed <span class="op">=</span> git(<span class="st">"status"</span>, <span class="st">"--porcelain"</span>, <span class="st">"src"</span>, <span class="st">"benchmarks"</span>, <span class="st">"tests/region.py"</span>, <span class="st">"tests/region_files"</span>, <span class="st">"meson.build"</span>)</span>
+<span id="cb2-321"><a href="#cb2-321" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb2-322"><a href="#cb2-322" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cpu"</span>: cpu_name(),</span>
+<span id="cb2-323"><a href="#cb2-323" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cores"</span>: psutil.cpu_count(logical<span class="op">=</span><span class="va">False</span>),</span>
+<span id="cb2-324"><a href="#cb2-324" aria-hidden="true" tabindex="-1"></a>        <span class="st">"threads"</span>: psutil.cpu_count(),</span>
+<span id="cb2-325"><a href="#cb2-325" aria-hidden="true" tabindex="-1"></a>        <span class="op">**</span>hybrid_cores(),</span>
+<span id="cb2-326"><a href="#cb2-326" aria-hidden="true" tabindex="-1"></a>        <span class="st">"ram_gb"</span>: <span class="bu">round</span>(psutil.virtual_memory().total <span class="op">/</span> <span class="fl">1e9</span>),</span>
+<span id="cb2-327"><a href="#cb2-327" aria-hidden="true" tabindex="-1"></a>        <span class="st">"os"</span>: platform.platform(),</span>
+<span id="cb2-328"><a href="#cb2-328" aria-hidden="true" tabindex="-1"></a>        <span class="st">"python"</span>: platform.python_version(),</span>
+<span id="cb2-329"><a href="#cb2-329" aria-hidden="true" tabindex="-1"></a>        <span class="st">"numpy"</span>: np.__version__,</span>
+<span id="cb2-330"><a href="#cb2-330" aria-hidden="true" tabindex="-1"></a>        <span class="st">"simpletour"</span>: metadata.version(<span class="st">"simpletour"</span>),</span>
+<span id="cb2-331"><a href="#cb2-331" aria-hidden="true" tabindex="-1"></a>        <span class="st">"commit"</span>: git(<span class="st">"rev-parse"</span>, <span class="st">"--short"</span>, <span class="st">"HEAD"</span>) <span class="op">+</span> (<span class="st">" with uncommitted changes"</span> <span class="cf">if</span> changed <span class="cf">else</span> <span class="st">""</span>),</span>
+<span id="cb2-332"><a href="#cb2-332" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb2-333"><a href="#cb2-333" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-334"><a href="#cb2-334" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-335"><a href="#cb2-335" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tolerances() <span class="op">-&gt;</span> <span class="bu">dict</span>[<span class="bu">str</span>, <span class="bu">float</span>]:</span>
+<span id="cb2-336"><a href="#cb2-336" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The convergence criteria of the loop, of shadow pricing and of calibration"""</span></span>
+<span id="cb2-337"><a href="#cb2-337" aria-hidden="true" tabindex="-1"></a>    work <span class="op">=</span> yaml.safe_load((FILES <span class="op">/</span> <span class="st">"coefficients"</span> <span class="op">/</span> <span class="st">"work_location.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb2-338"><a href="#cb2-338" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {</span>
+<span id="cb2-339"><a href="#cb2-339" aria-hidden="true" tabindex="-1"></a>        <span class="st">"skim_change"</span>: SKIM_CHANGE,</span>
+<span id="cb2-340"><a href="#cb2-340" aria-hidden="true" tabindex="-1"></a>        <span class="st">"demand_change"</span>: DEMAND_CHANGE,</span>
+<span id="cb2-341"><a href="#cb2-341" aria-hidden="true" tabindex="-1"></a>        <span class="st">"shadow_pricing"</span>: work[<span class="st">"shadow_pricing"</span>][<span class="st">"tolerance"</span>],</span>
+<span id="cb2-342"><a href="#cb2-342" aria-hidden="true" tabindex="-1"></a>        <span class="st">"calibration"</span>: CALIBRATION_TOLERANCE,</span>
+<span id="cb2-343"><a href="#cb2-343" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb2-344"><a href="#cb2-344" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-345"><a href="#cb2-345" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-346"><a href="#cb2-346" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> save(path: Path, header: <span class="bu">dict</span>, runs: <span class="bu">list</span>[<span class="bu">dict</span>]) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb2-347"><a href="#cb2-347" aria-hidden="true" tabindex="-1"></a>    <span class="co"># One line per run, so that the file stays readable</span></span>
+<span id="cb2-348"><a href="#cb2-348" aria-hidden="true" tabindex="-1"></a>    lines <span class="op">=</span> <span class="st">",</span><span class="ch">\n</span><span class="st">"</span>.join(<span class="st">"  "</span> <span class="op">+</span> json.dumps(result) <span class="cf">for</span> result <span class="kw">in</span> runs)</span>
+<span id="cb2-349"><a href="#cb2-349" aria-hidden="true" tabindex="-1"></a>    text <span class="op">=</span> json.dumps(header, indent<span class="op">=</span><span class="dv">1</span>)[:<span class="op">-</span><span class="dv">2</span>] <span class="op">+</span> <span class="ss">f',</span><span class="ch">\n</span><span class="ss"> "runs": [</span><span class="ch">\n</span><span class="sc">{</span>lines<span class="sc">}</span><span class="ch">\n</span><span class="ss"> ]</span><span class="ch">\n}}\n</span><span class="ss">'</span></span>
+<span id="cb2-350"><a href="#cb2-350" aria-hidden="true" tabindex="-1"></a>    path.parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-351"><a href="#cb2-351" aria-hidden="true" tabindex="-1"></a>    temporary <span class="op">=</span> path.with_suffix(<span class="st">".tmp"</span>)  <span class="co"># so that an interruption never leaves half a file</span></span>
+<span id="cb2-352"><a href="#cb2-352" aria-hidden="true" tabindex="-1"></a>    temporary.write_text(text, encoding<span class="op">=</span><span class="st">"utf-8"</span>, newline<span class="op">=</span><span class="st">"</span><span class="ch">\n</span><span class="st">"</span>)</span>
+<span id="cb2-353"><a href="#cb2-353" aria-hidden="true" tabindex="-1"></a>    temporary.replace(path)</span>
+<span id="cb2-354"><a href="#cb2-354" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-355"><a href="#cb2-355" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-356"><a href="#cb2-356" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main() <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb2-357"><a href="#cb2-357" aria-hidden="true" tabindex="-1"></a>    parser <span class="op">=</span> argparse.ArgumentParser(description<span class="op">=</span>(__doc__ <span class="kw">or</span> <span class="st">""</span>).splitlines()[<span class="dv">0</span>])</span>
+<span id="cb2-358"><a href="#cb2-358" aria-hidden="true" tabindex="-1"></a>    what <span class="op">=</span> parser.add_mutually_exclusive_group(required<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-359"><a href="#cb2-359" aria-hidden="true" tabindex="-1"></a>    what.add_argument(<span class="st">"--grid"</span>, choices<span class="op">=</span>GRIDS)</span>
+<span id="cb2-360"><a href="#cb2-360" aria-hidden="true" tabindex="-1"></a>    what.add_argument(<span class="st">"--child"</span>, nargs<span class="op">=</span><span class="dv">5</span>, <span class="bu">help</span><span class="op">=</span>argparse.SUPPRESS)</span>
+<span id="cb2-361"><a href="#cb2-361" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(</span>
+<span id="cb2-362"><a href="#cb2-362" aria-hidden="true" tabindex="-1"></a>        <span class="st">"--regions"</span>,</span>
+<span id="cb2-363"><a href="#cb2-363" aria-hidden="true" tabindex="-1"></a>        <span class="bu">type</span><span class="op">=</span>Path,</span>
+<span id="cb2-364"><a href="#cb2-364" aria-hidden="true" tabindex="-1"></a>        default<span class="op">=</span>Path(tempfile.gettempdir()) <span class="op">/</span> <span class="st">"simpletour_benchmarks"</span>,</span>
+<span id="cb2-365"><a href="#cb2-365" aria-hidden="true" tabindex="-1"></a>        <span class="bu">help</span><span class="op">=</span><span class="st">"folder of the generated regions, kept between runs; default: </span><span class="sc">%(default)s</span><span class="st">"</span>,</span>
+<span id="cb2-366"><a href="#cb2-366" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb2-367"><a href="#cb2-367" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(<span class="st">"--output"</span>, <span class="bu">type</span><span class="op">=</span>Path, <span class="bu">help</span><span class="op">=</span><span class="st">"default: docs/benchmarks/results.json"</span>)</span>
+<span id="cb2-368"><a href="#cb2-368" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(</span>
+<span id="cb2-369"><a href="#cb2-369" aria-hidden="true" tabindex="-1"></a>        <span class="st">"--resume"</span>, action<span class="op">=</span><span class="st">"store_true"</span>, <span class="bu">help</span><span class="op">=</span><span class="st">"keep the runs of this grid and commit in the output, and do the rest"</span></span>
+<span id="cb2-370"><a href="#cb2-370" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb2-371"><a href="#cb2-371" aria-hidden="true" tabindex="-1"></a>    parser.add_argument(</span>
+<span id="cb2-372"><a href="#cb2-372" aria-hidden="true" tabindex="-1"></a>        <span class="st">"--max-wait"</span>, <span class="bu">type</span><span class="op">=</span><span class="bu">float</span>, <span class="bu">help</span><span class="op">=</span><span class="st">"seconds to wait for an idle machine; default: no limit (smoke: 0)"</span></span>
+<span id="cb2-373"><a href="#cb2-373" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb2-374"><a href="#cb2-374" aria-hidden="true" tabindex="-1"></a>    args <span class="op">=</span> parser.parse_args()</span>
+<span id="cb2-375"><a href="#cb2-375" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-376"><a href="#cb2-376" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> args.child:</span>
+<span id="cb2-377"><a href="#cb2-377" aria-hidden="true" tabindex="-1"></a>        kind, folder, threads, iterations, scratch <span class="op">=</span> args.child</span>
+<span id="cb2-378"><a href="#cb2-378" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> measure(kind, Path(folder), <span class="bu">int</span>(threads), <span class="bu">int</span>(iterations), Path(scratch))</span>
+<span id="cb2-379"><a href="#cb2-379" aria-hidden="true" tabindex="-1"></a>        Path(scratch, <span class="st">"result.json"</span>).write_text(json.dumps(result), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
+<span id="cb2-380"><a href="#cb2-380" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span></span>
+<span id="cb2-381"><a href="#cb2-381" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-382"><a href="#cb2-382" aria-hidden="true" tabindex="-1"></a>    start <span class="op">=</span> time.monotonic()</span>
+<span id="cb2-383"><a href="#cb2-383" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> args.output <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb2-384"><a href="#cb2-384" aria-hidden="true" tabindex="-1"></a>        args.output <span class="op">=</span> REPO <span class="op">/</span> <span class="st">"docs"</span> <span class="op">/</span> <span class="st">"benchmarks"</span> <span class="op">/</span> <span class="st">"results.json"</span></span>
+<span id="cb2-385"><a href="#cb2-385" aria-hidden="true" tabindex="-1"></a>    grid <span class="op">=</span> GRIDS[args.grid]</span>
+<span id="cb2-386"><a href="#cb2-386" aria-hidden="true" tabindex="-1"></a>    max_wait <span class="op">=</span> args.max_wait <span class="cf">if</span> args.max_wait <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="cf">else</span> <span class="dv">0</span> <span class="cf">if</span> args.grid <span class="op">==</span> <span class="st">"smoke"</span> <span class="cf">else</span> math.inf</span>
+<span id="cb2-387"><a href="#cb2-387" aria-hidden="true" tabindex="-1"></a>    sizes <span class="op">=</span> {persons: (zones, stations) <span class="cf">for</span> persons, zones, stations <span class="kw">in</span> grid[<span class="st">"regions"</span>]}</span>
+<span id="cb2-388"><a href="#cb2-388" aria-hidden="true" tabindex="-1"></a>    folders <span class="op">=</span> {persons: region(args.regions, persons, <span class="op">*</span>size) <span class="cf">for</span> persons, size <span class="kw">in</span> sizes.items()}</span>
+<span id="cb2-389"><a href="#cb2-389" aria-hidden="true" tabindex="-1"></a>    cores <span class="op">=</span> psutil.cpu_count() <span class="kw">or</span> <span class="dv">1</span></span>
+<span id="cb2-390"><a href="#cb2-390" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-391"><a href="#cb2-391" aria-hidden="true" tabindex="-1"></a>    configurations <span class="op">=</span> [</span>
+<span id="cb2-392"><a href="#cb2-392" aria-hidden="true" tabindex="-1"></a>        (<span class="st">"chain"</span>, persons, cores, ITERATIONS)</span>
+<span id="cb2-393"><a href="#cb2-393" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> persons <span class="kw">in</span> sizes</span>
+<span id="cb2-394"><a href="#cb2-394" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span> <span class="cf">if</span> persons <span class="op">&lt;=</span> grid[<span class="st">"repeated"</span>] <span class="cf">else</span> <span class="dv">1</span>)</span>
+<span id="cb2-395"><a href="#cb2-395" aria-hidden="true" tabindex="-1"></a>    ]</span>
+<span id="cb2-396"><a href="#cb2-396" aria-hidden="true" tabindex="-1"></a>    configurations <span class="op">+=</span> [(<span class="st">"calibration"</span>, persons, cores, <span class="dv">1</span>) <span class="cf">for</span> persons <span class="kw">in</span> sizes]</span>
+<span id="cb2-397"><a href="#cb2-397" aria-hidden="true" tabindex="-1"></a>    counts <span class="op">=</span> <span class="bu">sorted</span>({cores, <span class="op">*</span>(n <span class="cf">for</span> n <span class="kw">in</span> THREADS <span class="cf">if</span> n <span class="op">&lt;</span> cores)})</span>
+<span id="cb2-398"><a href="#cb2-398" aria-hidden="true" tabindex="-1"></a>    configurations <span class="op">+=</span> [(<span class="st">"threads"</span>, grid[<span class="st">"threaded"</span>], n, <span class="dv">2</span>) <span class="cf">for</span> n <span class="kw">in</span> counts]</span>
+<span id="cb2-399"><a href="#cb2-399" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-400"><a href="#cb2-400" aria-hidden="true" tabindex="-1"></a>    header <span class="op">=</span> {</span>
+<span id="cb2-401"><a href="#cb2-401" aria-hidden="true" tabindex="-1"></a>        <span class="st">"grid"</span>: args.grid,</span>
+<span id="cb2-402"><a href="#cb2-402" aria-hidden="true" tabindex="-1"></a>        <span class="st">"date"</span>: datetime.now().isoformat(sep<span class="op">=</span><span class="st">" "</span>, timespec<span class="op">=</span><span class="st">"minutes"</span>),</span>
+<span id="cb2-403"><a href="#cb2-403" aria-hidden="true" tabindex="-1"></a>        <span class="st">"idle_cpu_percent"</span>: IDLE_CPU,</span>
+<span id="cb2-404"><a href="#cb2-404" aria-hidden="true" tabindex="-1"></a>        <span class="st">"tolerances"</span>: tolerances(),</span>
+<span id="cb2-405"><a href="#cb2-405" aria-hidden="true" tabindex="-1"></a>        <span class="st">"environment"</span>: environment(),</span>
+<span id="cb2-406"><a href="#cb2-406" aria-hidden="true" tabindex="-1"></a>        <span class="st">"configurations"</span>: <span class="bu">len</span>(configurations),</span>
+<span id="cb2-407"><a href="#cb2-407" aria-hidden="true" tabindex="-1"></a>        <span class="st">"minutes"</span>: <span class="fl">0.0</span>,</span>
+<span id="cb2-408"><a href="#cb2-408" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb2-409"><a href="#cb2-409" aria-hidden="true" tabindex="-1"></a>    runs <span class="op">=</span> []</span>
+<span id="cb2-410"><a href="#cb2-410" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> args.resume <span class="kw">and</span> args.output.exists():</span>
+<span id="cb2-411"><a href="#cb2-411" aria-hidden="true" tabindex="-1"></a>        previous <span class="op">=</span> json.loads(args.output.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span>
+<span id="cb2-412"><a href="#cb2-412" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> (previous[<span class="st">"grid"</span>], previous[<span class="st">"environment"</span>][<span class="st">"commit"</span>]) <span class="op">==</span> (args.grid, header[<span class="st">"environment"</span>][<span class="st">"commit"</span>]):</span>
+<span id="cb2-413"><a href="#cb2-413" aria-hidden="true" tabindex="-1"></a>            runs <span class="op">=</span> previous[<span class="st">"runs"</span>]</span>
+<span id="cb2-414"><a href="#cb2-414" aria-hidden="true" tabindex="-1"></a>            header[<span class="st">"date"</span>], header[<span class="st">"minutes"</span>] <span class="op">=</span> previous[<span class="st">"date"</span>], previous[<span class="st">"minutes"</span>]</span>
+<span id="cb2-415"><a href="#cb2-415" aria-hidden="true" tabindex="-1"></a>            start <span class="op">-=</span> <span class="dv">60</span> <span class="op">*</span> previous[<span class="st">"minutes"</span>]</span>
+<span id="cb2-416"><a href="#cb2-416" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb2-417"><a href="#cb2-417" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>args<span class="sc">.</span>output<span class="sc">}</span><span class="ss"> holds another grid or commit: doing every configuration"</span>)</span>
+<span id="cb2-418"><a href="#cb2-418" aria-hidden="true" tabindex="-1"></a>    done <span class="op">=</span> Counter((result[<span class="st">"kind"</span>], result[<span class="st">"persons"</span>], result[<span class="st">"threads"</span>]) <span class="cf">for</span> result <span class="kw">in</span> runs)</span>
+<span id="cb2-419"><a href="#cb2-419" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> number, (kind, persons, threads, iterations) <span class="kw">in</span> <span class="bu">enumerate</span>(configurations, start<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb2-420"><a href="#cb2-420" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> done[kind, persons, threads]:</span>
+<span id="cb2-421"><a href="#cb2-421" aria-hidden="true" tabindex="-1"></a>            done[kind, persons, threads] <span class="op">-=</span> <span class="dv">1</span></span>
+<span id="cb2-422"><a href="#cb2-422" aria-hidden="true" tabindex="-1"></a>            <span class="cf">continue</span></span>
+<span id="cb2-423"><a href="#cb2-423" aria-hidden="true" tabindex="-1"></a>        zones, stations <span class="op">=</span> sizes[persons]</span>
+<span id="cb2-424"><a href="#cb2-424" aria-hidden="true" tabindex="-1"></a>        label <span class="op">=</span> <span class="ss">f"[</span><span class="sc">{</span>number<span class="sc">}</span><span class="ss">/</span><span class="sc">{</span><span class="bu">len</span>(configurations)<span class="sc">}</span><span class="ss">] </span><span class="sc">{</span>kind<span class="sc">}</span><span class="ss">, </span><span class="sc">{</span>persons<span class="sc">:,}</span><span class="ss"> persons, </span><span class="sc">{</span>threads<span class="sc">}</span><span class="ss"> threads"</span></span>
+<span id="cb2-425"><a href="#cb2-425" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(label, flush<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-426"><a href="#cb2-426" aria-hidden="true" tabindex="-1"></a>        begun <span class="op">=</span> time.monotonic()</span>
+<span id="cb2-427"><a href="#cb2-427" aria-hidden="true" tabindex="-1"></a>        result <span class="op">=</span> run(kind, folders[persons], threads, iterations, max_wait)</span>
+<span id="cb2-428"><a href="#cb2-428" aria-hidden="true" tabindex="-1"></a>        setup <span class="op">=</span> {<span class="st">"kind"</span>: kind, <span class="st">"persons"</span>: persons, <span class="st">"zones"</span>: zones, <span class="st">"stations"</span>: stations, <span class="st">"threads"</span>: threads}</span>
+<span id="cb2-429"><a href="#cb2-429" aria-hidden="true" tabindex="-1"></a>        runs.append(setup <span class="op">|</span> result)</span>
+<span id="cb2-430"><a href="#cb2-430" aria-hidden="true" tabindex="-1"></a>        header[<span class="st">"minutes"</span>] <span class="op">=</span> <span class="bu">round</span>((time.monotonic() <span class="op">-</span> start) <span class="op">/</span> <span class="dv">60</span>, <span class="dv">1</span>)</span>
+<span id="cb2-431"><a href="#cb2-431" aria-hidden="true" tabindex="-1"></a>        save(args.output, header, runs)</span>
+<span id="cb2-432"><a href="#cb2-432" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(</span>
+<span id="cb2-433"><a href="#cb2-433" aria-hidden="true" tabindex="-1"></a>            <span class="ss">f"    </span><span class="sc">{</span>time<span class="sc">.</span>monotonic() <span class="op">-</span> begun<span class="sc">:.0f}</span><span class="ss"> s, peak </span><span class="sc">{</span>result[<span class="st">'peak_gb'</span>]<span class="sc">:.1f}</span><span class="ss"> GB, "</span></span>
+<span id="cb2-434"><a href="#cb2-434" aria-hidden="true" tabindex="-1"></a>            <span class="ss">f"</span><span class="sc">{</span>result[<span class="st">'background_cpu'</span>]<span class="sc">:.0f}</span><span class="ss">% of the CPU used by other processes"</span>,</span>
+<span id="cb2-435"><a href="#cb2-435" aria-hidden="true" tabindex="-1"></a>            flush<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-436"><a href="#cb2-436" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb2-437"><a href="#cb2-437" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>args<span class="sc">.</span>output<span class="sc">}</span><span class="ss"> holds </span><span class="sc">{</span><span class="bu">len</span>(runs)<span class="sc">}</span><span class="ss"> runs, after </span><span class="sc">{</span>header[<span class="st">'minutes'</span>]<span class="sc">}</span><span class="ss"> minutes"</span>)</span>
+<span id="cb2-438"><a href="#cb2-438" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-439"><a href="#cb2-439" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-440"><a href="#cb2-440" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb2-441"><a href="#cb2-441" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 

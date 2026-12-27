@@ -428,7 +428,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="tests" class="level2">
 <h2 class="anchored" data-anchor-id="tests">Tests</h2>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pytest <span class="at">-n</span> logical</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><code>-n logical</code> runs a test on each logical CPU, with pytest-xdist; without it they run one at a time. The test region runs the engine on one thread.</p>
 <p>The tests run the model on a generated region, <code>tests/region.py</code>, and need no AequilibraE. Those that estimate coefficients need <a href="./concepts/estimation.html#installing-biogeme">Biogeme</a>, and are skipped without it; the <code>lint</code> group brings it, on Python 3.12 or newer.</p>
 </section>
 <section id="lint-and-type-check" class="level2">
@@ -462,7 +463,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><code>examples</code></td>
-<td>Converts every <code>docs/examples/plot_*.py</code> to a notebook, executes it and saves its gallery thumbnail</td>
+<td>Converts every <code>docs/examples/plot_*.py</code> to a notebook, executes it and saves its gallery thumbnail, all of them at once</td>
 </tr>
 <tr class="odd">
 <td><code>api</code></td>
@@ -548,7 +549,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="cutting-a-release" class="level3">
 <h3 class="anchored" data-anchor-id="cutting-a-release">Cutting a release</h3>
 <ol type="1">
-<li><p>Set the version in <code>meson.build</code>, the only place where it is written. Merge into <code>main</code> and wait for the workflows to pass. Running the <code>Wheels</code> workflow by hand builds and tests every wheel without publishing.</p></li>
+<li><p>Set the version in <code>meson.build</code>, the only place where it is written. Merge into <code>main</code> and wait for the workflows to pass. Running the <code>Wheels</code> workflow by hand builds every wheel and runs a test of the model with each, without publishing.</p></li>
 <li><p>Tag that commit and push the tag:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> tag v<span class="op">&lt;</span>version<span class="op">&gt;</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push origin v<span class="op">&lt;</span>version<span class="op">&gt;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
@@ -556,7 +557,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ol>
 <p>Publishing the release runs two workflows:</p>
 <ul>
-<li><code>Wheels</code> builds the source distribution and the wheels, tests each wheel and uploads them all to PyPI.</li>
+<li><code>Wheels</code> builds the source distribution and each wheel in a job of its own, runs a test of the model with each wheel and uploads them all to PyPI.</li>
 <li><code>Documentation</code> builds the site from the tag and publishes it.</li>
 </ul>
 <p>PyPI never accepts the same file twice, so a fix to a published release needs a new version.</p>

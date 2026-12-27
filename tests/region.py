@@ -7,6 +7,7 @@ bike-and-ride) and an e-bike, with the files of `region_files/medium_city`.
 """
 
 import shutil
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -257,7 +258,7 @@ def set_skims(model: DemandModel, supply: "SyntheticSupply") -> None:
     model.skims.set_active(matrix(ids, ACTIVE_FIELDS, supply.active_distances()))
 
 
-def matrix(ids: np.ndarray, cores: tuple[str, ...], values: np.ndarray) -> AequilibraeMatrix:
+def matrix(ids: np.ndarray, cores: tuple[str, ...], values: Iterable[np.ndarray]) -> AequilibraeMatrix:
     """An AequilibraeMatrix over `ids` with the arrays of `values`, (len(cores), N, N), as its cores"""
     result = AequilibraeMatrix(index=ids)
     result.update(dict(zip(cores, values, strict=True)))

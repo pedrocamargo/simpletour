@@ -66,7 +66,6 @@ website:
             - concepts/feedback.qmd
             - concepts/skims-memory.qmd
             - concepts/performance.qmd
-            - benchmarks.qmd
         - section: "Using it"
           contents:
             - concepts/estimation.qmd

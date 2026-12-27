@@ -83,7 +83,7 @@ Pages come from:
 | --- | --- |
 | `docs/concepts/` | Concept pages, with [mermaid](https://quarto.org/docs/authoring/diagrams.html) diagrams and citations from `references.bib` |
 | `docs/examples/` | Gallery examples, percent-format scripts |
-| `docs/benchmarks.qmd` | The [Benchmarks](benchmarks.qmd) page, drawn from `docs/benchmarks/results.json`, which `benchmarks/components.py` writes |
+| `docs/concepts/performance.qmd` | The [Performance and Benchmarks](concepts/performance.qmd) page, drawn from `docs/benchmarks/results.json`, which `benchmarks/components.py` writes |
 | `docs/_quarto.yml` | Navigation and the list of objects in the API reference |
 
 A new public function or class needs a line under `quartodoc.sections` in `docs/_quarto.yml`. A new example is a

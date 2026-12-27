@@ -26,41 +26,6 @@ ul.task-list li input[type="checkbox"] {
   margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
   vertical-align: middle;
 }
-/* CSS for syntax highlighting */
-html { -webkit-text-size-adjust: 100%; }
-pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-pre > code.sourceCode > span:empty { height: 1.2em; }
-.sourceCode { overflow: visible; }
-code.sourceCode > span { color: inherit; text-decoration: inherit; }
-div.sourceCode { margin: 1em 0; }
-pre.sourceCode { margin: 0; }
-@media screen {
-div.sourceCode { overflow: auto; }
-}
-@media print {
-pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-}
-pre.numberSource code
-  { counter-reset: source-line 0; }
-pre.numberSource code > span
-  { position: relative; left: -4em; counter-increment: source-line; }
-pre.numberSource code > span > a:first-child::before
-  { content: counter(source-line);
-    position: relative; left: -1em; text-align: right; vertical-align: baseline;
-    border: none; display: inline-block;
-    -webkit-touch-callout: none; -webkit-user-select: none;
-    -khtml-user-select: none; -moz-user-select: none;
-    -ms-user-select: none; user-select: none;
-    padding: 0 4px; width: 4em;
-  }
-pre.numberSource { margin-left: 3em;  padding-left: 4px; }
-div.sourceCode
-  {   }
-@media screen {
-pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-}
 /* CSS for citations */
 div.csl-bib-body { }
 div.csl-entry {
@@ -489,13 +454,7 @@ window.Quarto = {
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../concepts/performance.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Performance</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../benchmarks.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Benchmarks</span></a>
+ <span class="menu-text">Performance and Benchmarks</span></a>
   </div>
 </li>
       </ul>
@@ -539,7 +498,6 @@ window.Quarto = {
   <li><a href="#the-loop" id="toc-the-loop" class="nav-link active" data-scroll-target="#the-loop">The loop</a></li>
   <li><a href="#convergence" id="toc-convergence" class="nav-link" data-scroll-target="#convergence">Convergence</a></li>
   <li><a href="#carried-state" id="toc-carried-state" class="nav-link" data-scroll-target="#carried-state">Carried state</a></li>
-  <li><a href="#assignment-and-skims" id="toc-assignment-and-skims" class="nav-link" data-scroll-target="#assignment-and-skims">Assignment and skims</a></li>
   <li><a href="#saved-state-and-warm-starts" id="toc-saved-state-and-warm-starts" class="nav-link" data-scroll-target="#saved-state-and-warm-starts">Saved state and warm starts</a></li>
   <li><a href="#outputs" id="toc-outputs" class="nav-link" data-scroll-target="#outputs">Outputs</a></li>
   </ul>
@@ -568,7 +526,7 @@ window.Quarto = {
 </header>
 
 
-<p>Demand depends on travel times, and travel times depend on demand. The two are iterated, as feedback procedures for four-step models do <span class="citation" data-cites="boyce1994">(<a href="#ref-boyce1994" role="doc-biblioref">Boyce et al. 1994</a>)</span>, and the skims are averaged by the method of successive averages (MSA) <span class="citation" data-cites="sheffi1985">(<a href="#ref-sheffi1985" role="doc-biblioref">Sheffi 1985</a>)</span>. simpletour is the demand side: it takes skims and gives trips. The loop around it is the model’s code; in the example it is the <a href="../setup.html#run-module">run module</a> of the AequilibraE project.</p>
+<p>Demand depends on travel times, and travel times depend on demand. The two are iterated, as feedback procedures for four-step models do <span class="citation" data-cites="boyce1994">(<a href="#ref-boyce1994" role="doc-biblioref">Boyce et al. 1994</a>)</span>, and the skims are averaged by the method of successive averages (MSA) <span class="citation" data-cites="sheffi1985">(<a href="#ref-sheffi1985" role="doc-biblioref">Sheffi 1985</a>)</span>. simpletour is the demand side: it takes skims and gives trips. The loop around it, with its assignment and its rule for stopping, is the model’s code; in the example it is the <a href="../setup.html#run-module">run module</a> of the AequilibraE project. This page is what simpletour gives such a loop.</p>
 <section id="the-loop" class="level2">
 <h2 class="anchored" data-anchor-id="the-loop">The loop</h2>
 <div class="cell" data-layout-align="default">
@@ -578,40 +536,27 @@ window.Quarto = {
 <div>
 
 <pre class="mermaid mermaid-js">flowchart TD
-  A["Free-flow road skims,&lt;br/&gt;walk and bike distances"] --&gt; W["Warm start, optional:&lt;br/&gt;road skims and shadow prices&lt;br/&gt;of an earlier run"]
+  A["Free-flow road skims,&lt;br/&gt;walk and bike distances"] --&gt; W["Warm start, optional:&lt;br/&gt;road skims and state&lt;br/&gt;of an earlier run"]
   W --&gt; C["Iteration k: run the demand model"]
-  C --&gt; E["For each period: assign the car trips,&lt;br/&gt;save the assignment and skim the&lt;br/&gt;congested network"]
-  E --&gt; F["Average the new skims in with&lt;br/&gt;weight 1/k, write the demand"]
+  C --&gt; E["For each period: assign the trips&lt;br/&gt;and skim the network&lt;br/&gt;(the model's code)"]
+  E --&gt; F["Average the new skims in&lt;br/&gt;with weight 1/k"]
   F --&gt; G{"Converged, or&lt;br/&gt;k = max_iterations?"}
   G -- "no" --&gt; C
-  G -- "yes" --&gt; H["Write the convergence measures,&lt;br/&gt;skims and shadow prices"]
+  G -- "yes" --&gt; H["Save the skims and the state"]
 </pre>
 </div>
 <p></p></figure><p></p>
 </div>
 </div>
 </div>
-<p>The heart of the run module’s loop, where <code>road</code> is its AequilibraE road network:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, max_iterations <span class="op">+</span> <span class="dv">1</span>):</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    model.run()</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i, period <span class="kw">in</span> <span class="bu">enumerate</span>(model.settings.periods):</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>        residents <span class="op">=</span> model.trip_matrices(period.name, classes<span class="op">=</span>road_classes(model))  <span class="co"># such as car</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>        skims <span class="op">=</span> road.assign(period, {name: residents[name] <span class="cf">for</span> name <span class="kw">in</span> residents})  <span class="co"># over model.centroid_ids</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        change <span class="op">=</span> model.skims.set_road(period.name, matrix(model, skims), weight<span class="op">=</span><span class="dv">1</span> <span class="op">/</span> k, demand<span class="op">=</span>residents)</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    model.write_outputs(<span class="st">"demand_results"</span>, iteration<span class="op">=</span>k)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><code>road_classes</code> takes the <a href="../files/modes.html#assignment-classes">classes</a> of the vehicle trips from the modes, and <code>matrix</code> puts the skims in an AequilibraE matrix over <code>model.centroid_ids</code>. In a model with <a href="../files/departure-mode.html#utility">VoT bands</a>, <code>trip_matrices(period, by_vot_band=True)</code> gives <code>car_vot1</code> to <code>car_vot3</code>, which an assignment takes as classes of their own, each with its band’s value of time; the run module, whose road has one <code>value_of_time</code>, assigns their sum.</p>
-<p><a href="../api/SkimStore.html#simpletour.SkimStore.set_road"><code>set_road</code></a> with weight <span class="math inline">\(1/k\)</span> updates each stored skim <span class="math inline">\(S\)</span> with the new one <span class="math inline">\(S^{new}\)</span> in place:</p>
+<p><a href="../api/SkimStore.html#simpletour.SkimStore.set_road"><code>set_road</code></a> with weight <span class="math inline">\(1/k\)</span> averages each new skim <span class="math inline">\(S^{new}\)</span> into the stored one:</p>
 <p><span class="math display">\[S_k = S_{k-1} + \frac{S^{new} - S_{k-1}}{k}\]</span></p>
-<p>so the first iteration replaces the free-flow skims and later ones count for less and less. One period is assigned, skimmed and blended at a time, which keeps <a href="../concepts/performance.html#memory">memory</a> down.</p>
+<p>so the first iteration replaces the free-flow skims and later ones count for less and less. One period is set at a time, which keeps <a href="../concepts/performance.html#memory">memory</a> down. <a href="../api/SkimStore.html#simpletour.SkimStore.set_transit"><code>set_transit</code></a> takes a weight too, for a loop that assigns transit.</p>
 </section>
 <section id="convergence" class="level2">
 <h2 class="anchored" data-anchor-id="convergence">Convergence</h2>
-<p>The run module records two measures in every iteration:</p>
-<ul>
-<li><strong>Skim change:</strong> the demand-weighted mean relative change in car time, <span class="math inline">\(\sum d\,\lvert t^{new} - t^{old}\rvert \big/ \sum d\,t^{old}\)</span>, between the new times and the stored ones before blending, which <code>set_road</code> returns; the largest value over the periods.</li>
-<li><strong>Demand change:</strong> <span class="math inline">\(\sum \lvert D_k - D_{k-1} \rvert \big/ \sum D_{k-1}\)</span> over the OD pairs of the period car matrices <span class="math inline">\(D\)</span>. Trips that move between OD pairs or periods count, even where the total stays the same.</li>
-</ul>
-<p>The loop stops, from the second iteration on, when both are below the thresholds of <code>feedback</code> in the run module’s <code>assignment.yml</code>, or after its <code>max_iterations</code>. Fixed <a href="../concepts/error-terms.html">error terms</a> mean that there is no Monte Carlo noise for the loop to chase. The <a href="../examples/aequilibrae_project.html">AequilibraE project example</a> shows both over the iterations of a run, and the <a href="../examples/skim_averaging.html">skim averaging example</a> writes the loop out.</p>
+<p>Given the period’s car trips as <code>demand</code>, <code>set_road</code> returns the demand-weighted mean relative change in car time, <span class="math inline">\(\sum d\,\lvert t^{new} - t^{old}\rvert \big/ \sum d\,t^{old}\)</span>, between the new times and the stored ones before averaging. When the loop stops is the model’s choice. Fixed <a href="../concepts/error-terms.html">error terms</a> mean that the choices have no Monte Carlo noise for the loop to chase: the same skims give the same tours, so what changes between iterations comes from the skims alone.</p>
+<p>The example’s run module also measures the change in its car trip matrices, and stops when both changes are below the thresholds of <code>feedback</code> in its <code>assignment.yml</code> (<a href="../setup.html#example-run-module">the example’s run module</a>). The <a href="../examples/aequilibrae_project.html">AequilibraE project example</a> shows both over the iterations of a run, and the <a href="../examples/skim_averaging.html">skim averaging example</a> writes a loop out.</p>
 </section>
 <section id="carried-state" class="level2">
 <h2 class="anchored" data-anchor-id="carried-state">Carried state</h2>
@@ -623,19 +568,15 @@ window.Quarto = {
 </ul>
 <p>With <a href="../concepts/index.html#long-and-short-term">fixed long-term decisions</a>, every iteration keeps them, and only the short-term choices respond to the new skims.</p>
 </section>
-<section id="assignment-and-skims" class="level2">
-<h2 class="anchored" data-anchor-id="assignment-and-skims">Assignment and skims</h2>
-<p>The assignment and the skims are the run module’s: the example’s runs AequilibraE’s assignment of the road, with the settings of its <code>assignment.yml</code>, and the skims come back in memory (<a href="../setup.html#example-run-module">the example’s run module</a>). Transit skims, which a model with transit modes sets once, don’t change between iterations, as there is no crowding.</p>
-</section>
 <section id="saved-state-and-warm-starts" class="level2">
 <h2 class="anchored" data-anchor-id="saved-state-and-warm-starts">Saved state and warm starts</h2>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the state file, such as <code>state.npz</code>: the seed, the zone and station ids, the lot prices of each mode that parks and has a capacity (<code>lot_price_&lt;mode&gt;</code>), the candidates of each station-access mode (<code>candidates_&lt;mode&gt;</code>) and the shadow prices of the usual locations. <a href="../api/SkimStore.html#simpletour.SkimStore.save"><code>skims.save</code></a> writes the <a href="../files/skims.html#saved-skims">skims as OMX files</a>. The run module keeps both of its last run in <code>demand_results/</code>: <code>state.npz</code> and <code>skims/</code>.</p>
-<p><a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads the state back, with <a href="../api/SkimStore.html#simpletour.SkimStore.load"><code>skims.load</code></a> for the skims, to <a href="../files/calibration-targets.html">calibrate</a> on. With <code>warm_start=True</code> it takes only the shadow prices and lot prices, as a scenario starts from its base: the scenario sets its own free-flow skims first, which fix its candidate stations, and then the base’s road skims. The run module does the same with a project’s files, in <code>last_run</code> and with <code>warm_start</code> (<a href="../setup.html#running-the-model">running the model</a>). <code>warm_start</code> is the folder of a project or scenario, relative to that of the project or of its active scenario: from an AequilibraE scenario, in <code>scenarios/&lt;name&gt;/</code>, the base is <code>../..</code>. A run replaces the results of the last one in the same folder, so a scenario that keeps those of its base runs in <a href="../setup.html#running-the-model">a scenario of its own</a>. The <a href="../examples/long_term_decisions.html">scenario example</a> does that, with the long-term decisions of the base fixed and simulated.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a> writes the state file, such as <code>state.npz</code>: the seed, the zone and station ids, the lot prices of each mode that parks and has a capacity (<code>lot_price_&lt;mode&gt;</code>), the candidates of each station-access mode (<code>candidates_&lt;mode&gt;</code>) and the shadow prices of the usual locations. <a href="../api/SkimStore.html#simpletour.SkimStore.save"><code>skims.save</code></a> writes the <a href="../files/skims.html#saved-skims">skims as OMX files</a>.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.load_state"><code>load_state</code></a> reads the state back, with <a href="../api/SkimStore.html#simpletour.SkimStore.load"><code>skims.load</code></a> for the skims, to <a href="../files/calibration-targets.html">calibrate</a> on. With <code>warm_start=True</code> it takes only the shadow prices and lot prices, as a scenario starts from its base: the scenario sets its own free-flow skims first, which fix its candidate stations, and then the base’s road skims. The example’s run module does this with the files of a project or scenario (<a href="../setup.html#running-the-model">running the model</a>).</p>
 <p>The seed, zones and periods must be the same. Stations are matched by id, and new ones keep their free-flow skims, as the lots of a mode that the saved state doesn’t have keep their prices. A warm start reads the road skims only, so a scenario can add bike-and-ride or a transit group to its base. The first iteration chooses on the warm skims, and its assignment then replaces them, as MSA gives the first result the full weight. A scenario warm-started from its base starts from the base’s prices, so that their differences don’t include the non-convergence of the pricing.</p>
 </section>
 <section id="outputs" class="level2">
 <h2 class="anchored" data-anchor-id="outputs">Outputs</h2>
-<p>The run module writes the tours, trips and choices of every iteration, the demand matrices and the assignments in the folder of the project or of its active scenario, with <code>_iter_&lt;nn&gt;</code> in their names; <a href="../files/outputs.html">Outputs</a> lists them.</p>
+<p><a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes the tours, trips and choices of a run; with <code>iteration=k</code> their names end in <code>_iter_&lt;nn&gt;</code>, so a loop keeps those of every iteration. <a href="../files/outputs.html">Outputs</a> lists them, and <a href="../setup.html#outputs">setup</a> what the example’s run module writes besides.</p>
 
 
 

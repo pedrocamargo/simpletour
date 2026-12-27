@@ -74,7 +74,7 @@ def _ignore_unknown(value, where, allowed=None, required=(), what="key") -> dict
     return check_mapping(value, where, allowed, required, what)
 
 
-model_settings.check_mapping = _ignore_unknown  # so that a model with keys of another version opens
+model_settings.check_mapping = _ignore_unknown  # ty: ignore[invalid-assignment]  # so that a model with keys of another version opens
 
 
 def _unknown_keys() -> list[dict]:

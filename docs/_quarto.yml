@@ -32,14 +32,14 @@ website:
         href: setup.qmd
       - text: "Synthetic populations"
         href: synthesis/index.qmd
-      - text: "Explore"
-        href: explore/index.qmd
       - text: "Examples"
         href: examples/index.qmd
       - text: "API reference"
         href: api/index.qmd
       - text: "Development"
         href: development.qmd
+      - text: "Visualise your own model"
+        href: explore/index.qmd
     right:
       - icon: github
         href: https://github.com/pedrocamargo/simpletour

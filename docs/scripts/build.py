@@ -103,7 +103,7 @@ def api() -> None:
             text += (
                 "\n<script>\n"
                 "(function () {\n"
-                '  var index = document.querySelector("main.content .doc-index");\n'
+                '  var index = document.querySelector("main.content section.doc-index");\n'
                 "  if (!index) return;\n"
                 '  var filter = document.createElement("input");\n'
                 '  filter.type = "search";\n'

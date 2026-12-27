@@ -1,0 +1,85 @@
+# %% [raw]
+# ---
+# title: "Tour destination"
+# description: "Destination choice of every tour over all zones: trip lengths and where tours go."
+# categories: [Step by step]
+# order: 5
+# ---
+
+# %% [markdown]
+# Work and education tours go to the person's usual location. The other purposes choose among all zones, by a
+# multinomial logit on size terms, the departure-time and mode logsum, road distance and an intrazonal constant.
+
+# %%
+import shutil
+import tempfile
+from pathlib import Path
+
+import maps
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from aequilibrae.project.project import Project
+
+temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
+root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
+
+# %% [markdown]
+# The coefficients are those of [`tour_destination.yml`](../files/tour-destination.qmd), whose page prints the
+# example's.
+
+# %% [markdown]
+# ## Run
+#
+# The model runs from the run module of its project ([setting up a model](../setup.qmd)). The destination
+# kernel groups the choosers by home zone, purpose and logsum segment, so each group's utilities are computed once.
+
+# %%
+with Project.open(root) as project:
+    model = project.run["demand_model"]()
+
+tours = model.tours
+tours[["tour_id", "purpose", "origin_id", "destination_id"]].iloc[:: len(tours) // 8]
+
+# %% [markdown]
+# ## Distances
+#
+# Road distance of the reference period from home to the primary destination.
+
+# %%
+skim = model.skims.get_road(model.settings.reference_period)
+at = pd.Index(skim.index)  # the centroid ids of the skims
+distance = skim["distance"][at.get_indexer(tours.origin_id), at.get_indexer(tours.destination_id)]
+pd.Series(distance).groupby(tours.purpose.to_numpy()).describe().round(2)
+
+# %%
+# thumbnail: 1
+fig, axes = plt.subplots(2, 3, figsize=(11, 5.5), sharex=True, sharey=True)
+limits = (0, np.quantile(distance, 0.99))
+for ax, purpose in zip(axes.flat, model.settings.purposes, strict=False):
+    ax.hist(distance[tours.purpose == purpose], bins=30, range=limits, density=True)
+    ax.set(title=purpose.replace("_", " "))
+fig.supxlabel("road km from home")
+fig.tight_layout()
+
+# %% [markdown]
+# ## Where tours go
+#
+# Shopping and social tours arriving in each zone, next to the retail jobs that draw shoppers.
+
+# %%
+landuse = model.landuse
+
+
+def arrivals(purpose):
+    of_purpose = tours.destination_id[tours.purpose == purpose]
+    return of_purpose.value_counts().reindex(model.zone_ids, fill_value=0).to_numpy()
+
+
+fig, axes = plt.subplots(1, 3, figsize=(12, 4.5), layout="constrained")
+for ax, values, title in (
+    (axes[0], landuse.emp_retail.to_numpy(), "Retail jobs"),
+    (axes[1], arrivals("shopping"), "Shopping tours arriving"),
+    (axes[2], arrivals("social"), "Social tours arriving"),
+):
+    maps.zone_map(ax, root, model.zone_ids, np.log10(1 + values), f"{title}, log10(1 + n)", cmap="magma_r")

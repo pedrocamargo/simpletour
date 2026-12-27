@@ -1,10 +1,15 @@
-"""The Python of the Explore page, which runs in the browser under Pyodide: explore.js calls these functions."""
+"""The Python of the Explore page, which runs in the browser under Pyodide: explore.js calls these functions.
+
+It returns plain data: the tables of the coefficient files, the coefficients that the page's simulators read and the
+figures of `_charts.py`. The arithmetic of the simulators is in engine.js.
+"""
 
 import html
 import importlib
 import io
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 import matplotlib
@@ -13,21 +18,33 @@ matplotlib.use("Agg")
 
 import _charts as charts
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas.compat
 import yaml
 
+from simpletour import _checks, _views
 from simpletour import _terms as terms
-from simpletour._checks import check_model
 from simpletour._data import settings as model_settings
 from simpletour._data.centroids import read_centroids
-from simpletour._data.landuse import LandUse, read_table
-from simpletour._data.settings import _merge_purpose, load_settings
-from simpletour._views import choice_tree, model_diagram
+from simpletour._data.landuse import read_table
+from simpletour._data.settings import load_settings, wfh_tiers
+from simpletour._views import model_diagram
 
-model = {}  # the open model: its settings path, settings and warnings
+model = {}  # the open model: its settings path
 ignored = {}  # the values of the unknown keys of the model's files, by file and key
 
-TITLES = {"landuse": "Land use", "departure_mode": "Departure time and mode"}
+GROUPS = {
+    "Inputs": ["settings", "landuse", "households", "persons", "centroids", "skims"],
+    "Long term": ["work_location", "school_location", "car_ownership"],
+    "Short term": ["tour_frequency", "tour_destination", "departure_mode", "stops"],
+    "Outputs": ["trips", "assignment"],
+}
+TITLES = {
+    "landuse": "Land use",
+    "work_location": "Work from home and work zone",
+    "school_location": "School zone",
+    "departure_mode": "Departure time and mode",
+}
 
 NOT_READ = {
     "households": "The households of the synthetic population, which the page doesn't read.",
@@ -59,6 +76,22 @@ CHARTS = {
     ],
 }
 
+SUFFICIENCY = ("no car", "fewer cars than adults", "a car per adult")
+STOP_CHOICES = ("none", "outbound", "return", "both")
+# Where each kind of calibration target is shown
+TARGET_NODES = {
+    "tour_rates": "tour_frequency",
+    "mode_shares": "departure_mode",
+    "departure_hours": "departure_mode",
+    "return_hours": "departure_mode",
+    "tour_durations": "departure_mode",
+    "tour_distances": "tour_destination",
+    "stop_rates": "stops",
+    "car_ownership": "car_ownership",
+    "work_from_home": "work_location",
+    "zone_arrivals": "tour_destination",
+}
+
 
 check_mapping = model_settings.check_mapping
 
@@ -75,6 +108,20 @@ def _ignore_unknown(value, where, allowed=None, required=(), what="key") -> dict
 
 
 model_settings.check_mapping = _ignore_unknown  # ty: ignore[invalid-assignment]  # so that a model with keys of another version opens
+
+_read_model = _views._read
+_cache = {}
+
+
+def _cached_read(path, population: bool = False):
+    """`_views._read` once per model: every chart reads the settings, land use and coefficients anew otherwise"""
+    key = (str(path), population)
+    if key not in _cache:
+        _cache[key] = _read_model(path, population)
+    return _cache[key]
+
+
+_views._read = charts._read = _checks._read = _cached_read  # ty: ignore[invalid-assignment]
 
 
 def _unknown_keys() -> list[dict]:
@@ -126,64 +173,71 @@ def find_pyarrow() -> None:
     importlib.reload(pandas.compat)
 
 
-def open_model(settings_path: str) -> str:
-    """Check a model and draw its map: the diagram, the warnings and the nodes, or the error, as JSON"""
+def open_model(settings_path: str, targets_path: str = "") -> str:
+    """Check a model and return all that the page shows but the figures, or the error, as JSON"""
     path = Path(settings_path)
     ignored.clear()
+    _cache.clear()
     try:
-        warnings = check_model(path, population=False).to_dict("records")
-        settings = load_settings(path)
-        nodes = [*charts.PAGES, "trips"]
-        if settings.centroids_path is None:
-            nodes.remove("centroids")
-        diagram = model_diagram(path, links={node: f"#{node}" for node in nodes})
+        warnings = _checks.check_model(path, population=False).to_dict("records")
+        settings, landuse, coefficients = _cached_read(path)
+        groups = {
+            label: [node for node in nodes if node != "centroids" or settings.centroids_path is not None]
+            for label, nodes in GROUPS.items()
+        }
+        nodes = [node for group in groups.values() for node in group]
+        links = {node: f"#{node}" for node in nodes} | {"logsums": "#departure_mode"}
+        diagram = model_diagram(path, links=links)
+        tables = _tables(path, settings, landuse, coefficients)
+        simulator = _simulator(settings, landuse, coefficients)
+        columns = _columns(settings, landuse, coefficients)
     except Exception as error:  # any failure means a file needs fixing
         message = str(error) if isinstance(error, ValueError) else f"{type(error).__name__}: {error}"
         return json.dumps({"error": message.replace("/model/", "")})
     warnings = _unknown_keys() + warnings
     for row in warnings:
         row["node"] = _node(row["file"], settings)
-    model.update(path=path, settings=settings, warnings=warnings)
+        row["number"] = row["value"] if isinstance(row["value"], int | float) else None
+        row["value"] = charts.text(row["value"])
     flagged = {row["node"] for row in warnings if row["node"]}
     if "departure_mode" in flagged:
         flagged.add("logsums")
     if flagged:
         diagram += "\n  classDef warning fill:#f4723040,stroke:#f47230,stroke-width:3px"
         diagram += f"\n  class {','.join(sorted(flagged))} warning"
-    return json.dumps({"diagram": diagram, "warnings": _warnings(warnings, links=True), "nodes": nodes})
-
-
-def tree(purpose: str) -> str:
-    """The departure time and mode choice tree of a purpose, as Mermaid"""
-    return str(choice_tree(model["path"], purpose))
+    targets, hours = _targets(Path(targets_path)) if targets_path else ({}, {})
+    model["path"] = path
+    return json.dumps(
+        {
+            "diagram": diagram,
+            "warnings": warnings,
+            "groups": groups,
+            "titles": {node: TITLES.get(node, node.replace("_", " ").capitalize()) for node in nodes},
+            "about": {
+                node: f"../files/{charts.PAGES[node]}.html" if node in charts.PAGES else "../files/outputs.html#trips"
+                for node in nodes
+            },
+            "tables": tables,
+            "columns": columns,
+            "simulator": simulator,
+            "targets": targets,
+            "hourTargets": hours,
+        }
+    )
 
 
 def panel(node: str) -> str:
-    """The HTML of a node's panel"""
-    node = "departure_mode" if node == "logsums" else node
-    about = f"../files/{charts.PAGES[node]}.html" if node in charts.PAGES else "../files/outputs.html#trips"
-    body = [f"<h2>{TITLES.get(node, node.replace('_', ' ').capitalize())}</h2>"]
-    body.append(f'<p><a href="{about}" target="_blank">About this file</a></p>')
-    body.append(_warnings([row for row in model["warnings"] if row["node"] == node]))
+    """The text and the figures of a node's page, as HTML"""
     if node in NOT_READ:
-        body.append(f"<p>{NOT_READ[node]}</p>")
-    elif node == "settings":
-        body.append(_settings())
-    elif node == "landuse":
-        body.append(_landuse())
-    elif node == "centroids":
-        body.append(_centroids())
-    else:
-        if node == "departure_mode":
-            options = "".join(f'<option value="{p}">{p.replace("_", " ")}</option>' for p in model["settings"].purposes)
-            body.append(
-                '<h3>Choice tree</h3><label>Purpose <select class="form-select d-inline-block w-auto ms-1">'
-                f'{options}</select></label><div class="explore-tree"></div>'
-            )
-        figures = "".join(_figure(title, chart(model["path"])) for title, chart in CHARTS[node])
-        body.append(f'<div class="explore-charts">{figures}</div>')
-        body.append(_coefficients(node))
-    return "".join(body)
+        return f"<p>{NOT_READ[node]}</p>"
+    if node == "settings":
+        return _settings()
+    if node == "centroids":
+        return _centroids()
+    if node == "landuse":
+        return f"<p>{len(_cached_read(model['path'])[1].zone_ids)} zones.</p>"
+    figures = "".join(_figure(title, chart(model["path"])) for title, chart in CHARTS[node])
+    return f'<div class="explore-charts">{figures}</div>'
 
 
 def _node(file: str, settings) -> str | None:
@@ -199,22 +253,6 @@ def _node(file: str, settings) -> str | None:
     return "departure_mode" if name.endswith(".csv") else None  # the departure shifts by person type
 
 
-def _warnings(rows: list[dict], links: bool = False) -> str:
-    items = []
-    for row in rows:
-        file, key, value, message = (html.escape(charts.text(row[k])) for k in ("file", "key", "value", "message"))
-        item = f"<code>{file}</code> <code>{key}</code> = {value}: {message}"
-        if links and row["node"]:
-            item = f'<a class="alert-link fw-normal text-decoration-underline" href="#{row["node"]}">{item}</a>'
-        items.append(f"<li>{item}</li>")
-    if items:
-        head = f"<strong>{len(items)} warning{'s' * (len(items) > 1)}</strong>"
-        close = '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>'
-        style = "alert alert-warning alert-dismissible fade show"
-        return f'<div class="{style}">{head}<ul class="mb-0">{"".join(items)}</ul>{close}</div>'
-    return '<div class="alert alert-success">The checks found no warnings.</div>' if links else ""
-
-
 def _figure(title: str, figure) -> str:
     buffer = io.StringIO()
     with plt.rc_context({"svg.fonttype": "none"}):
@@ -224,7 +262,384 @@ def _figure(title: str, figure) -> str:
     return f"<figure><figcaption>{title}</figcaption>{svg[svg.index('<svg') :]}</figure>"
 
 
-def _table(header: list, rows: list, labels: int = 1, code: bool = False) -> str:
+# The tables of the coefficient files. A cell's key is the path that `check_model` gives its warnings, and its kind says
+# what the page may do with it: "utility" values turn into odds factors, and those with purposes into minutes and money
+
+
+def _flat(node, prefix: str = ""):
+    """The values of nested mappings and lists, by their key paths"""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield from _flat(value, f"{prefix}{key}.")
+    elif isinstance(node, list | tuple | np.ndarray):
+        for i, value in enumerate(node):
+            yield from _flat(value, f"{prefix}{i}.")
+    else:
+        yield prefix[:-1], node.item() if isinstance(node, np.generic) else node
+
+
+def _table(title: str, columns: Mapping[str, tuple[str, object]], kind: str = "utility", plain=(), **extra) -> dict:
+    """One row per value and one column per nested mapping, each given as (the prefix of its keys, the mapping)"""
+    flat = {name: dict(_flat(mapping)) for name, (_, mapping) in columns.items()}
+    keys = list(dict.fromkeys(key for values in flat.values() for key in values))
+    rows = [
+        {
+            "name": key,
+            "values": [values.get(key) for values in flat.values()],
+            "keys": [f"{prefix}{key}" for prefix, _ in columns.values()],
+            "plain": key.split(".")[-1] in plain,
+        }
+        for key in keys
+    ]
+    return {"title": title, "kind": kind, "columns": list(columns), "rows": rows, **extra}
+
+
+def _sizes(title: str, sizes: dict[str, tuple[str, dict]], landuse) -> dict:
+    """The size weights of each segment (rows) by land-use column, with the columns' totals"""
+    columns = list(dict.fromkeys(column for _, weights in sizes.values() for column in weights))
+    rows = [
+        {"name": name, "values": [weights.get(c) for c in columns], "keys": [f"{prefix}{c}" for c in columns]}
+        for name, (prefix, weights) in sizes.items()
+    ]
+    totals = [float(landuse.column(c).sum()) for c in columns]
+    return {"title": title, "kind": "size", "columns": columns, "rows": rows, "totals": totals}
+
+
+def _without(mapping: dict, *keys: str) -> dict:
+    return {key: value for key, value in mapping.items() if key not in keys}
+
+
+def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]]:
+    purposes = settings.purposes
+    work = coefficients.work_location
+    commute = work["commute"]
+    school = coefficients.school_location
+    car = coefficients.car_ownership
+    destination = coefficients.tour_destination
+    stops = coefficients.stops
+    wfh = wfh_tiers(work["work_from_home"])
+    tables: dict[str, list[dict]] = {}
+
+    tiers = {
+        name: ("work_from_home." if name == "home" else f"work_from_home.hybrid.{name}.", _without(tier, "hybrid"))
+        for name, tier in wfh.items()
+    }
+    tables["work_location"] = [
+        _table("Work from home: full time, and each hybrid tier", tiers, plain=("commute_probability",)),
+        _table("Commute", {"value": ("commute.", _without(commute, "sector_size"))}),
+        _sizes(
+            "Size terms by sector",
+            {s: (f"commute.sector_size.{s}.", commute["sector_size"][s]) for s in settings.sectors},
+            landuse,
+        ),
+        _table("Shadow pricing", {"value": ("shadow_pricing.", work["shadow_pricing"])}, "plain"),
+    ]
+    levels = {level: school["levels"][level] for level in settings.school_levels}
+    tables["school_location"] = [
+        _table("By level", {name: (f"levels.{name}.", _without(e, "size")) for name, e in levels.items()}),
+        _sizes("Size terms by level", {n: (f"levels.{n}.size.", e["size"]) for n, e in levels.items()}, landuse),
+        _table("Shadow pricing", {"value": ("shadow_pricing.", school["shadow_pricing"])}, "plain"),
+    ]
+    car_rows = [
+        {"name": name, "values": values, "keys": [f"{section}.{name}.{cars}" for cars in range(4)]}
+        for section in ("terms", "household_columns", "zone_columns")
+        for name, values in car[section].items()
+    ]
+    cars = ["0 cars", "1 car", "2 cars", "3+ cars"]
+    tables["car_ownership"] = [{"title": "Terms", "kind": "utility", "columns": cars, "rows": car_rows}]
+    frequency = coefficients.tour_frequency
+    tables["tour_frequency"] = [_table("By purpose", {p: (f"{p}.", frequency[p]) for p in purposes})]
+    tables["tour_destination"] = [
+        _table(
+            "By purpose",
+            {p: (f"{p}.", _without(e, "size", "zone_constants")) for p, e in destination.items()},
+        ),
+        _sizes("Size terms", {p: (f"{p}.size.", e["size"]) for p, e in destination.items()}, landuse),
+    ]
+    if any(e["zone_constants"] for e in destination.values()):
+        constants = {p: (f"{p}.zone_constants.", e["zone_constants"]) for p, e in destination.items()}
+        tables["tour_destination"].append(_table("Zone constants, by zone_id", constants))
+    tables["stops"] = [
+        {
+            "title": "Number of stops",
+            "kind": "utility",
+            "columns": list(STOP_CHOICES),
+            "rows": [
+                {
+                    "name": f"{purpose}: {term}",
+                    "values": list(values),
+                    "keys": [f"frequency.{purpose}.{term}.{i}" for i in range(4)],
+                }
+                for purpose, entry in stops["frequency"].items()
+                for term, values in entry.items()
+            ],
+        },
+        _table(
+            "Purpose of the stop: weights by the tour's purpose and leg",
+            {
+                stop: (
+                    "purpose.",
+                    {p: {leg: w.get(stop, 0.0) for leg, w in stops["purpose"][p].items()} for p in purposes},
+                )
+                for stop in purposes
+            },
+            "plain",
+        ),
+        _table("Stop location impedance", {"value": ("location.impedance.", stops["location"]["impedance"])}),
+        _sizes(
+            "Stop location size terms",
+            {p: (f"location.size.{p}.", size) for p, size in stops["location"]["size"].items()},
+            landuse,
+        ),
+    ]
+    for row in tables["stops"][1]["rows"]:  # one key per stop purpose
+        row["keys"] = [f"purpose.{row['name']}.{stop}" for stop in purposes]
+    tables["departure_mode"] = _departure_tables(path, settings, coefficients.departure_mode)
+    return tables
+
+
+def _departure_tables(path: Path, settings, d) -> list[dict]:
+    purposes, table = settings.purposes, settings._mode_table
+    by_purpose = list(purposes)
+
+    def rows(title: str, entries: list[tuple[str, str, list]], kind: str = "utility", **extra) -> dict:
+        """Rows of (name, key with {} for the purpose, value by purpose)"""
+        return {
+            "title": title,
+            "kind": kind,
+            "columns": by_purpose,
+            "purposes": by_purpose,
+            "rows": [
+                {"name": name, "values": values, "keys": [key.format(p) for p in purposes], **extra}
+                for name, key, values in entries
+            ],
+        }
+
+    nesting = [("time_scale", "nesting.{}.time_scale", d.time_scale.tolist())]
+    nesting += [("lot_scale", "nesting.{}.lot_scale", d.lot_scale.tolist())]
+    nesting += [
+        (f"nest_scale.{nest}", f"nesting.{{}}.nest_scale.{nest}", d.nest_scale[:, n].tolist())
+        for n, nest in enumerate(table.nests)
+    ]
+    bands = d.cost_by_band.shape[1]
+    utility = []
+    for t, term in enumerate(terms.MODE_TERMS):
+        if term == "cost" and bands > 1:
+            utility += [(f"cost, band {b + 1}", "utility.{}.cost", d.cost_by_band[:, b].tolist()) for b in range(bands)]
+        else:
+            values = d.cost_by_band[:, 0] if term == "cost" else d.mode_terms[:, t]
+            utility.append((term, f"utility.{{}}.{term}", values.tolist()))
+    level = rows("Level of service", utility)
+    for row in level["rows"]:
+        row["plain"] = row["name"].endswith("share")  # multipliers, not utilities
+    constants = [
+        (f"{mode}, {households}", f"constants.{{}}.{mode}.{s}", d.asc[:, s, m].tolist())
+        for m, mode in enumerate(table.names)
+        for s, households in enumerate(SUFFICIENCY)
+    ]
+    columns = [
+        (f"{mode}: {column}", f"person_columns.{mode}.{column}", [value] * len(purposes))
+        for mode, named in d.person_columns.items()
+        for column, value in named.items()
+    ]
+    clock = [f"{(settings.day_start + h) % 24:02d}:00" for h in range(terms.HOURS)]
+    hourly = [
+        rows(
+            title,
+            [(label, f"departure.{{}}.{term}.{h}", getattr(d, term)[:, h].tolist()) for h, label in enumerate(labels)],
+            collapsed=True,
+        )
+        for title, term, labels in (
+            ("Departure terms by hour of leaving", "out_hour", clock),
+            ("Departure terms by hour of returning", "ret_hour", clock),
+            ("Departure terms by hours away", "duration", [str(h) for h in range(terms.HOURS)]),
+        )
+    ]
+    values = charts.time_values(path)
+    by_term = zip(values.index, values.to_numpy().tolist(), strict=True)
+    vot = [{"name": term, "values": row, "keys": []} for term, row in by_term]
+    return [
+        level,
+        rows("Mode constants", constants),
+        *([rows("Person and household columns", columns)] if columns else []),
+        rows("Nesting", nesting, "plain"),
+        {"title": "Values of time", "kind": "plain", "columns": list(values.columns), "rows": vot},
+        *hourly,
+    ]
+
+
+def _columns(settings, landuse, coefficients) -> list[dict]:
+    """Every land-use column, and every person and household column that the files name, with what uses each"""
+    uses: dict[tuple[str, str], list] = {("land use", name): [] for name in landuse.columns}
+
+    def use(kind: str, column: str, node: str, key: str) -> None:
+        uses.setdefault((kind, column), []).append([node, key])
+
+    for key in ("parking_cost_column", *model_settings.PARKING_KEYS):
+        if column := getattr(settings, key):
+            use("land use", column, "settings", f"skims.{key}")
+    for sector in settings.sectors:
+        use("land use", f"emp_{sector}", "settings", "population.sectors")
+    for level in settings.school_levels:
+        use("land use", f"enrol_{level}", "settings", "population.school_levels")
+    for node, tables in _tables_of_sizes(coefficients).items():
+        for key, weights in tables.items():
+            for column, weight in weights.items():
+                if weight:
+                    use("land use", column, node, key)
+    for section, kind in (("zone_columns", "land use"), ("household_columns", "household")):
+        for column in coefficients.car_ownership[section]:
+            use(kind, column, "car_ownership", section)
+    for purpose, entry in coefficients.tour_frequency.items():
+        for section, kind in (("person_columns", "person"), ("household_columns", "household")):
+            for column in entry[section]:
+                use(kind, column, "tour_frequency", f"{purpose}.{section}")
+        for column in entry["zone_columns"]:
+            use("land use", column, "tour_frequency", f"{purpose}.zone_columns")
+    for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
+        for column in tier["person_columns"]:
+            use("person or household", column, "work_location", f"work_from_home: {name}")
+    for mode, named in coefficients.departure_mode.person_columns.items():
+        for column in named:
+            use("person or household", column, "departure_mode", f"person_columns.{mode}")
+    # A column that another file says is a person's, or a household's, is listed once
+    for kind, column in [key for key in uses if key[0] == "person or household"]:
+        for known in ("person", "household"):
+            if (known, column) in uses:
+                uses[known, column] += uses.pop((kind, column))
+                break
+    return [
+        {
+            "kind": kind,
+            "name": name,
+            "total": float(landuse.columns[name].sum()) if kind == "land use" and name in landuse.columns else None,
+            "uses": found,
+        }
+        for (kind, name), found in uses.items()
+    ]
+
+
+def _tables_of_sizes(coefficients) -> dict[str, dict[str, dict]]:
+    """The land-use weights of every size term and zone term of the location choices, by node and key"""
+    commute = coefficients.work_location["commute"]
+    work = {f"commute.sector_size.{s}": w for s, w in commute["sector_size"].items()}
+    school = {f"levels.{n}.size": e["size"] for n, e in coefficients.school_location["levels"].items()}
+    destination = {f"{p}.size": e["size"] for p, e in coefficients.tour_destination.items()}
+    destination |= {f"{p}.zone_columns": e["zone_columns"] for p, e in coefficients.tour_destination.items()}
+    stops = {f"location.size.{p}": w for p, w in coefficients.stops["location"]["size"].items()}
+    return {
+        "work_location": work | {"commute.zone_columns": commute["zone_columns"]},
+        "school_location": school,
+        "tour_destination": destination,
+        "stops": stops,
+    }
+
+
+def _simulator(settings, landuse, coefficients) -> dict:
+    """What the simulators of engine.js read"""
+    table = settings._mode_table
+    d = coefficients.departure_mode
+    car = coefficients.car_ownership
+    frequency = coefficients.tour_frequency
+    zone_columns = list(car["zone_columns"])
+    zone_columns += [c for entry in frequency.values() for c in entry["zone_columns"]]
+    zone_columns = list(dict.fromkeys(zone_columns))
+    los = dict(zip(terms.LOS_PARAMS, settings._los_params.tolist(), strict=True))
+    young = {
+        rule.person_type
+        for rule in settings._person_type_rules
+        if rule.max_age is not None and rule.max_age < settings.driving_age
+    }
+
+    def largest(column: str | None) -> float:
+        return float(landuse.column(column).max()) if column else 0.0
+
+    return {
+        "purposes": settings.purposes,
+        "maxTours": settings._max_tours.tolist(),
+        "modes": [
+            {
+                "name": name,
+                "kind": terms.KINDS[table.kind[m]],
+                "nest": int(table.nest[m]),
+                "group": int(table.transit[m]),
+                "speed": float(np.nan_to_num(table.speed_kmh[m])),  # 0 for the modes without a speed and range
+                "maxKm": float(np.nan_to_num(table.max_km[m])),
+            }
+            for m, name in enumerate(table.names)
+        ],
+        "nests": [{"name": name, "parent": int(table.nest_parent[n])} for n, name in enumerate(table.nests)],
+        "personTypes": settings.person_types,
+        "drives": [
+            i not in young and name not in ("school_child", "preschool") for i, name in enumerate(settings.person_types)
+        ],
+        "incomeBands": settings.income_bands,
+        "transitGroups": settings.transit_groups,
+        "fares": settings._fares.tolist(),
+        "fareClass": settings._fare_class.tolist(),
+        "zoneFares": any(t is not None for row in settings._fare_tables for t in row),
+        "operatingCost": los["operating_cost_per_km"],
+        "dayStart": settings.day_start,
+        "parking": {
+            "cost": largest(settings.parking_cost_column),
+            "rate": largest(settings.parking_rate_column),
+            "cap": largest(settings.parking_cap_column),
+        },
+        "departure": {
+            "terms": [dict(zip(terms.MODE_TERMS, row, strict=True)) for row in d.mode_terms.tolist()],
+            "cost": d.cost_by_band.tolist(),
+            "asc": d.asc.tolist(),
+            "nestScale": d.nest_scale.tolist(),
+            "timeScale": d.time_scale.tolist(),
+            "out": d.out_hour_pt.tolist(),
+            "ret": d.ret_hour_pt.tolist(),
+            "duration": d.duration_pt.tolist(),
+            "outAll": d.out_hour.tolist(),
+            "retAll": d.ret_hour.tolist(),
+            "durationAll": d.duration.tolist(),
+            "columns": d.person_columns,
+        },
+        "car": car,
+        "zones": {
+            "ids": landuse.zone_ids.tolist() if zone_columns else [],
+            "columns": {name: landuse.column(name).tolist() for name in zone_columns},
+        },
+        "workFromHome": {
+            name: _without(tier, "hybrid")
+            for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items()
+        },
+        "sectors": settings.sectors,
+        "frequency": [frequency[p] for p in settings.purposes],
+        "stops": [coefficients.stops["frequency"][p] for p in settings.purposes],
+    }
+
+
+def _targets(path: Path) -> tuple[dict, dict]:
+    """The calibration targets as tables by node, and the departure and return hour targets by purpose"""
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        tables: dict[str, list] = {}
+        for measure, section in raw.items():
+            if measure not in TARGET_NODES:
+                continue
+            if measure in ("car_ownership", "work_from_home"):
+                section = {"all": section}
+            entries = {name: value if isinstance(value, dict) else {"all": value} for name, value in section.items()}
+            columns = list(dict.fromkeys(key for value in entries.values() for key in value))
+            rows = [
+                {"name": str(name), "values": [value.get(c) for c in columns], "keys": []}
+                for name, value in entries.items()
+            ]
+            table = {"title": measure.replace("_", " "), "kind": "plain", "columns": [str(c) for c in columns]}
+            tables.setdefault(TARGET_NODES[measure], []).append(table | {"rows": rows})
+        hours = {side: raw.get(f"{side}_hours", {}) for side in ("departure", "return")}
+    except Exception as error:  # a wrong targets file must not stop the model from opening
+        note = f"{path.name} could not be read: {error}"
+        return {"departure_mode": [{"title": note, "kind": "plain", "columns": [], "rows": []}]}, {}
+    return tables, hours
+
+
+def _html_table(header: list, rows: list, labels: int = 1, code: bool = False) -> str:
     """An HTML table whose first `labels` columns are names and the others numbers; `code` for parameter names"""
 
     def cell(tag: str, i: int, value) -> str:
@@ -242,80 +657,19 @@ def _table(header: list, rows: list, labels: int = 1, code: bool = False) -> str
     )
 
 
-def _parameters(columns: dict[str, dict], label: str = "parameter", missing=0.0) -> str:
-    """One row per parameter and one column per nested mapping"""
-    return _table([label, *columns], charts.by_column(columns, missing), code=True)
-
-
-def _coefficients(node: str) -> str:
-    """The values of a coefficient file, by purpose where the file has purposes"""
-    settings = model["settings"]
-    text = (settings.coefficients_folder / f"{node}.yml").read_text(encoding="utf-8")
-    f = yaml.safe_load(text) or {}
-    purposes = settings.purposes
-
-    def merged(section: dict | None, names=purposes) -> dict:
-        return {purpose: _merge_purpose(section or {}, purpose) for purpose in names}
-
-    if node == "work_location":
-        commute = dict(f["commute"])
-        sizes = commute.pop("sector_size")
-        home = dict(f.get("work_from_home") or {})
-        hybrid = home.pop("hybrid", None) or {}
-        tables = [
-            ("Work from home: full time, and each hybrid tier", _parameters({"home": home, **hybrid}, "term")),
-            ("Commute", _parameters({"value": commute}, missing=None)),
-            ("Size terms by sector", _parameters(sizes, "column")),
-            ("Shadow pricing", _parameters({"value": f["shadow_pricing"]}, missing=None)),
-        ]
-    elif node == "school_location":
-        tables = [("By level", _parameters(f["levels"]))]
-        tables.append(("Shadow pricing", _parameters({"value": f["shadow_pricing"]})))
-    elif node == "car_ownership":
-        sections = ("terms", "household_columns", "zone_columns")
-        rows = [(name, *values) for section in sections for name, values in (f.get(section) or {}).items()]
-        tables = [("", _table(["term", "0 cars", "1 car", "2 cars", "3+ cars"], rows, code=True))]
-    elif node == "tour_frequency":
-        tables = [("By purpose", _parameters(merged(f)))]
-    elif node == "tour_destination":
-        others = [p for p, usual in zip(purposes, settings.usual_location, strict=True) if usual is None]
-        tables = [("By purpose", _parameters(merged(f, others)))]
-    elif node == "departure_mode":
-        values = charts.time_values(model["path"])
-        rows = [(term, *row) for term, row in zip(values.index, values.to_numpy().tolist(), strict=True)]
-        tables = [
-            ("Values of time", _table(["term", *values.columns], rows, code=True)),
-            ("Nesting", _parameters(merged(f.get("nesting")))),
-            ("Utility", _parameters(merged(f.get("utility")), "term")),
-            (
-                "Constants: no car, fewer cars than adults, a car per adult",
-                _parameters(merged(f.get("constants")), "mode", [0.0] * 3),
-            ),
-            ("Person and household columns", _parameters(f.get("person_columns") or {}, "column")),
-        ]
-    else:
-        location = f.get("location") or {}
-        tables = [
-            ("Frequency: no stop, outbound, return, both", _parameters(merged(f.get("frequency")), "term", [0.0] * 4)),
-            ("Stop location impedance", _parameters({"value": location.get("impedance") or {}})),
-            ("Stop location size terms", _parameters(location.get("size") or {}, "column")),
-        ]
-    return "".join(f"<h3>{title}</h3>{table}" if title else table for title, table in tables)
-
-
 def _settings() -> str:
-    s = model["settings"]
+    s = _cached_read(model["path"])[0]
     periods = [(p.name, f"{p.start:02d}:00", p.transit_period) for p in s.periods]
     purposes = list(zip(s.purposes, s.usual_location, s._purpose_codes.tolist(), s._max_tours.tolist(), strict=True))
     lines = [
         f"<p><strong>School levels:</strong> {html.escape(', '.join(map(str, s.school_levels)))}</p>",
         _modes(s._mode_table),
         "<h3>Purposes</h3>",
-        _table(["purpose", "usual_location", "code", "max_tours"], purposes, labels=2),
+        _html_table(["purpose", "usual_location", "code", "max_tours"], purposes, labels=2),
         "<h3>Person types</h3>",
         _person_types(s),
         "<h3>Periods</h3>",
-        _table(["period", "starts at", "transit_period"], periods, labels=2),
+        _html_table(["period", "starts at", "transit_period"], periods, labels=2),
     ]
     return "".join(lines)
 
@@ -347,8 +701,8 @@ def _modes(table) -> str:
     ]
     header = ["mode", "kind", "nest", "skims", "assignment", "access_assignment", "code", "candidates", "speed_kmh"]
     return (
-        f"<h3>Modes</h3>{_table([*header, 'max_km'], modes, labels=6, code=True)}"
-        f"<h3>Nests</h3>{_table(['nest', 'parent', 'code'], nests, labels=2, code=True)}"
+        f"<h3>Modes</h3>{_html_table([*header, 'max_km'], modes, labels=6, code=True)}"
+        f"<h3>Nests</h3>{_html_table(['nest', 'parent', 'code'], nests, labels=2, code=True)}"
     )
 
 
@@ -365,21 +719,14 @@ def _person_types(settings) -> str:
         conditions = {"min_age": rule.min_age, "max_age": rule.max_age, "worker": rule.worker, "student": student}
         rule_text = ", ".join(f"{key} {value}" for key, value in conditions.items() if value is not None)
         rows.append((settings.person_types[rule.person_type], rule_text or "otherwise"))
-    return names + _table(["type", "rule: the first that applies"], rows, labels=2)
-
-
-def _landuse() -> str:
-    landuse = LandUse.read(model["settings"].landuse_sources)
-    totals = [(name, float(values.sum())) for name, values in landuse.columns.items()]
-    return f"<p>{len(landuse.zone_ids)} zones.</p>" + _table(["column", "total"], totals, code=True)
+    return names + _html_table(["type", "rule: the first that applies"], rows, labels=2)
 
 
 def _centroids() -> str:
-    settings = model["settings"]
+    settings, landuse, _ = _cached_read(model["path"])
     table = read_table(settings.centroids_path, ("centroid_id",), "inputs.centroids")
     if len(table) <= 20:
-        return _table(list(table.columns), list(table.itertuples(index=False, name=None)))
-    zones = LandUse.read(settings.landuse_sources).zone_ids
-    stations = read_centroids(settings.centroids_path, zones, settings._mode_table, settings.file)[1]
+        return _html_table(list(table.columns), list(table.itertuples(index=False, name=None)))
+    stations = read_centroids(settings.centroids_path, landuse.zone_ids, settings._mode_table, settings.file)[1]
     counts = ", ".join(f"{serves.sum()} {mode.replace('_', ' ')}" for mode, serves in stations.serves.items())
     return f"<p>{len(table)} centroids besides the zones{f': {counts}' if counts else ''}.</p>"

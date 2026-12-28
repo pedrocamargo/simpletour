@@ -131,6 +131,7 @@ pip has no such override.
 | Tour frequency | Yes | [`tour_frequency`](`~simpletour.estimation.tour_frequency`) |
 | Work from home | Yes, though a survey of one day sees few full-time home workers; its shares are also [calibrated](../files/calibration-targets.qmd) | [`work_from_home`](`~simpletour.estimation.work_from_home`) |
 | Stops: their number, purpose and location | No: transferred, calibrated by `stop_rates` and `stops_per_leg` | |
+| [Out-of-home tours](#out-of-home) | Yes, with the survey's trips; their purposes are its shares | [`out_of_home_number`](`~simpletour.estimation.out_of_home_number`) and the other [`out_of_home` functions](#out-of-home) |
 
 `lot_scale`, `parking_share` and `passenger_cost_share` are imposed values that stay inside the engine's terms, and
 `commute_probability` and shadow prices are not behaviour that a survey shows: none of them is estimated.
@@ -145,6 +146,7 @@ Parquet or CSV:
 | `households` | The [population layout](../files/households.qmd): `household_id`, `home_zone_id`, `income`, `cars`, and any column that a coefficient file names | `cars` is the observed number. `weight` is optional. The `population.columns` of the settings map other names. |
 | `persons` | The [population layout](../files/persons.qmd): `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry`, and any named column | Optional observed choices, as in `person_choices.parquet`: `work_zone_id`, `school_zone_id`, `works_from_home`, -1 or null where unknown; with [hybrid tiers](../files/work-location.qmd#hybrid-tiers), `work_from_home` reads `wfh_tier`. `commutes_today`, optional: 0 for a worker of a [hybrid tier](../files/work-location.qmd#hybrid-tiers) at home on the survey day, whom the work tour frequency then leaves out; 1 or null otherwise. `weight` is optional. With `skims.free_parking_column`, `free_parking`, optional: 1 if the worker parks free at work, 0 if they pay, -1 or null where unknown ([below](#parking)). |
 | `tours` | `person_id`, `purpose`, `destination_id`, `mode`, `out_hour`, `ret_hour` | As in `tours.parquet`: `purpose` and `mode` by name, the hours as clock hours. -1 or null marks an unknown destination, mode or hour. `instance` and `weight` are optional. |
+| `trips` | `person_id`, `destination_id`, `dest_purpose`, `mode`, `hour` | Optional, for [out-of-home tours](#out-of-home). Each person's rows are in travel order. `dest_purpose` is a purpose of the model, `home`, or null for any other; `hour` is the clock hour of departure. |
 
 - The survey holds every person of its households, as car sufficiency and the household terms count them.
 - Zones are the model's. A survey coded to another zoning is converted before it is loaded.
@@ -419,6 +421,60 @@ term, `car_ownership` leaves out the households that can't reach a destination w
 
 Both read the logsum at each worker's and student's usual zone. A survey of one day knows that zone only for those who
 went there, so every worker and student takes instead the expected logsum over the location model's probabilities.
+
+## Out-of-home tours {#out-of-home}
+
+An out-of-home tour starts and ends at the primary destination of a home-based tour of an anchor purpose, work and
+education by default, during the stay there: a business or lunch trip from work, or a trip around a university campus.
+The `tours` of a survey don't hold them, so they are found in its `trips`:
+
+- a person is at the anchor from a trip to the destination of an anchor tour, with its purpose, to the next trip home;
+- the trips from there to the next one back, to that zone and purpose, are one out-of-home tour, if one of them goes
+  elsewhere. A chain that ends at home instead is none;
+- the model's out-of-home tours have one destination, so a chain with several takes that of the first purpose of the
+  settings among them, and the mode of the trip there.
+
+```python
+survey = estimation.Survey(model, "survey/households.csv", "survey/persons.csv", "survey/tours.csv", "survey/trips.csv")
+survey.out_of_home_tours  # anchor tour, purpose, destination, mode, hours
+
+estimation.out_of_home_purposes(survey).write("estimated")  # the shares, which need no estimation
+
+data = estimation.out_of_home_number(survey)
+spec = estimation.Spec(data)
+spec.free("number.all.constant", "number.all.stay_hours", "number.all.by_mode.car_driver")
+estimation.estimate(data, spec).write("estimated")
+```
+
+| Function | Choice | Keys of `out_of_home.yml` |
+| --- | --- | --- |
+| `out_of_home_number` | 0 to `max_per_tour` tours of each anchor tour whose stay lasts an hour or more | `number.<anchor>.constant[i]`, `.stay_hours[i]`, `.by_mode.<mode>[i]`, `.person_columns.<column>[i]`, `.zone_columns.<column>[i]` |
+| `out_of_home_purposes` | the purpose: weighted shares | `purpose.<anchor>.<purpose>` |
+| `out_of_home_destination` | the zone, from the anchor; `alternatives` as in `tour_destination` | `destination.<purpose>.distance` (by its form), `.same_zone`, `.size.<column>` |
+| `out_of_home_departure` | the hour of leaving and the whole hours away, among those that fit in the stay | `departure.<anchor>.<clock hour>`, `duration.<anchor>[d]` |
+| `out_of_home_mode` | the mode, among those that the anchor tour's mode allows (`mode.allowed`, not estimated) | `mode.constant.<mode>.<purpose>`, `mode.time`, `mode.cost` |
+
+`all` in place of a purpose pools them, as in the other models; hold one hour, one duration and one mode constant at
+their values. The file's values are the starting values, and `anchors`, `max_per_tour`, the size weights, which are
+those of `stops.yml` where the file gives none, and the person and zone columns come from it. Without the file, `write`
+starts one, with the survey's purpose shares and the default allowed modes. A purpose that `stops.yml` has no size
+weights for, such as `work` for business trips, needs them in the file before the model loads it.
+
+The stay is that of the model: from the hour after the anchor tour arrives, its hour of departure plus the whole hours
+of travel on the skims, to its hour of return. A surveyed out-of-home tour outside it is left out of the departure
+estimation and counted in `dropped`. These likelihoods are computed in the estimation, so `check_likelihood` compares
+Biogeme's with them and not with the model's step.
+
+[`out_of_home_targets`](`~simpletour.estimation.out_of_home_targets`) gives the survey's values of the
+[calibration measures](../files/calibration-targets.qmd), as the targets file takes them:
+
+| Measure | Value |
+| --- | --- |
+| `out_of_home_rates` | mean out-of-home tours per anchor tour, by anchor purpose |
+| `out_of_home_purposes` | shares of their purposes, by anchor purpose |
+| `out_of_home_mode_shares` | shares of their modes, under `all` |
+| `out_of_home_distances` | mean road km from the anchor, under `all` |
+| `out_of_home_hours` | shares of the clock hours of leaving, by anchor purpose |
 
 ## Limits
 

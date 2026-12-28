@@ -209,6 +209,12 @@ quartodoc:
             - school_location
             - car_ownership
             - tour_frequency
+            - out_of_home_number
+            - out_of_home_purposes
+            - out_of_home_destination
+            - out_of_home_departure
+            - out_of_home_mode
+            - out_of_home_targets
         - EstimationData
     - title: "Specification and fitting"
       desc: "Which values are free, the estimate with Biogeme, and the files written back."

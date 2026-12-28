@@ -404,7 +404,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     band : numpy.ndarray, optional
         int8[n], the VoT band of the person, a column of `coefficients.cost_by_band`; all in the first without.
     person_terms : numpy.ndarray, optional
-        float64 (n, modes of the table), utility added to each mode from person and household columns.
+        float64 (n, modes of the table), utility added to each mode from person and household columns, zone terms and
+        distance terms.
     expected : bool, optional
         Also return the sums of the tours' probabilities by mode, period pair, outbound hour, return hour and the hours
         between the two.

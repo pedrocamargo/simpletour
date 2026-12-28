@@ -37,6 +37,7 @@ _PARK_AND_RIDE = terms.KINDS.index("park_and_ride")
 _PARKED = (_PARK_AND_RIDE, terms.KINDS.index("bike_and_ride"))  # the kinds that leave a vehicle at the station
 _ESTIMATED = [terms.MODE_TERMS.index(term) for term in terms.ESTIMATED_TERMS]
 _ELASTICITY = terms.MODE_TERMS.index("cost_income_elasticity")
+_BLOCK_ROWS = 256  # of the matrix of a distance term, evaluated at once
 
 
 def run(
@@ -268,12 +269,17 @@ def zone_terms_by_segment(ctx: ModelContext) -> np.ndarray | None:
 def distance_terms(ctx: ModelContext) -> dict[int, np.ndarray]:
     """By the row of each mode with a `distance` term: float32 [Z, Z], what it adds to a tour from zone to zone, the
     term at the road km of the leg there plus that of the leg back, 0 for a leg without a road path"""
-    modes, out = ctx.settings._mode_table.names, {}
-    for mode, term in ctx.coefficients.departure_mode.distance.items():
+    modes, distance, out = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.distance, {}
+    for mode in ctx.mode_distance.keys() - distance.keys():  # whose term is gone
+        del ctx.mode_distance[mode]
+    for mode, term in distance.items():
         held = ctx.mode_distance.get(mode)
         if held is None or held[0] != term:
             km = road_matrix(ctx, "distance")
-            leg = _forms.evaluate(term, km).astype(np.float32, copy=False)
+            _forms.check_domain(term, km)
+            leg = np.empty_like(km)
+            for i in range(0, len(km), _BLOCK_ROWS):  # as a form holds several arrays of its input at once
+                leg[i : i + _BLOCK_ROWS] = _forms.evaluate(term, km[i : i + _BLOCK_ROWS], check=False)
             leg[km >= UNREACHABLE_KM] = 0.0
             held = ctx.mode_distance[mode] = (copy.deepcopy(term), leg + leg.T)
         out[modes.index(mode)] = held[1]

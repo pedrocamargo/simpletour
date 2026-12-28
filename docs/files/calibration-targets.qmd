@@ -268,8 +268,10 @@ modes' are off.
 `mode_trip_distances` gives the mean road km of the [trips](#trips) of each mode, of every purpose together, such as
 walks that the survey finds shorter and bus trips that it finds longer than the model's. Destination choice has no terms
 by mode, so calibration moves the mode's [`distance`](departure-mode.qmd#distance) term, and adds a linear one where the
-mode has none. It can be given with `tour_distances` or `trip_distances`, which set how far the tours of a purpose go by
-any mode. Give the mode a `mode_shares` target too, which sets its level.
+mode has none. `tour_distances` and `trip_distances` set how far the tours of a purpose go by any mode. Don't give every
+mode a target as well as a purpose one of those, which sets the trips' km twice: the terms of the modes would take over
+the distance terms of destination choice, so it is an error. Give a mode with a target a `mode_shares` target too, which
+sets its level.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 mode_shares:
@@ -430,11 +432,12 @@ district](#groups) by the same steps:
   up to 2 while it stays on one side;
 - the [`distance`](departure-mode.qmd#distance) term of a mode with a `mode_trip_distances` target gets a slope per km of
   ln(target / model) × scale × $\bar d$ / (2 var($d$)), with $d$ the road km from home to the destination of the mode's
-  tours, $\bar d$ their mean and scale that of the mode's nest: added to `value` of a number or linear term, to `linear`
-  of `linear_log`, to every value of a spline, and to each value of bands at the middle of its band. The mode's constants
-  of each purpose take off what the slope adds at the purpose's mean, so that its share stays about as it was. The step
-  is at most 2 in utility at $\bar d$, halved when the mean distance crosses the target and doubled back up to the full
-  step.
+  tours, $\bar d$ their mean and scale that of the mode's nest, the mean over the purposes of those tours: added to
+  `value` of a number or linear term, to `linear` of `linear_log`, to every value of a spline, and to each value of bands
+  at the middle of its band, the last one taken to be as wide as the one before it. The mode's constants of each purpose
+  take off what the slope adds at the purpose's mean, so that its share stays about as it was. The step is at most 2 in
+  utility at $\bar d$ on each leg, so up to 4 for a tour, halved when the mean distance crosses the target and doubled
+  back up to the full step.
 
 No target's step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
 overshoots; a code's term, or a mode's hour shift, which moves by its step less the level, can move by more. A mode or

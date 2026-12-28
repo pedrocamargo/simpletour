@@ -38,7 +38,7 @@ from simpletour._data.settings import (
 from simpletour._engine import _rng
 from simpletour._steps import departure_mode, destination, frequency, long_term, stops, tours
 from simpletour._steps.cars import N_CARS
-from simpletour._steps.common import UNREACHABLE_KM, road_matrix, size_utility
+from simpletour._steps.common import UNREACHABLE_KM, size_utility
 
 MEASURES = (
     "tour_rates",
@@ -71,6 +71,8 @@ SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "c
 SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS, DEST_PURPOSES)
 MODE_SHARES = ("mode_shares", "trip_mode_shares")
 DISTANCES = ("tour_distances", "trip_distances")
+# Of households or workers, or of the tours of a mode: the file names no purpose, and the report gives `all`
+NOT_BY_PURPOSE = ("car_ownership", "work_from_home", "mode_trip_distances")
 # Of one number a purpose or group, whose group the report names in its category, not in its purpose
 SINGLE = ("tour_rates", *DISTANCES, "same_district_shares")
 # Those by the segments of `segment_departure`, which move its shifts
@@ -144,7 +146,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
                 measure = targets["measure"][i]
                 if not _choosers(ctx, measure, group.purpose, group):
                     of = {"car_ownership": "household", "work_from_home": "worker", "tour_rates": "person"}
-                    where = f"{Path(targets_path).name}: {measure}.{group.purpose}"
+                    where = _place(Path(targets_path).name, measure, group.purpose)
                     raise ValueError(f"{where}: no {of.get(measure, 'tour')} has {group.by} {group.label!r}")
         history.append(_measure(ctx, targets, zones, groups, dict(zip(summed, sums, strict=True)), home_trips))
         goal = _goals(targets, history[-1])
@@ -355,8 +357,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 label, trips_wanted, zones[zone] = _read_zone(zone, value, f"{where}.{zone}", ctx)
                 rows.append((measure, label, zone, trips_wanted))
             continue
-        # of households or workers, or of the tours of a mode, not by purpose
-        if measure in ("car_ownership", "work_from_home", "mode_trip_distances"):
+        if measure in NOT_BY_PURPOSE:
             section = {"all": section}
         elif measure in MODE_HOURS:  # by purpose and mode, which the report gives as one, `purpose.mode`
             where = f"{file}: {measure}"
@@ -380,7 +381,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             allowed = (*settings.purposes, "all") if measure in of_all else settings.purposes
             section = check_mapping(section, f"{file}: {measure}", allowed, what="purpose")
         for purpose, value in section.items():
-            where = f"{file}: {measure}.{purpose}"
+            where = _place(file, measure, purpose)
             for group, entries, at in _purpose_targets(ctx, measure, purpose, value, where):
                 for category, target in entries.items():
                     label = purpose
@@ -411,6 +412,10 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
     if both := [mode for purpose, by, mode in shares if purpose == "all" and (by, mode) in by_purpose]:
         where = f"{file}: mode shares: {', '.join(both)}"
         raise ValueError(f"{where}: under `all` and under a purpose, which would fight each other")
+    every_mode = set(raw.get("mode_trip_distances", ())) >= set(settings._mode_table.names)
+    if every_mode and (of_purposes := [measure for measure in DISTANCES if measure in raw]):
+        where = f"{file}: mode_trip_distances of every mode and {' and '.join(of_purposes)}"
+        raise ValueError(f"{where}: of the trips' km twice, which would fight each other")
     _check_dest_purposes(ctx, rows, file)
     segmented: dict[str, set] = {}  # by purpose, the `by` of its targets that move its location entries
     for i, group in groups.items():
@@ -421,6 +426,11 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             where = f"{file}: {purpose}: targets of distances and same-district shares by {' and '.join(sorted(by))}"
             raise ValueError(f"{where}: a location entry has one `by` of segments")
     return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones, groups, home_trips
+
+
+# The place of the entry of a purpose of a measure in the targets file
+def _place(file: str, measure: str, purpose: str) -> str:
+    return f"{file}: {measure}" if measure in NOT_BY_PURPOSE else f"{file}: {measure}.{purpose}"
 
 
 # Refuse targets of destination purposes that no stop purpose weight moves, or that fight each other
@@ -1092,8 +1102,10 @@ def _adjust_mode_distance(ctx: ModelContext, mode: str, shift: float) -> None:
     departure, table, tours = ctx.coefficients.departure_mode, ctx.settings._mode_table, ctx.tours
     m = table.names.index(mode)
     of_mode = tours.mode == m
-    km = road_matrix(ctx, "distance")[tours.origin[of_mode], tours.destination[of_mode]].astype(np.float64)
-    purpose, km = tours.purpose[of_mode][km < UNREACHABLE_KM], km[km < UNREACHABLE_KM]
+    road_km = ctx.skims._road[ctx.settings._reference_index, terms.ROAD_FIELDS.index("distance")]
+    km = road_km[tours.origin[of_mode], tours.destination[of_mode]].astype(np.float64)
+    near = km < UNREACHABLE_KM  # not where there is no road path
+    purpose, km = tours.purpose[of_mode][near], km[near]
     if not km.size or not km.var():
         return
     nest = table.nest[m]

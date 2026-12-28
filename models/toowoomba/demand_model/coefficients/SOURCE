@@ -1,3 +1,6 @@
 Calibrated on 27 December 2026 with SimpleTour 0.6, to targets from the Household Travel Survey and the Census (no
 traffic counts). Distances to the main destination: road km between zones, for the home zones of the surveyed tours.
 The logsum coefficient of work places is set to 0.4 by hand.
+On 28 December 2026, with SimpleTour 0.7, the same_district terms of escort, shopping and social tours were
+calibrated to the survey's shares of tours that stay in the home SA2, and the tour rates and mode constants of
+these purposes again, as the terms raise their accessibility and keep their tours nearer home.

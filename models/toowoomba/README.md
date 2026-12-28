@@ -7,6 +7,10 @@ joins them in a feedback loop. Its coefficients were estimated on the Household 
 calibrated to it and to the Census. **The bus timetable is of 2027**, not of the base year: Translink's feed as
 downloaded in December 2026, on the service day 10 February 2027.
 
+It shows simpletour's [district terms](https://pedrocamargo.github.io/simpletour/files/tour-destination.html#districts):
+the zones have their SA2 in `district` (`inputs/districts.csv`), and escort, shopping and social tours have a
+`same_district` term, calibrated to the share of the survey's tours that stay in the home SA2.
+
 ## Running it
 
 With simpletour, AequilibraE 2.0 and PopulationSim installed (from GitHub: the 0.10.0 release on PyPI needs numpy

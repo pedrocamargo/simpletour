@@ -4,12 +4,14 @@ escort:
   distance: {linear: 0.0, log: -2.3227293840702723}
   intrazonal: -0.7265
   zone_columns: {}
+  same_district: 0.096
 shopping:
   size: {emp_retail: 1.0}
   logsum: 0.415
   distance: {linear: 0.0, log: -2.391550104247624}
   intrazonal: -0.8467
   zone_columns: {}
+  same_district: 0.23
 personal_business:
   size: {emp_service: 1.0, emp_retail: 1.294, households: 0.2667}
   logsum: 0.6943
@@ -22,3 +24,4 @@ social:
   distance: {linear: 0.0, log: -1.5981694043335997}
   intrazonal: 0.0
   zone_columns: {}
+  same_district: 0.438

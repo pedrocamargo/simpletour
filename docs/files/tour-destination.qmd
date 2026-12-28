@@ -113,7 +113,11 @@ The merged values that the example applies; a size column absent from a purpose'
 
 ```{python}
 f = load("coefficients/tour_destination.yml")
-side_by_side({p: merged(f, p) for p in purposes() if p not in ("work", "education")}, missing=0.0)
+entries = {p: merged(f, p) for p in purposes() if p not in ("work", "education")}
+columns = [column for entry in entries.values() for column in entry["size"]]
+for entry in entries.values():
+    entry["size"] = dict.fromkeys(columns, 0.0) | entry["size"]
+side_by_side(entries)
 ```
 
 ## Parameter views
@@ -148,3 +152,8 @@ _ = destination_size_terms(settings_file())
 The example's file, shown above, is a copy of Toowoomba's estimates: a multinomial logit over all zones for each purpose, estimated with Biogeme. The land-use columns of each size term are
 those that attract the purpose, their weights relative to the first, and each kept specification is the one of lowest
 BIC with the logsum coefficient between 0 and 1.
+
+The example changes one thing in them, to show a [functional form](forms.qmd): the distance terms of escort, personal
+business and social tours are splines, fitted by least squares to the estimated log of distance over the distances
+between its zones. Toowoomba's file also has [`same_district`](#districts) terms, calibrated to the surveyed shares of
+tours that stay in their home SA2.

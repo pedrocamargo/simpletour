@@ -154,6 +154,12 @@ return_hours:
     19: 0.0742
     20: 0.069
     21: 0.0483
+# Tours staying in the home SA2, of those within the study area (inputs/district_flows.csv). Personal business tours
+# match theirs, 0.234, without a same_district term.
+same_district_shares:
+  escort: 0.461
+  shopping: 0.411
+  social: 0.364
 stop_rates:
   work:
     outbound: 0.1811

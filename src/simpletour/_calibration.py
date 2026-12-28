@@ -120,6 +120,7 @@ MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency"), ("stops.yml", "number")}
 MAX_STEP = 2.0  # largest step of one adjustment, in logs of the share, rate or odds
 MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
+MAX_CONSTANT = 10.0  # largest size of the constants of the hours and modes of out-of-home tours that targets move
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +146,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
     _rng.set_num_threads(ctx.settings.threads)
     history = []  # model values with the coefficients of each iteration
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
+    warned: set[int] = set()  # the targets that have been skipped, as out of reach
     while True:
         # The logsums of each iteration are of its coefficients: tours.run drops them, and these compute them anew
         if simulated:
@@ -165,7 +167,8 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
         found = dict(zip(summed, sums, strict=True))
         history.append(_measure(ctx, targets, zones, groups, found, home_trips, home_based))
         goal = _goals(targets, history[-1])
-        errors = np.abs(history[-1] / goal - 1)
+        goal, floor = _reachable(ctx, targets, goal, warned, Path(targets_path).name)
+        errors = np.where(np.isnan(floor), 0.0, np.abs(history[-1] / goal - 1))
         error, median = errors.max(), np.median(errors)
         logger.info(
             "calibration iteration %d: largest relative error %.4f, median %.4f", len(history) - 1, error, median
@@ -178,7 +181,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
             return report
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
-        _adjust(ctx, targets, zones, goal, history[-1], exponent, groups, home_trips, home_based)
+        _adjust(ctx, targets, zones, goal, history[-1], exponent, groups, home_trips, home_based, floor)
 
 
 # The targets that the long-term decisions make: of car ownership, work from home and where work and school are
@@ -1060,10 +1063,12 @@ def _adjust_out_of_home(
                 own["purpose"][anchor] = _normalised(weights)
     elif measure == "out_of_home_hours":
         for anchor in anchors:
-            own["departure"][anchor][category] += shift
+            hours = own["departure"][anchor]
+            hours[category] = np.clip(hours[category] + shift, -MAX_CONSTANT, MAX_CONSTANT)
     elif measure == "out_of_home_mode_shares":
         rows = slice(None) if purpose == "all" else settings.purposes.index(purpose)
-        own["constant"][rows, settings._mode_table.names.index(category)] += shift
+        at = rows, settings._mode_table.names.index(category)
+        own["constant"][at] = np.clip(own["constant"][at] + shift, -MAX_CONSTANT, MAX_CONSTANT)
     else:
         of, tours = ctx.out_of_home, ctx.tours
         rows = slice(None) if purpose == "all" else of.purpose == settings.purposes.index(purpose)
@@ -1075,17 +1080,6 @@ def _adjust_out_of_home(
         slope = min(max(slope, -MAX_STEP / km.mean()), MAX_STEP / km.mean())
         for name in settings.purposes if purpose == "all" else (purpose,):
             _add_slope(own["destination"][name]["distance"], slope, km)
-
-
-# Whether some out-of-home tour of the last run could take the clock hour or the mode of a target
-def _could_take(ctx: ModelContext, measure: str, purpose: str, category: Any) -> bool:
-    settings = ctx.settings
-    rows = slice(None) if purpose == "all" else settings.purposes.index(purpose)
-    if measure == "out_of_home_mode_shares":
-        column = settings._mode_table.names.index(category)
-    else:
-        column = (category - settings.day_start) % terms.HOURS
-    return bool(ctx.out_of_home_open[measure][rows, column].any())
 
 
 # The trips of every tour by tour purpose and the purpose of their destination, (2, purposes, purposes): those that
@@ -1130,6 +1124,48 @@ def _goals(targets: pd.DataFrame, model: np.ndarray) -> np.ndarray:
     return np.where(full, targets["target"] / wanted, targets["target"])
 
 
+# The goals, with those of out-of-home tours by hour and mode within what the stays and allowed modes permit, and of
+# each of those targets the share of the tours that can take none of the targeted hours or modes of its purpose. A
+# target of more than the share of the tours that can take it is skipped, with nan there. The others of a purpose are
+# rescaled together where the tours that can take only targeted ones, or none, leave them no other total
+def _reachable(
+    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, warned: set[int], file: str
+) -> tuple[np.ndarray, np.ndarray]:
+    settings = ctx.settings
+    goal, floor = goal.copy(), np.zeros(len(targets))
+    of_open = targets[targets["measure"].isin(ctx.out_of_home_open)]
+    for (measure, purpose), own in of_open.groupby(["measure", "purpose"]):
+        of_purpose, opened = ctx.out_of_home_open[measure]  # opened: (tours, hours from day_start or modes)
+        if purpose != "all":
+            opened = opened[of_purpose == settings.purposes.index(purpose)]
+        by_mode = measure == "out_of_home_mode_shares"
+        columns = np.array(
+            [
+                settings._mode_table.names.index(c) if by_mode else (c - settings.day_start) % terms.HOURS
+                for c in own["category"]
+            ]
+        )
+        rows, wanted = own.index.to_numpy(), own["target"].to_numpy()
+        most = opened[:, columns].sum(axis=0) / max(len(opened), 1)
+        skipped = wanted > most
+        for i, category, target, share in zip(rows, own["category"], wanted, most, strict=True):
+            if target > share and i not in warned:
+                warned.add(i)
+                of = f"go by {category}" if by_mode else f"leave in hour {category}"
+                where = f"{file}: {measure}.{purpose}.{category}"
+                found = f"only {share:.4f} of the out-of-home tours can {of}"
+                logger.warning("%s: the target of %g is skipped, as %s", where, target, found)
+        floor[rows[skipped]] = np.nan
+        rows, wanted, columns = rows[~skipped], wanted[~skipped], columns[~skipped]
+        if not rows.size:
+            continue
+        least = np.mean(~opened[:, columns].any(axis=1))
+        rest = min(max(1 - wanted.sum(), least), np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
+        goal[rows] = wanted * ((1 - rest) / wanted.sum())
+        floor[rows] = least
+    return goal, floor
+
+
 def _adjust(
     ctx: ModelContext,
     targets: pd.DataFrame,
@@ -1140,13 +1176,17 @@ def _adjust(
     groups: dict[int, Group],
     home_trips: str = HOME_TRIPS[0],
     home_based: set[str] | frozenset[str] = frozenset(),
+    floor: np.ndarray | None = None,  # of _reachable
 ) -> None:
     settings, coefficients = ctx.settings, ctx.coefficients
     departure, table = coefficients.departure_mode, settings._mode_table
     # Share of each group's tours or households in the alternatives without a target
     exclusive = [targets["measure"], targets["purpose"]]
-    rest_goal = 1 - pd.Series(goal).groupby(exclusive).transform("sum").to_numpy()
-    rest_model = 1 - pd.Series(model).groupby(exclusive).transform("sum").to_numpy()
+    floor = np.zeros(len(targets)) if floor is None else floor
+    skipped = np.isnan(floor)
+    # Less the tours that can take no targeted alternative, which no constant moves out of the rest
+    rest_goal = 1 - floor - pd.Series(np.where(skipped, 0, goal)).groupby(exclusive).transform("sum").to_numpy()
+    rest_model = 1 - floor - pd.Series(np.where(skipped, 0, model)).groupby(exclusive).transform("sum").to_numpy()
     everyone = {}  # shift of each purpose's frequency constants, which its person types get too
     car_shift = np.zeros(N_CARS)
     car_targets = set()  # the numbers of cars that targets of every household name
@@ -1162,10 +1202,7 @@ def _adjust(
             purpose = group.purpose
         # An expected share of zero: no tour can take the alternative. A distance of zero: no tours
         distances = (*DISTANCES, "mode_trip_distances", "out_of_home_distances")
-        if measure == DEST_PURPOSES or (value <= 0 and (measure in EXPECTED or measure in distances)):
-            continue
-        # Likewise the hour or mode of out-of-home tours that none could take, whose constant would rise at every step
-        if value <= 0 and measure in ctx.out_of_home_open and not _could_take(ctx, measure, purpose, category):
+        if skipped[i] or measure == DEST_PURPOSES or (value <= 0 and (measure in EXPECTED or measure in distances)):
             continue
         value = max(value, MIN_VALUE)
         shift = math.log(target / value)

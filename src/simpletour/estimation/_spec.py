@@ -79,7 +79,7 @@ def _purpose_key(file: str, place: str) -> int | None:
     """The position of the purpose among the keys of a place, None for a place that is not by purpose"""
     if file in ("tour_frequency", "tour_destination"):
         return 0
-    return 1 if file == "departure_mode" and not place.startswith("person_columns.") else None
+    return 1 if file == "departure_mode" and not place.startswith(("person_columns.", "zone_columns.")) else None
 
 
 def _with_purpose(file: str, place: str, purpose: str) -> str | None:
@@ -311,7 +311,7 @@ class Result:
         for place, value in self.values.items():
             stem, i = _element(place)
             number = _six(value)
-            if coefficient := _term_coefficient(before, stem):
+            if coefficient := _term_coefficient(before, name, stem):
                 keys, term, k = coefficient
                 _forms.set_coefficient(formed.setdefault(keys, term), k, number)
                 written[stem] = {None: number}
@@ -412,14 +412,14 @@ def _put(entry: dict, keys: list[str], number: Any, i: int | None, loaded: Any, 
     entry[key] = values
 
 
-def _term_coefficient(coefficients: Coefficients, place: str) -> tuple[tuple[str, ...], dict, int] | None:
-    """Of a place that names a coefficient of a form in `person_columns` or `work_from_home`, such as
-    `person_columns.walk.age.values.1`: the keys of its term, the loaded term and the coefficient's position. None for
-    other places, among them the linear terms."""
+def _term_coefficient(coefficients: Coefficients, file: str, place: str) -> tuple[tuple[str, ...], dict, int] | None:
+    """Of a place that names a coefficient of a form in `person_columns`, `zone_columns` of departure time and mode or
+    `work_from_home`, such as `person_columns.walk.age.values.1`: the keys of its term, the loaded term and the
+    coefficient's position. None for other places, among them the linear terms."""
     keys = place.split(".")
-    if keys[0] == "person_columns":
-        node: Any = coefficients.departure_mode.person_columns
-    elif keys[0] == "work_from_home":
+    if file == "departure_mode" and keys[0] in ("person_columns", "zone_columns"):
+        node: Any = getattr(coefficients.departure_mode, keys[0])
+    elif file == "work_location" and keys[0] == "work_from_home":
         node = coefficients.work_location["work_from_home"]
     else:
         return None
@@ -433,7 +433,7 @@ def _term_coefficient(coefficients: Coefficients, place: str) -> tuple[tuple[str
 
 def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: str) -> Any:
     """The loaded value of a place that is not under `all`, a number or a list"""
-    if coefficient := _term_coefficient(coefficients, place):
+    if coefficient := _term_coefficient(coefficients, file, place):
         _, term, k = coefficient
         return _forms.coefficients(term)[k]
     keys = place.split(".")
@@ -444,8 +444,8 @@ def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: st
         return node["value"] if isinstance(node, dict) and node.get("form") == "linear" else node
     departure = coefficients.departure_mode
     section, first, *rest = keys
-    if section == "person_columns":
-        return departure.person_columns[first][rest[0]]["value"]
+    if section in ("person_columns", "zone_columns"):
+        return getattr(departure, section)[first][rest[0]]["value"]
     r = settings.purposes.index(first)
     if section == "utility" and rest[0] == "cost":
         return np.broadcast_to(departure.cost_by_band[r], len(settings.income_bands) + 1).tolist()

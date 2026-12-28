@@ -34,6 +34,7 @@ code("coefficients/departure_mode.yml")
 | [`utility`](#utility) | level of service coefficients | yes |
 | [`constants`](#constants) | mode constants by car sufficiency | yes |
 | [`person_columns`](#person-columns) | person and household terms by mode | no |
+| [`zone_columns`](#person-columns) | land-use terms of the destination by mode | no |
 | [`departure`](#departure) | hourly and duration terms | yes |
 | `person_type_departure` | `null`, or a [CSV file of shifts](#person-type-departure) | no |
 | [`shadow_pricing`](#shadow_pricing) | convergence of the lot prices; optional | no |
@@ -74,7 +75,7 @@ with the fare of the mode's [transit group](settings.qmd#transit-groups) for the
 the fare between the [fare zones](settings.qmd#fare-zones) of the leg's ends, which are zones or stations, and 0
 without fare zones.
 
-The tour terms are the parking of a car driver mode and the `person_columns`. Households without a car have no mode of
+The tour terms are the parking of a car driver mode, the `person_columns` and the `zone_columns`. Households without a car have no mode of
 the kinds `car_driver` and `park_and_ride`, and neither have persons under the driving age.
 
 ### Parking {#parking}
@@ -156,7 +157,7 @@ rows = [[f"`{mode}`", *(e.get(mode, [0.0, 0.0, 0.0]) for e in by_purpose.values(
 table(["mode", *by_purpose], rows)
 ```
 
-## `person_columns` {#person-columns}
+## `person_columns` and `zone_columns` {#person-columns}
 
 `<mode>: {<column>: term}` adds a term on a column of the persons, or else of the households, to the utility of a mode
 of the settings, for every purpose. A term is a number, the coefficient times the column, or a [functional
@@ -169,8 +170,20 @@ person_columns:
     age: {form: spline, knots: [18, 30, 65], values: [0.06, -0.05, 0.0, 0.03]} # slope per year between the knots
 ```
 
-In [estimation](../concepts/estimation.qmd#departure-time-and-mode), a form has a key per coefficient, such as
-`person_columns.walk_transit.age.values.1`.
+`zone_columns` has the same shape and terms on [land-use columns](landuse.qmd) of the tour's primary destination zone,
+for what draws a mode to some destinations and that times, costs and parking don't explain, such as a dummy of the city
+centre:
+
+```{.yaml filename="departure_mode.yml (format only)"}
+zone_columns:
+  walk_transit:
+    city_centre: 0.6 # a land-use column of 1 in the zones of the centre, 0 elsewhere
+  walk:
+    city_centre: 0.3
+```
+
+In [estimation](../concepts/estimation.qmd#departure-time-and-mode), a linear term has a key such as
+`zone_columns.walk.city_centre`, and a form one per coefficient, such as `person_columns.walk_transit.age.values.1`.
 
 ## `departure` {#departure}
 

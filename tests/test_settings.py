@@ -431,6 +431,12 @@ def test_cost_by_income_band(folder):
             "person_columns.walk.age.values: expected a list of 2",
         ),
         (
+            "departure_mode.yml",
+            ["zone_columns"],
+            {"walk": {"nightlife": 1.0}},
+            "zone_columns.walk: unknown numeric land-use column 'nightlife'",
+        ),
+        (
             "work_location.yml",
             ["work_from_home", "commute_logsum"],
             {"form": "log", "value": 1.0},

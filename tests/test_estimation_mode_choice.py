@@ -22,6 +22,8 @@ TRUTH = {
 # The slopes of walk_transit utility by age, a spline on a person column
 AGE = {"form": "spline", "knots": [18, 30, 65], "values": [0.06, -0.08, 0.0, 0.05]}
 TRUTH |= {f"person_columns.walk_transit.age.values.{i}": value for i, value in enumerate(AGE["values"])}
+# A linear term and a form on land-use columns of the destination
+TRUTH["zone_columns.walk.parking_cost"] = 0.08
 SHIFTED = {"car_passenger": 0.5, "walk": -0.5}  # in the files that the estimation starts from
 
 
@@ -38,6 +40,7 @@ def perturb(entries) -> None:
     entries["nesting"]["all"]["nest_scale"]["car"] = 0.95
     entries["nesting"]["all"]["time_scale"] = 0.6
     entries["person_columns"]["walk_transit"]["age"]["values"] = [0.02, -0.03, 0.02, 0.0]
+    entries["zone_columns"]["walk"]["parking_cost"] = 0.0
     for by_mode in entries["constants"].values():
         for mode, shift in SHIFTED.items():
             if mode in by_mode:
@@ -62,6 +65,7 @@ def survey(region, tmp_path_factory):
         entries["utility"]["all"]["cost"] = [-0.35, -0.25, -0.15]
         entries["utility"]["work"]["cost"] = [-0.25, -0.18, -0.1]
         entries["person_columns"] = {"walk": {"age": -0.01}, "walk_transit": {"age": AGE}}
+        entries["zone_columns"] = {"walk": {"parking_cost": 0.08}}
 
     edit_coefficients(folder, bands_and_person_term)
     model = DemandModel(folder / region.name)
@@ -107,9 +111,12 @@ def test_forms_are_written_back(survey, tmp_path):
     spec = estimation.Spec(data)
     spec.set("person_columns.walk_transit.age.values.1", -0.125)
     spec.set("person_columns.walk.age", -0.5)
+    spec.set("zone_columns.bike.parking_cost", 0.25)
     result = estimation.Result(pd.DataFrame(), {p: spec[p] for p in spec._places}, 0, 0, 0, True, None, data)
     result.write(tmp_path / "written")
-    written = yaml.safe_load((tmp_path / "written/departure_mode.yml").read_text())["person_columns"]
+    entries = yaml.safe_load((tmp_path / "written/departure_mode.yml").read_text())
     survey.model.load_coefficients(files)
+    assert entries["zone_columns"]["bike"] == {"parking_cost": 0.25}
+    written = entries["person_columns"]
     assert written["walk"] == {"age": -0.5}
     assert written["walk_transit"]["age"] == AGE | {"values": [0.02, -0.125, 0.02, 0.0]}

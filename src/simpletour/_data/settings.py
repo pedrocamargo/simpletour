@@ -221,6 +221,13 @@ class DepartureModeCoefficients:
     out_hour_pt: np.ndarray
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
+    segment_by: str | None  # what `segment_departure` shifts the hour terms by
+    segment_values: tuple[int, ...]
+    # float64 (purposes, 1 + segment values, 24): what each segment adds to the hour terms; the first row, of the
+    # others, is 0
+    out_hour_seg: np.ndarray
+    ret_hour_seg: np.ndarray
+    duration_seg: np.ndarray
     # float64 (purposes, modes, 24): what each mode adds to the purpose's hour terms
     out_hour_mode: np.ndarray
     ret_hour_mode: np.ndarray
@@ -1044,6 +1051,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         for where, entry in choices
         if (by := entry["segments"]["by"]) and by not in Segments.BY
     ]
+    if departure.segment_by not in (None, "income_band", "car_sufficiency"):
+        by_column.append(("departure_mode.yml: segment_departure.by", either, departure.segment_by))
     if population:
         paths, renamed = (settings.households_path, settings.persons_path), settings._population_columns
         check_columns(*paths, named, renamed, integers=by_column)
@@ -1109,7 +1118,7 @@ def _load_stops(settings: Settings, columns: tuple) -> dict:
 def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
     sections = ("nesting", "utility", "constants", "person_columns", "zone_columns", "departure")
-    sections += ("person_type_departure", "mode_departure", "shadow_pricing")
+    sections += ("person_type_departure", "segment_departure", "mode_departure", "shadow_pricing")
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
     table = settings._mode_table
@@ -1180,10 +1189,31 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
         ("mode_departure", "mode", modes, modes, by_mode),
     ):
         if name := raw.get(key):
-            path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
-            if path is None or not path.is_file():
-                raise ValueError(f"{file}: {key}: no file {name!r}")
-            _add_shifts(path, settings, column, names, known, into)
+            path, table = _read_shifts(settings, f"{file}: {key}", name)
+            _add_shifts(path.name, table, settings, column, names, known, into)
+
+    segment_by, segment_values = None, ()
+    by_segment = {term: np.zeros((len(purposes), 1, terms.HOURS)) for term in DEPARTURE_TERMS}
+    if spec := raw.get("segment_departure"):
+        where = f"{file}: segment_departure"
+        spec = check_mapping(spec, where, ("by", "file"), ("by", "file"))
+        segment_by = spec["by"]
+        if not isinstance(segment_by, str):
+            raise ValueError(f"{where}.by: expected income_band, car_sufficiency or a population column")
+        path, table = _read_shifts(settings, f"{where}.file", spec["file"])
+        if segment_by == "income_band":
+            segment_values = tuple(range(1, len(settings.income_bands) + 2))
+        elif segment_by == "car_sufficiency":
+            segment_values = tuple(range(terms.N_SEGMENTS))
+        else:  # the codes of a population column that the table gives
+            codes = pd.to_numeric(table.get("segment", pd.Series(dtype=float)), errors="coerce")
+            segment_values = tuple(int(code) for code in np.unique(codes[codes % 1 == 0]))
+        most = 127 // n_types - 1  # the kernels hold a pair of person type and segment in an int8
+        if len(segment_values) > most:
+            raise ValueError(f"{where}: {path.name} has {len(segment_values)} segments, at most {most}")
+        by_segment = {term: np.zeros((len(purposes), 1 + len(segment_values), terms.HOURS)) for term in DEPARTURE_TERMS}
+        shifts = {term: values[:, 1:] for term, values in by_segment.items()}
+        _add_shifts(path.name, table, settings, "segment", segment_values, segment_values, shifts)
 
     return DepartureModeCoefficients(
         mode_terms=np.array([[entry[term] for term in terms.MODE_TERMS] for entry in first]),
@@ -1198,6 +1228,11 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
         out_hour_pt=by_type["out_hour"],
         ret_hour_pt=by_type["ret_hour"],
         duration_pt=by_type["duration"],
+        segment_by=segment_by,
+        segment_values=segment_values,
+        out_hour_seg=by_segment["out_hour"],
+        ret_hour_seg=by_segment["ret_hour"],
+        duration_seg=by_segment["duration"],
         out_hour_mode=by_mode["out_hour"],
         ret_hour_mode=by_mode["ret_hour"],
         duration_mode=by_mode["duration"],
@@ -1207,15 +1242,28 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
     )
 
 
+# The CSV table of shifts that the key `where` names, and its path
+def _read_shifts(settings: Settings, where: str, name: object) -> tuple[Path, pd.DataFrame]:
+    path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
+    if path is None or not path.is_file():
+        raise ValueError(f"{where}: no file {name!r}")
+    try:
+        return path, pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        return path, pd.DataFrame()
+
+
 # Add a CSV table of shifts to the hour terms of `into`, by term (purposes, names, 24). `column` is its column of
 # the `names`; `known` the values that it may hold, those of rows that are ignored included
 def _add_shifts(
-    path: Path, settings: Settings, column: str, names: tuple, known: tuple, into: dict[str, np.ndarray]
+    file: str,
+    table: pd.DataFrame,
+    settings: Settings,
+    column: str,
+    names: tuple,
+    known: tuple,
+    into: dict[str, np.ndarray],
 ) -> None:
-    try:
-        table = pd.read_csv(path)
-    except pd.errors.EmptyDataError:
-        table = pd.DataFrame()
     purposes = settings.purposes
     allowed = {
         "purpose": _named(purposes, keys.PURPOSES),
@@ -1224,15 +1272,15 @@ def _add_shifts(
         "hour": range(terms.HOURS),
     }
     if set(table.columns) != {*allowed, "value"}:
-        raise ValueError(f"{path.name}: expected the columns {', '.join(allowed)}, value")
+        raise ValueError(f"{file}: expected the columns {', '.join(allowed)}, value")
     for name, values in allowed.items():
         bad = table[name][~table[name].isin(values)]
         if len(bad):
-            raise ValueError(f"{path.name}: unknown {name} '{bad.iloc[0]}'")
+            raise ValueError(f"{file}: unknown {name} '{bad.iloc[0]}'")
     if table.duplicated(list(allowed)).any():
-        raise ValueError(f"{path.name}: duplicated rows")
+        raise ValueError(f"{file}: duplicated rows")
     if not np.isfinite(pd.to_numeric(table["value"], errors="coerce")).all():
-        raise ValueError(f"{path.name}: value must be a finite number")
+        raise ValueError(f"{file}: value must be a finite number")
     for term, rows in table[table["purpose"].isin(purposes) & table[column].isin(names)].groupby("term"):
         index = (
             pd.Index(purposes).get_indexer(rows["purpose"]),

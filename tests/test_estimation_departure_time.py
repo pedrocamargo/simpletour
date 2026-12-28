@@ -60,8 +60,9 @@ def set_hour_terms(folder, share: float) -> None:
 
 @pytest.fixture(scope="module")
 def survey(region, tmp_path_factory):
-    """A survey of a run of the region with transit fare classes, VoT bands, hour shifts by person type and parking by
-    the hour, free for some workers, whose files have since moved away from the generating hour terms"""
+    """A survey of a run of the region with transit fare classes, VoT bands, hour shifts by person type, by household
+    size and by mode, and parking by the hour, free for some workers, whose files have since moved away from the
+    generating hour terms"""
     folder = shutil.copytree(region.parent, tmp_path_factory.mktemp("hours") / "region")
     price_parking(folder)
     settings = yaml.safe_load((folder / region.name).read_text())
@@ -75,6 +76,9 @@ def survey(region, tmp_path_factory):
     entries["utility"]["work"]["cost"] = [-0.25, -0.18, -0.1]
     entries["person_type_departure"] = "shifts.csv"
     entries["mode_departure"] = "modes.csv"
+    entries["segment_departure"] = {"by": "hh_size", "file": "segments.csv"}
+    segments = "purpose,segment,term,hour,value\nwork,1,out_hour,4,0.5\nwork,2,duration,9,-0.5\n"
+    (coefficients / "segments.csv").write_text(segments)
     (coefficients / "shifts.csv").write_text(SHIFTS)
     set_mode_shifts(folder, 1.0)
     (coefficients / "departure_mode.yml").write_text(yaml.safe_dump(entries, sort_keys=False))

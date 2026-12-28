@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pandas as pd
 
 from simpletour import _forms
 from simpletour import _terms as terms
@@ -51,11 +52,12 @@ def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> Non
     """
     settings, tours = ctx.settings, ctx.tours
     candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
+    coefficients = _by_segment(ctx.coefficients.departure_mode)
 
     def simulate(rows: np.ndarray | slice) -> dict[str, np.ndarray]:
         return _departure_mode.simulate_tours(
             ctx.skims,
-            ctx.coefficients.departure_mode,
+            coefficients,
             ctx.stations,
             candidates,
             settings,
@@ -95,7 +97,7 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
         The tours to return, whole persons: a person's earlier tours take hours from the later ones.
     """
     tours = tours.take(rows)
-    coefficients = ctx.coefficients.departure_mode
+    coefficients = _by_segment(ctx.coefficients.departure_mode)
     candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
     return _departure_mode.observed_tours(
         ctx.skims,
@@ -114,6 +116,33 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
         free_parking=parks_free,
         cost_scale=cost_scale,
     )
+
+
+def departure_segment(ctx: ModelContext, tours: Tours) -> np.ndarray:
+    """The row of each tour in the shifts of `segment_departure` (`out_hour_seg`), 0 where its segment has none"""
+    coefficients = ctx.coefficients.departure_mode
+    by = coefficients.segment_by
+    if by is None:
+        return np.zeros(len(tours), np.intp)
+    if by == "income_band":
+        code = ctx.population.income_band[tours.household_index] + 1
+    elif by == "car_sufficiency":
+        code = ctx.segment[tours.household_index]
+    else:
+        code = ctx.population.column(by, tours.person_index)
+    return pd.Index(coefficients.segment_values, dtype=np.int64).get_indexer(code) + 1
+
+
+# The coefficients of the tour kernels. With shifts by segment, a person type of theirs is a pair of person type and
+# segment: person type * segments + segment (_kernel_inputs)
+def _by_segment(coefficients: DepartureModeCoefficients) -> DepartureModeCoefficients:
+    if coefficients.segment_by is None:
+        return coefficients
+    pairs = {}
+    for term in ("out_hour", "ret_hour", "duration"):
+        values = getattr(coefficients, f"{term}_pt")[:, :, None] + getattr(coefficients, f"{term}_seg")[:, None]
+        pairs[f"{term}_pt"] = values.reshape(len(values), -1, terms.HOURS)
+    return dataclasses.replace(coefficients, **pairs)
 
 
 def band_income_factors(ctx: ModelContext, mode_terms: np.ndarray) -> np.ndarray | None:
@@ -173,13 +202,17 @@ def _kernel_inputs(
 ) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None, np.ndarray | None]:
     settings, population = ctx.settings, ctx.population
     person = tours.person_index
+    person_type = population.person_type[person]
+    if ctx.coefficients.departure_mode.segment_by is not None:
+        segments = ctx.coefficients.departure_mode.out_hour_seg.shape[1]
+        person_type = person_type * segments + departure_segment(ctx, tours)
     of_tours = (
         population.person_id[person],
         tours.purpose,
         tours.instance,
         tours.origin,
         tours.destination,
-        population.person_type[person],
+        person_type,
         ctx.segment[tours.household_index],
         population.age[person] >= settings.driving_age,
         ctx.band(tours.household_index),

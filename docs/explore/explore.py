@@ -649,7 +649,8 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
     for purpose, entry in coefficients.tour_frequency.items():
         for section, kind in (("person_columns", "person"), ("household_columns", "household")):
             for column in entry[section]:
-                use(kind, column, "tour_frequency", f"{purpose}.{section}")
+                if column != "car_sufficiency":  # which follows from the cars
+                    use(kind, column, "tour_frequency", f"{purpose}.{section}")
         for column in entry["zone_columns"]:
             use("land use", column, "tour_frequency", f"{purpose}.zone_columns")
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():

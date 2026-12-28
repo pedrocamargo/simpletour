@@ -66,6 +66,9 @@ export const isZero = (term) =>
 // The sum of the terms of columns, {column: term}, at their values
 const columnTerms = (terms, values, a) => Object.entries(terms).reduce((u, [name, term]) => u + evaluate(term, values[name] ?? 0, a), 0);
 
+// The columns of a traveller or household: those set, and those that follow from its income and car sufficiency
+const columnsOf = (v) => ({ income: v.income, car_sufficiency: v.sufficiency, ...v.columns });
+
 // Departure time and mode ----------------------------------------------------------------------------------------------
 
 const ACCESS = ["park_and_ride", "kiss_and_ride", "bike_and_ride"];
@@ -151,7 +154,7 @@ function utilityTerms(data, t, m, pay) {
     add("Bike time", (2 * c.bike_time * 60 * t.access_km) / mode.speed);
   }
   if (kind === "park_and_ride" || kind === "bike_and_ride") add("Station lot cost", pay(t.lot_cost));
-  for (const [columns, values] of [[data.departure.columns, t.columns], [data.departure.zoneColumns, t.dest]]) {
+  for (const [columns, values] of [[data.departure.columns, columnsOf(t)], [data.departure.zoneColumns, t.dest]]) {
     for (const [column, term] of Object.entries(columns[mode.name] ?? {})) add(column, evaluate(term, values[column] ?? 0));
   }
   return terms;
@@ -261,7 +264,7 @@ export function carOwnership(data, v) {
   const u = [0, 1, 2, 3].map((cars) => {
     let x = terms.constant[cars];
     for (const [name, term] of Object.entries(terms)) if (name !== "constant") x += evaluate(term, values[name], cars);
-    return x + columnTerms(household_columns, v.columns, cars) + columnTerms(zone_columns, v.zone, cars);
+    return x + columnTerms(household_columns, columnsOf(v), cars) + columnTerms(zone_columns, v.zone, cars);
   });
   return softmax(u);
 }
@@ -272,7 +275,7 @@ export function workFromHome(data, v) {
   const tiers = Object.values(data.workFromHome).map((tier) => {
     let x = tier.constant + tier.part_time * v.part_time + evaluate(tier.income_100k, v.income / 100_000);
     x += tier.sector[data.sectors[v.sector]] + evaluate(tier.commute_logsum, v.commute_logsum);
-    return x + columnTerms(tier.person_columns, v.columns) + columnTerms(tier.zone_columns, v.zone);
+    return x + columnTerms(tier.person_columns, columnsOf(v)) + columnTerms(tier.zone_columns, v.zone);
   });
   return softmax([0, ...tiers]);
 }
@@ -284,7 +287,7 @@ export function tourFrequency(data, purpose, v) {
   let value = f.person_type[data.personTypes[v.type]] + evaluate(f.tours_so_far, v.tours_so_far);
   value += f.log_income * logIncome(v.income) + evaluate(f.income, Math.max(v.income, 0));
   if (!isZero(f.accessibility)) value += evaluate(f.accessibility, v.accessibility);
-  value += columnTerms(f.person_columns, v.columns) + columnTerms(f.household_columns, v.columns);
+  value += columnTerms(f.person_columns, columnsOf(v)) + columnTerms(f.household_columns, columnsOf(v));
   value += columnTerms(f.zone_columns, v.zone);
   const shares = [];
   let made = 1;
@@ -305,7 +308,7 @@ export function stopNumber(data, purpose, v, mode) {
     let x = constant + (mode === 1 ? f.transit[a] : 0) + (mode === 2 ? f.active[a] : 0);
     x += evaluate(f.duration, v.hours, a) + evaluate(f.return_hour, v.return_hour ?? 0, a);
     x += evaluate(f.distance, v.distance ?? 0, a);
-    x += columnTerms(f.person_columns, v.columns, a) + columnTerms(f.household_columns, v.columns, a);
+    x += columnTerms(f.person_columns, columnsOf(v), a) + columnTerms(f.household_columns, columnsOf(v), a);
     return x + columnTerms(f.zone_columns, v.zone, a);
   });
   return softmax(u);

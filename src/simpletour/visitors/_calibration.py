@@ -64,7 +64,7 @@ def calibrate(model: VisitorModel, targets_path: str | Path, max_iterations: int
             if choices is not None:  # measured again: the new shares change who arrives and leaves
                 choices["final"] = choose(own, 0)["final"]
     model.run()
-    report = pd.concat(reports, ignore_index=True)
+    report = pd.concat(reports, ignore_index=True).reindex(columns=[*COLUMNS[:4], "goal", *COLUMNS[4:]])
     if choices is not None:
         history = choices.attrs["history"]
         report.attrs["history"] = history.set_axis(history.index + len(synthesis))

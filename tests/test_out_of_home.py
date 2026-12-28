@@ -220,6 +220,40 @@ def test_a_rare_listed_hour_keeps_the_listed_total(region, tmp_path):
     assert largest <= 9
 
 
+def test_a_rarely_allowed_unlisted_mode_moves_no_other_constant(region, tmp_path):
+    # about 1% of the tours can go by walk_transit, and no more can be left to it
+    allowed = {
+        "car_driver": ["car_driver", "walk"],
+        "bike": ["bike", "walk"],
+        "walk_transit": ["walk_transit", "walk", "car_passenger"],
+        "other": ["walk", "car_passenger"],
+    }
+    model = model_with(region, tmp_path, ["mode", "allowed"], allowed)
+    modes = {"car_driver": 0.57, "car_passenger": 0.21, "walk": 0.16, "bike": 0.06}
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_mode_shares": {"all": modes}}), encoding="utf-8")
+    before = model._context.coefficients.out_of_home["constant"].copy()
+    report = model.calibrate(path, max_iterations=40, tolerance=0.0)
+    np.testing.assert_allclose(model._context.coefficients.out_of_home["constant"], before, atol=0.5)
+    np.testing.assert_allclose(report["final"], report["goal"].fillna(report["target"]), atol=0.01)
+
+
+def test_rarely_open_unlisted_hours_move_no_other_constant(region, tmp_path):
+    # every hour that a tour can leave in but 4 to 6, which 2% of the tours can
+    hours = {7: 0.01, 8: 0.02, 9: 0.04, 10: 0.08, 11: 0.08, 12: 0.28, 13: 0.228, 14: 0.1, 15: 0.06, 16: 0.04, 17: 0.03}
+    hours |= {18: 0.01, 19: 0.005, 20: 0.003, 21: 0.002, 22: 0.002, 23: 0.004, 0: 0.002, 1: 0.002, 2: 0.002}
+    model = DemandModel(shutil.copytree(region.parent, tmp_path / "model") / region.name)
+    set_skims(model, SyntheticSupply(region.parent))
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": hours}}), encoding="utf-8")
+    departure = model._context.coefficients.out_of_home["departure"]["work"]
+    before = departure.copy()
+    report = model.calibrate(path, max_iterations=40, tolerance=0.0)
+    common = range(9, 16)  # the hours of enough tours for their constants to be settled
+    np.testing.assert_allclose([departure[h] for h in common], [before[h] for h in common], atol=0.75)
+    np.testing.assert_allclose(report["final"], report["goal"].fillna(report["target"]), atol=0.012)
+
+
 @pytest.mark.parametrize(
     ("targets", "match"),
     [

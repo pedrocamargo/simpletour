@@ -368,8 +368,8 @@ class VisitorModel(DemandModel):
         -------
         pandas.DataFrame
             One row per target: `measure`, `purpose` (the segment of `visitor_totals`, the gateway of `gateway_trips`),
-            `category`, `target`, and the `initial` and `final` model values. Its `attrs["history"]` holds the values
-            of every iteration of the choices, in their rows.
+            `category`, `target`, `goal` (as in `DemandModel.calibrate`), and the `initial` and `final` model values.
+            Its `attrs["history"]` holds the values of every iteration of the choices, in their rows.
         """
         return _calibration.calibrate(self, targets_path, max_iterations, tolerance)
 

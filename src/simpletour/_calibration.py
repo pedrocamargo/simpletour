@@ -116,7 +116,8 @@ EXPECTED: dict[str, tuple[str, ...]] = {
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 IMPEDANCES = ("distance", "time")  # the terms of the location choices in what their zones are away
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
-# Smallest share left to them by the targets of out-of-home hours and modes, whose constants would otherwise all rise
+# Share that the targets of out-of-home hours and modes leave to them, unless they start with less, as the constants
+# of targets that leave them nothing would all rise
 REST_FLOOR = 0.025
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 # Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
@@ -183,7 +184,7 @@ def calibrate(
         found = dict(zip(summed, sums, strict=True))
         history.append(_measure(seen, targets, zones, groups, found, home_trips, home_based))
         goal = _goals(targets, history[-1])
-        goal, floor = _reachable(ctx, targets, goal, warned, Path(targets_path).name)
+        goal, floor = _reachable(ctx, targets, goal, history[0], warned, Path(targets_path).name)
         errors = np.where(np.isnan(floor), 0.0, np.abs(history[-1] / goal - 1))
         error, median = errors.max(), np.median(errors)
         logger.info(
@@ -1180,9 +1181,10 @@ def _goals(targets: pd.DataFrame, model: np.ndarray) -> np.ndarray:
 # each of those targets the share of the tours that can take none of the targeted hours or modes of its purpose. A
 # target of more than the share of the tours that can take it is skipped, with nan there. The others of a purpose are
 # rescaled together where the tours that can take only targeted ones, or none, leave them no other total, or where they
-# leave less than REST_FLOOR to others from the tours that can take both
+# leave others less from the tours that can take both than REST_FLOOR, or than those had at `start` if less: more might
+# be out of reach, and every constant would then fall
 def _reachable(
-    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, warned: set[int], file: str
+    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, start: np.ndarray, warned: set[int], file: str
 ) -> tuple[np.ndarray, np.ndarray]:
     settings = ctx.settings
     goal, floor = goal.copy(), np.zeros(len(targets))
@@ -1213,7 +1215,7 @@ def _reachable(
         if not rows.size:
             continue
         least = np.mean(~opened[:, columns].any(axis=1))
-        rest = max(1 - wanted.sum(), least + REST_FLOOR)
+        rest = max(1 - wanted.sum(), least + min(REST_FLOOR, max(1 - least - start[rows].sum(), 0)))
         rest = min(rest, np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
         goal[rows] = wanted * ((1 - rest) / wanted.sum())
         floor[rows] = least

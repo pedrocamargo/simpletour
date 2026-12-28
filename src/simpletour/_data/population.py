@@ -74,8 +74,8 @@ def _numeric_columns(table: pd.DataFrame, ids: tuple[str, ...]) -> dict[str, np.
 
 
 def check_columns(
-    households: Path,
-    persons: Path,
+    households: Path | pd.DataFrame,
+    persons: Path | pd.DataFrame,
     named: Iterable[tuple[str, tuple[str, ...], str]],
     names: dict[str, str],
     integers: Iterable[tuple[str, tuple[str, ...], str]] = (),
@@ -84,7 +84,7 @@ def check_columns(
 
     Parameters
     ----------
-    households, persons : Path
+    households, persons : Path or pandas.DataFrame
         The population tables, each read only if a column has to be looked up in it.
     named : iterable of (str, tuple of str, str)
         The coefficient file, the tables that may hold the column ("person", "household"; the first that does wins)
@@ -104,7 +104,7 @@ def check_columns(
                 rows = read_table(paths[table], (), f"inputs.{table}s", names)
                 columns[table] = _numeric_columns(rows, ID_COLUMNS[table])
             if name in columns[table]:
-                values, where = columns[table][name], paths[table].name
+                values, where = columns[table][name], getattr(paths[table], "name", f"{table}s")
                 if not np.isfinite(values).all():
                     raise ValueError(f"{where}: column {name!r}, named in {file}, has missing or infinite values")
                 if integer and (values % 1).any():

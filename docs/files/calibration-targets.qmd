@@ -17,6 +17,9 @@ assignment, and adjusts coefficient values until the model matches the targets. 
 that by hand, against counts and travel times, with the settings by link type of the [run
 module](../setup.qmd#example-run-module) and the [intrazonal ratio](skims.qmd#intrazonal).
 
+A [visitor model](visitors.qmd#calibration) reads the same file format, with sections of its own for the number of
+visitors, where they are and the trips through gateways.
+
 ## Sections
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive; an unknown

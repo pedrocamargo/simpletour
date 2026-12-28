@@ -154,6 +154,23 @@ Parquet or CSV:
 A sample of a model's own run is a valid survey, which is what the [estimation
 example](../examples/estimation.ipynb) uses.
 
+## Visitor surveys {#visitors}
+
+A visitor survey is about parties, not households. [`visitor_survey`](`~simpletour.estimation.visitor_survey`) takes a
+[visitor model](../files/visitors.qmd) of the surveyed region and two tables, and gives a `Survey` whose households and
+persons are both the parties, so that the same data functions estimate the visitors' files.
+
+| Table | Columns | Notes |
+| --- | --- | --- |
+| parties | `party_id`, `home_zone_id`, `segment`, `adults`, `children`, `car` | `home_zone_id` is the lodging zone and `segment` one of visitors.yml, or `cruise`. `party_size` may replace `adults` and `children`. `car` is 1 with a hire car or a car of its own. `party_type`, `lodging`, `nights`, `income`, `arrival_gateway`, `departure_gateway` and `weight` are optional. |
+| tours | `party_id`, `purpose`, `mode`, `destination_id`, `out_hour`, `ret_hour` | As the tours of the residents' survey, a tour from the lodging and back. `instance` and `weight` are optional. |
+
+[`visitor_tours`](`~simpletour.estimation.visitor_tours`) makes the tours table from a diary of trips: `party_id`,
+`purpose` of the destination (a purpose of the model, `lodging`, or `gateway` for a trip to or from a gateway),
+`destination_id`, `mode`, `hour` and optionally `weight`, each party's trips in the order made. The primary purpose of a
+tour is the first in the settings' order among those of its trips. [What to transfer to another
+region](../files/visitors.qmd#transfer) says which estimates to keep.
+
 ## The likelihood is checked
 
 A data function runs the steps' own code on the survey's persons and writes the likelihood as a Biogeme expression.

@@ -99,6 +99,7 @@ website:
                 - files/departure-mode.qmd
                 - files/stops.qmd
             - files/calibration-targets.qmd
+            - files/visitors.qmd
             - files/checks.qmd
             - files/outputs.qmd
     - id: synthesis
@@ -179,6 +180,7 @@ quartodoc:
       desc: "A region's inputs, skims, choices, trips, outputs, state and calibration."
       contents:
         - DemandModel
+        - VisitorModel
         - SkimStore
         - Settings
         - Period
@@ -209,6 +211,8 @@ quartodoc:
             - school_location
             - car_ownership
             - tour_frequency
+        - visitor_survey
+        - visitor_tours
         - EstimationData
     - title: "Specification and fitting"
       desc: "Which values are free, the estimate with Biogeme, and the files written back."

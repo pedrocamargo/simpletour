@@ -1,0 +1,194 @@
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+from region import FILES, SyntheticSupply, set_skims
+
+from simpletour import DemandModel, VisitorModel, estimation
+
+SEATS = {"car_driver": 5, "taxi": 4, "car_passenger": 4}
+
+
+@pytest.fixture
+def visitor_files(region, tmp_path) -> Path:
+    """The settings path of the visitors of the test region, three times over for shares to settle"""
+    shutil.copytree(FILES / "visitors", tmp_path / "visitors")
+    path = tmp_path / "visitors" / "settings.yml"
+    settings = yaml.safe_load(path.read_text(encoding="utf-8"))
+    settings["inputs"] = {name: str(region.parent / Path(file).name) for name, file in settings["inputs"].items()}
+    path.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+    file = tmp_path / "visitors" / "coefficients" / "visitors.yml"
+    raw = yaml.safe_load(file.read_text(encoding="utf-8"))
+    raw["nights"] = {segment: 3 * nights for segment, nights in raw["nights"].items()}
+    file.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def visitors(region, visitor_files) -> VisitorModel:
+    model = VisitorModel(visitor_files)
+    set_skims(model, SyntheticSupply(region.parent))
+    model.run()
+    return model
+
+
+def test_parties_match_totals_and_composition(visitors, visitor_files):
+    parties = visitors.parties
+    persons = parties.groupby("segment").party_size.sum()
+    assert persons["leisure"] == pytest.approx(2_700_000 / 365, rel=0.02)
+    assert persons["business"] == pytest.approx(900_000 / 365, rel=0.03)
+    assert persons["cruise"] == pytest.approx(300, abs=2)
+    leisure = parties[parties.segment == "leisure"]
+    share = leisure.groupby("party_type").party_size.sum() / persons["leisure"]
+    assert share.to_dict() == pytest.approx({"alone": 0.2, "couple": 0.4, "family": 0.4}, abs=0.02)
+
+    landuse = visitors._context.landuse
+    columns = {"hotel": "emp_service", "rental": "emp_retail", "private": "households"}
+    for lodging, column in columns.items():
+        zones = parties.zone_id[parties.lodging == lodging]
+        assert len(zones) and (landuse.column(column)[landuse.index(zones.to_numpy())] > 0).all()
+    cruise = parties[parties.segment == "cruise"]
+    assert (cruise.zone_id == 2).all() and (cruise.cars == 0).all() and cruise.arrival_gateway.isna().all()
+    assert parties.party_id.is_unique
+    pd.testing.assert_frame_equal(VisitorModel(visitor_files).parties, parties.drop(columns="cars"))
+
+
+def test_cars_count_vehicles_and_other_modes_persons(visitors):
+    trips = visitors.trips
+    seats = trips["mode"].map(SEATS).astype(float)
+    assigned = trips.assignment_class.notna()
+    expected = np.ceil(trips.party_size / seats).where(assigned & seats.notna(), 0)
+    np.testing.assert_array_equal(trips.vehicles, expected)
+    midday = trips[trips.period == "midday"]
+    matrices = dict(visitors.trip_matrices("midday", ["car", "transit", "truck"]).items())
+    assert matrices["car"].sum() == midday.vehicles[midday.assignment_class == "car"].sum()
+    assert matrices["transit"].sum() == midday.party_size[midday.assignment_class == "transit"].sum()
+    assert not matrices["truck"].any()
+    summary = visitors.summary()
+    assert summary.trips.sum() == trips.party_size.sum()
+    assert summary.vehicle_km.sum() > 0
+
+
+def test_gateway_trips_follow_the_shares(visitors):
+    parties, trips = visitors.parties, visitors.trips
+    for leg in ("arrival", "departure"):
+        for segment, stay in (("leisure", 4), ("business", 2)):
+            found = parties[f"{leg}_gateway"][parties.segment == segment]
+            assert (found == "airport").mean() == pytest.approx(0.9 / stay, abs=0.02)
+            assert (found == "station").mean() == pytest.approx(0.1 / stay, abs=0.01)
+        own = trips[trips.purpose == leg]
+        assert len(own) == parties[f"{leg}_gateway"].notna().sum()
+        gateway_zone = own.gateway.map({"airport": 1, "station": 30}).astype(int)
+        lodging_zone = own.party_id.map(parties.set_index("party_id").zone_id)
+        origin, destination = (gateway_zone, lodging_zone) if leg == "arrival" else (lodging_zone, gateway_zone)
+        np.testing.assert_array_equal(own.origin_id, origin)
+        np.testing.assert_array_equal(own.destination_id, destination)
+    airport = trips[(trips.purpose == "arrival") & (trips.gateway == "airport")]
+    assert set(airport.hour) == {9, 14, 20}
+    assert set(airport["mode"]) <= {"car_driver", "taxi", "walk_transit"}
+
+
+def test_shares_the_skims_of_the_residents(region, visitor_files, visitors):
+    residents = DemandModel(region)
+    set_skims(residents, SyntheticSupply(region.parent))
+    shared = VisitorModel(visitor_files, skims=residents.skims)
+    shared.run()
+    pd.testing.assert_frame_equal(shared.trips, visitors.trips)
+
+
+def test_calibration_meets_the_targets(region, visitor_files, visitors, tmp_path):
+    zones = [int(z) for z in visitors.zone_ids[[4, 10]]]
+    targets = {
+        "visitor_totals": {"leisure": 9000, "business": {"person_nights": 750_000}},
+        "visitor_counts": {"persons": {zones[0]: 900, zones[1]: 120}},
+        "tour_rates": {"leisure": 0.35},
+        "mode_shares": {"leisure": {"car_driver": 0.35, "walk": 0.2}},
+        "car_ownership": {1: 0.4},
+        "gateway_trips": {
+            "airport": {
+                "arrival": {"persons": 2400},
+                "departure": {"persons": {"car_driver": 700, "taxi": 1200, "walk_transit": 300}},
+            }
+        },
+    }
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = visitors.calibrate(path, max_iterations=20)
+    np.testing.assert_allclose(report.final, report.target, rtol=0.02)
+
+    parties, tours, trips = visitors.parties, visitors.tours, visitors.trips
+    persons = parties.groupby("segment").party_size.sum()
+    assert persons["leisure"] == pytest.approx(9000, rel=0.02)
+    counted = parties[(parties.segment != "cruise")].groupby("zone_id").party_size.sum()
+    assert counted[zones[0]] == pytest.approx(900, abs=5) and counted[zones[1]] == pytest.approx(120, abs=5)
+    # Person-weighted, as simulated
+    assert parties.party_size[parties.cars == 1].sum() / parties.party_size.sum() == pytest.approx(0.4, abs=0.005)
+    leisure = tours[tours.purpose == "leisure"].party_size.sum()
+    assert leisure / parties.party_size.sum() == pytest.approx(0.35, rel=0.02)
+    arrivals = trips[(trips.purpose == "arrival") & (trips.gateway == "airport")]
+    assert arrivals.party_size.sum() == pytest.approx(2400, rel=0.1)
+
+    visitors.write_coefficients(tmp_path / "calibrated")
+    other = VisitorModel(visitor_files)
+    set_skims(other, SyntheticSupply(region.parent))
+    other.load_coefficients(tmp_path / "calibrated")
+    other.run()
+    pd.testing.assert_frame_equal(other.trips, trips)
+
+
+def test_value_of_time_sets_the_cost_coefficient(visitor_files):
+    file = visitor_files.parent / "coefficients" / "visitors.yml"
+    file.write_text(file.read_text(encoding="utf-8") + "value_of_time: 30\n", encoding="utf-8")
+    departure = VisitorModel(visitor_files)._context.coefficients.departure_mode
+    np.testing.assert_allclose(departure.cost_by_band, -0.03 * 60 / 30)
+
+
+def survey_tables(model: VisitorModel) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The parties and trips of a run as the tables of a visitor survey"""
+    parties = model.parties.rename(columns={"zone_id": "home_zone_id", "cars": "car"})
+    trips = model.trips
+    purpose = trips.dest_purpose.astype(str).where(trips.tour_id > 0, "gateway")
+    order = np.select([trips.purpose == "arrival", trips.purpose == "departure"], [0, 2], 1)
+    trips = trips.assign(purpose=purpose, order=order).sort_values(["party_id", "order"], kind="stable")
+    return parties, trips[["party_id", "purpose", "destination_id", "mode", "hour"]]
+
+
+def test_survey_trips_chain_into_tours(visitors):
+    tours = estimation.visitor_tours(visitors, survey_tables(visitors)[1])
+    made = visitors.tours
+    assert len(tours) == len(made)
+    columns = ["party_id", "purpose", "destination_id", "mode", "out_hour", "ret_hour"]
+    # Parties of one tour of two trips: without stops, which the priority of the purposes could count as primary
+    trips = visitors.trips[visitors.trips.tour_id > 0].groupby("party_id").tour_id.agg(["nunique", "size"])
+    plain = trips.index[(trips["nunique"] == 1) & (trips["size"] == 2)]
+    found, expected = (t[t.party_id.isin(plain)][columns].reset_index(drop=True) for t in (tours, made))
+    assert len(found) > 100
+    pd.testing.assert_frame_equal(found, expected, check_dtype=False, check_categorical=False)
+
+
+def test_estimation_recovers_the_generating_coefficients(visitors):
+    pytest.importorskip("biogeme")
+    parties = survey_tables(visitors)[0]
+    survey = estimation.visitor_survey(visitors, parties, visitors.tours)
+    assert estimation.check_likelihood(estimation.tour_frequency(survey, "leisure")) < 1e-4
+    assert estimation.check_likelihood(estimation.mode_choice(survey)) < 1e-4
+
+    coefficients = visitors._context.coefficients.car_ownership
+    constant = coefficients["terms"]["constant"]
+    size = coefficients["household_columns"]["party_size"]["value"]
+    generating = [constant[1], size[1]]
+    constant[1], size[1] = constant[1] + 0.5, size[1] - 0.2  # perturb what is to be recovered
+    data = estimation.car_ownership(survey)
+    assert estimation.check_likelihood(data) < 1e-4
+    spec = estimation.Spec(data)
+    betas = spec.beta("constant_1", constant[1]), spec.beta("size_1", size[1])
+    spec.set("terms.constant", [0.0, betas[0], -40.0, -40.0])
+    spec.set("household_columns.party_size", [0.0, betas[1], 0.0, 0.0])
+    result = estimation.estimate(data, spec)
+    assert result.converged
+    estimates = result.estimates.loc[["constant_1", "size_1"]]
+    errors = (estimates["value"] - generating) / estimates["robust_std_err"]
+    assert (errors.abs() < 3).all(), errors

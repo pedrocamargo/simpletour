@@ -1,0 +1,23 @@
+frequency:
+  all:
+    constant: [0.0, -2.0, -1.8, -3.5]
+    duration: [0.0, 0.05, 0.05, 0.1]
+purpose:
+  business:
+    outbound: {shopping: 0.4, dining: 0.3, leisure: 0.3}
+    return: {shopping: 0.3, dining: 0.5, leisure: 0.2}
+  leisure:
+    outbound: {shopping: 0.4, dining: 0.3, leisure: 0.3}
+    return: {shopping: 0.3, dining: 0.5, leisure: 0.2}
+  shopping:
+    outbound: {shopping: 0.4, dining: 0.3, leisure: 0.3}
+    return: {shopping: 0.3, dining: 0.5, leisure: 0.2}
+  dining:
+    outbound: {shopping: 0.4, dining: 0.3, leisure: 0.3}
+    return: {shopping: 0.3, dining: 0.5, leisure: 0.2}
+location:
+  impedance: {car: -0.08, transit: -0.04, walk: -0.9}
+  size:
+    leisure: {emp_service: 1.0}
+    shopping: {emp_retail: 1.0}
+    dining: {emp_retail: 0.5, emp_service: 1.0}

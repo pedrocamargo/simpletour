@@ -37,6 +37,9 @@ AequilibraE, QGIS and its QAequilibraE plugin list the matrices and the tables o
 `logsums=True`, `write_outputs` also writes the [person logsums and zone accessibility](../concepts/welfare.qmd#outputs), which
 the run module doesn't. The [outputs example](../examples/outputs.ipynb) reads each file.
 
+A [visitor model](visitors.qmd#outputs) writes `visitor_parties`, `visitor_tours` and `visitor_trips` tables of its
+own, with the same suffix.
+
 ## Tours {#tours}
 
 One row per tour, in the order of the persons, then of their tours.

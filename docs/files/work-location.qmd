@@ -156,16 +156,24 @@ workers, whatever its size term.
 
 ### `shadow_pricing`
 
-All three are required; see [shadow pricing](../concepts/destination-choice.qmd#shadow-pricing).
+All but `method` are required; see [shadow pricing](../concepts/destination-choice.qmd#shadow-pricing).
 
 | Key | Meaning |
 | --- | --- |
+| `method` | optional: `prices` (the default), or `cap` to also hold every zone to its [capacity](../concepts/destination-choice.qmd#capacity-cap) |
 | `max_iterations` | largest number of price updates in one step |
 | `tolerance` | stop once no zone's expected workers differ from their target by more than this share of it |
 | `damping` | multiplies each update, $\ln(\text{target} / \text{expected})$; updates are accelerated over the last iterations |
 
 The targets are `emp_<sector>`, scaled to the workers with a work zone: those who commute on every working day and
 those of the hybrid tiers.
+
+With `cap`, no zone ends with more workers of a sector than its target, rounded up to whole workers. `max_iterations: 0`
+caps without updating the prices.
+
+```{.yaml filename="coefficients/work_location.yml (format only)"}
+shadow_pricing: {method: cap, max_iterations: 20, tolerance: 0.01, damping: 1.0}
+```
 
 ## Parameter views
 

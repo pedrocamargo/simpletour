@@ -123,6 +123,18 @@ of the hybrid tiers included, so shadow prices and telework are solved together.
 iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked
 from home full time, and students make no education tours.
 
+#### Capacity cap {#capacity-cap}
+
+Shadow prices match expected choosers, within a tolerance, so the simulated choices leave some zones with more persons
+than their target. With `method: cap` in [`shadow_pricing`](../files/work-location.qmd#shadow_pricing), no zone does,
+as with the simulation method of ActivitySim. After the price updates and the choices, each zone over its target,
+rounded up to whole persons, keeps as many of its choosers as it has places, in a random order. The others choose again
+among the zones with places left, and this repeats until no zone is over.
+
+The order and the errors are keyed draws, so runs with one seed give the same zones, and a person who moves goes to
+their best zone among those with places. The choice of work from home reads the logsums over all zones. With
+`max_iterations: 0` the prices are not updated, and the cap alone holds the zones.
+
 ## Tour destinations
 
 Purposes without a usual location choose once per tour, with the size terms of the purpose and the logsum of the

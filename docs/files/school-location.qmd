@@ -40,8 +40,8 @@ $$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \mu_j + \theta\,LS_{oj} + f(d
 | `zone_columns.<column>` | $\beta$ | optional: terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
 
 Every school level of the settings needs an entry. A zone without enrolment of the level (`enrol_<level>` of 0) is
-closed. `shadow_pricing` has `max_iterations`, `tolerance` and `damping`, all required, as in [work
-location](work-location.qmd#shadow_pricing). The shadow price $\mu_j$ is not in the file. Students who reach no open
+closed. `shadow_pricing` has `max_iterations`, `tolerance` and `damping`, all required, and an optional `method`, as in
+[work location](work-location.qmd#shadow_pricing). The shadow price $\mu_j$ is not in the file. Students who reach no open
 zone have no education tours.
 
 A level takes `zone_columns` too. Its shadow prices take up whatever depends on the zone alone, so where they are

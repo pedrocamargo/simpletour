@@ -17,6 +17,7 @@ STOP_LOCATION = 13
 WORK_FROM_HOME = 14
 COMMUTES_TODAY = 15  # whether a worker of a hybrid tier of work from home commutes on the simulated day
 FREE_PARKING = 16  # whether a worker parks free at work
+CAPACITY_ORDER = 17  # the order in which the choosers of a zone over its capacity keep it, with method cap
 
 PURPOSES = {"work": 1, "education": 2, "escort": 3, "shopping": 4, "personal_business": 5, "social": 6}
 # The code of a mode named after its kind, unless it gives another

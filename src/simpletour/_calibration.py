@@ -1,7 +1,8 @@
 """Calibration of a base year on fixed skims, behind `DemandModel.calibrate` and `DemandModel.write_coefficients`.
 
-Shares of mode, departure hour, return hour and tour duration are expected values, from the tours' probabilities. The
-other measures are simulated; the keyed errors make them deterministic, so they serve as their own expectations.
+Shares of mode, departure hour, return hour and tour duration are expected values, from the tours' probabilities; those
+of trips by mode and departure hour are the expected tours times the mean trips of the simulated ones. The other
+measures are simulated; the keyed errors make them deterministic, so they serve as their own expectations.
 """
 
 from __future__ import annotations
@@ -43,13 +44,31 @@ MEASURES = (
     "car_ownership",
     "work_from_home",
     "zone_arrivals",
+    "trip_mode_shares",
+    "trip_distances",
+    "trip_departure_hours",
 )
 # Of alternatives that exclude each other
 SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "car_ownership", "work_from_home")
-# The measures from expected values, and their tables in ModelContext.expected_departure, which for the three of hours
-# are also the names of the coefficients that they move
-EXPECTED = {"mode_shares": "mode", "departure_hours": "out_hour", "return_hours": "ret_hour"}
-EXPECTED |= {"tour_durations": "duration"}
+SHARES += ("trip_mode_shares", "trip_departure_hours")
+MODE_SHARES = ("mode_shares", "trip_mode_shares")
+DISTANCES = ("tour_distances", "trip_distances")
+# The measures of trips, and those of tours of the same quantity, of which a purpose can't have targets too
+OF_TOURS = {
+    "trip_mode_shares": ("mode_shares",),
+    "trip_distances": ("tour_distances",),
+    "trip_departure_hours": ("departure_hours", "return_hours"),
+}
+# The measures from expected values, and their tables in ModelContext.expected_departure, which for those of hours and
+# durations are also the names of the coefficients that they move
+EXPECTED: dict[str, tuple[str, ...]] = {
+    "mode_shares": ("mode",),
+    "departure_hours": ("out_hour",),
+    "return_hours": ("ret_hour",),
+    "tour_durations": ("duration",),
+    "trip_mode_shares": ("mode",),
+    "trip_departure_hours": ("out_hour", "ret_hour"),
+}
 # The stop frequency alternatives [none, outbound, return, both] with a stop on each leg
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 IMPEDANCES = ("distance", "time")  # the terms of the location choices in what their zones are away
@@ -105,7 +124,7 @@ def _long_term_targets(targets: pd.DataFrame, settings: Settings) -> list[str]:
     for measure, purpose in zip(targets["measure"], targets["purpose"], strict=True):
         if measure in ("car_ownership", "work_from_home"):
             names.append(measure)
-        elif measure == "tour_distances" and purpose in usual:
+        elif measure in DISTANCES and purpose in usual:
             names.append(f"{measure}.{purpose}")
     return list(dict.fromkeys(names))
 
@@ -208,8 +227,8 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         if measure in ("car_ownership", "work_from_home"):  # of households or workers, not by purpose
             section = {"all": section}
         else:
-            # Mode shares also of the tours of every purpose together, under `all`
-            allowed = (*settings.purposes, "all") if measure == "mode_shares" else settings.purposes
+            # Mode shares also of the tours or trips of every purpose together, under `all`
+            allowed = (*settings.purposes, "all") if measure in MODE_SHARES else settings.purposes
             section = check_mapping(section, f"{file}: {measure}", allowed, what="purpose")
         for purpose, value in section.items():
             where = f"{file}: {measure}.{purpose}"
@@ -217,9 +236,9 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 value = value if isinstance(value, dict) else {"all": value}
                 entries = check_mapping(value, where, ("all", *settings.person_types), what="person type")
                 entries = dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
-            elif measure == "mode_shares":
+            elif measure in MODE_SHARES:
                 entries = check_mapping(value, where, settings._mode_table.names, what="mode")
-            elif measure == "tour_distances":
+            elif measure in DISTANCES:
                 entries = {"all": value}
             elif measure == "work_from_home":
                 tiers = (*wfh_tiers(ctx.coefficients.work_location["work_from_home"]), "worked_at_home")
@@ -248,10 +267,15 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             rows += [(measure, purpose, category, target) for category, target in entries.items()]
     if not rows:
         raise ValueError(f"{file}: no targets")
-    shares = raw.get("mode_shares", {})
-    by_purpose = [mode for purpose, entries in shares.items() if purpose != "all" for mode in entries]
-    if both := [mode for mode in shares.get("all", {}) if mode in by_purpose]:
-        where = f"{file}: mode_shares: {', '.join(both)}"
+    for of_trips, others in OF_TOURS.items():
+        for measure in others:
+            if both := [purpose for purpose in raw.get(of_trips, {}) if purpose in raw.get(measure, {})]:
+                where = f"{file}: {of_trips}.{both[0]} and {measure}.{both[0]}"
+                raise ValueError(f"{where}: of the same quantity, by trips and by tours, which would fight each other")
+    shares = [(p, mode) for name in MODE_SHARES for p, entries in raw.get(name, {}).items() for mode in entries]
+    by_purpose = {mode for purpose, mode in shares if purpose != "all"}
+    if both := [mode for purpose, mode in shares if purpose == "all" and mode in by_purpose]:
+        where = f"{file}: mode shares: {', '.join(both)}"
         raise ValueError(f"{where}: under `all` and under a purpose, which would fight each other")
     return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones
 
@@ -298,6 +322,36 @@ def _arrivals(ctx: ModelContext, zone: int, purposes: list[str], mode: int | Non
     return int(np.count_nonzero(found))
 
 
+# The expected tours of a table of ModelContext.expected_departure times their trips: a leg is one trip, or two with a
+# stop (through a lot or station too, as surveys count it), and the trips of a purpose and mode or hour are those of the
+# tours simulated in it
+def _expected_trips(ctx: ModelContext, name: str) -> np.ndarray:
+    tours, table = ctx.tours, ctx.expected_departure[name]
+    out, ret = tours.stop_out_zone >= 0, tours.stop_ret_zone >= 0
+    if name == "mode":
+        column, legs, stops_made = tours.mode, 2, out.astype(np.int8) + ret
+    elif name == "out_hour":
+        column, legs, stops_made = tours.out_hour, 1, out
+    else:
+        column, legs, stops_made = tours.ret_hour, 1, ret
+    cell = tours.purpose.astype(np.intp) * table.shape[1] + column
+    mean = np.bincount(cell, stops_made, table.size) / np.maximum(np.bincount(cell, minlength=table.size), 1)
+    return table * (legs + mean.reshape(table.shape))
+
+
+# The road km of the trips of every tour, and their number: a leg through its stop is two trips, any other one
+def _trip_km(ctx: ModelContext, road_km: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    tours = ctx.tours
+    km, count = np.zeros(len(tours)), np.full(len(tours), 2)
+    for start, stop, end in (
+        (tours.origin, tours.stop_out_zone, tours.destination),
+        (tours.destination, tours.stop_ret_zone, tours.origin),
+    ):
+        km += np.where(stop >= 0, road_km[start, stop] + road_km[stop, end], road_km[start, end])
+        count += stop >= 0
+    return km, count
+
+
 def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) -> np.ndarray:
     if zones:
         trips.build(ctx)
@@ -305,6 +359,9 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
     person_type = population.person_type[tours.person_index]
     road_km = ctx.skims._road[settings._reference_index, terms.ROAD_FIELDS.index("distance")]
     distance = road_km[tours.origin, tours.destination]
+    if "trip_distances" in set(targets["measure"]):
+        km, n_trips = _trip_km(ctx, road_km)
+    tables = {}  # of the expected measures, by purpose
     values = []
     for measure, purpose, category, _ in targets.itertuples(index=False):
         if measure == "zone_arrivals":
@@ -326,9 +383,13 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
             values.append(found / max(tier.size, 1))
             continue
         if measure in EXPECTED:
-            table = ctx.expected_departure[EXPECTED[measure]]
+            if measure not in tables:
+                of_trips = measure in OF_TOURS
+                parts = [_expected_trips(ctx, n) if of_trips else ctx.expected_departure[n] for n in EXPECTED[measure]]
+                tables[measure] = sum(parts[1:], parts[0])
+            table = tables[measure]
             sums = table.sum(axis=0) if purpose == "all" else table[settings.purposes.index(purpose)]
-            if measure == "mode_shares":
+            if measure in MODE_SHARES:
                 column = settings._mode_table.names.index(category)
             elif measure == "tour_durations":
                 column = category
@@ -345,6 +406,9 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
                 of_purpose &= person_type == kind
                 persons = int(np.count_nonzero(population.person_type == kind))
             values.append(np.count_nonzero(of_purpose) / max(persons, 1))
+            continue
+        if measure == "trip_distances":
+            values.append(km[of_purpose].sum() / n_trips[of_purpose].sum() if of_purpose.any() else 0.0)
             continue
         if measure == "tour_distances":
             found = distance[of_purpose]
@@ -385,7 +449,7 @@ def _adjust(
     for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
         value, target = float(model[i]), float(goal[i])
         # An expected share of zero: no tour can take the alternative. A distance of zero: no tours
-        if value <= 0 and (measure in EXPECTED or measure == "tour_distances"):
+        if value <= 0 and (measure in EXPECTED or measure in DISTANCES):
             continue
         value = max(value, MIN_VALUE)
         shift = math.log(target / value)
@@ -412,7 +476,8 @@ def _adjust(
                 constants = coefficients.tour_destination[name]["zone_constants"]
                 constants[category] = constants.get(category, 0.0) + shift
             continue
-        if measure == "mode_shares":
+        if measure in MODE_SHARES:
+            # The same step for trips: a constant that multiplies a mode's tours multiplies its trips alike
             m = table.names.index(category)
             if shift > 0 and _lots_full(ctx, m):
                 continue  # its lots hold its tours: a higher constant would only lower their prices by as much
@@ -423,7 +488,7 @@ def _adjust(
                     departure.asc[r, :, m] += shift * (departure.nest_scale[r, nest] if nest >= 0 else 1.0)
             continue
         r = settings.purposes.index(purpose)
-        if measure == "tour_distances":
+        if measure in DISTANCES:
             for term in _distance_terms(coefficients, settings.usual_location[r], purpose):
                 _forms.scale(term, math.exp(-exponent[i] * shift))  # (model / target) ** exponent
         elif measure == "tour_rates":
@@ -441,8 +506,9 @@ def _adjust(
             # Hour terms enter as term / time_scale, so time_scale * ln(target / model) is the Newton step
             shift *= departure.time_scale[r]
             h = category if measure == "tour_durations" else (category - settings.day_start) % terms.HOURS
-            getattr(departure, EXPECTED[measure])[r, h] += shift
-            getattr(departure, f"{EXPECTED[measure]}_pt")[r, :, h] += shift
+            for name in EXPECTED[measure]:  # both legs for the hours of trips
+                getattr(departure, name)[r, h] += shift
+                getattr(departure, f"{name}_pt")[r, :, h] += shift
     # Relative to the base alternative, no car
     constant = coefficients.car_ownership["terms"]["constant"]
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()

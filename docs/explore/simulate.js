@@ -45,14 +45,20 @@ function nest(values) {
 const card = (id, title, note = "") =>
   `<section class="sim-card" data-card="${id}"><h3>${title}</h3>${note ? `<p class="note">${note}</p>` : ""}<div></div></section>`;
 
-// The inputs of a zone's columns, the home's or the destination's: they follow the zone picked until set
+// The inputs of a zone's columns, the home's or the destination's: they follow the zone picked until set. Those of
+// accessibility measures are numbers to set
 function zoneInputs(data, names, pick = "home", head = "zone") {
-  if (!names.length) return [];
+  const columns = names.filter((name) => !data.measures.includes(name));
+  const measures = names
+    .filter((name) => data.measures.includes(name))
+    .map((name) => number(`${head}.${name}`, name, 0, 0, 0, "any", "Accessibility measures, from the model's skims"));
+  if (!columns.length) return measures;
   const ids = data.zones.ids.map((id, i) => [i, `zone ${id}`]);
   const group = `${pick[0].toUpperCase()}${pick.slice(1)} zone`;
   return [
     option(pick, `${pick} zone`, 0, ids, group),
-    ...names.map((name) => ({ ...number(`${head}.${name}`, name, 0, 0, 0, "any", group), follows: true })),
+    ...columns.map((name) => ({ ...number(`${head}.${name}`, name, 0, 0, 0, "any", group), follows: true })),
+    ...measures,
   ];
 }
 const followZone = (data, values, held, pick = "home", head = "zone") => {
@@ -296,7 +302,9 @@ function workFromHome(data) {
       number("income", "household income", 80000, 0, 250000, 1000, "Worker"),
       ...columnInputs(tiers.flatMap(([, tier]) => Object.entries(tier.person_columns)), "Worker"),
       ...(logsum ? [number("commute_logsum", "commute logsum", 0, -10, 20, 0.1, "Accessibility")] : []),
+      ...zoneInputs(data, [...new Set(tiers.flatMap(([, tier]) => Object.keys(tier.zone_columns)))]),
     ],
+    settle: (values, held) => followZone(data, { ...values }, held),
     note: logsum ? "The commute logsum needs the model's skims: set it below." : "",
     alternatives: () => ["commutes", ...tiers.map(([name]) => (name === "home" ? "from home" : words(name)))],
     shares: (v) => engine.workFromHome(data, { ...v, part_time: v.part_time ? 1 : 0, commute_logsum: v.commute_logsum ?? 0 }),

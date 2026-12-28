@@ -15,7 +15,7 @@ from simpletour import _terms as terms
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse
 from simpletour._data.settings import Coefficients, Settings, load_coefficients, load_settings
-from simpletour._steps.departure_mode import money_slope
+from simpletour._steps.common import money_slope
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel

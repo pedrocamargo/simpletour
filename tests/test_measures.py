@@ -63,6 +63,8 @@ def test_measures_are_sums_within_minutes_and_logsums(folder):
         ("settings.yml", ["accessibility", "shops", "logsum"], "work", "without a usual location"),
         ("settings.yml", ["accessibility", "jobs_car", "column"], "nothing", "no numeric column 'nothing'"),
         ("settings.yml", ["accessibility", "density"], MEASURES["jobs_car"], "has a column of this name"),
+        ("settings.yml", ["accessibility", "jobs_walk", "period"], "am2", "have no periods"),
+        ("settings.yml", ["accessibility", "jobs_car", "minutes"], 0, "must be positive"),
         ("car_ownership.yml", ["zone_columns", "shops"], {"form": "log", "value": [0.0] * 4}, "may be negative"),
         ("tour_destination.yml", ["all", "zone_columns", "shops"], 0.1, "unknown numeric land-use column"),
     ],
@@ -72,6 +74,19 @@ def test_measure_errors(folder, file, keys, value, error):
     with pytest.raises(ValueError, match=error):
         settings = load_settings(folder / "settings.yml")
         load_coefficients(settings, model_of(folder)._context.landuse)
+
+
+def test_logsum_measures_are_renewed_after_a_departure_choice(folder):
+    model = model_of(folder)
+    model.run_long_term()
+    measured = model._context.measures
+    first = measured["shops"]
+    model.choose_tours()
+    model.choose_departure_and_mode()
+    model.choose_stops()
+    assert measured["shops"] is first
+    model.choose_tours()
+    assert measured["shops"] is not first
 
 
 def test_measures_change_choices_and_estimate(folder, tmp_path):

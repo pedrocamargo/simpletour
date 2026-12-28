@@ -1,4 +1,4 @@
-"""Helpers shared by the location and destination steps."""
+"""Helpers shared by the steps and views, without the compiled engine, which the Explore page doesn't have."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour._terms import ROAD_FIELDS
+from simpletour._terms import MODE_TERMS, ROAD_FIELDS
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -17,6 +17,7 @@ UNREACHABLE_KM = 10_000.0
 UNREACHABLE = {"distance": UNREACHABLE_KM, "time": 10_000.0}  # of the road skims that the location choices read
 # Earlier shadow price updates that the next one extrapolates from
 ACCELERATION_DEPTH = 3
+_INCOME_FLOOR = 0.1  # of income_reference: the lowest income that scales a cost coefficient
 
 
 def road_matrix(ctx: ModelContext, field: str) -> np.ndarray:
@@ -128,3 +129,40 @@ def accelerate(values: np.ndarray, step: np.ndarray, history: list) -> None:
         for k in range(len(values)):
             weights = np.linalg.lstsq(step_changes[:, k].T, step[k], rcond=None)[0]
             values[k] -= weights @ (value_changes[:, k] + step_changes[:, k])
+
+
+# (income_reference / income) ^ cost_income_elasticity of the purpose of each value of `income`; 1 without an elasticity
+def income_factor(mode_terms: np.ndarray, purpose: np.ndarray | int, income: np.ndarray) -> np.ndarray:
+    elasticity = mode_terms[purpose, MODE_TERMS.index("cost_income_elasticity")]
+    reference = np.where(elasticity != 0, mode_terms[purpose, MODE_TERMS.index("income_reference")], 1.0)
+    return (reference / np.maximum(income, _INCOME_FLOOR * reference)) ** elasticity
+
+
+def money_slope(
+    mode_terms: np.ndarray,
+    cost: np.ndarray,
+    paid: np.ndarray | None = None,
+    km: np.ndarray | None = None,
+    income: np.ndarray | None = None,
+) -> np.ndarray:
+    """The change of the utility of departure time and mode with one more unit of currency of a payment, below 0 where
+    money makes a mode less attractive
+
+    `cost` is the cost term of each of the purposes of `mode_terms`, its first axis, and `paid`, the payment at which
+    `log_cost` counts, `km`, the road distance of the damping, and `income` broadcast with it. Without them it is the
+    slope of `cost` alone, at `cost_distance_reference` and `income_reference`.
+    """
+    purpose = np.arange(len(mode_terms)).reshape(-1, *[1] * (cost.ndim - 1))
+    log, alpha, d0, dmin = (
+        mode_terms[purpose, MODE_TERMS.index(name)]
+        for name in ("log_cost", "cost_distance_elasticity", "cost_distance_reference", "cost_distance_minimum")
+    )
+    slope = cost
+    if paid is not None:
+        slope = slope + log / (1.0 + paid)
+    if km is not None:
+        damping = (np.maximum(km, dmin) / np.where(alpha != 0, d0, 1.0)) ** -alpha
+        slope = slope * np.where(np.isposinf(km), 1.0, damping)  # no road path: not damped
+    if income is not None:
+        slope = slope * income_factor(mode_terms, purpose, income)
+    return slope

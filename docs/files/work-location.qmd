@@ -118,7 +118,7 @@ $$V_j = S_{sj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
 | `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a work district |
 | `sector_size.<sector>.<column>` | $\gamma_{sc}$ | land-use column $c$ of the [size term](tour-destination.qmd#size) $S_{sj}$ of the sector: its weight, non-negative, at least one positive, or with `size_form: separate` its coefficient; required for every sector |
 | `size_form`, `size_scale` | $\lambda$ | optional, of every sector: the [form of the size term](tour-destination.qmd#size), `log_sum` (default) with its scale, default 1, or `separate` |
-| `zone_columns.<column>` | $\beta$ | terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
+| `zone_columns.<column>` | $\beta$ | terms on land-use columns or opportunity [measures](settings.qmd#accessibility): a number, or any [functional form](forms.qmd) of the column |
 
 ```{.yaml filename="coefficients/work_location.yml (format only)"}
 commute:

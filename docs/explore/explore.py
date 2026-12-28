@@ -81,6 +81,7 @@ SUFFICIENCY = ("no car", "fewer cars than adults", "a car per adult")
 STOP_CHOICES = ("none", "outbound", "return", "both")
 UNITS = {"distance": " km", "time": " min", "duration": " h"}  # of the variables of terms, by the term's name
 IMPEDANCE_UNITS = {"car": " min", "transit": " min", "walk": " km", "bike": " km"}  # of stops' location.impedance
+SIZE_KEYS = ("size_form", "size_scale")  # of location entries: a name and a scale, not utilities
 UNUSED = ("time", "return_hour", "income")  # optional terms that the tables leave out where they are a plain 0
 # The mode terms of the forms of cost, by the term that switches them on; the others' are fixed values, not utilities
 COST_FORMS = {
@@ -399,11 +400,17 @@ def _alternative_rows(prefix: str, mapping: dict, label: str = "", unused=UNUSED
     ]
 
 
-def _sizes(title: str, sizes: dict[str, tuple[str, dict]], landuse) -> dict:
-    """The size weights of each segment (rows) by land-use column, with the columns' totals"""
+def _sizes(title: str, sizes: dict[str, tuple[str, dict]], landuse, separate=()) -> dict:
+    """The size weights of each segment (rows) by land-use column, with the columns' totals; the segments in
+    `separate` have coefficients of `size_form: separate`, which have no shares"""
     columns = list(dict.fromkeys(column for _, weights in sizes.values() for column in weights))
     rows = [
-        {"name": name, "values": [weights.get(c) for c in columns], "keys": [f"{prefix}{c}" for c in columns]}
+        {
+            "name": name,
+            "values": [weights.get(c) for c in columns],
+            "keys": [f"{prefix}{c}" for c in columns],
+            "separate": name in separate,
+        }
         for name, (prefix, weights) in sizes.items()
     ]
     totals = [float(landuse.column(c).sum()) for c in columns]
@@ -412,6 +419,15 @@ def _sizes(title: str, sizes: dict[str, tuple[str, dict]], landuse) -> dict:
 
 def _without(mapping: dict, *keys: str) -> dict:
     return {key: value for key, value in mapping.items() if key not in keys}
+
+
+def _separate(entries: dict[str, dict]) -> list[str]:
+    return [name for name, entry in entries.items() if entry["size_form"] == "separate"]
+
+
+def _pricing(entry: dict) -> dict:
+    """Shadow pricing without the default method"""
+    return {key: value for key, value in entry["shadow_pricing"].items() if (key, value) != ("method", "prices")}
 
 
 def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]]:
@@ -431,22 +447,25 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     }
     tables["work_location"] = [
         _table("Work from home: full time, and each hybrid tier", tiers, plain=("commute_probability",)),
-        _table("Commute", {"value": ("commute.", _without(commute, "sector_size", "size_form", "size_scale"))}),
+        _table("Commute", {"value": ("commute.", _without(commute, "sector_size"))}, plain=SIZE_KEYS),
         _sizes(
             "Size terms by sector",
             {s: (f"commute.sector_size.{s}.", commute["sector_size"][s]) for s in settings.sectors},
             landuse,
+            settings.sectors if commute["size_form"] == "separate" else (),
         ),
-        _table("Shadow pricing", {"value": ("shadow_pricing.", work["shadow_pricing"])}, "plain"),
+        _table("Shadow pricing", {"value": ("shadow_pricing.", _pricing(work))}, "plain"),
     ]
     levels = {level: school["levels"][level] for level in settings.school_levels}
     tables["school_location"] = [
-        _table(
-            "By level",
-            {name: (f"levels.{name}.", _without(e, "size", "size_form", "size_scale")) for name, e in levels.items()},
+        _table("By level", {n: (f"levels.{n}.", _without(e, "size")) for n, e in levels.items()}, plain=SIZE_KEYS),
+        _sizes(
+            "Size terms by level",
+            {n: (f"levels.{n}.size.", e["size"]) for n, e in levels.items()},
+            landuse,
+            _separate(levels),
         ),
-        _sizes("Size terms by level", {n: (f"levels.{n}.size.", e["size"]) for n, e in levels.items()}, landuse),
-        _table("Shadow pricing", {"value": ("shadow_pricing.", school["shadow_pricing"])}, "plain"),
+        _table("Shadow pricing", {"value": ("shadow_pricing.", _pricing(school))}, "plain"),
     ]
     sections = ("terms", "household_columns", "zone_columns")
     car_rows = [row for section in sections for row in _alternative_rows(f"{section}.", car[section])]
@@ -457,12 +476,15 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     tables["tour_destination"] = [
         _table(
             "By purpose",
-            {
-                p: (f"{p}.", _without(e, "size", "size_form", "size_scale", "zone_constants"))
-                for p, e in destination.items()
-            },
+            {p: (f"{p}.", _without(e, "size", "zone_constants")) for p, e in destination.items()},
+            plain=SIZE_KEYS,
         ),
-        _sizes("Size terms", {p: (f"{p}.size.", e["size"]) for p, e in destination.items()}, landuse),
+        _sizes(
+            "Size terms",
+            {p: (f"{p}.size.", e["size"]) for p, e in destination.items()},
+            landuse,
+            _separate(destination),
+        ),
     ]
     if any(e["zone_constants"] for e in destination.values()):
         constants = {p: (f"{p}.zone_constants.", e["zone_constants"]) for p, e in destination.items()}
@@ -600,7 +622,14 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
     uses: dict[tuple[str, str], list] = {("land use", name): [] for name in landuse.columns}
 
     def use(kind: str, column: str, node: str, key: str) -> None:
+        if kind == "land use" and column in settings.accessibility:
+            kind = "accessibility measure"
         uses.setdefault((kind, column), []).append([node, key])
+
+    for name, measure in settings.accessibility.items():
+        uses["accessibility measure", name] = []
+        if measure.purpose is None:
+            use("land use", measure.column, "settings", f"accessibility.{name}")
 
     for key in ("parking_cost_column", *model_settings.PARKING_KEYS):
         if column := getattr(settings, key):
@@ -624,8 +653,9 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
         for column in entry["zone_columns"]:
             use("land use", column, "tour_frequency", f"{purpose}.zone_columns")
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
-        for column in tier["person_columns"]:
-            use("person or household", column, "work_location", f"work_from_home: {name}")
+        for section, kind in (("person_columns", "person or household"), ("zone_columns", "land use")):
+            for column in tier[section]:
+                use(kind, column, "work_location", f"work_from_home: {name}")
     for mode, named in coefficients.departure_mode.person_columns.items():
         for column in named:
             use("person or household", column, "departure_mode", f"person_columns.{mode}")
@@ -671,7 +701,9 @@ def _tables_of_sizes(coefficients) -> dict[str, dict[str, dict]]:
     """The land-use weights of every size term and zone term of the location choices, by node and key"""
     commute = coefficients.work_location["commute"]
     work = {f"commute.sector_size.{s}": w for s, w in commute["sector_size"].items()}
-    school = {f"levels.{n}.size": e["size"] for n, e in coefficients.school_location["levels"].items()}
+    levels = coefficients.school_location["levels"]
+    school = {f"levels.{n}.size": e["size"] for n, e in levels.items()}
+    school |= {f"levels.{n}.zone_columns": e["zone_columns"] for n, e in levels.items()}
     destination = {f"{p}.size": e["size"] for p, e in coefficients.tour_destination.items()}
     destination |= {f"{p}.zone_columns": e["zone_columns"] for p, e in coefficients.tour_destination.items()}
     stops = {f"location.size.{p}": w for p, w in coefficients.stops["location"]["size"].items()}
@@ -690,8 +722,10 @@ def _simulator(settings, landuse, coefficients) -> dict:
     car = coefficients.car_ownership
     frequency = coefficients.tour_frequency
     stops = coefficients.stops["frequency"]
-    by_home = [car["zone_columns"], *(entry["zone_columns"] for entry in (*frequency.values(), *stops.values()))]
-    zone_columns = list(dict.fromkeys(c for named in (*by_home, *d.zone_columns.values()) for c in named))
+    wfh = wfh_tiers(coefficients.work_location["work_from_home"])
+    entries = (*wfh.values(), *frequency.values(), *stops.values())
+    named = [car["zone_columns"], *(entry["zone_columns"] for entry in entries), *d.zone_columns.values()]
+    zone_columns = list(dict.fromkeys(c for each in named for c in each if c not in settings.accessibility))
     los = dict(zip(terms.LOS_PARAMS, settings._los_params.tolist(), strict=True))
     young = {
         rule.person_type
@@ -757,14 +791,12 @@ def _simulator(settings, landuse, coefficients) -> dict:
             "zoneColumns": d.zone_columns,
         },
         "car": car,
+        "measures": list(settings.accessibility),  # zone columns computed from the skims, which the page doesn't read
         "zones": {
             "ids": landuse.zone_ids.tolist() if zone_columns else [],
             "columns": {name: landuse.column(name).tolist() for name in zone_columns},
         },
-        "workFromHome": {
-            name: _without(tier, "hybrid")
-            for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items()
-        },
+        "workFromHome": {name: _without(tier, "hybrid") for name, tier in wfh.items()},
         "sectors": settings.sectors,
         "frequency": [frequency[p] for p in settings.purposes],
         "stops": [stops[p] for p in settings.purposes],

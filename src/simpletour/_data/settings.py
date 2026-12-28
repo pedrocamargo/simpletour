@@ -840,10 +840,14 @@ def load_settings(path: str | Path) -> Settings:
             entry = section(entry, where, ("column", "minutes", "mode"), ("period",))
             if entry["mode"] not in MEASURE_MODES:
                 raise ValueError(f"{file}: {where}.mode: expected one of {', '.join(MEASURE_MODES)}")
+            if "period" in entry and entry["mode"] in ("walk", "bike"):
+                raise ValueError(f"{file}: {where}.period: the walk and bike skims have no periods")
             period = entry.get("period", skims["reference_period"])
             if period not in period_names:
                 raise ValueError(f"{file}: {where}.period: unknown period {period!r}")
             minutes = number(entry["minutes"], f"{where}.minutes")
+            if minutes <= 0:
+                raise ValueError(f"{file}: {where}.minutes: must be positive")
             accessibility[name] = Measure(entry["column"], minutes, entry["mode"], period)
 
     intrazonal_ratio = number(skims.get("intrazonal_ratio", 0.5), "skims.intrazonal_ratio")

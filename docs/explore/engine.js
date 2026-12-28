@@ -272,7 +272,7 @@ export function workFromHome(data, v) {
   const tiers = Object.values(data.workFromHome).map((tier) => {
     let x = tier.constant + tier.part_time * v.part_time + evaluate(tier.income_100k, v.income / 100_000);
     x += tier.sector[data.sectors[v.sector]] + evaluate(tier.commute_logsum, v.commute_logsum);
-    return x + columnTerms(tier.person_columns, v.columns);
+    return x + columnTerms(tier.person_columns, v.columns) + columnTerms(tier.zone_columns, v.zone);
   });
   return softmax([0, ...tiers]);
 }

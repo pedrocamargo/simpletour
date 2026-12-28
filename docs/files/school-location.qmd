@@ -38,7 +38,7 @@ $$V_j = S_j + \beta' z_j + \mu_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj}) + \ka
 | `intrazonal` | $\kappa$ | added for the home zone |
 | `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](tour-destination.qmd#districts) |
 | `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a school district |
-| `zone_columns.<column>` | $\beta$ | optional: terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
+| `zone_columns.<column>` | $\beta$ | optional: terms on land-use columns or opportunity [measures](settings.qmd#accessibility): a number, or any [functional form](forms.qmd) of the column |
 
 Every school level of the settings needs an entry. A zone without enrolment of the level (`enrol_<level>` of 0) is
 closed. `shadow_pricing` has `max_iterations`, `tolerance` and `damping`, all required, and an optional `method`, as in

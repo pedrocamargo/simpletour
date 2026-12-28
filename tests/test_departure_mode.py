@@ -20,7 +20,7 @@ from simpletour._data.modes import load_modes
 from simpletour._data.settings import ZoneFares, load_coefficients, load_settings
 from simpletour._data.skims import SkimStore
 from simpletour._engine import _departure_mode, _rng
-from simpletour._steps import departure_mode
+from simpletour._steps import common, departure_mode
 from simpletour._steps.departure_mode import station_candidates
 
 PERIODS = (("early", 3, "offpeak"), ("am", 7, "peak"), ("midday", 10, "offpeak"), ("pm", 15, "peak"))
@@ -1152,7 +1152,7 @@ def test_a_pair_without_a_road_path_is_not_damped(tmp_path):
     tour = analytic(case, 0)
     np.testing.assert_allclose(result["expected_mode"][0] / N, tour.probabilities.sum(axis=1), rtol=1e-6)
     mode_terms, cost = case.coefficients.mode_terms, case.coefficients.cost_by_band[:, 0]
-    slope = departure_mode.money_slope
+    slope = common.money_slope
     np.testing.assert_array_equal(slope(mode_terms, cost, km=np.array(np.inf)), slope(mode_terms, cost))
 
 

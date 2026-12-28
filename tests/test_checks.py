@@ -57,6 +57,28 @@ def test_implausible_values_are_warned_of(folder):
     assert warned(folder / "settings.yml") == REGION | set(changes) | small_scale
 
 
+def test_money_terms_are_warned_of(folder):
+    edit(folder / "settings.yml", ["population", "income_bands"], [52_000, 104_000])
+    path = folder / "coefficients" / "departure_mode.yml"
+    elasticities = {"cost_income_elasticity": 1.2, "income_reference": 50_000}
+    elasticities |= {"cost_distance_elasticity": 1.0, "cost_distance_reference": 10.0}
+    for key, value in elasticities.items():
+        edit(path, ["utility", "work", key], value)
+    edit(path, ["utility", "shopping"], {"cost": [-0.3, -0.2, 0.01], "log_cost": -0.5})
+    edit(path, ["utility", "social"], {"cost": [-0.3, -0.2, -0.1], "log_cost": 0.15})
+    warnings = check_model(folder / "settings.yml")
+    found = warnings[warnings.file == "departure_mode.yml"].set_index("key").message.to_dict()
+    assert set(found) == {
+        "utility.work.cost_income_elasticity",
+        "utility.work.cost_distance_elasticity",
+        "utility.shopping.cost",
+        "utility.social.log_cost",
+        "utility.social.cost",
+    }
+    assert found["utility.shopping.cost"] == "a higher cost makes a mode more attractive in income band 3"
+    assert found["utility.social.cost"].endswith("in income band 3")  # -0.1 + 0.15 is above 0
+
+
 def test_distance_and_time_terms_that_make_farther_zones_more_attractive_are_warned_of(folder):
     path = folder / "coefficients" / "tour_destination.yml"
     spline = {"form": "spline", "knots": [2.0, 10.0]}

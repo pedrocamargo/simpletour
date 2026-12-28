@@ -186,19 +186,34 @@ def _vehicle_km(ctx: ModelContext, km: np.ndarray) -> np.ndarray:
 def _road_km(ctx: ModelContext, period: np.ndarray, origin: np.ndarray, destination: np.ndarray) -> np.ndarray:
     """The road distance between centroids, each zone to zone, zone to station or station to zone"""
     skims = ctx.skims
+    stores = skims._road, skims._road_zs, skims._road_sz
+    return between(ctx, stores, period, terms.ROAD_FIELDS.index("distance"), origin, destination)
+
+
+def between(
+    ctx: ModelContext,
+    stores: tuple[np.ndarray, np.ndarray, np.ndarray],
+    matrix: np.ndarray,
+    field: int,
+    origin: np.ndarray,
+    destination: np.ndarray,
+) -> np.ndarray:
+    """A field of the road or transit skims between centroids, float64, from their `stores`: zone to zone, zone to
+    station and station to zone. `matrix` is the period of a road skim, or the group and transit period of a transit one
+    """
+    zone_zone, zone_station, station_zone = stores
     zones = len(ctx.landuse.zone_ids)
     station = np.zeros(len(ctx.centroid_ids), np.int32)  # the station of each centroid that is one
     station[ctx.stations.index] = np.arange(len(ctx.stations.index))
     to_station, from_station = destination >= zones, origin >= zones
-    field = terms.ROAD_FIELDS.index("distance")
-    km = np.empty(len(origin))
+    values = np.empty(len(origin))
     at = ~(to_station | from_station)
-    km[at] = skims._road[period[at], field, origin[at], destination[at]]
+    values[at] = zone_zone[matrix[at], field, origin[at], destination[at]]
     at = to_station
-    km[at] = skims._road_zs[period[at], field, origin[at], station[destination[at]]]
+    values[at] = zone_station[matrix[at], field, origin[at], station[destination[at]]]
     at = from_station
-    km[at] = skims._road_sz[period[at], field, station[origin[at]], destination[at]]
-    return km
+    values[at] = station_zone[matrix[at], field, station[origin[at]], destination[at]]
+    return values
 
 
 def _applies(ctx: ModelContext, test: str) -> bool:

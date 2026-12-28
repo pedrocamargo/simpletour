@@ -5,10 +5,12 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import SyntheticSupply, set_skims
+from region import BIKE, CAR_DRIVER, KNR, PNR, WALK, WALK_TRANSIT, SyntheticSupply, set_skims
 
 from simpletour import DemandModel, consumer_surplus
 from simpletour import _terms as terms
+from simpletour._steps import parking
+from simpletour._welfare import _tour_paid
 
 
 def copy_of(region, folder, change=lambda settings: None, utility=None) -> DemandModel:
@@ -107,6 +109,77 @@ def test_currency_is_over_the_cost_of_the_persons_income_band(region, tmp_path):
     purpose = [base.settings.purposes.index(name) for name in surplus.purpose]
     ratio = car_time[purpose] / cost[purpose, surplus.income_band - 1]
     np.testing.assert_allclose(surplus.currency / surplus.minutes, ratio, rtol=1e-3)
+
+
+# A log cost and damping below the reference distance make money matter more, so a gain is worth less currency
+def test_currency_is_over_the_marginal_utility_of_money_at_the_average_tour(region, tmp_path, caplog):
+    utility = {"log_cost": -0.3, "cost_distance_elasticity": 0.3, "cost_distance_reference": 20.0}
+    utility |= {"cost_income_elasticity": 0.5, "income_reference": 50_000}
+    base = copy_of(region, tmp_path / "base", utility=utility)
+    scenario = copy_of(
+        region, tmp_path / "cheap", lambda settings: settings["skims"].update(operating_cost_per_km=0.05), utility
+    )
+    decisions = fixed_decisions(base, tmp_path)
+    for model in (base, scenario):
+        model.load_long_term_decisions(*decisions)
+    base.run()
+    ctx = base._context
+    tours, paid = ctx.tours, _tour_paid(ctx)
+
+    mode_terms = ctx.coefficients.departure_mode.mode_terms
+    car_time, cost = (np.abs(mode_terms[:, terms.MODE_TERMS.index(name)]) for name in ("car_time", "cost"))
+    income = np.maximum(ctx.population.income, 5_000)
+    linear = cost * np.sqrt(50_000 / income).mean()  # the linear cost alone, at the mean income factor
+    road = base.skims.get_road(base.skims.periods[ctx.settings._reference_index])["distance"]
+    km = road[tours.origin, tours.destination]
+    money = linear.copy()
+    for purpose in range(len(money)):
+        of = tours.purpose == purpose
+        money[purpose] *= (1 + 0.3 / (1 + paid[of].mean()) / cost[purpose]) * (20.0 / km[of].mean()) ** 0.3
+    assert (money > linear).all()
+
+    logsums = base.person_logsums()
+    for purpose, name in enumerate(base.settings.purposes):
+        currency, minutes = logsums[f"{name}_currency"], logsums[f"{name}_minutes"]
+        np.testing.assert_allclose(currency * money[purpose], minutes * car_time[purpose], rtol=1e-5)
+
+    # The scenario, which has no tours of its own, is valued in the base's money
+    with caplog.at_level(logging.WARNING):
+        surplus = consumer_surplus(base, scenario, by=("purpose",))
+    assert "no tours" in caplog.text
+    assert (surplus.currency > 0).all()
+    np.testing.assert_allclose(surplus.currency / surplus.minutes, car_time / money, rtol=1e-3)
+
+    # What the tours pay: driving and parking, or fares, the drive to a lot and its daily cost
+    full = [base.skims.get_road(period) for period in base.skims.periods]
+    stations, fare = ctx.stations, ctx.settings._fares[0, 0]
+
+    def drive(period, start, end):
+        return 0.15 * full[period]["distance"][start, end] + full[period]["toll"][start, end]
+
+    def ride(period, start, end):
+        transit = base.skims.get_transit(base.skims.transit_periods[base.skims._transit_period_of[period]])
+        extra = max(transit["boardings"][start, end] - 1, 0)
+        return fare[0] + fare[1] * extra + fare[2] * full[period]["distance"][start, end]
+
+    tours.mode[:5], tours.out_station[:5], tours.ret_station[:5] = PNR, 1, 1
+    tours.mode[5:10], tours.out_station[5:10], tours.ret_station[5:10] = KNR, 0, 2
+    paid, at_destination = _tour_paid(ctx), parking.paid(ctx, tours)
+    for mode in (CAR_DRIVER, WALK_TRANSIT, PNR, KNR, WALK, BIKE):
+        for i in np.flatnonzero(tours.mode == mode)[:5]:
+            home, end = tours.origin[i], tours.destination[i]
+            out, ret = tours.out_period[i], tours.ret_period[i]
+            expected = 0.0
+            if mode == CAR_DRIVER:
+                expected = drive(out, home, end) + drive(ret, end, home) + at_destination[i]
+            elif mode == WALK_TRANSIT:
+                expected = ride(out, home, end) + ride(ret, end, home)
+            elif mode in (PNR, KNR):
+                there, back = stations.index[tours.out_station[i]], stations.index[tours.ret_station[i]]
+                expected = drive(out, home, there) + ride(out, there, end) + ride(ret, end, back)
+                expected += drive(ret, back, home) + (stations.daily_cost[tours.out_station[i]] if mode == PNR else 0)
+            np.testing.assert_allclose(paid[i], expected, rtol=1e-5)
+        assert (tours.mode == mode).any()
 
 
 def test_runs_that_compare_otherwise(region, tmp_path, caplog):

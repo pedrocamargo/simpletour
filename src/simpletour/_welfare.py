@@ -6,7 +6,7 @@ the tour destination logsum over its logsum coefficient; or, for a purpose whose
 logsum, the mean destination logsum over the destination probabilities. The expected tours, N, follow the chain of tour
 frequency exactly. The surplus of a scenario against its base is half the sum of their N times the change of W: the
 exact change of the logit steps below tour frequency for a tour made in both, and the rule of half for the tours that
-frequency adds or removes.
+frequency adds or removes. In currency, W is over the marginal utility of money of the purpose and VoT band.
 """
 
 from __future__ import annotations
@@ -24,10 +24,11 @@ import pyarrow.parquet as pq
 
 from simpletour import _forms
 from simpletour import _terms as terms
-from simpletour._steps import destination, frequency, logsums
+from simpletour._scenarios import between
+from simpletour._steps import destination, frequency, logsums, parking
 from simpletour._steps.cars import log_income
 from simpletour._steps.common import road_matrix
-from simpletour._steps.departure_mode import band_income_factors
+from simpletour._steps.departure_mode import band_income_factors, money_slope
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -37,8 +38,14 @@ logger = logging.getLogger(__name__)
 
 CHUNK = 2048  # persons whose chains of tour frequency are evaluated at a time, in the cache
 BY = ("income_band", "purpose", "home_zone_id")  # what consumer_surplus groups by
-DIGESTS = ("long_term_decisions", "destination_utilities")  # what it compares, in the person_logsums' metadata
-UNITS = ("minutes", "currency")  # over |car_time| and over |cost| of the VoT band, in departure_mode.yml
+# What it reads of the person_logsums' metadata: two digests that it compares, and the marginal utility of money
+DIGESTS = ("long_term_decisions", "destination_utilities", "money")
+UNITS = ("minutes", "currency")  # over |car_time| in departure_mode.yml, and over the marginal utility of money
+_CAR_DRIVER, _CAR_PASSENGER = terms.KINDS.index("car_driver"), terms.KINDS.index("car_passenger")
+# The kinds of mode whose car legs the traveller pays in full, and those with transit legs
+_CAR_LEGS = [_CAR_DRIVER, *(terms.KINDS.index(name) for name in ("park_and_ride", "kiss_and_ride"))]
+_TRANSIT_LEGS = [terms.KINDS.index(k) for k in ("transit", "park_and_ride", "kiss_and_ride", "bike_and_ride")]
+_PARKED = [terms.KINDS.index(name) for name in terms.PARKED_KINDS]  # the kinds that leave a vehicle at the station
 
 
 def tables(ctx: ModelContext) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -90,9 +97,9 @@ def consumer_surplus(
     pandas.DataFrame
         One row per group of `by`: the groups, `tours_base` and `tours_scenario` (the expected tours of all its
         persons), `minutes` and `currency` (the surplus of the day, positive for a gain), and `excluded`, the persons
-        left out, summed over the purposes of the row. Currency is over the `cost` of each person's income band. A
-        purpose whose `car_time` is 0, or whose `cost` is 0 in the band of any of its persons, has no value in that
-        unit: NaN in its rows, and left out of rows of several purposes.
+        left out, summed over the purposes of the row. Currency is over the marginal utility of money of each person's
+        income band, the base's for both runs. A purpose whose `car_time`, or marginal utility of money in the band of
+        any of its persons, is 0 has no value in that unit: NaN in its rows, and left out of rows of several purposes.
 
     Raises
     ------
@@ -114,6 +121,9 @@ def consumer_surplus(
     if moved := [name for name in names if utilities[0].get(name) != utilities[1].get(name)]:
         message = "consumer_surplus: the destination utilities of %s differ: their surplus includes moves between zones"
         logger.warning(message, ", ".join(moved))
+    money = [json.loads(run.attrs["money"]) for run in runs]
+    formed = {*money[0]["formed"], *money[1]["formed"]}  # whose marginal utility of money differs between runs
+    band = runs[0]["income_band"].to_numpy() - 1
 
     purposes = [column.removesuffix("_tours") for column in runs[0].columns if column.endswith("_tours")]
     keys = [key for key in by if key != "purpose"]
@@ -125,6 +135,10 @@ def consumer_surplus(
         columns = {key: runs[0][key] for key in keys} | {"tours_base": tours[0], "tours_scenario": tours[1]}
         for unit in UNITS:
             before, after = (run[f"{name}_{unit}"].to_numpy(np.float64) for run in runs)
+            if unit == "currency" and name in formed:  # the scenario's utility in the base's money
+                at = [np.take(run_money["by_band"][name], band, mode="clip") for run_money in money]  # one, or bands
+                with np.errstate(divide="ignore", invalid="ignore"):  # 0: no value in currency
+                    after = after * (at[1] / at[0])
             change = np.where(both, half * (after - before), 0.0)
             columns[unit] = change if np.isfinite(change).all() else np.nan  # NaN: a unit without a value
         columns["excluded"] = reached[0] != reached[1]
@@ -161,7 +175,7 @@ def _utilities(ctx: ModelContext, usual: bool) -> tuple[dict[int, np.ndarray], d
 
 def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
     purposes, zone_ids = sorted(by_zone), ctx.landuse.zone_ids
-    values = [_per_unit(ctx, purpose, by_zone[purpose][1][0], "minutes") for purpose in purposes]  # the own terms
+    values = [_per_unit(by_zone[purpose][1][0], _car_time(ctx, purpose)) for purpose in purposes]  # the own terms
     minutes = np.stack(values, axis=1) if values else np.empty((len(zone_ids), 0, 0), np.float32)
     _, n_purposes, n_segments = minutes.shape  # by zone, purpose and segment
     # The parts of a logsum segment: ((band * fare classes + fare class) * 5 + the segment of car sufficiency and age
@@ -190,6 +204,7 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
     home, segment = population.home_zone[household], ctx.person_segment(ctx.segment)
     band = ctx.band(household)
     tours = _expected_tours(ctx, at_zone, by_zone, home, segment)
+    money, formed = _money(ctx)
     columns = {
         "person_id": population.person_id,
         "home_zone_id": ctx.landuse.zone_ids[home],
@@ -201,10 +216,12 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
         else:
             utility = by_zone[purpose][1][_term_rows(ctx, purpose, np.arange(len(home))), home, segment]
         columns[f"{name}_tours"] = np.where(np.isfinite(utility), tours[purpose], 0.0)  # a tour that can't be made
-        for unit in UNITS:
-            columns[f"{name}_{unit}"] = _per_unit(ctx, purpose, utility, unit, band)
+        coefficients = _car_time(ctx, purpose), money[purpose, 0 if band is None else band]
+        for unit, coefficient in zip(UNITS, coefficients, strict=True):
+            columns[f"{name}_{unit}"] = _per_unit(utility, coefficient)
     frame = pd.DataFrame(columns)
-    frame.attrs.update(_digests(ctx))
+    by_band = dict(zip(ctx.settings.purposes, money.tolist(), strict=True))
+    frame.attrs.update(_digests(ctx) | {"money": json.dumps({"formed": formed, "by_band": by_band})})
     return frame
 
 
@@ -261,20 +278,103 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
     return tours
 
 
-def _per_unit(
-    ctx: ModelContext, purpose: int, utility: np.ndarray, unit: str, band: np.ndarray | None = None
-) -> np.ndarray:
-    """A utility of the departure-time and mode choice in a unit, float32: over |car_time| of the purpose, or over
-    |cost| of the purpose and VoT band, by the `band` of each value (`ModelContext.band`); NaN where it isn't finite, or
-    for a term of 0"""
+def _money(ctx: ModelContext) -> tuple[np.ndarray, list[str]]:
+    """The marginal utility of money by purpose and VoT band, float64, and the purposes where it varies with what is
+    paid or the distance, those with `log_cost` or `cost_distance_elasticity`
+
+    For those, it is at the average tour of the purpose and band: at the mean of what the run's tours paid and of their
+    road distance from home to the destination; without such tours, at a payment of 0 and the reference distance. Times
+    the band's mean income factor.
+    """
     coefficients = ctx.coefficients.departure_mode
-    if unit == "minutes":
-        coefficient = np.abs(coefficients.mode_terms[purpose, terms.MODE_TERMS.index("car_time")])
-    else:
-        of_band = 0 if band is None else band
-        coefficient = np.abs(coefficients.cost_by_band[purpose, of_band])
-        if (factors := band_income_factors(ctx, coefficients.mode_terms)) is not None:
-            coefficient = coefficient * factors[purpose, of_band]
+    mode_terms, cost = coefficients.mode_terms, coefficients.cost_by_band
+    log, alpha, reference = (
+        mode_terms[:, terms.MODE_TERMS.index(name)]
+        for name in ("log_cost", "cost_distance_elasticity", "cost_distance_reference")
+    )
+    formed = (log != 0) | (alpha != 0)
+    names = [name for name, is_formed in zip(ctx.settings.purposes, formed, strict=True) if is_formed]
+    paid, km = np.zeros(cost.shape), np.broadcast_to(reference[:, None], cost.shape)
+    tours = ctx.tours
+    if names and (tours.mode >= 0).any():
+        band = ctx.band(tours.household_index)
+        cell = tours.purpose.astype(np.intp) * cost.shape[1] + (0 if band is None else band)
+        home_to_destination = road_matrix(ctx, "distance")[tours.origin, tours.destination]
+        count = np.bincount(cell, minlength=cost.size).reshape(cost.shape)
+        paid, km = (
+            np.where(count, np.bincount(cell, values, cost.size).reshape(cost.shape) / np.maximum(count, 1), without)
+            for values, without in ((_tour_paid(ctx), paid), (home_to_destination, km))
+        )
+    elif names:
+        message = "person_logsums: no tours, so the currency of %s is at a payment of 0 and the reference distance; "
+        logger.warning(message + "consumer_surplus takes its base's", ", ".join(names))
+    money = np.abs(money_slope(mode_terms, cost, paid, km))
+    if (factors := band_income_factors(ctx, mode_terms)) is not None:
+        money = money * factors
+    return money, names
+
+
+def _tour_paid(ctx: ModelContext) -> np.ndarray:
+    """What each tour pays, in currency, float64: what its departure time and mode choice count
+
+    The legs between home and the destination, through the chosen stations, in the chosen periods: driving costs and
+    tolls, transit fares, the lot's daily cost and the parking at the destination. Stops are left out.
+    """
+    settings, stations, skims, tours = ctx.settings, ctx.stations, ctx.skims, ctx.tours
+    table = settings._mode_table
+    kind = table.kind[tours.mode]
+    paid = parking.paid(ctx, tours)
+    for row, mode in enumerate(np.flatnonzero(np.isin(table.kind, _PARKED))):  # the parked modes
+        at = tours.mode == mode
+        paid[at] += np.atleast_2d(stations.daily_cost)[row, tours.out_station[at]]
+
+    share = ctx.coefficients.departure_mode.mode_terms[tours.purpose, terms.MODE_TERMS.index("passenger_cost_share")]
+    share = np.where(kind == _CAR_PASSENGER, share, np.isin(kind, _CAR_LEGS))
+    driven = np.flatnonzero(share)
+    riding = np.flatnonzero(np.isin(kind, _TRANSIT_LEGS))
+    mode, fare_class = tours.mode[riding], settings._fare_class[ctx.population.person_type[tours.person_index[riding]]]
+    group = table.transit[mode]
+    base, per_extra, per_km = settings._fares[fare_class, group].T
+    per_operating_km = settings._los_params[terms.LOS_PARAMS.index("operating_cost_per_km")]
+    road = skims._road, skims._road_zs, skims._road_sz
+    transit = skims._transit, skims._transit_zs, skims._transit_sz
+    centroid = np.append(stations.index, -1)  # of each station; -1 for none
+    legs = ((False, tours.out_period, tours.out_station), (True, tours.ret_period, tours.ret_station))
+    for back, period, station in legs:
+        far = np.where(station >= 0, centroid[station], tours.destination)  # the car leg is between home and it
+        near = np.where(station >= 0, centroid[station], tours.origin)  # transit is between it and the destination
+
+        start, end = (far, tours.origin) if back else (tours.origin, far)
+        of_leg = period[driven], start[driven], end[driven]
+        km, toll = (
+            between(ctx, road, of_leg[0], terms.ROAD_FIELDS.index(field), *of_leg[1:]) for field in ("distance", "toll")
+        )
+        paid[driven] += share[driven] * (per_operating_km * km + toll)
+
+        start, end = (tours.destination, near) if back else (near, tours.destination)
+        of_leg = start[riding], end[riding]
+        matrix = group * len(skims.transit_periods) + skims._transit_period_of[period[riding]]
+        boardings = between(ctx, transit, matrix, terms.TRANSIT_FIELDS.index("boardings"), *of_leg)
+        km = between(ctx, road, period[riding], terms.ROAD_FIELDS.index("distance"), *of_leg)
+        fare = base + per_extra * np.maximum(boardings - 1.0, 0.0) + per_km * np.where(np.isfinite(km), km, 0.0)
+        if (zone_fares := ctx.zone_fares) is not None:
+            home_end = np.where(  # the fare zone of the station, or of home
+                station >= 0, np.append(zone_fares.station, -1)[station], zone_fares.zone[tours.origin]
+            )[riding]
+            other = zone_fares.zone[tours.destination[riding]]
+            start, end = (other, home_end) if back else (home_end, other)
+            fare = fare + zone_fares.fare[fare_class, group, start, end]
+        paid[riding] += fare
+    return paid
+
+
+def _car_time(ctx: ModelContext, purpose: int) -> np.float64:
+    return np.abs(ctx.coefficients.departure_mode.mode_terms[purpose, terms.MODE_TERMS.index("car_time")])
+
+
+def _per_unit(utility: np.ndarray, coefficient: np.ndarray | np.float64) -> np.ndarray:
+    """A utility of the departure-time and mode choice in a unit, float32: over |car_time| of the purpose, or over the
+    marginal utility of money of each value; NaN where it isn't finite, or for a coefficient of 0"""
     with np.errstate(divide="ignore", invalid="ignore"):  # a term of 0 gives inf or NaN
         value = utility / coefficient
     return np.where(np.isfinite(value), value, np.nan).astype(np.float32)

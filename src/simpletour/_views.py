@@ -15,6 +15,7 @@ from simpletour import _terms as terms
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse
 from simpletour._data.settings import Coefficients, Settings, load_coefficients, load_settings
+from simpletour._steps.departure_mode import money_slope
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
@@ -258,28 +259,43 @@ def _by_hours(settings: Settings, surface: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(surface, pd.Index(clock, name="outbound hour"), pd.Index(clock, name="return hour"))
 
 
-def values_of_time(model: DemandModel | str | Path) -> pd.DataFrame:
+def values_of_time(
+    model: DemandModel | str | Path,
+    *,
+    cost: float | Sequence[float] | np.ndarray | None = None,
+    distance: float | Sequence[float] | np.ndarray | None = None,
+    income: float | Sequence[float] | np.ndarray | None = None,
+) -> pd.DataFrame:
     """The values of time that the departure-time and mode coefficients imply, by purpose and income band
 
     Of a model's current coefficients, or of those of its files, without the population. Each per-minute term of
-    `utility` in `departure_mode.yml`, over its `cost` term, in currency per hour: `car_time`, `car_passenger_time`,
-    `transit_ivt`, `transit_wait`, `transit_walk`, `walk_time`, `bike_time` and `access_car_time`. Then
-    `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle time. The terms are by
-    kind of mode, shared by the modes of a kind: `bike_time` is that of a bike, of an e-bike and of the bike leg of
-    bike-and-ride. They are of the linear `cost` alone, at `income_reference` and `cost_distance_reference`: with
-    `log_cost`, `cost_income_elasticity` or `cost_distance_elasticity` a value of time also varies with what is paid,
-    the income and the distance.
+    `utility` in `departure_mode.yml`, over the marginal utility of money, in currency per hour: `car_time`,
+    `car_passenger_time`, `transit_ivt`, `transit_wait`, `transit_walk`, `walk_time`, `bike_time` and
+    `access_car_time`. Then `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle
+    time. The terms are by kind of mode, shared by the modes of a kind: `bike_time` is that of a bike, of an e-bike and
+    of the bike leg of bike-and-ride.
+
+    The marginal utility of money is the linear `cost`, at `income_reference` and `cost_distance_reference`, without
+    `log_cost`. With a `cost`, `distance` or `income` given, it is that of one more unit of currency of such a payment,
+    on such a leg, of a household of such income. Arrays give the values at points: they broadcast together.
 
     Parameters
     ----------
     model : DemandModel, str or Path
         A model, or its settings file, which this reads with the land use and coefficient files.
+    cost : float or array of float, optional
+        The payment in currency at which `log_cost` counts.
+    distance : float or array of float, optional
+        The road distance in km of the leg, for `cost_distance_elasticity`.
+    income : float or array of float, optional
+        The household's income in its unit, for `cost_income_elasticity`.
 
     Returns
     -------
     pandas.DataFrame
         By purpose (index) and term (columns). Where `cost` differs between the bands of `population.income_bands`, by
-        purpose and `income_band` (from 1), each band over its own cost.
+        purpose and `income_band` (from 1), each band over its own cost. For each of `cost`, `distance` and `income`
+        given as an array, the index has a level of its name, and a row per point.
     """
     settings, _, coefficients = _read(model)
     d = coefficients.departure_mode
@@ -287,11 +303,27 @@ def values_of_time(model: DemandModel | str | Path) -> pd.DataFrame:
     index = pd.Index(settings.purposes, name="purpose")
     if bands > 1:
         index = pd.MultiIndex.from_product([settings.purposes, range(1, bands + 1)], names=["purpose", "income_band"])
-    utility = pd.DataFrame(np.repeat(d.mode_terms, bands, axis=0), index, terms.MODE_TERMS)
-    utility["cost"] = d.cost_by_band.ravel()
+    given = {"cost": cost, "distance": distance, "income": income}
+    given = {name: value for name, value in given.items() if value is not None}
+    broadcast = np.broadcast_arrays(*(np.atleast_1d(np.asarray(value, float)) for value in given.values()))
+    points = dict(zip(given, broadcast, strict=True))
+    n = len(next(iter(points.values()), [0]))
+    money = money_slope(  # by purpose, band and point
+        d.mode_terms,
+        d.cost_by_band[:, :, None],
+        points.get("cost"),
+        points.get("distance"),
+        points.get("income"),
+    )
+    utility = pd.DataFrame(np.repeat(d.mode_terms, bands * n, axis=0), columns=terms.MODE_TERMS)
+    utility["cost"] = np.broadcast_to(money, (len(settings.purposes), bands, n)).ravel()
     values = utility[list(TIME_TERMS)].div(utility["cost"], axis=0) * 60
     values["transit_boarding_minutes"] = utility["transit_boarding"] / utility["transit_ivt"]
-    return values
+    if levels := {name: point for name, point in points.items() if np.ndim(given[name])}:
+        keys = index.repeat(n).to_frame(index=False)
+        keys = keys.assign(**{name: np.tile(point, len(index)) for name, point in levels.items()})
+        index = pd.MultiIndex.from_frame(keys)
+    return values.set_axis(index)
 
 
 def distance_decay(

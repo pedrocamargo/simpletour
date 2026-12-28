@@ -29,6 +29,7 @@ MAX_TIME_MINUTES = 90.0  # of road travel, likewise
 MAX_SAME_DISTRICT = 3.0  # it multiplies the odds of the home district's zones by 20
 MAX_LOGSUM = 1.0  # above it, a destination choice is not consistent with utility maximisation
 MIN_SCALE = 0.1  # below it, the single precision of the destination logsums loses accuracy
+ELASTICITIES = (0.0, 1.0)  # of cost with respect to income and distance
 
 TRANSIT_KINDS = ("transit", "park_and_ride", "kiss_and_ride", "bike_and_ride")  # with transit legs
 DRIVER_KINDS = ("car_driver", "park_and_ride")  # need a car and a driver
@@ -133,10 +134,30 @@ def _scales(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
 def _utility(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     modes = _modes(settings)
     values = coefficients.departure_mode.mode_terms.tolist()
-    for purpose, row in zip(settings.purposes, values, strict=True):
+    costs = coefficients.departure_mode.cost_by_band.tolist()
+    for purpose, row, by_band in zip(settings.purposes, values, costs, strict=True):
         utility = dict(zip(terms.MODE_TERMS, row, strict=True))
         for term, message in _terms_of_utility(modes, utility):
             yield "departure_mode.yml", f"utility.{purpose}.{term}", utility[term], message
+        if _priced(modes) and (found := _money(by_band, utility["log_cost"])):
+            yield "departure_mode.yml", f"utility.{purpose}.cost", *found
+
+
+def _priced(modes: dict[str, str]) -> bool:
+    return bool(set(modes.values()) - {"walk", "bike"})
+
+
+# The first cost, of the income bands of a purpose, whose marginal utility of money is not below 0 at every payment, and
+# what it implies: it is cost + log_cost / (1 + payment), so from cost + log_cost at 0 to cost
+def _money(by_band: list[float], log_cost: float) -> tuple[float, str] | None:
+    wrong = [band for band, cost in enumerate(by_band) if cost > 0 or cost + log_cost >= 0]
+    if not wrong:
+        return None
+    cost = by_band[wrong[0]]
+    message = "a higher cost makes a mode more attractive" if cost or log_cost else "cost doesn't affect choices"
+    if len(wrong) < len(by_band):
+        message += f" in income band {', '.join(str(band + 1) for band in wrong)}"
+    return cost, message
 
 
 # The implausible terms of one purpose, with what each implies, for the kinds of the modes by name
@@ -149,11 +170,16 @@ def _terms_of_utility(modes: dict[str, str], utility: dict[str, float]) -> Itera
             yield term, f"more time makes the mode more attractive: {used}"
         elif used and utility[term] == 0:
             yield term, f"time doesn't affect the choice of {used}"
-    priced = kinds - {"walk", "bike"}
-    if priced and (utility["cost"] > 0 or utility["cost"] == 0 == utility["log_cost"]):
-        yield "cost", "a higher cost makes a mode more attractive" if utility["cost"] else "cost doesn't affect choices"
+    priced = _priced(modes)
     if priced and utility["log_cost"] > 0:
         yield "log_cost", "a higher cost makes a mode more attractive"
+    low, high = ELASTICITIES
+    if priced and not low <= (elasticity := utility["cost_income_elasticity"]) <= high:
+        message = f"not in [{low:g}, {high:g}]: the value of time goes as income to the power of {elasticity:g}"
+        yield "cost_income_elasticity", message
+    if priced and not low <= (elasticity := utility["cost_distance_elasticity"]) < high:
+        message = f"not in [{low:g}, {high:g}): the value of time goes as distance to the power of {elasticity:g}"
+        yield "cost_distance_elasticity", message
     if transit and utility["transit_boarding"] > 0:
         yield "transit_boarding", "more boardings make transit more attractive"
     low, high = SHARES

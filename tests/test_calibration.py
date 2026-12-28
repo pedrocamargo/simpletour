@@ -294,3 +294,60 @@ def test_calibration_on_saved_skims_with_the_region_targets(region, tmp_path):
     report = model.calibrate(FILES / "calibration_targets.yml")
     error = report[["initial", "final"]].div(report["target"], axis=0).sub(1).abs()
     assert error["final"].mean() < 0.2 * error["initial"].mean()
+
+
+def _with_districts(region, tmp_path):
+    """A model of the region whose land use has three districts from west to east, and the persons living in each"""
+    folder = shutil.copytree(region.parent, tmp_path / "districts", ignore=shutil.ignore_patterns("output"))
+    land = pd.read_parquet(folder / "landuse.parquet")
+    land["district"] = np.digitize(land["x"], np.quantile(land["x"], [1 / 3, 2 / 3])) + 1
+    land.to_parquet(folder / "landuse.parquet", index=False)
+    households = pd.read_parquet(folder / "households.parquet")
+    home = households.set_index("household_id").home_zone_id.map(land.set_index("zone_id").district)
+    persons = pd.read_parquet(folder / "persons.parquet").household_id.map(home).value_counts()
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    return model, persons
+
+
+def test_tour_rates_by_home_district(region, tmp_path):
+    model, persons = _with_districts(region, tmp_path)
+    every, some = {1: 0.45, 2: 0.3, 3: 0.36}, {1: 0.25, 2: 0.16}
+    overall = sum(persons[d] * rate for d, rate in every.items()) / persons.sum()
+    targets = {
+        # with every district, which leaves the level to `all`; and with one district left to make up `all`
+        "shopping": {"all": float(overall), "districts": {"column": "district", "rates": every}},
+        "social": {"all": 0.2, "districts": {"column": "district", "rates": some}},
+        # one person type doesn't set the level, so the districts take it
+        "personal_business": {"retired": 0.6, "districts": {"column": "district", "rates": {1: 0.2, 2: 0.12, 3: 0.15}}},
+    }
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"tour_rates": targets}), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20, tolerance=0.02)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.02, report
+    assert "district=3" in set(report["category"])
+
+    model.write_coefficients(tmp_path / "coefficients")
+    ctx = model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    assert written.tour_frequency == ctx.coefficients.tour_frequency
+    shopping, social = (written.tour_frequency[p]["zone_columns"]["district"] for p in ("shopping", "social"))
+    mean = sum(persons[d] * shopping["values"][d] for d in every) / persons.sum()
+    assert mean == pytest.approx(0, abs=1e-9)
+    assert list(social["values"]) == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("districts", "message"),
+    [
+        ({"column": "county", "rates": {1: 0.4}}, "land use has no numeric column 'county'"),
+        ({"column": "district", "rates": {9: 0.4}}, "no household lives in a zone with district 9"),
+    ],
+    ids=["column", "district"],
+)
+def test_unknown_districts_are_refused(region, tmp_path, districts, message):
+    model, _ = _with_districts(region, tmp_path)
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"tour_rates": {"shopping": {"districts": districts}}}), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        model.calibrate(path)

@@ -24,7 +24,7 @@ section, purpose, mode, person type, zone or period is an error.
 
 | Section | By purpose | Entries | Value | Adjusts |
 | --- | --- | --- | --- | --- |
-| `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day | tour frequency constants or person-type terms |
+| `tour_rates` | yes | a number for all persons, or `all`, [person types](persons.qmd#person-types) and [`districts`](#district-rates) | tours per person and day | tour frequency constants, person-type terms or district constants |
 | `mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's tours; under `all`, of [all tours](#mode-shares-of-all-tours) | mode constants of the purpose; under `all`, of every purpose |
 | `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance and time terms, [with those of their segments](#distance-terms); for work and education, those of the usual location |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour | outbound hour terms |
@@ -52,6 +52,28 @@ stop_rates:
   work: {outbound: 0.15, return: 0.3}
 car_ownership: {0: 0.06, 1: 0.37, 2: 0.38, 3: 0.19}
 ```
+
+## Tour rates by district {#district-rates}
+
+A purpose's `tour_rates` can also give rates by home district, such as councils: `column` is a numeric
+[land-use](landuse.qmd) column of district ids, and `rates` the tours per person and day of the persons living in each.
+Districts left out have no target.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_rates:
+  shopping:
+    all: 0.42
+    districts: {column: council, rates: {1: 0.40, 2: 0.45, 3: 0.38}}
+```
+
+Calibration moves a [`categories`](forms.qmd) term on the column, `zone_columns.<column>` of the purpose in [tour
+frequency](tour-frequency.qmd), and adds it if the purpose has none; other forms on that column are an error. Each
+district's value moves by ln(target / model) over the rate's sensitivity, less what `all` moves the constant.
+
+Where the districts with targets hold every person, and `all` (or every person type) has a target too, the level would
+be set twice. The district values then move by their steps less the mean step over persons, so that `all` sets the level
+and the districts the differences between them. If the two don't agree, `all` is met and every district is off in the
+same direction. With districts left out, their persons make up the difference to `all`.
 
 ## Mode shares of all tours
 

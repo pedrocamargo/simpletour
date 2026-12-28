@@ -147,6 +147,10 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
         compare("tour_frequency.yml", (purpose, "constant"), section["constant"], before["constant"])
         for name, value in section["person_type"].items():
             compare("tour_frequency.yml", (purpose, "person_type", name), value, before["person_type"][name])
+        for name, term in section["zone_columns"].items():
+            loaded = before["zone_columns"].get(name)
+            keys = (purpose, "zone_columns", name)
+            compare("tour_frequency.yml", keys, _forms.plain(term), loaded and _forms.plain(loaded))
         if purpose in new.tour_destination:
             entry, loaded = new.tour_destination[purpose], old.tour_destination[purpose]
             compare_impedances("tour_destination.yml", (purpose,), entry, loaded)
@@ -214,9 +218,12 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         for purpose, value in section.items():
             where = f"{file}: {measure}.{purpose}"
             if measure == "tour_rates":
-                value = value if isinstance(value, dict) else {"all": value}
+                value = dict(value) if isinstance(value, dict) else {"all": value}
+                districts = value.pop("districts", None)
                 entries = check_mapping(value, where, ("all", *settings.person_types), what="person type")
                 entries = dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
+                if districts is not None:
+                    entries |= _read_districts(districts, f"{where}.districts", purpose, ctx)
             elif measure == "mode_shares":
                 entries = check_mapping(value, where, settings._mode_table.names, what="mode")
             elif measure == "tour_distances":
@@ -254,6 +261,35 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         where = f"{file}: mode_shares: {', '.join(both)}"
         raise ValueError(f"{where}: under `all` and under a purpose, which would fight each other")
     return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones
+
+
+# The targets of a tour rate by home district, by the report's category `column=district`
+def _read_districts(value: object, where: str, purpose: str, ctx: ModelContext) -> dict:
+    value = check_mapping(value, where, ("column", "rates"), ("column", "rates"))
+    column = value["column"]
+    if column not in ctx.landuse.columns:
+        raise ValueError(f"{where}.column: land use has no numeric column {column!r}")
+    term = ctx.coefficients.tour_frequency[purpose]["zone_columns"].get(column)
+    if term and term["form"] != "categories":
+        here = f"tour_frequency.yml: {purpose}.zone_columns.{column}"
+        raise ValueError(f"{where}.column: {here} has the form {term['form']}; district rates need categories")
+    homes = ctx.landuse.column(column)[ctx.population.home_zone]
+    rates = check_mapping(value["rates"], f"{where}.rates")
+    for district in rates:
+        if district not in homes:
+            raise ValueError(f"{where}.rates: no household lives in a zone with {column} {district!r}")
+    return {f"{column}={district}": rate for district, rate in rates.items()}
+
+
+# The persons of a `tour_rates` category: all, those of a person type, or those living in a district, `column=district`
+def _persons(ctx: ModelContext, category: str) -> np.ndarray:
+    settings, population = ctx.settings, ctx.population
+    if category == "all":
+        return np.ones(len(population.person_id), bool)
+    if category in settings.person_types:
+        return population.person_type == settings.person_types.index(category)
+    column, _, district = category.rpartition("=")
+    return ctx.landuse.column(column)[population.home_zone[population.household_index]] == float(district)
 
 
 # A zone target: the report's purpose, the trips per day, and the (purposes, mode, period) of the trips counted
@@ -302,7 +338,6 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
     if zones:
         trips.build(ctx)
     settings, population, tours, cars = ctx.settings, ctx.population, ctx.tours, ctx.cars
-    person_type = population.person_type[tours.person_index]
     road_km = ctx.skims._road[settings._reference_index, terms.ROAD_FIELDS.index("distance")]
     distance = road_km[tours.origin, tours.destination]
     values = []
@@ -339,12 +374,9 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
         r = settings.purposes.index(purpose)
         of_purpose = tours.purpose == r
         if measure == "tour_rates":
-            persons = len(population.person_id)
-            if category != "all":
-                kind = settings.person_types.index(category)
-                of_purpose &= person_type == kind
-                persons = int(np.count_nonzero(population.person_type == kind))
-            values.append(np.count_nonzero(of_purpose) / max(persons, 1))
+            persons = _persons(ctx, category)
+            made = np.count_nonzero(of_purpose & persons[tours.person_index])
+            values.append(made / max(int(persons.sum()), 1))
             continue
         if measure == "tour_distances":
             found = distance[of_purpose]
@@ -382,6 +414,8 @@ def _adjust(
     rest_model = 1 - pd.Series(model).groupby(groups).transform("sum").to_numpy()
     everyone = {}  # shift of each purpose's frequency constants, which its person types get too
     car_shift = np.zeros(N_CARS)
+    district_shifts: dict[tuple, dict] = {}  # by purpose and column, the shift of each district
+    rated: dict[str, set] = {}  # by purpose, the tour rate targets of all persons ("all") and of person types
     for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
         value, target = float(model[i]), float(goal[i])
         # An expected share of zero: no tour can take the alternative. A distance of zero: no tours
@@ -428,6 +462,11 @@ def _adjust(
                 _forms.scale(term, math.exp(-exponent[i] * shift))  # (model / target) ** exponent
         elif measure == "tour_rates":
             section = coefficients.tour_frequency[purpose]
+            if category != "all" and category not in settings.person_types:
+                column, _, district = category.rpartition("=")
+                district_shifts.setdefault((purpose, column), {})[float(district)] = shift
+                continue
+            rated.setdefault(purpose, set()).add(category)
             if category == "all":
                 everyone[purpose] = shift
                 section["constant"] = [constant + shift for constant in section["constant"]]
@@ -443,9 +482,28 @@ def _adjust(
             h = category if measure == "tour_durations" else (category - settings.day_start) % terms.HOURS
             getattr(departure, EXPECTED[measure])[r, h] += shift
             getattr(departure, f"{EXPECTED[measure]}_pt")[r, :, h] += shift
+    _adjust_districts(ctx, district_shifts, rated, everyone)
     # Relative to the base alternative, no car
     constant = coefficients.car_ownership["terms"]["constant"]
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()
+
+
+# Move the district constants of each purpose. A district's rate is moved by its own shift, so less what the
+# constant has moved. But where every person lives in a district with a target, and `all` or every person type has one
+# too, which sets the level, the districts move by their shifts less the mean one over persons.
+def _adjust_districts(ctx: ModelContext, shifts: dict[tuple, dict], rated: dict[str, set], everyone: dict) -> None:
+    for (purpose, column), own in shifts.items():
+        persons = {d: int(np.count_nonzero(_persons(ctx, f"{column}={d}"))) for d in own}
+        kinds = rated.get(purpose, set())
+        levelled = "all" in kinds or kinds >= set(ctx.settings.person_types)
+        if levelled and sum(persons.values()) == len(ctx.population.person_id):
+            level = sum(persons[d] * shift for d, shift in own.items()) / sum(persons.values())
+        else:
+            level = everyone.get(purpose, 0.0)
+        columns = ctx.coefficients.tour_frequency[purpose]["zone_columns"]
+        values = columns.setdefault(column, {"form": "categories", "values": {}})["values"]
+        for district, shift in own.items():
+            values[district] = values.get(district, 0.0) + shift - level
 
 
 # Whether a mode parks at lots with a capacity, every open one of which that some zone has as a candidate has a price
@@ -472,15 +530,15 @@ def _distance_terms(coefficients: Coefficients, usual: str | None, purpose: str)
     return [values[name] for values in own for name in IMPEDANCES if name in values]
 
 
-# d ln(tour rate) / d constant of a purpose's chain of binary logits (of one person type, unless "all"), from the
-# share q of persons taking each link: the mean over the tours of the sum of 1 - q up to the tour's instance
+# d ln(tour rate) / d constant of a purpose's chain of binary logits (of the persons of a category), from the
+# share q of persons taking each link: the mean over the tours of the sum of 1 - q up to the tour's instance. The
+# category is that of a `tour_rates` target
 def _sensitivity(ctx: ModelContext, purpose: str, category: str) -> float:
     settings, population, tours = ctx.settings, ctx.population, ctx.tours
     r = settings.purposes.index(purpose)
     usual = settings.usual_location[r]
     eligible = frequency.usual_zone(ctx, usual) >= 0 if usual else np.ones(len(population.person_id), bool)
-    if category != "all":
-        eligible &= population.person_type == settings.person_types.index(category)
+    eligible &= _persons(ctx, category)
     of_purpose = (tours.purpose == r) & eligible[tours.person_index]
     counts = np.bincount(tours.instance[of_purpose])[1:]  # tours of each instance
     taking = counts / np.maximum(np.concatenate([[np.count_nonzero(eligible)], counts[:-1]]), 1)

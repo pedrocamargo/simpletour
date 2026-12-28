@@ -741,7 +741,8 @@ class DemandModel:
         -------
         pandas.DataFrame
             One row per target: measure, purpose ("all" for car ownership and work from home, and for a zone target
-            that names none), category (person type or "all", mode, clock hour, leg, number of cars, tier or zone id),
+            that names none), category (person type, "all" or a home district as column=id, mode, clock hour, leg,
+            number of cars, tier or zone id),
             target, and the initial and final model values. Its `attrs["history"]` holds the model values of every
             iteration: a table with a row per target, in the same order, and a column per iteration from 0.
         """

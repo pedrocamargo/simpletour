@@ -273,16 +273,20 @@ def _digests(ctx: ModelContext) -> dict[str, str]:
     for array in (ctx.landuse.zone_ids, ctx.work_zone, ctx.school_zone, ctx.wfh_tier, ctx.cars):
         decisions.update(np.ascontiguousarray(array))
     zero = {name: entry for name, entry in ctx.coefficients.tour_destination.items() if not entry["logsum"]}
-    distance = hashlib.blake2b(destination.distance_terms(ctx)[0]).digest() if zero else b""
+    distance = hashlib.blake2b(road_matrix(ctx, "distance")).digest() if zero else b""
     utilities = {}
     for name, entry in zero.items():
         digest = hashlib.blake2b(distance, digest_size=16)
         digest.update(destination.zone_utility(ctx, entry))
         own = [entry, *entry["segments"]["values"].values()]
-        if any("time" in values and not _forms.is_zero(values["time"]) for values in own):
+        timed = any("time" in values and not _forms.is_zero(values["time"]) for values in own)
+        if timed:
             digest.update(road_matrix(ctx, "time"))
-        terms_of_zones = [entry["distance"], entry["time"], entry["segments"], entry["intrazonal"]]
-        digest.update(json.dumps(terms_of_zones, sort_keys=True).encode())
+        if entry["distance"]["form"] == "linear_log" and not timed and not entry["segments"]["values"]:  # as in 0.6
+            digest.update(np.array([entry["distance"]["linear"], entry["distance"]["log"], entry["intrazonal"]]))
+        else:
+            terms_of_zones = [entry["distance"], entry["time"], entry["segments"], entry["intrazonal"]]
+            digest.update(json.dumps(terms_of_zones, sort_keys=True).encode())
         utilities[name] = digest.hexdigest()
     return {"long_term_decisions": decisions.hexdigest(), "destination_utilities": json.dumps(utilities)}
 

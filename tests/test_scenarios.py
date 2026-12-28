@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from region import SyntheticSupply, make_region, price_parking, set_skims
 
 from simpletour import DemandModel, _scenarios, compare
@@ -42,6 +43,11 @@ def test_elasticities_have_the_right_sign_and_leave_the_model_as_it_was(demand_m
     twin.run()
     assert demand_model.tours.equals(twin.tours)
     assert demand_model.trips.equals(twin.trips)
+
+
+def test_short_run_elasticities_need_the_long_term_decisions(demand_model):
+    with pytest.raises(ValueError, match="needs the long-term decisions"):
+        demand_model.elasticities()
 
 
 def test_a_fare_test_changes_no_tour_of_a_person_without_transit(demand_model):

@@ -754,9 +754,9 @@ class DemandModel:
         pandas.DataFrame
             One row per target: measure, purpose ("all" for car ownership and work from home, and for a zone target
             that names none), category (person type, "all" or a group of choosers as column=code, mode, clock hour, leg,
-            number of cars, tier or zone id; the group of an hour or mode share is in its purpose, as
-            work.car_sufficiency=0, and of car ownership and work from home is the purpose),
-            target, and the initial and final model values. Its `attrs["history"]` holds the model values of every
+            number of cars, tier, destination purpose or zone id; the group of an hour or mode share is in its
+            purpose, as work.car_sufficiency=0, and of car ownership and work from home is the purpose), target, and the
+            initial and final model values. Its `attrs["history"]` holds the model values of every
             iteration: a table with a row per target, in the same order, and a column per iteration from 0.
         """
         self._prepare()

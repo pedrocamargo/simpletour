@@ -1,5 +1,7 @@
 import shutil
 from dataclasses import fields, replace
+from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -10,6 +12,7 @@ from test_settings import edit
 
 from simpletour import DemandModel, _calibration
 from simpletour import _terms as terms
+from simpletour._data.containers import Tours
 from simpletour._data.settings import load_coefficients
 
 RATES_AND_DISTANCES = {
@@ -111,11 +114,17 @@ def test_calibration_reaches_the_targets_and_is_written(demand_model, tmp_path, 
     assert demand_model.coefficients == {file.stem: yaml.safe_load(file.read_text(encoding="utf-8")) for file in files}
 
 
-def test_the_stops_per_leg_are_calibrated_with_the_stop_rates(region, tmp_path):
+# A model of a copy of the region that allows `most` stops on a leg
+def with_stops_per_leg(region, tmp_path, most: int) -> DemandModel:
     folder = shutil.copytree(region.parent, tmp_path / "region")
-    edit(folder / "coefficients" / "stops.yml", ["max_per_leg"], 3)
+    edit(folder / "coefficients" / "stops.yml", ["max_per_leg"], most)
     model = DemandModel(folder / region.name)
     set_skims(model, SyntheticSupply(folder))
+    return model
+
+
+def test_the_stops_per_leg_are_calibrated_with_the_stop_rates(region, tmp_path):
+    model = with_stops_per_leg(region, tmp_path, 3)
     targets = {
         "stop_rates": {"shopping": {"outbound": 0.3, "return": 0.4}},
         "stops_per_leg": {"work": {0: 0.6, 1: 0.25, 2: 0.1, 3: 0.05}, "shopping": {2: 0.25, 3: 0.1}},
@@ -311,6 +320,29 @@ def test_calibration_to_the_hours_of_a_mode(region, tmp_path, given):
     assert (ctx.coefficients.departure_mode.out_hour_mode[0, 0] != 0).sum() == 2  # the two targeted hours of the car
 
 
+def test_hours_of_a_mode_take_their_level_from_those_of_the_purpose(demand_model, tmp_path):
+    out, ret = {6: 0.1, 7: 0.25, 8: 0.4, 9: 0.15}, {15: 0.1, 16: 0.35, 17: 0.3, 18: 0.15}
+    targets = {
+        "departure_hours": {"work": out},
+        "return_hours": {"work": ret},
+        "mode_departure_hours": {"work": {"car_driver": out}},  # most of the tours
+        "mode_return_hours": {"work": {"car_driver": ret}},
+    }
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = demand_model.calibrate(path)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+
+
+def test_the_hours_of_a_purpose_are_met_over_those_of_every_mode(demand_model, tmp_path):
+    modes = dict.fromkeys(demand_model.settings._mode_table.names, {7: 0.36})
+    targets = {"departure_hours": {"work": {7: 0.3}}, "mode_departure_hours": {"work": modes}}
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = demand_model.calibrate(path)
+    assert report["final"].iloc[0] == pytest.approx(0.3, rel=0.01), report
+
+
 def test_a_mode_under_all_and_under_a_purpose_is_an_error(demand_model, tmp_path):
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"mode_shares": {"all": {"bike": 0.1}, "work": {"bike": 0.2}}}), encoding="utf-8")
@@ -353,6 +385,79 @@ def test_calibration_to_trips(demand_model, tmp_path):
     social = (ctx.trips.purpose == names.index("social")) & direct[ctx.trips.tour_index]
     km = road_km[ctx.trips.origin[social], ctx.trips.destination[social]]
     assert km.mean() == pytest.approx(values["trip_distances", "social", "all"], rel=0.02)
+
+
+def test_trips_are_counted_by_the_purpose_of_their_destination():
+    work, shopping, escort = range(3)
+    tours = Tours.empty(3)
+    tours.purpose[:] = work, work, shopping
+    tours.stop_out_purpose[:] = escort, -1, shopping
+    tours.stop_ret_purpose[:] = shopping, -1, escort
+    ctx: Any = SimpleNamespace(tours=tours, settings=SimpleNamespace(purposes=("work", "shopping", "escort")))
+    # by tour purpose, the trips to work, shopping and escort: at a primary destination, and at a stop
+    primary, stops = _calibration._dest_purpose_trips(ctx, "left_out")
+    np.testing.assert_array_equal(primary, [[2, 0, 0], [0, 1, 0], [0, 0, 0]])
+    np.testing.assert_array_equal(stops, [[0, 1, 1], [0, 1, 1], [0, 0, 0]])
+    # and with the trips home, of the stop of the return leg or else the primary destination
+    primary, stops = _calibration._dest_purpose_trips(ctx, "place_left")
+    np.testing.assert_array_equal(primary, [[3, 0, 0], [0, 1, 0], [0, 0, 0]])
+    np.testing.assert_array_equal(stops, [[0, 2, 1], [0, 1, 2], [0, 0, 0]])
+    # every stop of a leg counts, and the trip home of the first tour leaves its third stop on the way back
+    tours.stop_out2_purpose[:] = shopping, -1, -1
+    tours.stop_ret2_purpose[:] = work, -1, -1
+    tours.stop_ret3_purpose[:] = escort, -1, -1
+    primary, stops = _calibration._dest_purpose_trips(ctx, "place_left")
+    np.testing.assert_array_equal(primary, [[3, 0, 0], [0, 1, 0], [0, 0, 0]])
+    np.testing.assert_array_equal(stops, [[1, 2, 3], [0, 1, 2], [0, 0, 0]])
+
+
+@pytest.mark.parametrize(("home_trips", "most"), [("place_left", 1), ("left_out", 1), ("place_left", 3)])
+def test_calibration_to_the_purposes_of_trip_destinations(region, tmp_path, home_trips, most):
+    demand_model = with_stops_per_leg(region, tmp_path, most)
+    shares = {"all": {"social": 0.15}, "work": {"escort": 0.1, "shopping": 0.06}, "social": {"shopping": 0.1}}
+    if home_trips == "left_out":
+        shares["home_trips"] = home_trips  # place_left is the default
+    path = tmp_path / "targets.yml"
+    targets = {"trip_dest_purpose_shares": shares, "stop_rates": {"work": {"outbound": 0.22}}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = demand_model.calibrate(path, max_iterations=20)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+
+    trips = demand_model.trips.sort_values(["tour_id", "trip_id"])
+    # a leg through a station is one trip
+    trips = trips[trips["destination_id"].isin(demand_model._context.landuse.zone_ids)]
+    purpose = trips["dest_purpose"].astype(str)
+    if home_trips == "place_left":
+        purpose = purpose.where(purpose != "home", purpose.groupby(trips["tour_id"]).shift())
+    else:
+        trips, purpose = trips[purpose != "home"], purpose[purpose != "home"]
+    values = report.set_index(["measure", "purpose", "category"])["final"]
+    assert (purpose == "social").mean() == pytest.approx(values["trip_dest_purpose_shares", "all", "social"])
+    work = purpose[trips["purpose"] == "work"]
+    assert (work == "escort").mean() == pytest.approx(values["trip_dest_purpose_shares", "work", "escort"])
+
+    demand_model.write_coefficients(tmp_path / "coefficients")
+    ctx = demand_model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    assert written.stops == ctx.coefficients.stops
+
+
+@pytest.mark.parametrize(
+    ("shares", "message"),
+    [
+        ({"all": {"holiday": 0.1}}, "unknown purpose 'holiday'"),
+        ({"holiday": {"social": 0.1}}, "unknown purpose 'holiday'"),
+        ({"all": {"work": 0.1}}, "stops of any tour no work weight"),
+        ({"all": {"social": 0.1}, "work": {"social": 0.1}}, "all.social: also under a tour purpose"),
+        ({"home_trips": "home", "all": {"social": 0.1}}, "home_trips: expected one of place_left, left_out"),
+        ({"home_trips": "left_out"}, "trip_dest_purpose_shares: no targets"),
+    ],
+)
+def test_destination_purpose_targets_that_are_refused(demand_model, tmp_path, shares, message):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"trip_dest_purpose_shares": shares}), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        demand_model.calibrate(path)
 
 
 @pytest.mark.parametrize(

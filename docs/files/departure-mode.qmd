@@ -126,7 +126,7 @@ side_by_side({p: merged(f["nesting"], p) for p in purposes()})
 | `income_reference` | $y_0$, in the households' income unit; needed with `cost_income_elasticity` |
 | `cost_distance_elasticity` | $\alpha$, elasticity of the cost coefficients to road distance; fixed |
 | `cost_distance_reference` | $d_0$, km; needed with `cost_distance_elasticity` |
-| `cost_distance_minimum` | $d_{min}$, km: shorter legs are damped as legs of this length; 1 if left out |
+| `cost_distance_minimum` | $d_{min}$, km, above 0: shorter legs are damped as legs of this length; 1 if left out |
 
 With [income bands](settings.qmd#population), `cost` can be a list of one value for each band, in `all` or in a
 purpose's entry, so that the value of time depends on income, or on income and purpose. No other term varies by band. A
@@ -165,6 +165,8 @@ with $\beta$ the `cost` of the band and $\lambda$ the `log_cost`.
 - $d$ is the road distance of the leg from home to the destination, or back, in its period, for every mode, the drive
   and the fare of station access included. What is paid once a tour (parking, the lot) takes the distance from home to
   the destination in the reference period.
+- Between zones without a road path, such as an island served by ferry, payments are not damped: they count as at
+  $d_0$.
 
 ```{.yaml filename="departure_mode.yml (excerpt, format only)"}
 utility:
@@ -222,8 +224,8 @@ table(["mode", *by_purpose], rows)
 
 `<mode>: {<column>: term}` adds a term on a column of the persons, or else of the households, to the utility of a mode
 of the settings, for every purpose. A term is a number, the coefficient times the column, or a [functional
-form](forms.qmd) of it. These terms apply to tours only: destination logsums are computed by origin, purpose and [logsum
-segment](../concepts/destination-choice.qmd#destination-logsums), without these terms.
+form](forms.qmd) of it. The `person_columns` apply to tours only: destination logsums are computed by origin,
+purpose and [logsum segment](../concepts/destination-choice.qmd#destination-logsums), not by person.
 
 ```{.yaml filename="departure_mode.yml (format only)"}
 person_columns:
@@ -233,7 +235,8 @@ person_columns:
 
 `zone_columns` has the same shape and terms on [land-use columns](landuse.qmd) of the tour's primary destination zone,
 for what draws a mode to some destinations and that times, costs and parking don't explain, such as a dummy of the city
-centre:
+centre. Unlike the person terms, they also enter the destination logsums, at each destination, so that destination
+choice, accessibility, car ownership, tour frequency and [welfare](../concepts/welfare.qmd) respond to them:
 
 ```{.yaml filename="departure_mode.yml (format only)"}
 zone_columns:

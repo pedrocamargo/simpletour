@@ -478,6 +478,9 @@ def test_forms_of_cost(folder):
     dm = load(folder)[1].departure_mode
     assert dm.cost_by_band.shape == (6, 3)  # the bands' incomes scale the one cost
     assert (dm.mode_terms[:, terms.MODE_TERMS.index("cost_distance_minimum")] == 1.0).all()
+    edit(path, ["utility", "all", "cost_distance_minimum"], 0)
+    with pytest.raises(ValueError, match="utility.work.cost_distance_minimum: must be above 0"):
+        load(folder)
 
 
 @pytest.mark.parametrize(

@@ -1097,6 +1097,9 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
         if entry["cost_distance_minimum"] < 0:
             raise ValueError(f"{where}.cost_distance_minimum: must not be negative")
         if entry["cost_distance_elasticity"] and not entry["cost_distance_minimum"]:
+            if _merge_purpose(raw.get("utility") or {}, purpose).get("cost_distance_minimum") is not None:
+                # a distance of 0 would be damped infinitely
+                raise ValueError(f"{where}.cost_distance_minimum: must be above 0 with cost_distance_elasticity")
             entry["cost_distance_minimum"] = 1.0  # km
     # optional: no constants is a meaningful set, and calibration may write them for one purpose only
     constants = by_purpose("constants", dict.fromkeys(modes, terms.N_SEGMENTS), optional=True)

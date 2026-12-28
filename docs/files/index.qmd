@@ -112,7 +112,10 @@ on the page [Outputs](outputs.qmd).
 
 Sections with an `all` entry and entries by purpose (`tour_frequency.yml`, `tour_destination.yml`, the frequency section
 of `stops.yml` and the sections of `departure_mode.yml`) merge the two: **a purpose's entry replaces values of `all`
-key by key, one level deep**. A mapping such as `distance` merges by key; numbers and lists replace.
+key by key, one level deep**. A mapping such as `distance` merges by key; numbers and lists replace. A term with a
+[`form`](forms.qmd), in either entry, is not merged: the purpose's replaces that of `all` as a whole. The
+[`segments`](forms.qmd#segments) of a location choice merge by `by` and `values`, so a purpose's `values` replaces
+every segment of `all`.
 
 In the example model's [departure time and mode](departure-mode.qmd) file, for example, work tours change some of the
 utility coefficients of `all`:

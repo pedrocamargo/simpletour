@@ -44,8 +44,9 @@ Each $f$ is a term. A list of four coefficients $\beta_c$ is a linear term, $f_c
 The logsums are departure time and mode logsums for the car sufficiency that the alternative would give the household,
 so accessibility can favour more or fewer cars. Without the work or shopping purpose, its term is unused.
 
-A logsum may be negative, so the two accessibility terms take only the `linear`, `spline` and `bands` forms. An
-alternative without a reachable destination is never chosen, unless all its coefficients in that term are 0.
+A logsum may be negative, as may `log_income`, below 10,000, so the two accessibility terms and `log_income` take only
+the `linear`, `spline` and `bands` forms. An alternative without a reachable destination is never chosen, unless all its
+coefficients in that term are 0.
 
 ## Forms
 

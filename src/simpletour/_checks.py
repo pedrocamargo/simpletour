@@ -102,7 +102,7 @@ def _warnings(
         *_constants(settings, coefficients),
         *_destinations(settings, landuse, coefficients),
         *_work_from_home(settings, coefficients),
-        *_frequency(coefficients),
+        *_frequency(settings, coefficients),
         *_stops(settings, coefficients),
         *_stations(settings_file, settings, stations),
         *_transit_groups(settings_file, settings),
@@ -267,8 +267,8 @@ def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
             yield file, f"{path}.same_district", value, message
 
 
-# What a term implies when its utility rises somewhere from 0 to `most`
-def _farther_preferred(term: dict, most: float, variable: str, unit: str) -> str | None:
+# What a term implies when its utility rises somewhere from 0 to `most`, and `subject` is what grows with it
+def _farther_preferred(term: dict, most: float, variable: str, unit: str, subject="farther zones") -> str | None:
     x = np.linspace(0, most, round(10 * most) + 1)
     with np.errstate(divide="ignore"):  # a log of 0, with a shift of 0
         rises = np.diff(_forms.evaluate(term, x)) > 1e-12
@@ -276,46 +276,63 @@ def _farther_preferred(term: dict, most: float, variable: str, unit: str) -> str
     ranges = []
     for low, high in zip(ends[::2], ends[1::2], strict=True):
         if low == 0 and high == most:
-            return f"farther zones are more attractive at every {variable} up to {most:g} {unit}"
+            return f"{subject} are more attractive at every {variable} up to {most:g} {unit}"
         if low == 0:
             ranges.append(f"up to {high:.3g} {unit}")
         elif high == most:
             ranges.append(f"beyond {low:.3g} {unit}")
         else:
             ranges.append(f"from {low:.3g} to {high:.3g} {unit}")
-    return f"farther zones are more attractive {' and '.join(ranges)}" if ranges else None
+    return f"{subject} are more attractive {' and '.join(ranges)}" if ranges else None
+
+
+# The changes of a term of a logsum, of the forms linear, spline and bands, between its knots or edges and one beyond
+# each end, which give its shape
+def _logsum_steps(term: dict) -> np.ndarray:
+    points = term.get("knots") or term.get("edges") or [0.0]
+    return np.diff(_forms.evaluate(term, np.array([points[0] - 1, *points, points[-1] + 1])))
 
 
 def _work_from_home(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
         key = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
         term = tier["commute_logsum"]
-        rises = term["form"] != "bands" and max(_forms.coefficients(term)) > 0  # a slope above 0
-        if "work" in settings.usual_location and rises:
+        if "work" in settings.usual_location and (_logsum_steps(term) > 1e-12).any():
             message = "the easier the commute, the more workers work from home"
             yield "work_location.yml", f"{key}.commute_logsum", _forms.plain(term), message
 
 
-def _frequency(coefficients: Coefficients) -> Iterator[Row]:
+def _frequency(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     file = "tour_frequency.yml"
+    so_far = np.arange(settings._max_tours.sum() + 1)  # the tours of the earlier purposes
     for purpose, section in coefficients.tour_frequency.items():
         for person_type, shift in section["person_type"].items():
             if abs(shift) >= MAX_SHIFT:
                 message = f"multiplies the odds of a tour by {math.exp(shift):.3g}"
                 yield file, f"{purpose}.person_type.{person_type}", shift, message
-        if (term := section["tours_so_far"])["form"] == "linear" and (value := term["value"]) > 0:
-            message = f"each tour of an earlier purpose multiplies the odds of a tour by {math.exp(value):.3g}"
-            yield file, f"{purpose}.tours_so_far", value, message
-        if (term := section["accessibility"])["form"] == "linear" and (value := term["value"]) < 0:
-            yield file, f"{purpose}.accessibility", value, "the more accessible the home zone, the fewer the tours"
+        term = section["tours_so_far"]
+        with np.errstate(divide="ignore"):  # a log of 0, with a shift of 0
+            rise = np.diff(_forms.evaluate(term, so_far)).max(initial=0.0)
+        if rise > 1e-12:
+            message = f"a tour of an earlier purpose multiplies the odds of a tour by up to {math.exp(rise):.3g}"
+            yield file, f"{purpose}.tours_so_far", _forms.plain(term), message
+        term = section["accessibility"]
+        if (_logsum_steps(term) < -1e-12).any():
+            message = "the more accessible the home zone, the fewer the tours"
+            yield file, f"{purpose}.accessibility", _forms.plain(term), message
 
 
 def _stops(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     kinds = set(_modes(settings).values())
-    for group, value in coefficients.stops["location"]["impedance"].items():
-        if _forms.is_zero(value) and kinds.intersection(STOP_KINDS[group]):  # positive linear ones don't load
+    for group, term in coefficients.stops["location"]["impedance"].items():
+        if not kinds.intersection(STOP_KINDS[group]):
+            continue
+        most, _, unit = IMPEDANCES["distance" if group in ("walk", "bike") else "time"]
+        if _forms.is_zero(term):
             message = f"the length of the detour doesn't affect where {group} tours stop"
             yield "stops.yml", f"location.impedance.{group}", 0.0, message
+        elif message := _farther_preferred(term, most, "detour", unit, f"longer detours of {group} tours"):
+            yield "stops.yml", f"location.impedance.{group}", _forms.plain(term), message
 
 
 def _stations(settings_file: str, settings: Settings, stations: Stations) -> Iterator[Row]:

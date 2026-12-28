@@ -528,7 +528,8 @@ class DemandModel:
 
         That of `person_logsums` for each purpose without a usual location: its tour destination logsum over the
         logsum coefficient, or, for a purpose with `logsum: 0` in tour_destination.yml, the mean of its destination
-        logsums over the destination probabilities. It needs no long-term decisions.
+        logsums over the destination probabilities. It needs no long-term decisions. The destination terms are the
+        entry's own, with its `segments` by car sufficiency and, where the parts have an income band, by income band.
 
         Returns
         -------

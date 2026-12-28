@@ -103,6 +103,33 @@ def test_distance_and_time_terms_that_make_farther_zones_more_attractive_are_war
     }
 
 
+def test_terms_of_any_form_are_checked_as_linear_ones(folder):
+    def spline(*values):
+        return {"form": "spline", "knots": [1.0], "values": list(values)}
+
+    def bands(*values):
+        return {"form": "bands", "edges": [1.0], "values": list(values)}
+
+    changes = {
+        ("tour_frequency.yml", "social.tours_so_far"): spline(-0.5, 0.5),
+        ("tour_frequency.yml", "social.accessibility"): bands(0.5, 0.0),
+        ("work_location.yml", "work_from_home.commute_logsum"): bands(0.0, 0.5),
+        ("stops.yml", "location.impedance.car"): spline(-0.1, 0.05),
+        ("stops.yml", "location.impedance.walk"): {"linear": 0.05, "log": 0.0},
+    }
+    for (file, key), value in changes.items():
+        edit(folder / "coefficients" / file, key.split("."), value)
+    warnings = check_model(folder / "settings.yml")
+    found = warnings.set_index(["file", "key"]).message.to_dict()
+    assert set(found) == REGION | set(changes)
+    message = found["stops.yml", "location.impedance.car"]
+    assert message == "longer detours of car tours are more attractive beyond 1 min"
+    plausible = {"social.tours_so_far": spline(-0.5, -0.1), "social.accessibility": bands(0.0, 0.5)}
+    for key, value in plausible.items():
+        edit(folder / "coefficients" / "tour_frequency.yml", key.split("."), value)
+    assert not {("tour_frequency.yml", key) for key in plausible} & warned(folder / "settings.yml")
+
+
 def test_checks_follow_the_purposes_and_person_types_of_the_settings(folder):
     rename_work(folder)  # its tours still go to the usual work zone, whose choice is checked
     edit(folder / "settings.yml", ["population", "person_types"], TWO_TYPES)

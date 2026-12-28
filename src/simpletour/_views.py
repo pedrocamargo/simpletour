@@ -183,13 +183,15 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     return Mermaid("\n".join(lines))
 
 
-def departure_terms(model: DemandModel | str | Path, purpose: str, person_type: str | None = None) -> pd.DataFrame:
+def departure_terms(
+    model: DemandModel | str | Path, purpose: str, person_type: str | None = None, *, mode: str | None = None
+) -> pd.DataFrame:
     """The hourly departure terms of a purpose, combined for every pair of outbound and return hours
 
     Of a model's current coefficients, or of those of its files, without the population. For outbound hour $h_1$ and
     return hour $h_2 \\ge h_1$ the value is `out_hour[h1] + ret_hour[h2] + duration[h2 - h1]` of `departure_mode.yml`,
-    with the shifts of a person type's departure table (`person_type_departure`) when one is given; it is NaN
-    where $h_2 < h_1$.
+    with the shifts of a person type's departure table (`person_type_departure`) and of a mode's
+    (`mode_departure`) when one is given; it is NaN where $h_2 < h_1$.
 
     Parameters
     ----------
@@ -199,17 +201,21 @@ def departure_terms(model: DemandModel | str | Path, purpose: str, person_type: 
         A tour purpose of the settings.
     person_type : str, optional
         A person type of the settings, whose departure shifts are added.
+    mode : str, optional
+        A mode of the settings, whose departure shifts are added.
 
     Returns
     -------
     pandas.DataFrame
         By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
     """
-    settings, surface, _ = _surface(model, purpose, person_type)
+    settings, surface, _ = _surface(model, purpose, person_type, mode)
     return _by_hours(settings, surface)
 
 
-def departure_shares(model: DemandModel | str | Path, purpose: str, person_type: str | None = None) -> pd.DataFrame:
+def departure_shares(
+    model: DemandModel | str | Path, purpose: str, person_type: str | None = None, *, mode: str | None = None
+) -> pd.DataFrame:
     """The shares of tours by pair of outbound and return hours that the departure terms of a purpose alone give
 
     As though travel times and costs were the same all day: proportional to $\\exp(X_{h_1 h_2} / \\tau)$ of the terms
@@ -223,19 +229,21 @@ def departure_shares(model: DemandModel | str | Path, purpose: str, person_type:
         A tour purpose of the settings.
     person_type : str, optional
         A person type of the settings, whose departure shifts are added.
+    mode : str, optional
+        A mode of the settings, whose departure shifts are added.
 
     Returns
     -------
     pandas.DataFrame
         By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
     """
-    settings, surface, time_scale = _surface(model, purpose, person_type)
+    settings, surface, time_scale = _surface(model, purpose, person_type, mode)
     weight = np.exp((surface - np.nanmax(surface)) / time_scale)
     return _by_hours(settings, weight / np.nansum(weight))
 
 
 def _surface(
-    model: DemandModel | str | Path, purpose: str, person_type: str | None
+    model: DemandModel | str | Path, purpose: str, person_type: str | None, mode: str | None
 ) -> tuple[Settings, np.ndarray, float]:
     """The departure terms of a purpose by outbound and return hour from day_start, and its time scale"""
     settings, _, coefficients = _read(model)
@@ -248,6 +256,12 @@ def _surface(
         out, ret, duration = d.out_hour_pt[r, t], d.ret_hour_pt[r, t], d.duration_pt[r, t]
     else:
         raise ValueError(f"unknown person type {person_type!r}; the settings have {', '.join(settings.person_types)}")
+    if mode is not None:
+        modes = settings._mode_table.names
+        if mode not in modes:
+            raise ValueError(f"unknown mode {mode!r}; the settings have {', '.join(modes)}")
+        m = modes.index(mode)
+        out, ret, duration = out + d.out_hour_mode[r, m], ret + d.ret_hour_mode[r, m], duration + d.duration_mode[r, m]
     hour = np.arange(terms.HOURS)
     away = hour[None, :] - hour[:, None]
     surface = np.where(away >= 0, out[:, None] + ret[None, :] + duration[np.maximum(away, 0)], np.nan)
@@ -275,18 +289,18 @@ def values_of_time(
     time. The terms are by kind of mode, shared by the modes of a kind: `bike_time` is that of a bike, of an e-bike and
     of the bike leg of bike-and-ride.
 
-    The marginal utility of money is the linear `cost`, at `income_reference` and `cost_distance_reference`, without
-    `log_cost`. With a `cost`, `distance` or `income` given, it is that of one more unit of currency of such a payment,
-    on such a leg, of a household of such income. Arrays give the values at points: they broadcast together.
+    The marginal utility of money is that of one more unit of currency of a payment of `cost`, on a leg of `distance`,
+    of a household of `income`: by default a payment of 0, so `cost + log_cost`, at `cost_distance_reference` and
+    `income_reference`. Arrays give the values at points: they broadcast together.
 
     Parameters
     ----------
     model : DemandModel, str or Path
         A model, or its settings file, which this reads with the land use and coefficient files.
     cost : float or array of float, optional
-        The payment in currency at which `log_cost` counts.
+        The payment in currency at which `log_cost` counts; by default 0.
     distance : float or array of float, optional
-        The road distance in km of the leg, for `cost_distance_elasticity`.
+        The road distance in km of the leg, for `cost_distance_elasticity`; by default `cost_distance_reference`.
     income : float or array of float, optional
         The household's income in its unit, for `cost_income_elasticity`.
 
@@ -306,13 +320,14 @@ def values_of_time(
     given = {"cost": cost, "distance": distance, "income": income}
     given = {name: value for name, value in given.items() if value is not None}
     broadcast = np.broadcast_arrays(*(np.atleast_1d(np.asarray(value, float)) for value in given.values()))
-    points = dict(zip(given, broadcast, strict=True))
+    points = dict(zip(given, (value.ravel() for value in broadcast), strict=True))
     n = len(next(iter(points.values()), [0]))
+    reference = d.mode_terms[:, terms.MODE_TERMS.index("cost_distance_reference"), None, None]
     money = money_slope(  # by purpose, band and point
         d.mode_terms,
         d.cost_by_band[:, :, None],
-        points.get("cost"),
-        points.get("distance"),
+        points.get("cost", np.zeros(())),
+        points.get("distance", reference),
         points.get("income"),
     )
     utility = pd.DataFrame(np.repeat(d.mode_terms, bands * n, axis=0), columns=terms.MODE_TERMS)

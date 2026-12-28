@@ -176,10 +176,33 @@ def test_currency_is_over_the_marginal_utility_of_money_at_the_average_tour(regi
                 expected = ride(out, home, end) + ride(ret, end, home)
             elif mode in (PNR, KNR):
                 there, back = stations.index[tours.out_station[i]], stations.index[tours.ret_station[i]]
-                expected = drive(out, home, there) + ride(out, there, end) + ride(ret, end, back)
-                expected += drive(ret, back, home) + (stations.daily_cost[tours.out_station[i]] if mode == PNR else 0)
+                expected = ride(out, there, end) + ride(ret, end, back)
+                if mode == PNR:  # nobody pays for the drive of kiss-and-ride
+                    expected += drive(out, home, there) + drive(ret, back, home)
+                    expected += stations.daily_cost[tours.out_station[i]]
             np.testing.assert_allclose(paid[i], expected, rtol=1e-5)
         assert (tours.mode == mode).any()
+
+
+def test_zone_accessibility_has_the_terms_of_each_income_band(region, tmp_path):
+    def bands(settings):
+        settings["population"]["income_bands"] = [40_000, 70_000]
+
+    model = copy_of(region, tmp_path / "bands", bands, {"cost": [-0.5, -0.25, -0.1]})
+    steep = {"distance": {"form": "linear_log", "linear": -1.5, "log": 0.0}}
+    model._context.coefficients.tour_destination["shopping"]["segments"] = {"by": "income_band", "values": {3: steep}}
+    model.run_long_term()
+    persons = model.person_logsums()
+    zones = model.zone_accessibility().query("purpose == 'shopping' and not under_driving_age and fare_class == 0")
+    population = model._context.population
+    household = population.household_index
+    sufficiency = model._context.segment[household]
+    of = (population.age >= 18) & (model._context.settings._fare_class[population.person_type] == 0)
+    keys = ["zone_id", "income_band", "car_sufficiency"]
+    own = persons[of].assign(car_sufficiency=sufficiency[of]).rename(columns={"home_zone_id": "zone_id"})
+    found = own.merge(zones[[*keys, "minutes"]], on=keys, validate="many_to_one")
+    assert len(found) == of.sum() and (found.income_band == 3).any()
+    np.testing.assert_allclose(found.shopping_minutes, found.minutes, rtol=1e-6)
 
 
 def test_runs_that_compare_otherwise(region, tmp_path, caplog):

@@ -940,10 +940,12 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for level in settings.school_levels:
         _check_size(school["levels"].get(level, {}).get("size"), f"school_location.yml: levels.{level}.size")
 
-    by_cars, logsum_forms = Term(width=4), ("linear", "spline", "bands")  # a logsum may be negative
+    by_cars, logsum_forms = Term(width=4), ("linear", "spline", "bands")  # for what may be negative, as logsums
     accessibility = dict.fromkeys(("work_accessibility", "shopping_accessibility"), Term(4, forms=logsum_forms))
     car_spec = {
-        "terms": dict.fromkeys(CAR_TERMS, by_cars) | {"constant": 4} | accessibility,
+        "terms": dict.fromkeys(CAR_TERMS, by_cars)
+        | {"constant": 4, "log_income": Term(4, forms=logsum_forms)}
+        | accessibility,
         "household_columns": (None, by_cars, "column"),
         "zone_columns": (tuple(landuse.columns), by_cars, "numeric land-use column"),
     }

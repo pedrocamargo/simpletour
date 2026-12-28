@@ -152,7 +152,7 @@ def test_distance_and_time_terms_of_every_form_and_segment_are_scaled_and_writte
     targets = pd.DataFrame({"measure": "tour_distances", "purpose": ["work", "education", "social"], "category": "all"})
     targets["target"] = 2.0
     # half the mean distance wanted, at a full step: every coefficient doubles
-    _calibration._adjust(ctx, targets, {}, targets["target"].to_numpy(), np.full(3, 4.0), np.ones(3))
+    _calibration._adjust(ctx, targets, {}, targets["target"].to_numpy(), np.full(3, 4.0), np.ones(3), {})
 
     model.write_coefficients(tmp_path / "coefficients")
     written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
@@ -284,6 +284,21 @@ def test_a_mode_under_all_and_under_a_purpose_is_an_error(demand_model, tmp_path
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"mode_shares": {"all": {"bike": 0.1}, "work": {"bike": 0.2}}}), encoding="utf-8")
     with pytest.raises(ValueError, match="bike: under `all` and under a purpose"):
+        demand_model.calibrate(path)
+
+
+@pytest.mark.parametrize(
+    ("text", "where"),
+    [
+        ("mode_shares:", "mode_shares"),
+        ("mode_shares: {work: }", "mode_shares.work"),
+        ("mode_departure_hours: {work: }", "mode_departure_hours.work"),
+    ],
+)
+def test_an_empty_section_of_targets_is_an_error(demand_model, tmp_path, text, where):
+    path = tmp_path / "targets.yml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=f"targets.yml: {where}: no targets"):
         demand_model.calibrate(path)
 
 

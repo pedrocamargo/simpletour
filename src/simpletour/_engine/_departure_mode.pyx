@@ -14,7 +14,7 @@ Where a purpose has `log_cost`, `cost_income_elasticity` or `cost_distance_elast
 `paid` currency on a leg of d km of road is f * (max(d, dmin) / d0) ^ -alpha * (cost * paid + log_cost * ln(1 + paid)),
 with f the factor of the tour's income. The payments are each car leg's driving cost and tolls, each transit fare, the
 destination's parking, its hourly charge and the lot's daily cost; those paid once a tour take the road distance from
-home to the destination in the reference period.
+home to the destination in the reference period. Between zones without a road path, the damping is 1.
 """
 
 from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t
@@ -90,6 +90,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const double* parking_rate
         const double* parking_cap
         const double* free_share
+        const double* zone_terms
         int32_t ref_period
 
     cdef struct Tours:
@@ -225,7 +226,7 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.lot_scale = <const double*>_data(keep, coefficients.lot_scale, np.float64)
     m.hour_period = <const int8_t*>_data(keep, settings._hour_period, np.int8)
     m.parking_cost = <const double*>_data(keep, parking_cost, np.float64)
-    m.parking_rate = m.parking_cap = m.free_share = NULL
+    m.parking_rate = m.parking_cap = m.free_share = m.zone_terms = NULL
     if parking is not None:  # the hourly rate and the cap of every zone
         m.parking_rate = <const double*>_data(keep, parking[0], np.float64)
         m.parking_cap = <const double*>_data(keep, parking[1], np.float64)
@@ -279,14 +280,14 @@ cdef Tours _tours(list keep, person_id, purpose, instance, origin, destination, 
 
 
 def destination_logsums(skims, coefficients, stations, candidates, settings, parking_cost, float[:, :, :, ::1] out,
-                        zone_fares=None, parking=None, free_share=None, band_scale=None):
+                        zone_fares=None, parking=None, free_share=None, band_scale=None, zone_terms=None):
     """
     Departure time and mode logsum for every origin, purpose, logsum segment and destination.
 
     It is the root logsum of the nested logit over all modes and period pairs, with the purpose-level departure terms
-    and without person terms. The logsum segments are the car sufficiencies 0, 1 and 2, then 1 and 2 without the modes
-    that need a driver, for persons who can't drive; these five are repeated for every fare class, and those of the
-    fare classes for every VoT band: segment (band * fare classes + fare class) * 5 + s.
+    and `zone_terms`, and without person terms. The logsum segments are the car sufficiencies 0, 1 and 2, then 1 and 2
+    without the modes that need a driver, for persons who can't drive; these five are repeated for every fare class, and
+    those of the fare classes for every VoT band: segment (band * fare classes + fare class) * 5 + s.
 
     Parameters
     ----------
@@ -322,6 +323,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
         its hourly charge. A logsum is the mean of that with and without parking, by this share.
     band_scale : numpy.ndarray, optional
         float64 (NP, VoT bands): the income factor of the cost coefficients of each purpose and band; 1 without.
+    zone_terms : numpy.ndarray, optional
+        float64 (NP, modes of the table, Z): utility added to each mode by the destination zone; none without.
 
     Returns
     -------
@@ -333,6 +336,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
                               parking, band_scale)
     if free_share is not None:
         model.free_share = <const double*>_data(keep, free_share, np.float64)
+    if zone_terms is not None:
+        model.zone_terms = <const double*>_data(keep, zone_terms, np.float64)
     with nogil:
         destination_logsums_kernel(model, &out[0, 0, 0, 0])
 

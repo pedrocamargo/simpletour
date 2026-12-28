@@ -27,7 +27,7 @@ from simpletour import _terms as terms
 from simpletour._scenarios import between
 from simpletour._steps import destination, frequency, logsums, parking
 from simpletour._steps.cars import log_income
-from simpletour._steps.common import road_matrix
+from simpletour._steps.common import UNREACHABLE_KM, road_matrix
 from simpletour._steps.departure_mode import band_income_factors, money_slope
 
 if TYPE_CHECKING:
@@ -313,6 +313,10 @@ def _money(ctx: ModelContext) -> np.ndarray:
         band = ctx.band(tours.household_index)
         cell = tours.purpose.astype(np.intp) * cost.shape[1] + (0 if band is None else band)
         home_to_destination = road_matrix(ctx, "distance")[tours.origin, tours.destination]
+        # a pair without a road path isn't damped: it counts at the reference distance
+        home_to_destination = np.where(
+            home_to_destination < UNREACHABLE_KM, home_to_destination, reference[tours.purpose]
+        )
         count = np.bincount(cell, minlength=cost.size).reshape(cost.shape)
         paid, km = (
             np.where(count, np.bincount(cell, values, cost.size).reshape(cost.shape) / np.maximum(count, 1), without)

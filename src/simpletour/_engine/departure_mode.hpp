@@ -81,13 +81,14 @@ struct Modes {
 };
 
 // A purpose's cost where it isn't linear with one coefficient. What is paid, in currency, is
-// linear * paid + log * ln(1 + paid), damped by the road distance: (max(km, dmin) / d0) ^ -alpha
+// linear * paid + log * ln(1 + paid), damped by the road distance: (max(km, dmin) / d0) ^ -alpha, and by 1
+// without a road path
 struct Money {
     double linear, log, alpha, d0, dmin;
 
     double utility(double paid) const { return linear * paid + log * std::log1p(paid); }
     double damp(double km) const {
-        return alpha != 0.0 ? std::pow(std::max(std::min(km, 1e30), dmin) / d0, -alpha) : 1.0;
+        return alpha != 0.0 && km < INF ? std::pow(std::max(km, dmin) / d0, -alpha) : 1.0;
     }
 };
 
@@ -121,6 +122,7 @@ struct Model {
     const double* parking_rate;  // Z: per hour; null without an hourly charge
     const double* parking_cap;   // Z: the most a tour pays of it; inf without a cap
     const double* free_share;    // NP, Z: the share of car drivers who pay no parking, in the logsums; null without
+    const double* zone_terms;    // NP, M, Z: utility of each mode by destination, in the logsums; null without
     int32_t ref_period;          // whose road distance damps the costs that are paid once a tour
 
     // Whether mode m has shifts of the hour terms of purpose r
@@ -452,7 +454,7 @@ inline void damp_row(float* __restrict g, const float* __restrict km, int n, con
         return;
     }
     const float dmin = static_cast<float>(money.dmin), inv = static_cast<float>(1.0 / money.d0);
-    for (int i = 0; i < n; ++i) g[i] = std::max(bounded(km[i]), dmin) * inv;
+    for (int i = 0; i < n; ++i) g[i] = km[i] < INF ? std::max(km[i], dmin) * inv : 1.0f;
     pow_block(g, static_cast<float>(-money.alpha), n);
 }
 
@@ -523,7 +525,7 @@ inline Departure departure_logsum(const Model& model, int r, int m, bool formed)
     }
     u.max_D = static_cast<float>(max_D);
     u.ln_sum = static_cast<float>(model.time_scale[r] * std::log(sum) + max_D);
-    if (!model.parking_rate) return u;
+    if (!model.parking_rate || (m >= 0 && model.modes.kind[m] != CAR_DRIVER)) return u;  // drivers alone park
     const int64_t Z = model.skims.Z;
     const double time_scale = model.time_scale[r];
     const double to_W = std::exp(hours.top - max_D / time_scale);  // from a sum of E
@@ -1153,7 +1155,7 @@ private:
         for (int m : groups.active) {
             timing(m);
             active(row(m), modes.field(m), j0, n, u.legs[m].km_active, u.legs[m].max_km);
-            over_parent_scale(row(m), m, n);
+            over_parent_scale(row(m), m, j0, n);
         }
         // The block's share of free parking, if it has any
         const double* share = model_.free_share ? model_.free_share + r_ * Z_ + j0 : nullptr;
@@ -1187,15 +1189,15 @@ private:
                         add_money(value, paid_.data(), damp_once(), u.money[b_], 1.f, n);
                     }
                 }
-                over_parent_scale(value, m, n);
-                if (free) over_parent_scale(free, m, n);
+                over_parent_scale(value, m, j0, n);
+                if (free) over_parent_scale(free, m, j0, n);
             }
             // The fare classes differ in the transit legs only
             for (f_ = 0; f_ < model_.n_fares; ++f_) {
                 for (int m : groups.transit) {
                     timing(m);
                     walk_transit(row(m), m, j0, n);
-                    over_parent_scale(row(m), m, n);
+                    over_parent_scale(row(m), m, j0, n);
                 }
                 for (int m : groups.stations) {
                     if (stations_[groups.slot[m]].at.empty()) {
@@ -1208,14 +1210,19 @@ private:
                     } else {
                         kiss_and_ride(row(m), m, j0, n);
                     }
-                    over_parent_scale(row(m), m, n);
+                    over_parent_scale(row(m), m, j0, n);
                 }
                 segments(n, out + (b_ * model_.n_fares + f_) * N_LOGSUM_SEGMENTS * Z_ + j0, share);
             }
         }
     }
 
-    void over_parent_scale(float* value, int m, int n) {
+    // A mode's value of the block's destinations: with their zone terms, over its parent's scale
+    void over_parent_scale(float* value, int m, int64_t j0, int n) {
+        if (model_.zone_terms) {
+            const double* zone = model_.zone_terms + (r_ * M_ + m) * Z_ + j0;
+            for (int i = 0; i < n; ++i) value[i] += static_cast<float>(zone[i]);
+        }
         const float inv = setup_.purposes[r_].inv[m];
         for (int i = 0; i < n; ++i) value[i] *= inv;
     }
@@ -1388,7 +1395,8 @@ struct TourSetup {
     std::vector<HourPairs> hours;              // timings, person types
     std::vector<double> free_D;                // timings, person types, P, P
 
-    TourSetup(const Model& model, const DrawKeys& keys, bool by_mode = false)
+    // tables: without, no hour pairs or departure terms, for a worker that takes the legs alone
+    TourSetup(const Model& model, const DrawKeys& keys, bool by_mode = false, bool tables = true)
         : P(model.skims.P), M(model.modes.n), N(model.modes.n_nests), n_pairs(P * (P + 1) / 2),
           n_leaves(M * n_pairs), n_nodes(N + M), n_sums(M + n_pairs + (3 + (by_mode ? 2 * M : 0)) * HOURS),
           zone_fares(zone_fare_utilities(model)), groups(model.modes), children(model.modes), timings(model),
@@ -1419,8 +1427,8 @@ struct TourSetup {
         for (int n = 0; n < N; ++n) node_key.push_back(alt_key(keys.node_base + 100 + modes.nest_code[n]));
         for (int m = 0; m < M; ++m) node_key.push_back(alt_key(keys.node_base + modes.code[m]));
         const int types = model.n_person_types, G = model.skims.n_transit;
-        hours.resize(timings.size() * types);
-        free_D.resize(timings.size() * types * P * P);
+        hours.resize(tables ? timings.size() * types : 0);
+        free_D.resize(hours.size() * P * P);
         for (int r = 0; r < model.n_purposes; ++r) {
             lambda.insert(lambda.end(), model.nest_scale + r * N, model.nest_scale + (r + 1) * N);
             lambda.insert(lambda.end(), M, model.time_scale[r]);
@@ -1434,7 +1442,7 @@ struct TourSetup {
                 }
             }
         }
-        for (int i = 0; i < timings.size(); ++i) {
+        for (int i = 0; tables && i < timings.size(); ++i) {
             const int r = timings.purpose[i];
             for (int t = 0; t < types; ++t) {
                 const int at = i * types + t, row = (r * types + t) * HOURS;
@@ -2258,7 +2266,7 @@ inline void simulate_tours(const Model& model, const Tours& tours, const DrawKey
 inline void observed_tours(const Model& model, const Model& probes, const Tours& tours, const Observed& observed) {
     const DrawKeys keys{};
     const Choices choices{};
-    const TourSetup setup(model, keys), probe_setup(probes, keys);
+    const TourSetup setup(model, keys), probe_setup(probes, keys, false, false);
     TourWorker worker(model, tours, keys, setup, choices), probe(probes, tours, keys, probe_setup, choices);
     std::vector<double> lot_use(setup.groups.parked * model.skims.S);
     for (int64_t first = 0, last = 0; first < tours.n; first = last) {

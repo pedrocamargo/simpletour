@@ -158,7 +158,8 @@ def money_slope(
     if paid is not None:
         slope = slope + log / (1.0 + paid)
     if km is not None:
-        slope = slope * (np.maximum(km, dmin) / np.where(alpha != 0, d0, 1.0)) ** -alpha
+        damping = (np.maximum(km, dmin) / np.where(alpha != 0, d0, 1.0)) ** -alpha
+        slope = slope * np.where(np.isposinf(km), 1.0, damping)  # no road path: not damped
     if income is not None:
         slope = slope * _income_factor(mode_terms, purpose, income)
     return slope
@@ -210,21 +211,34 @@ def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray 
     return [stations.candidates.get(name) for name in table.names]
 
 
+def zone_terms(ctx: ModelContext) -> np.ndarray | None:
+    """float64 (modes of the table, zones): the utility that the land-use columns of the coefficient file add to each
+    mode by destination, in tours and destination logsums; None when it names no column"""
+    modes, zone_columns = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.zone_columns
+    if not any(zone_columns.values()):
+        return None
+    utility = np.zeros((len(modes), len(ctx.landuse.zone_ids)))
+    for mode, columns in zone_columns.items():
+        m = modes.index(mode)
+        for name, term in columns.items():
+            utility[m] += _forms.evaluate(term, ctx.landuse.column(name))
+    return utility
+
+
 # float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file, and
-# its land-use columns at the tour's destination, add to each mode; None when it names no column
+# its `zone_terms` at the tour's destination, add to each mode; None when it names no column
 def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
     population, modes, coefficients = ctx.population, ctx.settings._mode_table.names, ctx.coefficients.departure_mode
-    if not any((*coefficients.person_columns.values(), *coefficients.zone_columns.values())):
+    zonal = zone_terms(ctx)
+    if zonal is None and not any(coefficients.person_columns.values()):
         return None
     utility = np.zeros((len(tours), len(modes)))
     for mode, columns in coefficients.person_columns.items():
         m = modes.index(mode)
         for name, term in columns.items():
             utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index))
-    for mode, columns in coefficients.zone_columns.items():
-        m = modes.index(mode)
-        for name, term in columns.items():
-            utility[:, m] += _forms.evaluate(term, ctx.landuse.column(name)[tours.destination])
+    if zonal is not None:
+        utility += zonal[:, tours.destination].T
     return utility
 
 

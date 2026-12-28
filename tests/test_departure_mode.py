@@ -163,6 +163,7 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
         hourly=None,  # the hourly parking charge, (rate, cap) by zone
         free_share=None,  # (purposes, zones), who parks free
         band_scale=None,  # (purposes, VoT bands), the income factors of the logsums
+        zone_terms=None,  # (purposes, modes, zones), the utility of each mode by destination in the logsums
     )
 
 
@@ -271,6 +272,7 @@ def pay(case, r, band, factor, paid, km):
         damp = (np.maximum(km, c["cost_distance_minimum"]) / c["cost_distance_reference"]) ** -c[
             "cost_distance_elasticity"
         ]
+        damp = np.where(np.isfinite(km), damp, 1.0)
     paid = np.minimum(paid, 1e30)
     return factor * damp * (c["cost"] * paid + c["log_cost"] * np.log1p(paid))
 
@@ -370,7 +372,7 @@ def legs(case, r, o, d, fare_class, band=0, factor=1.0):
         ivt, wait, walk, boardings = values.astype(float)
         base, per_extra_boarding, per_km = fares[fare_class, g]
         fare = base + between[fare_class, g, a, b] + per_extra_boarding * np.maximum(boardings - 1, 0)
-        fare = fare + per_km * road_km
+        fare = fare + per_km * np.where(np.isfinite(road_km), road_km, 0.0)
         time = c["transit_ivt"] * ivt + c["transit_wait"] * wait + c["transit_walk"] * walk
         money = pay(case, r, band, factor, fare, leg_km)
         return np.where(boardings > 0, time + c["transit_boarding"] * (boardings - 1) + money, -np.inf)
@@ -482,7 +484,8 @@ def reference_logsum(case, r, o, d):
         for fare_class in range(len(case.settings._fares)):
             leg = legs(case, r, o, d, fare_class, band, factor)
             for segment, can_drive in SEGMENTS:
-                arguments = (case, r, leg, D, d, segment, can_drive)
+                extra = None if case.zone_terms is None else case.zone_terms[r, :, d]
+                arguments = (case, r, leg, D, d, segment, can_drive, extra)
                 value = nested(case, r, leaves(*arguments, band=band, D_car=D_car, o=o, factor=factor)[0])[0]
                 if share > 0:
                     free = nested(case, r, leaves(*arguments, band=band, free=True, o=o, factor=factor)[0])[0]
@@ -507,6 +510,7 @@ def kernel_logsums(case):
         case.hourly,
         case.free_share,
         case.band_scale,
+        case.zone_terms,
     )
     return out
 
@@ -1136,6 +1140,27 @@ def test_tours_with_forms_of_cost_match_the_nested_logit(tree_tours):
     assert_shares(leaf_counts(case, result), tour.probabilities)
     assert_expected(case, result, tour, N)
     assert_station_draws(case, result, tour)
+
+
+def test_a_pair_without_a_road_path_is_not_damped(tmp_path):
+    case = make_tree_case(tmp_path)
+    make_choosable(case)
+    case = with_forms(with_bands(case), log=-0.05, distance=0.2)
+    case.skims._road[:, :2, ORIGIN, DESTINATION] = np.inf  # time and distance, so no car
+    assert_matches_enumeration(case)
+    result = simulate(case, (0,), N, expected=True)
+    tour = analytic(case, 0)
+    np.testing.assert_allclose(result["expected_mode"][0] / N, tour.probabilities.sum(axis=1), rtol=1e-6)
+    mode_terms, cost = case.coefficients.mode_terms, case.coefficients.cost_by_band[:, 0]
+    slope = departure_mode.money_slope
+    np.testing.assert_array_equal(slope(mode_terms, cost, km=np.array(np.inf)), slope(mode_terms, cost))
+
+
+def test_logsums_with_zone_terms_match_the_nested_logit(tree_case):
+    case = with_parking(with_bands(tree_case))
+    shape = (len(case.coefficients.time_scale), len(kinds(case)), case.skims._road.shape[-1])
+    case.zone_terms = np.random.default_rng(3).normal(0.0, 1.0, shape)
+    assert_matches_enumeration(case)
 
 
 # ---- Shifts of the hour terms by mode ----

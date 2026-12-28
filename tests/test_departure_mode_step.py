@@ -194,7 +194,16 @@ def test_zone_columns_of_the_destination(model):
     model.landuse.columns["centre"] = (np.arange(zones) < zones // 2).astype(np.float64)
     departure_mode.run(model)
     before = model.tours.mode == WALK_TRANSIT
+
+    def shopping_logsums():
+        logsums.reset(model)
+        position = logsums.need(model, model.settings.purposes.index("shopping"))
+        return model.logsums[:, position].copy()
+
+    without = shopping_logsums()
     coefficients.zone_columns = {"walk_transit": {"centre": {"form": "linear", "value": 2.0}}}
+    gain = shopping_logsums() - without  # by origin, segment and destination
+    assert np.nanmax(gain[..., : zones // 2]) > 0.1 and not np.nan_to_num(gain[..., zones // 2 :]).any()
     departure_mode.run(model)
     after = model.tours.mode == WALK_TRANSIT
     central = model.landuse.column("centre")[model.tours.destination] == 1

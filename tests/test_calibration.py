@@ -397,6 +397,31 @@ def test_calibration_to_the_purposes_of_trip_destinations(demand_model, tmp_path
     assert written.stops == ctx.coefficients.stops
 
 
+def test_written_stop_purpose_weights_keep_the_purposes_left_out(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "model")
+    data = yaml.safe_load((folder / region.name).read_text(encoding="utf-8"))
+    del data["purposes"]["escort"]
+    (folder / region.name).write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"trip_dest_purpose_shares": {"work": {"shopping": 0.08}}}), encoding="utf-8")
+    model.calibrate(path, max_iterations=2)
+    model.write_coefficients(tmp_path / "coefficients")
+
+    ctx = model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    assert written.stops == ctx.coefficients.stops
+    before, after = (
+        yaml.safe_load((folder_ / "stops.yml").read_text(encoding="utf-8"))["purpose"]["work"]
+        for folder_ in (ctx.settings.coefficients_folder, tmp_path / "coefficients")
+    )
+    for leg, weights in before.items():
+        assert after[leg] != weights and after[leg].keys() == weights.keys()
+        kept = sum(w for p, w in weights.items() if p != "escort")
+        assert after[leg]["escort"] == pytest.approx(weights["escort"] / kept)
+
+
 @pytest.mark.parametrize(
     ("shares", "message"),
     [

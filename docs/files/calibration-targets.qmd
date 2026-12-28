@@ -41,7 +41,7 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `trip_mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's [trips](#trips); under `all`, of all trips | as `mode_shares` |
 | `trip_distances` | yes | a number | mean road km of the purpose's [trips](#trips), in the reference period | as `tour_distances` |
 | `trip_departure_hours` | yes | clock hours 0 to 23 | share of the purpose's [trips](#trips) departing in the hour | outbound and return hour terms |
-| `trip_dest_purpose_shares` | yes, or `all` | the model's purposes, by name, and `home_trips` | share of the trips of the purpose's tours, or of all trips, [by the purpose of their destination](#destination-purposes) | stop purpose weights |
+| `trip_dest_purpose_shares` | yes, or `all`; the section also takes [`home_trips`](#destination-purposes) | the model's purposes, by name | share of the trips of the purpose's tours, or of all trips, [by the purpose of their destination](#destination-purposes) | stop purpose weights |
 | `mode_trip_distances` | no | the model's [modes](modes.qmd), by name | mean road km of the mode's [trips](#trips), in the reference period, see [by mode](#mode-distances) | the mode's [`distance`](departure-mode.qmd#distance) term and constants |
 
 Shares of mode, hour, duration, destination purpose, car ownership and work from home targets add up to at most 1, those
@@ -122,10 +122,13 @@ Count the survey's trips the same way:
 
 Calibration moves the weights in [`purpose`](stops.qmd#purpose) of `stops.yml`, on both legs of the tour purpose, or of
 every tour purpose for a target under `all`, so a destination purpose can't have a target under `all` and under a tour
-purpose. It changes what stops are for, not their number, which `stop_rates` and the number of tours set. Trips to the
-primary destinations, and home from them, stay as the [tour rates](#sections) make them: a share below theirs can't be
-reached, and calibration then drives the purpose's weight towards 0. A purpose that stops of those tours can't have, as
-`stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share may not reach the tolerance.
+purpose. It changes what stops are for, not their number, which `stop_rates` and the number of tours set, except that a
+stop whose purpose has no available zone is dropped, as can happen on walk and bike legs. Trips to the primary
+destinations, and home from them, stay as the [tour rates](#sections) make them: a share below theirs can't be reached,
+and calibration then drives the purpose's weight towards 0. Nor can a share above what those trips and every stop make
+together, and calibration then drives the weights of the other purposes towards 0. A purpose that stops of those tours
+can't have, as `stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share may not reach
+the tolerance.
 
 In the report, `purpose` is the tour purpose or `all`, and `category` the destination purpose.
 

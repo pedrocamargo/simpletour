@@ -120,7 +120,7 @@ class Group(NamedTuple):
 
 def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, tolerance: float) -> pd.DataFrame:
     """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes"""
-    targets, zones, groups = _read_targets(Path(targets_path), ctx)
+    targets, zones, groups, home_trips = _read_targets(Path(targets_path), ctx)
     # The groups whose expected values are summed on their own, by `by` and code
     summed = {(g.by, g.label): g for i, g in groups.items() if targets["measure"][i] in EXPECTED}
     if ctx.fixed_long_term and (names := _long_term_targets(targets, ctx.settings)):
@@ -146,7 +146,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
                     of = {"car_ownership": "household", "work_from_home": "worker", "tour_rates": "person"}
                     where = f"{Path(targets_path).name}: {measure}.{group.purpose}"
                     raise ValueError(f"{where}: no {of.get(measure, 'tour')} has {group.by} {group.label!r}")
-        history.append(_measure(ctx, targets, zones, groups, dict(zip(summed, sums, strict=True))))
+        history.append(_measure(ctx, targets, zones, groups, dict(zip(summed, sums, strict=True)), home_trips))
         goal = _goals(targets, history[-1])
         errors = np.abs(history[-1] / goal - 1)
         error, median = errors.max(), np.median(errors)
@@ -161,7 +161,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
             return report
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
-        _adjust(ctx, targets, zones, goal, history[-1], exponent, groups)
+        _adjust(ctx, targets, zones, goal, history[-1], exponent, groups, home_trips)
 
 
 # The targets that the long-term decisions make: of car ownership, work from home and where work and school are
@@ -302,6 +302,8 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[s
             node[path[0]] = {"all": {}}  # a new section: `all` keeps the defaults of the purposes it doesn't list
         for key in path[:-1]:
             node[key] = node = dict(node.get(key) or {})
+        if (file, path[0]) == ("stops.yml", "purpose"):
+            value = _with_left_out_weights(settings, value, node[path[-1]])
         node[path[-1]] = value
     changed, tables = {file.removesuffix(".yml") for file, _, _ in changes}, {}
 
@@ -322,6 +324,13 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[s
     return files, changed, tables
 
 
+# The weights of a leg of stop purposes with those of the file's leg `given` of purposes that the settings leave out,
+# in the same ratio to the others
+def _with_left_out_weights(settings: Settings, weights: dict, given: dict) -> dict:
+    total = sum(float(w or 0) for p, w in given.items() if p in settings.purposes) or 1.0
+    return {p: float(w or 0) / total for p, w in given.items() if p not in settings.purposes} | weights
+
+
 # The `segments` of a location entry as a coefficient file writes them
 def _plain_segments(segments: dict) -> dict:
     values = {
@@ -331,12 +340,12 @@ def _plain_segments(segments: dict) -> dict:
     return {"by": segments["by"], "values": values}
 
 
-# The targets, by zone id the purposes, mode column and period index (None: any) that each zone target counts, and by
-# row of the targets the group of choosers of each target that has one
-def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple], dict[int, Group]]:
+# The targets, by zone id the purposes, mode column and period index (None: any) that each zone target counts, by row
+# of the targets the group of choosers of each target that has one, and what a trip home has as its purpose
+def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple], dict[int, Group], str]:
     settings, file = ctx.settings, path.name
     raw = check_mapping(_read_yaml(path), file, MEASURES, what="section")
-    rows, zones, groups, home_trips = [], {}, {}, None
+    rows, zones, groups, home_trips = [], {}, {}, HOME_TRIPS[0]
     for measure, section in raw.items():
         if not section:
             raise ValueError(f"{file}: {measure}: no targets")
@@ -361,7 +370,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         else:
             if measure == DEST_PURPOSES:
                 section = dict(check_mapping(section, f"{file}: {measure}"))
-                home_trips = section.pop("home_trips", HOME_TRIPS[0])
+                home_trips = section.pop("home_trips", home_trips)
                 if home_trips not in HOME_TRIPS:
                     raise ValueError(f"{file}: {measure}.home_trips: expected one of {', '.join(HOME_TRIPS)}")
                 if not section:
@@ -411,10 +420,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         if len(by) > 1:
             where = f"{file}: {purpose}: targets of distances and same-district shares by {' and '.join(sorted(by))}"
             raise ValueError(f"{where}: a location entry has one `by` of segments")
-    targets = pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"])
-    if home_trips:
-        targets.attrs["home_trips"] = home_trips
-    return targets, zones, groups
+    return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones, groups, home_trips
 
 
 # Refuse targets of destination purposes that no stop purpose weight moves, or that fight each other
@@ -742,6 +748,7 @@ def _measure(
     zones: dict[int, tuple],
     groups: dict[int, Group],
     expected: dict[tuple, dict],
+    home_trips: str,
 ) -> np.ndarray:
     if zones:
         trips.build(ctx)
@@ -751,7 +758,7 @@ def _measure(
     if {"trip_distances", "mode_trip_distances"} & set(targets["measure"]):
         km, n_trips = _trip_km(ctx, road_km)
     if DEST_PURPOSES in set(targets["measure"]):
-        dest_trips = _dest_purpose_trips(ctx, targets.attrs["home_trips"]).sum(axis=0)
+        dest_trips = _dest_purpose_trips(ctx, home_trips).sum(axis=0)
     tables = {}  # of the expected measures, by purpose, of every chooser and of groups
     values = []
     for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
@@ -882,6 +889,7 @@ def _adjust(
     model: np.ndarray,
     exponent: np.ndarray,
     groups: dict[int, Group],
+    home_trips: str = HOME_TRIPS[0],
 ) -> None:
     settings, coefficients = ctx.settings, ctx.coefficients
     departure, table = coefficients.departure_mode, settings._mode_table
@@ -992,7 +1000,7 @@ def _adjust(
                 getattr(departure, name)[r, h] += shift
                 getattr(departure, f"{name}_pt")[r, :, h] += shift
     if DEST_PURPOSES in set(targets["measure"]):
-        _adjust_stop_purposes(ctx, targets, goal, exponent / 2)
+        _adjust_stop_purposes(ctx, targets, goal, exponent / 2, home_trips)
     # same_district first: it gives the entries their `segments`, which distances of the same `by` then share
     for key, categories in sorted(of_groups.items(), key=lambda item: item[0][0] != "same_district_shares"):
         measure, purpose, by, district = key
@@ -1042,10 +1050,12 @@ def _adjust_mode_hours(ctx: ModelContext, r: int, name: str, modes: dict[int, di
 # logit update of the stops of each purpose: from those made to those that its share of the trips needs beyond the trips
 # of primary destinations, against the stops of the purposes without a target. Each target's step is shortened by
 # `step`, which halves when its share crosses the target, as that of a distance does
-def _adjust_stop_purposes(ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, step: np.ndarray) -> None:
+def _adjust_stop_purposes(
+    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, step: np.ndarray, home_trips: str
+) -> None:
     names = ctx.settings.purposes
     table = ctx.coefficients.stops["purpose"]
-    primary, stops = _dest_purpose_trips(ctx, targets.attrs["home_trips"])
+    primary, stops = _dest_purpose_trips(ctx, home_trips)
     own = targets["measure"] == DEST_PURPOSES
     for purpose, found in targets[own].groupby("purpose"):
         tours = slice(None) if purpose == "all" else [names.index(purpose)]

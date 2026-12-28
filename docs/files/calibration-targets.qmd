@@ -34,13 +34,18 @@ section, purpose, mode, person type, zone or period is an error.
 | `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households | car ownership constants, relative to no car |
 | `work_from_home` | no | `home` and [hybrid tiers](work-location.qmd#hybrid-tiers), or `worked_at_home`, see [work from home](#work-from-home) | share of workers | their constants, relative to commuting on every working day |
 | `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone | zone constants of tour destination and stop location |
+| `trip_mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's [trips](#trips); under `all`, of all trips | as `mode_shares` |
+| `trip_distances` | yes | a number | mean road km of the purpose's [trips](#trips), in the reference period | as `tour_distances` |
+| `trip_departure_hours` | yes | clock hours 0 to 23 | share of the purpose's [trips](#trips) departing in the hour | outbound and return hour terms |
 
-Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1. The modes, hours, numbers
-of cars or ways of working not listed share what the listed ones leave. Where none of those is available, as when the targets name
-every mode of the model, the listed shares are rescaled to add up to 1.
+Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1, those of each section and
+purpose on their own. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave.
+Where none of those is available, as when the targets name every mode of the model, the listed shares are rescaled to
+add up to 1.
 
 With [fixed long-term decisions](settings.qmd#long-term-decisions), calibration makes the short-term choices only, and
-targets of `car_ownership` and `work_from_home`, and of `tour_distances` for work and education, are errors.
+targets of `car_ownership` and `work_from_home`, and of `tour_distances` and `trip_distances` for work and education,
+are errors.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 tour_rates:
@@ -53,11 +58,40 @@ stop_rates:
 car_ownership: {0: 0.06, 1: 0.37, 2: 0.38, 3: 0.19}
 ```
 
+## Trips and tours {#trips}
+
+Most household travel surveys publish trips rather than tours. Where the survey does, use the `trip_` measures: trips
+per tour differ by mode and purpose, as each stop adds one, so trip shares given as tour shares put the model's shares
+of trips off. Use the tour measures for data on tours, or on journeys to work and
+school, such as a census.
+
+A trip goes from home, from a stop or back home, so a tour has two, and one more for each stop. A leg through a
+park-and-ride or bike-and-ride lot, or a kiss-and-ride station, is one trip, as surveys count it, though the
+[trips table](outputs.qmd) has its two parts. A trip's mode is its tour's mode and its purpose is its **tour's
+purpose**, including the trips back home and to stops: the trips of `work` are all the trips of work tours. Regroup a
+survey's trips by the purpose of their tour before using them.
+
+A purpose can't have targets of the same quantity by tours and by trips: `mode_shares` and `trip_mode_shares`,
+`tour_distances` and `trip_distances`, or `departure_hours` or `return_hours` and `trip_departure_hours`. Different
+quantities, and different purposes, mix freely.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_rates:
+  work: 0.42
+trip_mode_shares:
+  all: {bike: 0.02}
+  work: {car_driver: 0.72, bus: 0.05, walk: 0.06}
+trip_departure_hours:
+  work: {7: 0.15, 8: 0.2, 17: 0.18}
+trip_distances:
+  shopping: 4.1
+```
+
 ## Mode shares of all tours
 
 A survey often has too few tours of a mode, such as cycling or rail, for a share by purpose. A share under `all` is
 of the tours of every purpose together, such as from ticketing data, and calibration moves the mode's constants of
-every purpose by it. A mode can't have a target under `all` and under a purpose.
+every purpose by it. A mode can't have a target under `all` and under a purpose, by tours or by trips.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 mode_shares:
@@ -139,8 +173,10 @@ Each iteration makes every choice, then adjusts the coefficients of every target
 
 - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
 - mode constants by the scale of the mode's nest (1 under the root) times ln(target / model), less the same for the
-  modes without a target; a share of all tours together moves the mode's constants of every purpose;
-- outbound and return hour terms, and the duration terms, likewise, with the time scale in place of the nest scale;
+  modes without a target; a share of all tours together moves the mode's constants of every purpose. Trip mode shares
+  take the same step, as a constant multiplies a mode's trips as it does its tours;
+- outbound and return hour terms, and the duration terms, likewise, with the time scale in place of the nest scale; a
+  trip departure hour moves the hour's terms of both legs alike;
 - car ownership constants by the same logit update, relative to no car, whose constant stays;
 - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day, and
   for `worked_at_home` all of them alike, by the change of the log-odds of the share of workers at home on the day;
@@ -163,9 +199,9 @@ The rest stays as estimated or transferred:
 
 ## Distance and time terms {#distance-terms}
 
-A `tour_distances` target of a purpose multiplies every coefficient of its `distance` and `time` terms by the same
-factor, and those of the terms in its `segments`. For work that is the `commute` entry, and for education every school
-level. This holds for every [form](forms.qmd): each value of a spline or of bands is scaled, and its knots, edges,
+A `tour_distances` or `trip_distances` target of a purpose multiplies every coefficient of its `distance` and `time`
+terms by the same factor, and those of the terms in its `segments`. For work that is the `commute` entry, and for
+education every school level. This holds for every [form](forms.qmd): each value of a spline or of bands is scaled, and its knots, edges,
 shift and power stay. So the ratios between distance and time, between lengths of trips and between segments are those
 of the estimated or transferred terms. At a factor of 1.2, for example,
 

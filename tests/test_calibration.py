@@ -45,6 +45,18 @@ ZONE_ARRIVALS = {
         57: {"trips": 150, "purposes": ["shopping", "personal_business"], "mode": "car_driver", "period": "midday"},
     },
 }
+TRIPS = {
+    "trip_mode_shares": {
+        "all": {"bike": 0.08},
+        "work": {"car_driver": 0.55, "walk_transit": 0.2, "walk": 0.12},
+        "shopping": {"walk_transit": 0.12, "walk": 0.1},
+    },
+    "trip_departure_hours": {
+        "work": {7: 0.17, 8: 0.22, 16: 0.1, 17: 0.22},
+        "shopping": {11: 0.08, 12: 0.1, 13: 0.09},
+    },
+    "trip_distances": {"social": 3.2, "work": 3.0},
+}
 # The modes of the design's medium city on one transit group, with walk and the e-bike under the root: three transit
 # modes, the three station-access modes and nests three levels deep
 MEDIUM_CITY = yaml.safe_load("""
@@ -241,6 +253,56 @@ def test_a_mode_under_all_and_under_a_purpose_is_an_error(demand_model, tmp_path
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"mode_shares": {"all": {"bike": 0.1}, "work": {"bike": 0.2}}}), encoding="utf-8")
     with pytest.raises(ValueError, match="bike: under `all` and under a purpose"):
+        demand_model.calibrate(path)
+
+
+def test_calibration_to_trips(demand_model, tmp_path):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(TRIPS), encoding="utf-8")
+    report = demand_model.calibrate(path, max_iterations=20)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+
+    # The model values are those of the trips table: mode and hour shares to the difference between the expected and the
+    # simulated tours, and a leg through a lot or station, which is one trip here, has two rows there
+    trips, names = demand_model.trips, demand_model._context.settings.purposes
+    values = report.set_index(["measure", "purpose", "category"])["final"]
+    of = {purpose: trips[trips["purpose"] == purpose] for purpose in names}
+    assert (of["work"]["mode"] == "walk").mean() == pytest.approx(values["trip_mode_shares", "work", "walk"], abs=0.02)
+    assert (trips["mode"] == "bike").mean() == pytest.approx(values["trip_mode_shares", "all", "bike"], abs=0.01)
+    assert (of["work"]["hour"] == 17).mean() == pytest.approx(values["trip_departure_hours", "work", 17], abs=0.02)
+    ctx = demand_model._context
+    road_km = ctx.skims._road[ctx.settings._reference_index, terms.ROAD_FIELDS.index("distance")]
+    direct = (ctx.tours.out_station < 0) & (ctx.tours.ret_station < 0)
+    social = (ctx.trips.purpose == names.index("social")) & direct[ctx.trips.tour_index]
+    km = road_km[ctx.trips.origin[social], ctx.trips.destination[social]]
+    assert km.mean() == pytest.approx(values["trip_distances", "social", "all"], rel=0.02)
+
+
+@pytest.mark.parametrize(
+    ("targets", "message"),
+    [
+        (
+            {"mode_shares": {"work": {"walk": 0.1}}, "trip_mode_shares": {"work": {"bike": 0.1}}},
+            "trip_mode_shares.work and mode_shares.work",
+        ),
+        (
+            {"return_hours": {"work": {17: 0.5}}, "trip_departure_hours": {"work": {8: 0.2}}},
+            "trip_departure_hours.work and return_hours.work",
+        ),
+        (
+            {"tour_distances": {"social": 3.0}, "trip_distances": {"social": 3.0}},
+            "trip_distances.social and tour_distances.social",
+        ),
+        (
+            {"mode_shares": {"all": {"bike": 0.1}}, "trip_mode_shares": {"work": {"bike": 0.2}}},
+            "bike: under `all` and under a purpose",
+        ),
+    ],
+)
+def test_a_quantity_by_tours_and_by_trips_is_an_error(demand_model, tmp_path, targets, message):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
         demand_model.calibrate(path)
 
 

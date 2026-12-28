@@ -90,6 +90,9 @@ TARGET_NODES = {
     "car_ownership": "car_ownership",
     "work_from_home": "work_location",
     "zone_arrivals": "tour_destination",
+    "trip_mode_shares": "departure_mode",
+    "trip_distances": "tour_destination",
+    "trip_departure_hours": "departure_mode",
 }
 
 

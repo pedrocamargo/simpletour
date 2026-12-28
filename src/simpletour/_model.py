@@ -719,8 +719,9 @@ class DemandModel:
 
         Each iteration makes every choice, then moves the constants, the hour and duration terms and the scale of the
         distance terms of each target towards it, by the change of its log-odds or log ratio, no step longer than 2 in
-        logs. The rule of each target, and what calibration leaves alone, are on the page Calibration targets of the
-        documentation (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).
+        logs. Targets are of tours or of trips. The rule of each, and what calibration leaves alone, are on the page
+        Calibration targets of the documentation
+        (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).
 
         Long-term decisions that were loaded stay as they are, and each iteration makes the short-term choices only.
         Targets of car ownership, of work from home and of the distances to work and school raise a ValueError then.

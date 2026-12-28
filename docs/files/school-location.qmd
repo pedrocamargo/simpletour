@@ -24,7 +24,8 @@ code("coefficients/school_location.yml")
 
 For a student of a level at home zone $o$, zone $j$ has
 
-$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \mu_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o]$$
+$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \mu_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o]
++ \delta\,[D_j = D_o] + \pi_{D_o D_j}$$
 
 | Key, under `levels.<level>` | Symbol | Meaning |
 | --- | --- | --- |
@@ -32,8 +33,10 @@ $$V_j = \ln \sum_c \gamma_c\,x_{cj} + \mu_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the education purpose |
 | `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
 | `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
-| `segments` | | optional: other `distance` and `time` terms by income band, person type or car sufficiency, as in [tour destination](tour-destination.qmd#segments) |
+| `segments` | | optional: other `distance`, `time` and `same_district` terms by income band, person type or car sufficiency, as in [tour destination](tour-destination.qmd#segments) |
 | `intrazonal` | $\kappa$ | added for the home zone |
+| `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](tour-destination.qmd#districts) |
+| `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a school district |
 
 Every school level of the settings needs an entry. A zone without enrolment of the level (`enrol_<level>` of 0) is
 closed. `shadow_pricing` has `max_iterations`, `tolerance` and `damping`, all required, as in [work
@@ -51,6 +54,16 @@ levels:
       by: car_sufficiency
       values:
         0: {distance: {form: spline, knots: [3], values: [-0.9, -0.3]}}
+```
+
+Where students go to the schools of their own district more than distance says, as with school catchments, give the
+level a [district term](tour-destination.qmd#districts):
+
+```{.yaml filename="coefficients/school_location.yml (format only)"}
+levels:
+  primary:
+    size: {enrol_primary: 1.0}
+    same_district: 1.0
 ```
 
 ## Parameter views

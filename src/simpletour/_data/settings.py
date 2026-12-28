@@ -149,6 +149,8 @@ class Settings:
         `skims.intrazonal_ratio`.
     parking_cost_column, parking_rate_column, parking_cap_column, free_parking_column : str or None
         The land-use columns of `skims`.
+    districts : str or None
+        `districts`, the land-use column of district ids.
     """
 
     folder: Path
@@ -179,6 +181,7 @@ class Settings:
     parking_rate_column: str | None
     parking_cap_column: str | None
     free_parking_column: str | None
+    districts: str | None
     # Derived, as the engine takes them
     _max_tours: np.ndarray
     _purpose_codes: np.ndarray
@@ -307,7 +310,7 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     one for each of n income bands; read as the list), a `Term` (a number or a functional form), a dict of specs (those
     keys only) or a tuple (allowed keys or None, spec of each value, what a key is called).
     """
-    if isinstance(spec, (Term, Segments)):
+    if isinstance(spec, (Term, Segments, DistrictPairs)):
         return spec.parse(value, where)
     if isinstance(spec, dict):
         value = check_mapping(value, where, spec)
@@ -330,17 +333,17 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
 
 
 class Segments:
-    """The spec of a location entry's `segments`: other distance and time terms for the choosers of some segments
+    """The spec of a location entry's `segments`: other terms for the choosers of some segments
 
     `by` is income_band (1 to the number of bands), person_type (a name of the settings) or car_sufficiency (0 no car,
-    1 fewer cars than adults, 2 at least one per adult); `values` maps a segment to its `distance` and `time` terms,
-    which replace those of the entry for its choosers. Parsed: {"by": ..., "values": {segment: {key: term}}}, with only
-    the keys a segment gives.
+    1 fewer cars than adults, 2 at least one per adult); `values` maps a segment to its `distance`, `time` and
+    `same_district` terms, which replace those of the entry for its choosers. Parsed: {"by": ..., "values": {segment:
+    {key: term}}}, with only the keys a segment gives.
     """
 
     BY = ("income_band", "person_type", "car_sufficiency")
 
-    def __init__(self, terms: dict[str, Term], segments: dict[str, tuple]):
+    def __init__(self, terms: dict[str, Term | type], segments: dict[str, tuple]):
         self.terms, self.segments = terms, segments
 
     def parse(self, value: Any, where: str) -> dict:
@@ -358,8 +361,22 @@ class Segments:
                 expected = ", ".join(map(str, allowed))
                 raise ValueError(f"{where}.values: unknown {by} {segment!r}; expected one of {expected}")
             entry = check_mapping(entry, _sub(f"{where}.values", segment), tuple(self.terms))
-            out[segment] = {k: self.terms[k].parse(v, _sub(f"{where}.values.{segment}", k)) for k, v in entry.items()}
+            out[segment] = {k: _fill(v, self.terms[k], _sub(f"{where}.values.{segment}", k)) for k, v in entry.items()}
         return {"by": by, "values": out}
+
+
+class DistrictPairs:
+    """The spec of a location entry's `district_pairs`: a list of {from, to, value}, the utility of a zone of district
+    `to` for a chooser of district `from`. Parsed: a tuple of (from, to, value).
+    """
+
+    def parse(self, value: Any, where: str) -> tuple[tuple[int, int, float], ...]:
+        keys = {"from": int, "to": int, "value": float}
+        pairs = []
+        for i, pair in enumerate(check_list([] if value is None else value, where)):
+            pair = check_mapping(pair, _sub(where, i), keys, keys)
+            pairs.append(tuple(check_number(pair[k], _sub(_sub(where, i), k), kind) for k, kind in keys.items()))
+        return tuple(pairs)
 
 
 def _merge_purpose(section: dict, purpose: str) -> dict:
@@ -408,6 +425,19 @@ def wfh_tiers(work_from_home: dict) -> dict[str, dict]:
 def _check_size(size: dict[str, float] | None, where: str) -> None:
     if not size or min(size.values()) < 0 or max(size.values()) == 0:
         raise ValueError(f"{where}: a size term needs non-negative coefficients, at least one of them positive")
+
+
+def _check_districts(settings: Settings, landuse: LandUse, where: str, entry: dict) -> None:
+    """The district terms of a location entry need `districts`, and ids of its column"""
+    pairs = entry["district_pairs"]
+    if not pairs and not any(own.get("same_district") for own in (entry, *entry["segments"]["values"].values())):
+        return
+    if settings.districts is None:
+        raise ValueError(f"{where}: same_district and district_pairs need districts in {settings.file}")
+    ids = set(landuse.column(settings.districts).tolist())
+    for district in (d for pair in pairs for d in pair[:2]):
+        if district not in ids:
+            raise ValueError(f"{where}.district_pairs: no zone of district {district} in column {settings.districts!r}")
 
 
 def _load_fare_table(value: Any, where: str, folder: Path) -> FareTable:
@@ -551,7 +581,7 @@ def load_settings(path: str | Path) -> Settings:
         "population",
         "skims",
     )
-    optional = ("nests", "transit_periods", "transit_groups", "long_term_decisions", "logsum_memory")
+    optional = ("nests", "transit_periods", "transit_groups", "long_term_decisions", "logsum_memory", "districts")
     cfg = check_mapping(_read_yaml(path), file, (*top, *optional), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
@@ -738,6 +768,7 @@ def load_settings(path: str | Path) -> Settings:
         intrazonal_ratio=intrazonal_ratio,
         parking_cost_column=skims["parking_cost_column"],
         **{key: skims.get(key) for key in PARKING_KEYS},
+        districts=cfg.get("districts"),
         _max_tours=np.array(max_tours, np.int8),
         _purpose_codes=np.array(list(codes.values()), np.int64),
         _accessibility_purpose=list(purposes).index("shopping") if "shopping" in purposes else -1,
@@ -835,6 +866,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     needed += [("population.school_levels", f"enrol_{level}") for level in settings.school_levels]
     parking = {key: column for key in PARKING_KEYS if (column := getattr(settings, key))}
     needed += [(f"skims.{key}", column) for key, column in parking.items()]
+    if settings.districts is not None:
+        needed.append(("districts", settings.districts))
     for key, column in needed:
         if column not in landuse.columns:
             raise ValueError(f"{settings.file}: {key}: land use has no numeric column {column!r}")
@@ -858,7 +891,14 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         "person_type": settings.person_types,
         "car_sufficiency": tuple(range(terms.N_SEGMENTS)),
     }
-    location = {"logsum": float, **impedances, "intrazonal": float, "segments": Segments(impedances, segments)}
+    location = {
+        "logsum": float,
+        **impedances,
+        "intrazonal": float,
+        "same_district": float,
+        "district_pairs": DistrictPairs(),
+        "segments": Segments(impedances | {"same_district": float}, segments),
+    }
     shadow = {"max_iterations": int, "tolerance": float, "damping": float}
 
     def location_file(file: str, spec: dict) -> dict:
@@ -933,6 +973,12 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         for zone in entry["zone_constants"]:
             if zone not in zone_ids:
                 raise ValueError(f"{file}: {purpose}.zone_constants: unknown zone id {zone!r}")
+
+    _check_districts(settings, landuse, "work_location.yml: commute", work["commute"])
+    for level, entry in school["levels"].items():
+        _check_districts(settings, landuse, f"school_location.yml: levels.{level}", entry)
+    for purpose, entry in destination.items():
+        _check_districts(settings, landuse, f"{file}: {purpose}", entry)
 
     departure = _load_departure_mode(settings, landuse)
     stops = _load_stops(settings, columns)

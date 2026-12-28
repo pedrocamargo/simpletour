@@ -320,7 +320,7 @@ class Result:
                 of_section, segment, part, k = self.data._terms[place]
                 if of_section not in sections:
                     sections[of_section] = copy.deepcopy(_loaded(before, settings, name, of_section))
-                _forms.set_coefficient(_term(sections[of_section], segment, part), k, _six(value))
+                _set_term(sections[of_section], segment, part, k, _six(value))
                 moved[of_section, segment, part] = None
                 continue
             stem, i = _element(place)
@@ -379,7 +379,7 @@ class Result:
                 node = _child(node, key)
             entry = sections[of_section]
             if segment is None:
-                node[part] = _forms.plain(entry[part])
+                node[part] = _forms.plain(entry[part]) if isinstance(entry[part], dict) else entry[part]
             else:
                 node["segments"] = _calibration._plain_segments(entry["segments"])
         original = path.read_bytes()
@@ -476,9 +476,18 @@ def _form_coefficient(node: Any, place: str) -> tuple[str, int] | None:
     return None
 
 
-def _term(entry: dict, segment: Any, part: str) -> dict:
-    """The distance or time term (`part`) of a location entry, or of one of its segments"""
+def _term(entry: dict, segment: Any, part: str) -> Any:
+    """The distance or time term (`part`) of a location entry, or of one of its segments; same_district is a number"""
     return entry[part] if segment is None else entry["segments"]["values"][segment][part]
+
+
+def _set_term(entry: dict, segment: Any, part: str, k: int, value: Any) -> None:
+    """Set coefficient `k` of a term of a location entry, or of one of its segments, as `_term` gives it"""
+    own = entry if segment is None else entry["segments"]["values"][segment]
+    if isinstance(own[part], dict):
+        _forms.set_coefficient(own[part], k, value)
+    else:
+        own[part] = value
 
 
 def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: str) -> Any:

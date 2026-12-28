@@ -11,7 +11,7 @@ import pandas as pd
 
 from simpletour import _forms
 from simpletour._steps import destination, location, logsums
-from simpletour.estimation._spec import EstimationData, Result, Spec, _term, _unshared, _values
+from simpletour.estimation._spec import EstimationData, Result, Spec, _set_term, _unshared, _values
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -229,7 +229,7 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
                 entry = current
                 for key in section.split("."):
                     entry = entry[key]
-                _forms.set_coefficient(_term(entry, of_segment, part), k, value)
+                _set_term(entry, of_segment, part, k, value)
                 continue
             *keys, last = place.split(".")
             node = current
@@ -298,30 +298,35 @@ def _betas(node: Any) -> Iterator[Any]:
 
 
 class _Column(NamedTuple):
-    """A basis function of a distance or time term of a location entry"""
+    """A basis function of a distance, time or same-district term of a location entry"""
 
     name: str  # its place under the section, such as `distance.linear` or `segments.1.time`
-    term: tuple[Any, str, int]  # its segment (None: the entry's), distance or time, and its coefficient's position
+    term: tuple[Any, str, int]  # its segment (None: the entry's), the term's key, and its coefficient's position
     coefficient: float
     basis: np.ndarray  # float32 [Z, Z]
     codes: list[int]  # of `destination.term_segment`: the choosers whom it enters
 
 
 def _columns(ctx: ModelContext, coefficients: dict) -> list[_Column]:
-    """The columns of a location entry's distance and time terms, and then of those of its segments"""
+    """The columns of a location entry's distance, time and same-district terms, and then of those of its segments"""
     segments = coefficients["segments"]["values"]
+    fields = ("distance", "time", "same_district") if ctx.settings.districts else ("distance", "time")
     held = [
         (None, field, coefficients[field], [c for c, own in enumerate([{}, *segments.values()]) if field not in own])
-        for field in ("distance", "time")
+        for field in fields
     ]
     held += [
         (segment, field, term, [code])
         for code, (segment, own) in enumerate(segments.items(), 1)
         for field, term in own.items()
+        if field in fields
     ]
     columns = []
     for segment, field, term, codes in held:
         stem = field if segment is None else f"segments.{segment}.{field}"
+        if field == "same_district":  # a number
+            columns.append(_Column(stem, (segment, field, 0), term, destination.district_basis(ctx)[0], codes))
+            continue
         basis_of_zones = destination.od_basis(ctx, field, term)
         parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
         linear = term["form"] == "linear"  # whose key is the term's own
@@ -404,6 +409,9 @@ def _utility(
     with np.errstate(invalid="ignore"):  # an unreachable zone's logsum is -inf
         for coefficient, values in zip(by_term, terms.values(), strict=True):
             v += coefficient * values
+    if coefficients["district_pairs"]:  # fixed: no beta, so the likelihood has them in its offset
+        terms["pairs"] = destination.district_basis(ctx, coefficients["district_pairs"])[0][o, zones].astype(np.float64)
+        v += terms["pairs"]
     v[~np.isfinite(v)] = -np.inf
     return v, terms
 
@@ -530,7 +538,7 @@ def _data(
         # One constant is held for identification, as are those of the districts that nobody chose
         free = [d for d in np.flatnonzero(picked) if d != np.argmax(picked)]
         terms["district"] = district[zones]
-    terms["offset"] = constants[kind[:, None], zones] + correction
+    terms["offset"] = constants[kind[:, None], zones] + correction + terms.pop("pairs", 0.0)
     terms["open"] = is_open.astype(np.float64)
     table = keys | {"choice": choice.astype(np.int64), "weight": weight / weight.mean(), "kind": kind}
     table |= {f"{key}.{a}": values[:, a] for a in range(width) for key, values in terms.items()}

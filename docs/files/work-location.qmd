@@ -104,15 +104,17 @@ The destination logit of each commuter of sector $s$ at home zone $o$, over ever
 the commuter's [logsum segment](../concepts/destination-choice.qmd#destination-logsums):
 
 $$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
-+ f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o]$$
++ f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j}$$
 
 | Key | Symbol | Meaning |
 | --- | --- | --- |
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the work purpose |
 | `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
 | `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
-| `segments` | | optional: other `distance` and `time` terms by income band, person type or car sufficiency, as in [tour destination](tour-destination.qmd#segments) |
+| `segments` | | optional: other `distance`, `time` and `same_district` terms by income band, person type or car sufficiency, as in [tour destination](tour-destination.qmd#segments) |
 | `intrazonal` | $\kappa$ | added for the home zone |
+| `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](tour-destination.qmd#districts) |
+| `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a work district |
 | `sector_size.<sector>.<column>` | $\gamma_{sc}$ | weight of land-use column $c$ in the size term of the sector; required for every sector, non-negative, at least one positive |
 | `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
 
@@ -124,6 +126,17 @@ commute:
     by: income_band
     values:
       1: {distance: {form: box_cox, power: 0.5, value: -0.9}}
+```
+
+The [district terms](tour-destination.qmd#districts) keep commuters in their district or move a flow between two, when
+the census flows between districts are not those of the model. Shadow pricing still fills every zone's jobs, so they
+change who works there rather than how many.
+
+```{.yaml filename="coefficients/work_location.yml (format only)"}
+commute:
+  same_district: 0.3
+  district_pairs:
+    - {from: 4, to: 1, value: 0.5}
 ```
 
 With [free parking](landuse.qmd#parking), a job in zone $j$ comes with it with probability $\phi_j$, the zone's share,

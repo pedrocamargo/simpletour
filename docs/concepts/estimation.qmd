@@ -284,10 +284,13 @@ coefficient, distance, time and intrazonal terms, and terms on land-use columns.
 | `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.time.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
 | `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal` |
 
-`districts` names a land-use column of district ids: each district that someone chose gets a constant of its own, but
-the most chosen, estimated at fixed prices and not written to the coefficient files. Zone constants are
-[calibration's](../files/calibration-targets.qmd), and enter as fixed values. So do the shadow
-prices of the usual locations, as an offset to each zone, as in application.
+Where the settings give [`districts`](../files/settings.qmd), all three also take `.same_district`, the term for the
+zones of the home district; [`district_pairs`](../files/tour-destination.qmd#districts) enter at the file's values.
+
+The `districts` argument names a land-use column of district ids: each district that someone chose gets a constant of
+its own, but the most chosen, estimated at fixed prices and not written to the coefficient files. Zone constants are
+[calibration's](../files/calibration-targets.qmd), and enter as fixed values. So do the shadow prices of the usual
+locations, as an offset to each zone, as in application.
 
 The prices depend on the coefficients that are being estimated, so they must be those of the model's current ones.
 Call [`run_long_term`](`~simpletour.DemandModel.run_long_term`) before the first estimate, and after every

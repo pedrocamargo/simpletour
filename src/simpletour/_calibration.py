@@ -30,7 +30,7 @@ from simpletour._data.settings import (
     wfh_tiers,
 )
 from simpletour._engine import _rng
-from simpletour._steps import departure_mode, frequency, long_term, stops, tours
+from simpletour._steps import departure_mode, destination, frequency, long_term, stops, tours
 from simpletour._steps.cars import N_CARS
 
 MEASURES = (
@@ -47,6 +47,7 @@ MEASURES = (
     "trip_mode_shares",
     "trip_distances",
     "trip_departure_hours",
+    "same_district_shares",
 )
 # Of alternatives that exclude each other
 SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "car_ownership", "work_from_home")
@@ -117,14 +118,14 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
         _adjust(ctx, targets, zones, goal, history[-1], exponent)
 
 
-# The targets that the long-term decisions make: of car ownership, work from home and the distances to work and school
+# The targets that the long-term decisions make: of car ownership, work from home and where work and school are
 def _long_term_targets(targets: pd.DataFrame, settings: Settings) -> list[str]:
     usual = {name for name, role in zip(settings.purposes, settings.usual_location, strict=True) if role}
     names = []
     for measure, purpose in zip(targets["measure"], targets["purpose"], strict=True):
         if measure in ("car_ownership", "work_from_home"):
             names.append(measure)
-        elif measure in DISTANCES and purpose in usual:
+        elif measure in (*DISTANCES, "same_district_shares") and purpose in usual:
             names.append(f"{measure}.{purpose}")
     return list(dict.fromkeys(names))
 
@@ -158,6 +159,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
     def compare_impedances(file: str, keys: tuple, entry: dict, before: dict) -> None:
         for name in IMPEDANCES:
             compare(file, (*keys, name), _forms.plain(entry[name]), _forms.plain(before[name]))
+        compare(file, (*keys, "same_district"), entry["same_district"], before["same_district"])
         # As a whole, since a purpose's `segments` replaces the values of the `all` entry's
         compare(file, (*keys, "segments"), _plain_segments(entry["segments"]), _plain_segments(before["segments"]))
 
@@ -211,7 +213,8 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
 # The `segments` of a location entry as a coefficient file writes them
 def _plain_segments(segments: dict) -> dict:
     values = {
-        segment: {name: _forms.plain(term) for name, term in own.items()} for segment, own in segments["values"].items()
+        segment: {name: _forms.plain(term) if isinstance(term, dict) else term for name, term in own.items()}
+        for segment, own in segments["values"].items()
     }
     return {"by": segments["by"], "values": values}
 
@@ -245,7 +248,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                     entries |= _read_districts(districts, f"{where}.districts", purpose, ctx)
             elif measure in MODE_SHARES:
                 entries = check_mapping(value, where, settings._mode_table.names, what="mode")
-            elif measure in DISTANCES:
+            elif measure in (*DISTANCES, "same_district_shares"):
                 entries = {"all": value}
             elif measure == "work_from_home":
                 tiers = (*wfh_tiers(ctx.coefficients.work_location["work_from_home"]), "worked_at_home")
@@ -271,6 +274,11 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 raise ValueError(f"{where}: the shares add up to more than 1")
             if measure == "stop_rates" and any(target >= 1 for target in entries.values()):
                 raise ValueError(f"{where}: a leg has at most one stop, so its rate is below 1")
+            if measure == "same_district_shares":
+                if settings.districts is None:
+                    raise ValueError(f"{where}: needs districts in {settings.file}")
+                if entries["all"] >= 1:
+                    raise ValueError(f"{where}: a share is below 1")
             rows += [(measure, purpose, category, target) for category, target in entries.items()]
     if not rows:
         raise ValueError(f"{file}: no targets")
@@ -444,6 +452,9 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
             continue
         if measure == "tour_distances":
             found = distance[of_purpose]
+        elif measure == "same_district_shares":
+            district = destination.zone_districts(ctx)
+            found = district[tours.origin[of_purpose]] == district[tours.destination[of_purpose]]
         else:
             stop = tours.stop_out_zone if category == "outbound" else tours.stop_ret_zone
             found = stop[of_purpose] >= 0
@@ -493,7 +504,7 @@ def _adjust(
         elif measure == "tour_rates":
             # A Newton step: near saturation the rate barely responds to ln(target / model)
             shift /= max(_sensitivity(ctx, purpose, category), MIN_SENSITIVITY)
-        elif measure == "stop_rates":
+        elif measure in ("stop_rates", "same_district_shares"):
             shift -= math.log((1 - target) / max(1 - value, MIN_REST))  # the change of the log-odds
         shift = min(max(shift, -MAX_STEP), MAX_STEP)
         if measure == "car_ownership":
@@ -522,7 +533,11 @@ def _adjust(
                     departure.asc[r, :, m] += shift * (departure.nest_scale[r, nest] if nest >= 0 else 1.0)
             continue
         r = settings.purposes.index(purpose)
-        if measure in DISTANCES:
+        if measure == "same_district_shares":
+            for values in _location_values(coefficients, settings.usual_location[r], purpose):
+                if "same_district" in values:
+                    values["same_district"] += shift
+        elif measure in DISTANCES:
             for term in _distance_terms(coefficients, settings.usual_location[r], purpose):
                 _forms.scale(term, math.exp(-exponent[i] * shift))  # (model / target) ** exponent
         elif measure == "tour_rates":
@@ -583,16 +598,20 @@ def _lots_full(ctx: ModelContext, m: int) -> bool:
     return bool((price[(capacity > 0) & used] < 0).all())
 
 
-# The distance and time terms that move a purpose's mean tour distance, with those of their segments: the terms of its
-# usual location, if it has one
-def _distance_terms(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
+# A purpose's location entries, those of its usual location if it has one, each with the values of its segments
+def _location_values(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
     if usual == "work":
         entries = [coefficients.work_location["commute"]]
     elif usual == "school":
         entries = list(coefficients.school_location["levels"].values())
     else:
         entries = [coefficients.tour_destination[purpose]]
-    own = [values for entry in entries for values in (entry, *entry["segments"]["values"].values())]
+    return [values for entry in entries for values in (entry, *entry["segments"]["values"].values())]
+
+
+# The distance and time terms that move a purpose's mean tour distance
+def _distance_terms(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
+    own = _location_values(coefficients, usual, purpose)
     return [values[name] for values in own for name in IMPEDANCES if name in values]
 
 

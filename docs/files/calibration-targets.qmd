@@ -82,6 +82,13 @@ not both.
 slope per km to the distance term, so a purpose whose `distance` is a `log` or `box_cox` can't have a target; give it as
 `linear_log`.
 
+An `out_of_home_hours` or `out_of_home_mode_shares` target of more than the share of the tours that can leave in the
+hour, within the stay at their anchor, or go by the mode, among those allowed, is skipped with a warning that gives the
+share and doesn't count towards convergence. The listed shares are also rescaled together where the stays and allowed
+modes force their total down or up, as tours that can take none of the listed hours or modes can't move to them, and
+tours that can take no other can't move away. These targets keep the `departure` and mode constants that they move between
+-10 and 10.
+
 ```{.yaml filename="calibration_targets.yml (format only)"}
 out_of_home_rates: {work: 0.25, education: 0.15}
 out_of_home_purposes:

@@ -170,6 +170,26 @@ def test_targets_that_no_out_of_home_tour_can_take_move_nothing(demand_model, tm
     assert demand_model.coefficients["out_of_home"] == before
 
 
+def test_targets_out_of_reach_are_skipped_and_the_others_met(demand_model, tmp_path, caplog):
+    # few stays take in hour 4 and few anchor tours are driven, and the listed hours leave nearly nothing to the others
+    hours = {4: 0.014, 8: 0.02, 9: 0.05, 10: 0.09, 11: 0.1, 12: 0.28, 13: 0.22, 14: 0.11, 15: 0.07, 16: 0.045}
+    modes = {"car_driver": 0.8, "walk": 0.2}
+    path = tmp_path / "targets.yml"
+    targets = {"out_of_home_hours": {"all": hours}, "out_of_home_mode_shares": {"all": modes}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = demand_model.calibrate(path, max_iterations=10, tolerance=0.02)
+
+    skipped = report["category"].isin([4, "car_driver"])
+    assert (report["final"] - report["target"])[~skipped].abs().max() <= 0.01, report  # about 9 of the 900 tours
+    warnings = [record.getMessage() for record in caplog.records if "is skipped" in record.getMessage()]
+    assert len(warnings) == 2
+    assert "out_of_home_hours.all.4: the target of 0.014 is skipped" in warnings[0]
+    assert "can go by car_driver" in warnings[1]
+    own = demand_model._context.coefficients.out_of_home
+    assert max(np.abs(own["departure"][anchor]).max() for anchor in own["anchors"]) <= 10
+    assert np.abs(own["constant"]).max() <= 10
+
+
 @pytest.mark.parametrize(
     ("targets", "match"),
     [

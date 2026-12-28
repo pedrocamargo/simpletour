@@ -218,7 +218,7 @@ def _hours(
     end = start + np.tile(np.arange(DURATIONS), terms.HOURS)
     utility = utility.reshape(len(settings.purposes), -1)
     alt = _rng.alt_keys(np.repeat(clock, DURATIONS) * DURATIONS + end - start)
-    opened = np.zeros(utility.shape, bool)  # the pairs that some tour could take
+    opened = np.zeros((len(anchor), terms.HOURS), bool)  # the hours that each tour could leave in
 
     out, ret = np.zeros(len(anchor), np.int64), np.zeros(len(anchor), np.int64)
     for k in range(1, entry["max_per_tour"] + 1):  # each after the one before it
@@ -228,13 +228,10 @@ def _hours(
             available = (start >= first[at, None]) & (end <= tours.ret_hour[anchor[at], None])
             if k > 1:  # the rows of an anchor tour are next to each other
                 available &= start >= ret[at - 1, None]
-            purpose = tours.purpose[anchor[at]]
-            for r in np.unique(purpose).tolist():
-                opened[r] |= available[purpose == r].any(axis=0)
-            chosen = _choice.mnl_choose(utility[purpose], chooser[at], alt, available)
+            opened[at] = available.reshape(len(at), terms.HOURS, DURATIONS).any(axis=2)
+            chosen = _choice.mnl_choose(utility[tours.purpose[anchor[at]]], chooser[at], alt, available)
             out[at], ret[at] = start[chosen], end[chosen]
-    by_hour = opened.reshape(len(settings.purposes), terms.HOURS, DURATIONS).any(axis=2)
-    ctx.out_of_home_open["out_of_home_hours"] = by_hour
+    ctx.out_of_home_open["out_of_home_hours"] = (tours.purpose[anchor], opened)
     return out, ret
 
 
@@ -289,8 +286,7 @@ def _modes(
         with np.errstate(invalid="ignore"):  # inf - inf of a mode without the leg, which is left out
             utility = entry["constant"][purpose[at], m] + entry["time"] * minutes + entry["cost"] * money
         V[at, m] = np.where(np.isfinite(minutes) & np.isfinite(utility), utility, -np.inf)
-    opened = np.zeros((len(settings.purposes), len(table.names)), bool)
-    for r in np.unique(purpose).tolist():
-        opened[r] = np.isfinite(V[purpose == r]).any(axis=0)
-    ctx.out_of_home_open["out_of_home_mode_shares"] = opened
-    return _choice.mnl_choose(V, chooser, _rng.alt_keys(table.code), np.isfinite(V))
+    opened = np.isfinite(V)
+    kept = opened.any(axis=1)  # the others are left out
+    ctx.out_of_home_open["out_of_home_mode_shares"] = (purpose[kept], opened[kept])
+    return _choice.mnl_choose(V, chooser, _rng.alt_keys(table.code), opened)

@@ -40,10 +40,11 @@ with terms of their own. The keys of `work_from_home` are those of working from 
 | `commute_logsum` | times $L$, the logsum of the worker's commute destination choice (over all zones, below) |
 | `sector.<sector>` | added for workers of the sector |
 | `person_columns.<column>` | per unit of a column of the persons, or else of the households |
+| `zone_columns.<column>` | per unit of a land-use column or [accessibility measure](settings.qmd#accessibility) of the home zone |
 | `hybrid.<tier>` | optional: a tier of some days a week at home, with the keys above and `commute_probability` |
 
-`income_100k` (of income / 100,000), `commute_logsum` and each of `person_columns` take a number or a [functional
-form](forms.qmd), in every tier; `commute_logsum` only `linear`, `spline` or `bands`, as a logsum can be negative.
+`income_100k` (of income / 100,000), `commute_logsum` and each of `person_columns` and `zone_columns` take a number or a
+[functional form](forms.qmd), in every tier; `commute_logsum` only `linear`, `spline` or `bands`, as a logsum can be negative.
 
 ```{.yaml filename="work_location.yml (format only)"}
 work_from_home:

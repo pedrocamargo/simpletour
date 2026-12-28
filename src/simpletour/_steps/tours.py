@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from simpletour._data.containers import Tours
-from simpletour._steps import destination, frequency, logsums
+from simpletour._steps import destination, frequency, logsums, measures
 from simpletour._steps.cars import log_income
 
 if TYPE_CHECKING:
@@ -36,6 +36,8 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
     """
     settings, population = ctx.settings, ctx.population
     ctx.tours = Tours.empty(0)  # the earlier run's, which nothing reads any more
+    with timer("logsums"):  # with fixed long-term decisions, this starts the demand iteration
+        measures.prepare(ctx, renew=ctx.fixed_long_term)
     household = population.household_index
     home = population.home_zone[household]
     segment = ctx.person_segment(ctx.segment)

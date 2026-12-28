@@ -39,7 +39,7 @@ Each $f$ is a term. A list of four coefficients $\beta_c$ is a linear term, $f_c
 | `terms.work_accessibility` | the work logsum from home to the usual work zone, $LS_w(c)$, of each of the household's commuters, hybrid tiers included; the term is summed over them, and is 0 without one |
 | `terms.shopping_accessibility` | the shopping destination logsum of the home zone, $A_o(c)$, over all zones |
 | `household_columns.<column>` | a column of the households |
-| `zone_columns.<column>` | a column of the land use, at the home zone |
+| `zone_columns.<column>` | a column of the land use or an [accessibility measure](settings.qmd#accessibility), at the home zone |
 
 The logsums are departure time and mode logsums for the car sufficiency that the alternative would give the household,
 so accessibility can favour more or fewer cars. Without the work or shopping purpose, its term is unused.

@@ -13,6 +13,7 @@ from simpletour._context import ModelContext
 from simpletour._data.containers import Tours
 from simpletour._data.settings import Settings
 from simpletour._engine import _choice, _detour, _rng
+from simpletour._steps import measures
 from simpletour._steps.common import road_matrix, zone_constants
 
 _LEGS = ("outbound", "return")
@@ -125,7 +126,7 @@ def _add_tour_terms(ctx: ModelContext, tours: Tours, rows: np.ndarray, frequency
         household = population.household_index[person]
         added = [(term, population.person_columns[name][person]) for name, term in columns[0].items()]
         added += [(term, population.hh_columns[name][household]) for name, term in columns[1].items()]
-        added += [(term, ctx.landuse.column(name)[home]) for name, term in columns[2].items()]
+        added += [(term, measures.zone_column(ctx, name)[home]) for name, term in columns[2].items()]
         if hour:
             clock = (ctx.settings.day_start + tours.ret_hour[of].astype(np.int16)) % terms.HOURS
             added.append((section["return_hour"], clock))

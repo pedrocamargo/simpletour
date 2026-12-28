@@ -10,6 +10,7 @@ from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._data.settings import Segments
 from simpletour._engine import _destination, _rng
+from simpletour._steps import measures
 from simpletour._steps.common import road_matrix, size_utility, zone_constants
 from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
@@ -246,7 +247,7 @@ def zone_column_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
     """The `zone_columns` terms of a location entry, float64 [Z]"""
     total = np.zeros(len(ctx.landuse.zone_ids))
     for column, term in coefficients["zone_columns"].items():
-        total += _forms.evaluate(term, ctx.landuse.column(column))
+        total += _forms.evaluate(term, measures.zone_column(ctx, column))
     return total
 
 

@@ -140,5 +140,6 @@ tables have the column, that of the persons is used.
 | `person_columns`, `household_columns` and `zone_columns` of stop frequency | all | the column, `zone_columns` of the home zone |
 | `location.impedance.<mode>` of [stop location](stops.qmd#location) | all but `categories` | the detour of a zone on a leg |
 | `person_columns` and `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | all | the column, `zone_columns` of the primary destination |
+| a `zone_columns.<column>` above that names a logsum [measure](settings.qmd#accessibility) | `linear`, `spline`, `bands` | the measure, at the home zone |
 
 Pairs of zones without a road path are 10,000 km and 10,000 minutes apart.

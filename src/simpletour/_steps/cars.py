@@ -11,7 +11,7 @@ from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
-from simpletour._steps import logsums
+from simpletour._steps import logsums, measures
 
 N_CARS = 4
 
@@ -62,7 +62,7 @@ def utility(ctx: ModelContext) -> np.ndarray:
     for name, column_term in coefficients["household_columns"].items():
         attributes.append((column_term, population.hh_columns[name]))
     for name, column_term in coefficients["zone_columns"].items():
-        attributes.append((column_term, ctx.landuse.column(name)[home]))
+        attributes.append((column_term, measures.zone_column(ctx, name)[home]))
     utility = np.tile(term["constant"], (n, 1))
     for attribute, values in attributes:
         utility += _forms.evaluate(attribute, values)

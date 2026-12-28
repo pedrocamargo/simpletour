@@ -249,6 +249,37 @@ def test_the_new_targets(region, tmp_path):
         )
 
 
+@pytest.mark.parametrize("given", [False, True], ids=["new_table", "given_table"])
+def test_calibration_to_the_hours_of_a_mode(region, tmp_path, given):
+    folder = shutil.copytree(region.parent, tmp_path / "region", ignore=shutil.ignore_patterns("output"))
+    if given:  # with a shift that calibration doesn't move
+        (folder / "coefficients" / "modes.csv").write_text("purpose,mode,term,hour,value\nwork,walk,duration,9,0.2\n")
+        edit(folder / "coefficients" / "departure_mode.yml", ["mode_departure"], "modes.csv")
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    path = tmp_path / "targets.yml"
+    targets = {
+        "mode_departure_hours": {"work": {"car_driver": {7: 0.4, 8: 0.3}, "walk_transit": {8: 0.5}}},
+        "mode_return_hours": {"work": {"car_driver": {17: 0.45}}},
+        "mode_shares": {"work": {"car_driver": 0.55}},
+    }
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+    assert set(report["purpose"]) == {"work", "work.car_driver", "work.walk_transit"}
+
+    model.write_coefficients(tmp_path / "coefficients")
+    ctx = model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    for name in ("asc", "out_hour_mode", "ret_hour_mode", "duration_mode"):
+        np.testing.assert_allclose(
+            getattr(written.departure_mode, name), getattr(ctx.coefficients.departure_mode, name), rtol=1e-12
+        )
+    table = pd.read_csv(tmp_path / "coefficients" / ("modes.csv" if given else "mode_departure.csv"))
+    assert (table["mode"] == "walk").sum() == given
+    assert (ctx.coefficients.departure_mode.out_hour_mode[0, 0] != 0).sum() == 2  # the two targeted hours of the car
+
+
 def test_a_mode_under_all_and_under_a_purpose_is_an_error(demand_model, tmp_path):
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"mode_shares": {"all": {"bike": 0.1}, "work": {"bike": 0.2}}}), encoding="utf-8")

@@ -1,4 +1,5 @@
 import dataclasses
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -17,6 +18,7 @@ from region import (
     set_skims,
 )
 from test_model import bike_and_ride_model
+from test_settings import edit
 from test_welfare import copy_of
 
 from simpletour import DemandModel
@@ -24,7 +26,7 @@ from simpletour import _terms as terms
 from simpletour._data.containers import Tours
 from simpletour._data.modes import load_modes
 from simpletour._engine import _rng
-from simpletour._steps import departure_mode, long_term, tours
+from simpletour._steps import departure_mode, logsums, long_term, tours
 from simpletour._terms import ACTIVE_FIELDS
 
 
@@ -200,6 +202,42 @@ def test_zone_columns_of_the_destination(model):
     # Tours elsewhere see the same utilities; but for the later tours of a person, whose hours the earlier ones take
     first = np.r_[True, model.tours.person_index[1:] != model.tours.person_index[:-1]]
     np.testing.assert_array_equal(after[first & ~central], before[first & ~central])
+
+
+def test_a_mode_shift_moves_that_mode_s_departures(model):
+    tours, coefficients = model.tours.take(slice(None)), model.coefficients.departure_mode
+    hour = 7 - model.settings.day_start
+
+    def departures():
+        """The expected departures of each mode at the hour, and the work logsums of every segment"""
+        model.tours, model.stations.shadow_price[:] = tours.take(slice(None)), 0
+        departure_mode.run(model, expected=True, by_mode=True)
+        logsums.reset(model)
+        position = logsums.need(model, 0)
+        at_hour = model.expected_departure["out_hour_mode"].sum(axis=0)[:, hour]
+        return at_hour, model.logsums[:, position].copy()
+
+    before, logsum = departures()
+    coefficients.out_hour_mode[:, CAR_DRIVER, hour] = 1.0
+    after, shifted = departures()
+    assert after[CAR_DRIVER] > 1.5 * before[CAR_DRIVER]
+    assert (np.delete(after, CAR_DRIVER) < np.delete(before, CAR_DRIVER)).all()
+    np.testing.assert_array_equal(shifted[:, 0], logsum[:, 0])  # without a car
+    assert (shifted[:, 1:3] >= logsum[:, 1:3]).all() and (shifted[:, 1:3] > logsum[:, 1:3]).mean() > 0.9
+
+
+def test_a_table_of_zero_shifts_is_no_table(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region", ignore=shutil.ignore_patterns("output"))
+    path = folder / "coefficients" / "departure_mode.yml"
+    (path.parent / "modes.csv").write_text("purpose,mode,term,hour,value\nwork,car_driver,out_hour,4,0.0\n")
+    results = []
+    for name in (None, "modes.csv"):
+        edit(path, ["mode_departure"], name)
+        model = DemandModel(folder / region.name)
+        set_skims(model, SyntheticSupply(folder))
+        model.run()
+        results.append(model.tours)
+    pd.testing.assert_frame_equal(results[1], results[0], check_exact=True)
 
 
 def test_tours_without_a_mode_are_dropped(model):

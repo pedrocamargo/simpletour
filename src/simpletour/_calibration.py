@@ -21,7 +21,9 @@ from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
 from simpletour._data.settings import (
+    DEPARTURE_TERMS,
     Coefficients,
+    DepartureModeCoefficients,
     Settings,
     _read_yaml,
     check_mapping,
@@ -48,10 +50,14 @@ MEASURES = (
     "trip_distances",
     "trip_departure_hours",
     "same_district_shares",
+    "mode_departure_hours",
+    "mode_return_hours",
 )
+# Those of the hours of a purpose's tours of one mode, which move that mode's shifts
+MODE_HOURS = ("mode_departure_hours", "mode_return_hours")
 # Of alternatives that exclude each other
 SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "car_ownership", "work_from_home")
-SHARES += ("trip_mode_shares", "trip_departure_hours")
+SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS)
 MODE_SHARES = ("mode_shares", "trip_mode_shares")
 DISTANCES = ("tour_distances", "trip_distances")
 # The measures of trips, and those of tours of the same quantity, of which a purpose can't have targets too
@@ -69,6 +75,8 @@ EXPECTED: dict[str, tuple[str, ...]] = {
     "tour_durations": ("duration",),
     "trip_mode_shares": ("mode",),
     "trip_departure_hours": ("out_hour", "ret_hour"),
+    "mode_departure_hours": ("out_hour_mode",),
+    "mode_return_hours": ("ret_hour_mode",),
 }
 # The stop frequency alternatives [none, outbound, return, both] with a stop on each leg
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
@@ -98,7 +106,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
         if simulated:
             long_term.run(ctx)
         tours.run(ctx)
-        departure_mode.run(ctx, expected=True)
+        departure_mode.run(ctx, expected=True, by_mode=bool(set(targets["measure"]) & set(MODE_HOURS)))
         stops.run(ctx)
         history.append(_measure(ctx, targets, zones))
         goal = _goals(targets, history[-1])
@@ -137,17 +145,36 @@ def coefficient_files(ctx: ModelContext) -> dict[str, dict]:
 
 def write_coefficients(ctx: ModelContext, folder: str | Path) -> None:
     """`DemandModel.write_coefficients` of a context"""
-    files, changed = _current_files(ctx)
+    files, changed, shifts = _current_files(ctx)
     folder = Path(folder)
     if not folder.exists() or not folder.samefile(ctx.settings.coefficients_folder):
         shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
     for name in changed:
         text = yaml.safe_dump(files[name], sort_keys=False, default_flow_style=None, width=120)
         (folder / f"{name}.yml").write_text(text, encoding="utf-8")
+    if shifts is not None:
+        shifts.to_csv(folder / files["departure_mode"]["mode_departure"].replace("\\", "/"), index=False)
 
 
-def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
-    """The coefficient files by name as YAML data with the current values, and the names of the changed ones"""
+def mode_shift_table(settings: Settings, shifts: DepartureModeCoefficients, name: str | None) -> pd.DataFrame:
+    """The table of `mode_departure` with the modes' shifts of `shifts`, and the rows of the file `name` of the
+    coefficients folder of purposes that the settings leave out"""
+    rows = []
+    for term in DEPARTURE_TERMS:
+        values = getattr(shifts, f"{term}_mode")
+        for r, m, h in zip(*np.nonzero(values), strict=True):
+            purpose, mode = settings.purposes[r], settings._mode_table.names[m]
+            rows.append((purpose, mode, term, int(h), float(values[r, m, h])))
+    table = pd.DataFrame(rows, columns=["purpose", "mode", "term", "hour", "value"])
+    if name:
+        given = pd.read_csv(settings.coefficients_folder / name.replace("\\", "/"))
+        table = pd.concat([table, given[~given["purpose"].isin(settings.purposes)]])
+    return table
+
+
+def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], pd.DataFrame | None]:
+    """The coefficient files by name as YAML data with the current values, the names of the changed ones, and the
+    table of `mode_departure` where its shifts have changed"""
     settings, new = ctx.settings, ctx.coefficients
     old = load_coefficients(settings, ctx.landuse, population=False)  # checked when the model loaded
     changes = []  # (file, keys down to the value, value)
@@ -183,7 +210,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
         for m, mode in enumerate(settings._mode_table.names):
             asc, before = new.departure_mode.asc[r, :, m], old.departure_mode.asc[r, :, m]
             compare("departure_mode.yml", ("constants", purpose, mode), asc.tolist(), before.tolist())
-        for term in ("out_hour", "ret_hour", "duration"):
+        for term in DEPARTURE_TERMS:
             hours, before = getattr(new.departure_mode, term)[r], getattr(old.departure_mode, term)[r]
             compare("departure_mode.yml", ("departure", purpose, term), hours.tolist(), before.tolist())
     compare_impedances("work_location.yml", ("commute",), new.work_location["commute"], old.work_location["commute"])
@@ -207,7 +234,15 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
         for key in path[:-1]:
             node[key] = node = dict(node.get(key) or {})
         node[path[-1]] = value
-    return files, {file.removesuffix(".yml") for file, _, _ in changes}
+    changed, shifts = {file.removesuffix(".yml") for file, _, _ in changes}, None
+    terms_of_modes = [f"{term}_mode" for term in DEPARTURE_TERMS]
+    if any((getattr(new.departure_mode, t) != getattr(old.departure_mode, t)).any() for t in terms_of_modes):
+        name = files["departure_mode"].get("mode_departure")
+        shifts = mode_shift_table(settings, new.departure_mode, name)
+        if not name:
+            files["departure_mode"]["mode_departure"] = "mode_departure.csv"
+            changed.add("departure_mode")
+    return files, changed, shifts
 
 
 # The `segments` of a location entry as a coefficient file writes them
@@ -233,6 +268,15 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             continue
         if measure in ("car_ownership", "work_from_home"):  # of households or workers, not by purpose
             section = {"all": section}
+        elif measure in MODE_HOURS:  # by purpose and mode, which the report gives as one, `purpose.mode`
+            where = f"{file}: {measure}"
+            section = {
+                f"{purpose}.{mode}": hours
+                for purpose, modes in check_mapping(section, where, settings.purposes, what="purpose").items()
+                for mode, hours in check_mapping(
+                    modes, f"{where}.{purpose}", settings._mode_table.names, what="mode"
+                ).items()
+            }
         else:
             # Mode shares also of the tours or trips of every purpose together, under `all`
             allowed = (*settings.purposes, "all") if measure in MODE_SHARES else settings.purposes
@@ -425,6 +469,12 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
                     found += np.count_nonzero(tier == code) * (1 - section.get("commute_probability", 0.0))
             values.append(found / max(tier.size, 1))
             continue
+        if measure in MODE_HOURS:
+            r, m = _purpose_and_mode(settings, purpose)
+            sums = ctx.expected_departure[EXPECTED[measure][0]][r, m]
+            hour = (category - settings.day_start) % terms.HOURS
+            values.append(sums[hour] / sums.sum() if sums.any() else 0.0)
+            continue
         if measure in EXPECTED:
             if measure not in tables:
                 of_trips = measure in OF_TOURS
@@ -460,6 +510,12 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple]) 
             found = stop[of_purpose] >= 0
         values.append(found.mean() if found.size else 0.0)
     return np.array(values, np.float64)
+
+
+# The positions of a `purpose.mode` of the targets of MODE_HOURS
+def _purpose_and_mode(settings: Settings, name: str) -> tuple[int, int]:
+    purpose, _, mode = name.rpartition(".")
+    return settings.purposes.index(purpose), settings._mode_table.names.index(mode)
 
 
 # The targets, except where the alternatives without one have no share (none is available): the shares of the others
@@ -531,6 +587,12 @@ def _adjust(
                 if purpose in ("all", name):
                     # A mode constant enters the choice as asc / the scale of its nest, which is 1 under the root
                     departure.asc[r, :, m] += shift * (departure.nest_scale[r, nest] if nest >= 0 else 1.0)
+            continue
+        if measure in MODE_HOURS:
+            r, m = _purpose_and_mode(settings, purpose)
+            h = (category - settings.day_start) % terms.HOURS
+            # as of the purpose's hour terms
+            getattr(departure, EXPECTED[measure][0])[r, m, h] += shift * departure.time_scale[r]
             continue
         r = settings.purposes.index(purpose)
         if measure == "same_district_shares":

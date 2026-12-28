@@ -33,7 +33,7 @@ _INCOME_REFERENCE = terms.MODE_TERMS.index("income_reference")
 _INCOME_FLOOR = 0.1  # of income_reference: the lowest income that scales a cost coefficient
 
 
-def run(ctx: ModelContext, expected: bool = False) -> None:
+def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> None:
     """Choose the mode, departure periods and hours, and stations of every tour, and price the full lots.
 
     Takes `ctx.tours` sorted by person, purpose and instance, the order in which a person's tours are scheduled, and
@@ -46,6 +46,8 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
     ctx : ModelContext
     expected : bool, optional
         Also set `ctx.expected_departure`, which calibration compares with its targets.
+    by_mode : bool, optional
+        With `expected`, also its sums by mode and hour, `out_hour_mode` and `ret_hour_mode`.
     """
     settings, tours = ctx.settings, ctx.tours
     candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
@@ -64,14 +66,15 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
             parking=hourly_parking,
             free_parking=None if parks_free is None else parks_free[rows],
             cost_scale=None if cost_scale is None else cost_scale[rows],
+            by_mode=by_mode,
         )
 
     choices = _price_lots(ctx, simulate, expected, candidates)
     ctx.expected_departure = {}
     if expected:
         del choices["expected_pair"]
-        names = ("mode", "out_hour", "ret_hour", "duration")
-        ctx.expected_departure = {name: choices.pop(f"expected_{name}") for name in names}
+        names = [name for name in choices if name.startswith("expected_")]
+        ctx.expected_departure = {name.removeprefix("expected_"): choices.pop(name) for name in names}
     for name, values in choices.items():
         setattr(tours, name, values)
     found = tours.mode >= 0

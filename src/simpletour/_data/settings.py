@@ -221,6 +221,10 @@ class DepartureModeCoefficients:
     out_hour_pt: np.ndarray
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
+    # float64 (purposes, modes, 24): what each mode adds to the purpose's hour terms
+    out_hour_mode: np.ndarray
+    ret_hour_mode: np.ndarray
+    duration_mode: np.ndarray
     person_columns: dict[str, dict[str, dict]]  # {mode: {column: term}}
     zone_columns: dict[str, dict[str, dict]]  # {mode: {land-use column of the destination: term}}
     shadow_pricing: dict[str, float]  # of the park-and-ride lots
@@ -1069,7 +1073,7 @@ def _load_stops(settings: Settings, columns: tuple) -> dict:
 def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
     sections = ("nesting", "utility", "constants", "person_columns", "zone_columns", "departure")
-    sections += ("person_type_departure", "shadow_pricing")
+    sections += ("person_type_departure", "mode_departure", "shadow_pricing")
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
     table = settings._mode_table
@@ -1130,11 +1134,17 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
     hourly = {term: np.array([departure[p][term] for p in purposes]) for term in DEPARTURE_TERMS}
     n_types = len(settings.person_types)
     by_type = {term: np.repeat(values[:, None, :], n_types, axis=1) for term, values in hourly.items()}
-    if name := raw.get("person_type_departure"):
-        path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
-        if path is None or not path.is_file():
-            raise ValueError(f"{file}: person_type_departure: no file {name!r}")
-        _add_person_type_shifts(path, settings, by_type)
+    by_mode = {term: np.zeros((len(purposes), len(modes), terms.HOURS)) for term in DEPARTURE_TERMS}
+    person_types = _named(settings.person_types, terms.PERSON_TYPES)
+    for key, column, names, known, into in (
+        ("person_type_departure", "person_type", settings.person_types, person_types, by_type),
+        ("mode_departure", "mode", modes, modes, by_mode),
+    ):
+        if name := raw.get(key):
+            path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
+            if path is None or not path.is_file():
+                raise ValueError(f"{file}: {key}: no file {name!r}")
+            _add_shifts(path, settings, column, names, known, into)
 
     return DepartureModeCoefficients(
         mode_terms=np.array([[entry[term] for term in terms.MODE_TERMS] for entry in first]),
@@ -1149,38 +1159,45 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
         out_hour_pt=by_type["out_hour"],
         ret_hour_pt=by_type["ret_hour"],
         duration_pt=by_type["duration"],
+        out_hour_mode=by_mode["out_hour"],
+        ret_hour_mode=by_mode["ret_hour"],
+        duration_mode=by_mode["duration"],
         person_columns=person_columns,
         zone_columns=zone_columns,
         shadow_pricing=pricing,
     )
 
 
-def _add_person_type_shifts(path: Path, settings: Settings, by_type: dict[str, np.ndarray]) -> None:
+# Add a CSV table of shifts to the hour terms of `into`, by term (purposes, names, 24). `column` is its column of
+# the `names`; `known` the values that it may hold, those of rows that are ignored included
+def _add_shifts(
+    path: Path, settings: Settings, column: str, names: tuple, known: tuple, into: dict[str, np.ndarray]
+) -> None:
     try:
         table = pd.read_csv(path)
     except pd.errors.EmptyDataError:
         table = pd.DataFrame()
-    purposes, types = settings.purposes, settings.person_types
+    purposes = settings.purposes
     allowed = {
         "purpose": _named(purposes, keys.PURPOSES),
-        "person_type": _named(types, terms.PERSON_TYPES),
+        column: known,
         "term": DEPARTURE_TERMS,
         "hour": range(terms.HOURS),
     }
     if set(table.columns) != {*allowed, "value"}:
         raise ValueError(f"{path.name}: expected the columns {', '.join(allowed)}, value")
-    for column, values in allowed.items():
-        bad = table[column][~table[column].isin(values)]
+    for name, values in allowed.items():
+        bad = table[name][~table[name].isin(values)]
         if len(bad):
-            raise ValueError(f"{path.name}: unknown {column} '{bad.iloc[0]}'")
+            raise ValueError(f"{path.name}: unknown {name} '{bad.iloc[0]}'")
     if table.duplicated(list(allowed)).any():
         raise ValueError(f"{path.name}: duplicated rows")
     if not np.isfinite(pd.to_numeric(table["value"], errors="coerce")).all():
         raise ValueError(f"{path.name}: value must be a finite number")
-    for term, rows in table[table["purpose"].isin(purposes) & table["person_type"].isin(types)].groupby("term"):
+    for term, rows in table[table["purpose"].isin(purposes) & table[column].isin(names)].groupby("term"):
         index = (
             pd.Index(purposes).get_indexer(rows["purpose"]),
-            pd.Index(types).get_indexer(rows["person_type"]),
+            pd.Index(names).get_indexer(rows[column]),
             rows["hour"].to_numpy(int),
         )
-        by_type[str(term)][index] += rows["value"].to_numpy(float)
+        into[str(term)][index] += rows["value"].to_numpy(float)

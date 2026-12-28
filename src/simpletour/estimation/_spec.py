@@ -17,7 +17,13 @@ import yaml
 
 from simpletour import _calibration, _forms
 from simpletour import _terms as terms
-from simpletour._data.settings import Coefficients, Settings, load_coefficients
+from simpletour._data.settings import (
+    DEPARTURE_TERMS,
+    Coefficients,
+    DepartureModeCoefficients,
+    Settings,
+    load_coefficients,
+)
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
@@ -212,6 +218,28 @@ class Spec:
         duration : HourBasis
             The same, of the hours away, from 0.
         """
+        self._hours(f"departure.{purpose}", purpose, out_hour, ret_hour, duration)
+
+    def mode_hours(
+        self, purpose: str, mode: str, out_hour: HourBasis, ret_hour: HourBasis, duration: HourBasis
+    ) -> None:
+        """Put the 72 shifts of the hour terms of one of a purpose's modes, `mode_departure.<purpose>.<mode>`, on bases
+
+        As `hours` does the purpose's terms. Leave at least one mode of the data without shifts, or they aren't
+        identified.
+
+        Parameters
+        ----------
+        purpose : str
+            The purpose of the data.
+        mode : str
+            A mode of the data.
+        out_hour, ret_hour, duration : HourBasis
+            As `hours` takes them.
+        """
+        self._hours(f"mode_departure.{purpose}.{mode}", purpose, out_hour, ret_hour, duration)
+
+    def _hours(self, stem: str, purpose: str, out_hour: HourBasis, ret_hour: HourBasis, duration: HourBasis) -> None:
         out, ret = np.triu_indices(terms.HOURS)
         bases = {
             "out_hour": (out_hour.values(self._day_start), out),
@@ -226,12 +254,12 @@ class Spec:
                 candidate = np.column_stack([used, basis[hour, k]])
                 if np.linalg.matrix_rank(candidate) > used.shape[1]:
                     used = candidate
-                    betas[k] = self.beta(f"departure.{purpose}.{term}.{k}")
+                    betas[k] = self.beta(f"{stem}.{term}.{k}")
             values = []
             for row in basis:
                 parts = [float(row[k]) * beta for k, beta in betas.items() if row[k] != 0]
                 values.append(time_scale * sum(parts[1:], parts[0]) if parts else 0.0)
-            self.set(f"departure.{purpose}.{term}", values)
+            self.set(f"{stem}.{term}", values)
 
     def _elements(self, place: str) -> list[str]:
         if _element(place)[0] not in self._known:
@@ -295,7 +323,10 @@ class Result:
         the two differ in what `calibrate` moves.
         """
         ctx, name, folder = self.data.model._context, self.data.file, Path(folder)
-        if changed := _calibration._current_files(ctx)[1]:
+        _, changed, shifts = _calibration._current_files(ctx)
+        if shifts is not None:
+            changed.add("mode_departure")
+        if changed:
             raise ValueError(
                 f"calibrated coefficients differ between the model and its files in {', '.join(sorted(changed))}: "
                 "after `calibrate`, `write_coefficients` to a folder and `load_coefficients` it"
@@ -315,7 +346,11 @@ class Result:
         forms: dict[str, dict] = {}  # the functional forms with estimates, by the place of their term, written whole
         sections: dict[str, dict] = {}  # the location entries with estimated terms
         moved: dict[tuple[str, Any, str], None] = {}  # those terms: section, segment and distance or time
+        by_mode: dict[str, Any] = {}  # the modes' shifts of hour terms, which go to their CSV table
         for place, value in self.values.items():
+            if place.startswith("mode_departure."):
+                by_mode[place] = _six(value)
+                continue
             if place in self.data._terms:
                 of_section, segment, part, k = self.data._terms[place]
                 if of_section not in sections:
@@ -382,10 +417,23 @@ class Result:
                 node[part] = _forms.plain(entry[part]) if isinstance(entry[part], dict) else entry[part]
             else:
                 node["segments"] = _calibration._plain_segments(entry["segments"])
-        original = path.read_bytes()
+        originals = {path: path.read_bytes()}
+        if by_mode:
+            table_name = raw.get("mode_departure")
+            _set_shifts(before.departure_mode, settings, by_mode)
+            shifts = _calibration.mode_shift_table(settings, before.departure_mode, table_name)
+            raw["mode_departure"] = table_name = table_name or "mode_departure.csv"
+            table = folder / table_name.replace("\\", "/")
+            originals[table] = table.read_bytes() if table.is_file() else None
+            shifts.to_csv(table, index=False)
         path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
         try:
             after = load_coefficients(settings, ctx.landuse)
+            if by_mode:
+                for term in DEPARTURE_TERMS:
+                    loaded, expected = (getattr(c.departure_mode, f"{term}_mode") for c in (after, before))
+                    if not np.allclose(loaded, expected, rtol=1e-12, atol=0):
+                        raise ValueError(f"{table.name}: the {term} shifts don't load as written")
             for place, expected in written.items():
                 loaded = np.asarray(_loaded(after, settings, name, place))
                 for i, number in expected.items():
@@ -400,9 +448,22 @@ class Result:
                 if (loaded := _term(_loaded(after, settings, name, of_section), segment, part)) != expected:
                     raise ValueError(f"{path.name}: {of_section}.{part} loads as {loaded}, not as written: {expected}")
         except Exception:
-            path.write_bytes(original)  # the folder loads again
+            for file, original in originals.items():  # the folder loads again
+                if original is None:
+                    file.unlink()
+                else:
+                    file.write_bytes(original)
             raise
         self.data.model.load_coefficients(folder)
+
+
+def _set_shifts(coefficients: DepartureModeCoefficients, settings: Settings, values: dict[str, Any]) -> None:
+    """Put the values of the keys `mode_departure.<purpose>.<mode>.<term>[k]` in the arrays"""
+    for place, value in values.items():
+        _, purpose, mode, term = place.split(".")
+        term, i = _element(term)
+        at = (settings.purposes.index(purpose), settings._mode_table.names.index(mode), slice(None) if i is None else i)
+        getattr(coefficients, f"{term}_mode")[at] = value
 
 
 def _six(value: Any) -> Any:

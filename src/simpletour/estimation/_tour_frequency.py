@@ -37,7 +37,8 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
     else:
         persons = np.arange(count)
         zones = population.home_zone[household]
-        access = logsums.accessibility(ctx, index)[zones, ctx.person_segment(ctx.segment)]
+        logsums.accessibility(ctx, index)
+        access = logsums.chooser_accessibility(ctx, index, zones, ctx.person_segment(ctx.segment), persons=persons)
     coefficients = ctx.coefficients
     section = coefficients.tour_frequency[purpose]
     # The engine skips the term of a zero coefficient, so a logsum of -inf counts as 0 there. Under any other

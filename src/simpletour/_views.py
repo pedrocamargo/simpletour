@@ -122,7 +122,8 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     model : DemandModel, str or Path
         A model, or its settings file, which this reads with the land use and coefficient files.
     links : mapping of str to str, optional
-        URLs by node name. Each of these nodes becomes a link, so a page can make the diagram a map of its pages.
+        URLs by node name. Each of these nodes becomes a link, so a page can make the diagram a map of its pages; a link
+        to `centroids` or `out_of_home` in a model without them is left out.
 
     Returns
     -------
@@ -163,7 +164,7 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     if coefficients.out_of_home:
         anchors = names(coefficients.out_of_home["anchors"])
         steps["out_of_home"] = f"Out-of-home tours<br/>from {anchors}<br/>out_of_home.yml"
-    unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment"}
+    unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment", "centroids", "out_of_home"}
     if unknown:
         raise ValueError(f"no nodes named {', '.join(sorted(unknown))}")
 
@@ -183,7 +184,8 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     lines += [f'  daily --> trips["Trips and demand matrices<br/>{len(settings.periods)} periods"]']
     lines += ['  trips -.-> assignment["Assignment and skimming<br/>around the model"]']
     lines += ['  skims -. "congested, next iteration" .- assignment']  # a line, not an arrow: no cycle in the layout
-    lines += [f'  click {name} href "{url}"' for name, url in (links or {}).items()]
+    drawn = {*inputs, *steps, "skims", "trips", "assignment"}
+    lines += [f'  click {name} href "{url}"' for name, url in (links or {}).items() if name in drawn]
     return Mermaid("\n".join(lines))
 
 

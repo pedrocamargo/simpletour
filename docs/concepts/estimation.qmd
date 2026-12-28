@@ -343,14 +343,29 @@ sampling.
 
 ## Car ownership and tour frequency
 
-Both are linear in their coefficients. [`car_ownership`](`~simpletour.estimation.car_ownership`) has a row per
+Both are linear in their coefficients, whatever the [forms](../files/forms.qmd) of their terms. [`car_ownership`](`~simpletour.estimation.car_ownership`) has a row per
 household, over 0, 1, 2 and 3 or more cars. [`tour_frequency`](`~simpletour.estimation.tour_frequency`) has a row per
 step of a purpose's chain of binary logits: whether a person with $i - 1$ tours makes an $i$-th.
 
 | Function | Keys |
 | --- | --- |
 | `car_ownership(survey)` | [car_ownership.yml](../files/car-ownership.qmd): `terms.<name>[c]`, `household_columns.<column>[c]`, `zone_columns.<column>[c]`, for each number of cars `c` |
-| `tour_frequency(survey, purpose)` | [tour_frequency.yml](../files/tour-frequency.qmd): `<purpose>.constant[i]`, `.person_type.<type>`, `.accessibility`, `.tours_so_far`, `.log_income`, `.person_columns.<column>`, `.household_columns.<column>`, `.zone_columns.<column>` |
+| `tour_frequency(survey, purpose)` | [tour_frequency.yml](../files/tour-frequency.qmd): `<purpose>.constant[i]`, `.person_type.<type>`, `.accessibility`, `.tours_so_far`, `.log_income`, `.income`, `.person_columns.<column>`, `.household_columns.<column>`, `.zone_columns.<column>` |
+
+The key of a linear term is the term itself. A term of another form has a key per coefficient, below the term's:
+`.value` (`log`, `box_cox`), `.linear` and `.log` (`linear_log`), `.values.<i>` for the pieces of a `spline` or the
+bands of `bands`, numbered from 0, and `.values.<category>` (`categories`); in car ownership, followed by `[c]`. Knots,
+edges, powers and shifts are not estimated. `write` writes each estimated term whole, into the purpose's entry of
+`tour_frequency.yml`.
+
+```python
+data = estimation.tour_frequency(survey, "shopping")
+spec = estimation.Spec(data)
+spec.free("shopping.constant[0]", "shopping.person_columns.age.values.0", "shopping.person_columns.age.values.1")
+```
+
+Bands that cover every value and a constant are collinear, so leave one band fixed. With a form on an accessibility
+term, `car_ownership` leaves out the households that can't reach a destination with some number of cars.
 
 Both read the logsum at each worker's and student's usual zone. A survey of one day knows that zone only for those who
 went there, so every worker and student takes instead the expected logsum over the location model's probabilities.

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour._steps import frequency, logsums
 from simpletour._steps.cars import log_income
-from simpletour.estimation._linear import linear
+from simpletour.estimation._linear import linear, probes, zeroed
 
 if TYPE_CHECKING:
     from simpletour.estimation._spec import EstimationData
@@ -42,7 +43,7 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
     # The engine skips the term of a zero coefficient, so a logsum of -inf counts as 0 there. Under any other
     # coefficient it gives no tour, which is no observation, and Biogeme takes no -inf
     reachable = np.isfinite(access)
-    if not section["accessibility"]:
+    if _forms.is_zero(section["accessibility"]):
         access, reachable = np.where(reachable, access, 0), np.ones(len(access), bool)
     dropped = {
         "tours of persons without a usual location": int(made.sum() - made[persons].sum()),
@@ -66,23 +67,32 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
 
     places = [f"{purpose}.constant[{i}]" for i in range(len(section["constant"]))]
     columns = [which == i for i in range(len(section["constant"]))]
-    zero = {
-        name: dict.fromkeys(entry, 0.0) if isinstance(entry, dict) else 0.0
-        for name, entry in section.items()
-        if name != "constant"
+    by_column = ("person_columns", "household_columns", "zone_columns")
+    zero: dict[str, Any] = {
+        "person_type": dict.fromkeys(section["person_type"], 0.0),
+        "log_income": 0.0,
+        **{name: zeroed(section[name]) for name in ("accessibility", "tours_so_far", "income")},
+        **{name: {column: zeroed(term) for column, term in section[name].items()} for name in by_column},
     }
 
     def probe(place: str, name: str, one: float | dict) -> None:
         ctx.coefficients = dataclasses.replace(coefficients, tour_frequency={purpose: zero | {name: one}})
-        places.append(place)
+        places.append(f"{purpose}.{place}")
         columns.append(frequency.utility(ctx, *arguments)[row])
 
-    for name, entry in zero.items():
-        if isinstance(entry, dict):
-            for key in entry:
-                probe(f"{purpose}.{name}.{key}", name, entry | {key: 1.0})
-        else:
-            probe(f"{purpose}.{name}", name, 1.0)
+    for name in section:
+        if name == "person_type":
+            for key in zero[name]:
+                probe(f"{name}.{key}", name, zero[name] | {key: 1.0})
+        elif name == "log_income":
+            probe(name, name, 1.0)
+        elif name in by_column:
+            for column, term in zero[name].items():
+                for place, one in probes(f"{name}.{column}", term, 1.0):
+                    probe(place, name, zero[name] | {column: one})
+        elif name != "constant":
+            for place, one in probes(name, zero[name], 1.0):
+                probe(place, name, one)
 
     weight = survey.weights["persons"][persons][row]
     return linear(

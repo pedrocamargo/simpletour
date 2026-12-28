@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import re
 import shutil
@@ -14,7 +15,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from simpletour import _calibration
+from simpletour import _calibration, _forms
 from simpletour import _terms as terms
 from simpletour._data.settings import Coefficients, Settings, load_coefficients
 
@@ -307,9 +308,22 @@ class Result:
             if i is not None:
                 sizes[stem] = max(i + 1, sizes.get(stem, 0))
         written: dict[str, dict] = {}  # the values that must load, by place and element (None: the place itself)
+        forms: dict[str, dict] = {}  # the functional forms with estimates, by the place of their term, written whole
         for place, value in self.values.items():
             stem, i = _element(place)
             number = _six(value)
+            if name in ("tour_frequency", "car_ownership") and (
+                found := _form_coefficient(getattr(before, name), stem)
+            ):
+                term_place, k = found
+                if term_place not in forms:
+                    forms[term_place] = copy.deepcopy(_loaded(before, settings, name, term_place))
+                term = forms[term_place]
+                if i is not None:
+                    number, element = list(_forms.coefficients(term)[k]), number
+                    number[i] = element
+                _forms.set_coefficient(term, k, number)
+                continue
             at = _purpose_key(name, stem)
             shared = at is not None and stem.split(".")[at] == "all"
             expanded = [_with_purpose(name, stem, p) or stem for p in purposes] if shared else [stem]
@@ -344,6 +358,10 @@ class Result:
                     if None in expected:  # one number for a list, such as the cost of every income band
                         expected.update(dict.fromkeys(range(len(loaded)), expected.pop(None)))
                     expected[i] = number
+        for place, term in forms.items():
+            if name == "tour_frequency" and not raw:
+                raw["all"] = {}
+            _put(raw, place.split("."), _forms.plain(term), None, None, 0)
         original = path.read_bytes()
         path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
         try:
@@ -353,6 +371,10 @@ class Result:
                 for i, number in expected.items():
                     if not np.all((loaded if i is None else loaded[i]) == number):
                         raise ValueError(f"{path.name}: {place} loads as {loaded}, not as written: {expected}")
+            for place, term in forms.items():
+                loaded = _loaded(after, settings, name, place)
+                if _forms.plain(loaded) != _forms.plain(term):
+                    raise ValueError(f"{path.name}: {place} loads as {loaded}, not as written: {term}")
         except Exception:
             path.write_bytes(original)  # the folder loads again
             raise
@@ -397,6 +419,7 @@ def _put(entry: dict, keys: list[str], number: Any, i: int | None, loaded: Any, 
         return
     values = entry.get(key, shared)
     values = loaded if values is None else values
+    values = values["value"] if isinstance(values, dict) else values  # {form: linear, value: ...}
     values = list(values) if isinstance(values, list) else [values] * len(loaded)
     # a last value that repeats, as of the tour frequency constants, is spelled out as far as the data reads
     values += values[-1:] * (max(size, i + 1) - len(values))
@@ -404,14 +427,33 @@ def _put(entry: dict, keys: list[str], number: Any, i: int | None, loaded: Any, 
     entry[key] = values
 
 
+def _form(node: Any) -> str | None:
+    """The form of a node of the loaded coefficients that is a term, None of any other"""
+    form = node.get("form") if isinstance(node, dict) else None
+    return form if isinstance(form, str) else None
+
+
+def _form_coefficient(node: Any, place: str) -> tuple[str, int] | None:
+    """For a coefficient of a functional form, the place of its term and its position among the term's coefficients"""
+    keys = place.split(".")
+    for j, key in enumerate(keys):
+        if _form(node) not in (None, "linear"):
+            return ".".join(keys[:j]), _forms.names(node).index(".".join(keys[j:]))
+        node = node[key] if key in node else node[_key(key)]
+    return None
+
+
 def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: str) -> Any:
-    """The loaded value of a place that is not under `all`, a number or a list"""
+    """The loaded value of a place that is not under `all`: a number, a list or the term of a functional form"""
     keys = place.split(".")
     if file != "departure_mode":
         node: Any = getattr(coefficients, file)
+        if found := _form_coefficient(node, place):
+            term, k = found
+            return _forms.coefficients(_loaded(coefficients, settings, file, term))[k]
         for key in keys:
             node = node[key] if key in node else node[_key(key)]
-        return node
+        return node["value"] if _form(node) == "linear" else node  # a linear term is at the place of its coefficient
     departure = coefficients.departure_mode
     section, first, *rest = keys
     if section == "person_columns":

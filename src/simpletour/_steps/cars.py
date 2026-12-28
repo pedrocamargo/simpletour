@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
@@ -16,6 +19,15 @@ N_CARS = 4
 def log_income(income: np.ndarray) -> np.ndarray:
     """ln(household income / 10,000), with income floored at 1,000"""
     return np.log(np.maximum(income, 1000.0) / 10_000.0)
+
+
+def logsum_utility(term: dict, logsum: np.ndarray) -> np.ndarray:
+    """A nonzero term at logsums; under any form, -inf where no destination is reachable"""
+    if term["form"] == "linear":
+        return term["value"] * logsum
+    finite = np.isfinite(logsum)
+    value = _forms.evaluate(term, np.where(finite, logsum, 0).astype(np.float64))
+    return np.where(finite, value, -np.inf)
 
 
 def run(ctx: ModelContext) -> None:
@@ -44,13 +56,15 @@ def utility(ctx: ModelContext) -> np.ndarray:
         (term["children"], population.children),
         (term["log_income"], log_income(population.income)),
     ]
-    for name, coefficient in coefficients["household_columns"].items():
-        attributes.append((coefficient, population.hh_columns[name]))
-    for name, coefficient in coefficients["zone_columns"].items():
-        attributes.append((coefficient, ctx.landuse.column(name)[home]))
+    if not _forms.is_zero(term["income"]):
+        attributes.append((term["income"], np.maximum(population.income, 0.0)))
+    for name, column_term in coefficients["household_columns"].items():
+        attributes.append((column_term, population.hh_columns[name]))
+    for name, column_term in coefficients["zone_columns"].items():
+        attributes.append((column_term, ctx.landuse.column(name)[home]))
     utility = np.tile(term["constant"], (n, 1))
-    for coefficient, values in attributes:
-        utility += values[:, None] * np.array(coefficient)
+    for attribute, values in attributes:
+        utility += _forms.evaluate(attribute, values)
 
     # The accessibility terms depend on the car sufficiency that each alternative gives the household
     work = "work" in settings.usual_location
@@ -64,10 +78,13 @@ def utility(ctx: ModelContext) -> np.ndarray:
         access = []
         if work:
             logsum = logsums.at_usual_zone(ctx, "work", segment, commuter)
-            access.append((term["work_accessibility"][cars], np.bincount(household, logsum, minlength=n)))
+            access.append((term["work_accessibility"], np.bincount(household, logsum, minlength=n)))
         if shopping is not None:
-            access.append((term["shopping_accessibility"][cars], shopping[home, first + segment]))  # the general fare
-        for coefficient, values in access:
-            if coefficient:  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
-                utility[:, cars] += coefficient * values
+            access.append((term["shopping_accessibility"], shopping[home, first + segment]))  # the general fare
+        for attribute, values in access:
+            own = copy.deepcopy(attribute)  # the term of this alternative alone
+            for k, coefficient in enumerate(_forms.coefficients(attribute)):
+                _forms.set_coefficient(own, k, coefficient[cars])
+            if not _forms.is_zero(own):  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
+                utility[:, cars] += logsum_utility(own, values)
     return utility

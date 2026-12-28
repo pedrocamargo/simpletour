@@ -13,6 +13,7 @@ from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._checks import DRIVER_KINDS
 from simpletour._views import _read, departure_shares, distance_decay, values_of_time
@@ -189,7 +190,13 @@ def car_ownership(settings_path: str | Path) -> Figure:
     """The coefficients by number of cars, without the terms that are zero for every number"""
     _, _, coefficients = _read(settings_path)
     f = coefficients.car_ownership
-    values = {**f["terms"], **f["household_columns"], **f["zone_columns"]}
+    values = {}
+    for name, term in {**f["terms"], **f["household_columns"], **f["zone_columns"]}.items():
+        if name == "constant":
+            values[name] = term
+        else:  # a row per coefficient of a term that isn't linear
+            for key, coefficient in zip(_forms.names(term), _forms.coefficients(term), strict=True):
+                values[name if term["form"] == "linear" else f"{name}.{key}"] = coefficient
     table = pd.DataFrame(values, index=["0 cars", "1 car", "2 cars", "3+ cars"]).T
     table = table[(table != 0).any(axis=1)]
     fig, ax = subplots(figsize=(6, 0.4 * len(table) + 0.5))

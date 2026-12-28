@@ -227,8 +227,9 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
                 access = by_zone[purpose][0][home[persons], segment[persons]]
             section = ctx.coefficients.tour_frequency[settings.purposes[purpose]]
             value = frequency.utility(ctx, purpose, persons, access, np.zeros(persons.size), income[persons])
-            width, beta = so_far.shape[1], section["tours_so_far"]
-            steps = np.exp(-beta * np.arange(width if beta else 1))  # exp(-utility) is linear in these, by tours so far
+            width, term = so_far.shape[1], section["tours_so_far"]
+            effect = _forms.evaluate(term, np.arange(1 if _forms.is_zero(term) else width))
+            steps = np.exp(-(effect - effect[0]))  # exp(-utility) is linear in these, by tours so far
             constants, most = section["constant"], int(settings._max_tours[purpose])
             after = np.zeros((persons.size, width + most))
             mass, expected = so_far, np.zeros(persons.size)  # mass: tours so far, and at least k tours of the purpose

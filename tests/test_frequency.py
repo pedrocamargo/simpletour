@@ -5,7 +5,8 @@ import pytest
 
 from simpletour import _keys as keys
 from simpletour._engine import _rng
-from simpletour._steps import logsums, tours
+from simpletour._forms import Term
+from simpletour._steps import frequency, logsums, tours
 
 
 @pytest.fixture
@@ -56,8 +57,8 @@ def test_tours_are_eligible_numbered_and_sorted(model):
 def test_first_tour_of_each_purpose_is_a_keyed_binary_logit(model):
     ctx, accessibility = model
     social = ctx.coefficients.tour_frequency["social"]
-    social["person_columns"] = {"age": 0.01}
-    social["zone_columns"] = {"density": 0.002}
+    social["person_columns"] = {"age": Term().parse(0.01, "age")}
+    social["zone_columns"] = {"density": Term().parse(0.002, "density")}
     logsums_ = ctx.logsums.copy()
     tours.run(ctx)
     made, population, settings = ctx.tours, ctx.population, ctx.settings
@@ -76,16 +77,16 @@ def test_first_tour_of_each_purpose_is_a_keyed_binary_logit(model):
         utility = (
             section["constant"][0]
             + np.array([section["person_type"][name] for name in settings.person_types])[population.person_type]
-            + section["accessibility"] * access
-            + section["tours_so_far"] * tours_so_far
+            + section["accessibility"]["value"] * access
+            + section["tours_so_far"]["value"] * tours_so_far
             + section["log_income"] * np.log(np.maximum(population.income, 1000) / 10_000)[household]
         )
-        for name, coefficient in section["person_columns"].items():
-            utility += coefficient * population.person_columns[name]
-        for name, coefficient in section["household_columns"].items():
-            utility += coefficient * population.hh_columns[name][household]
-        for name, coefficient in section["zone_columns"].items():
-            utility += coefficient * ctx.landuse.column(name)[home]
+        for name, term in section["person_columns"].items():
+            utility += term["value"] * population.person_columns[name]
+        for name, term in section["household_columns"].items():
+            utility += term["value"] * population.hh_columns[name][household]
+        for name, term in section["zone_columns"].items():
+            utility += term["value"] * ctx.landuse.column(name)[home]
         code = np.full(n, settings._purpose_codes[index])
         chooser = _rng.chooser_keys(settings.seed, keys.TOUR_FREQUENCY, population.person_id, code, np.ones(n))
         gumbel = _rng.gumbels(chooser, _rng.alt_keys(np.arange(2)))
@@ -93,3 +94,33 @@ def test_first_tour_of_each_purpose_is_a_keyed_binary_logit(model):
         first[made.person_index[(made.purpose == index) & (made.instance == 1)]] = True
         assert (first == (eligible & (utility + gumbel[:, 1] > gumbel[:, 0]))).all(), purpose
         tours_so_far += np.bincount(made.person_index[made.purpose == index], minlength=n)
+
+
+def test_forms_of_the_terms(model):
+    ctx, _ = model
+    population = ctx.population
+    persons = np.arange(len(population.person_id))
+    zeros = np.zeros(len(persons))
+    so_far = persons % 3
+    access = np.where(persons % 7 == 0, -np.inf, persons % 5 - 2.0).astype(np.float32)
+    index = ctx.settings.purposes.index("social")
+    section = ctx.coefficients.tour_frequency["social"]
+
+    def value():
+        return frequency.utility(ctx, index, persons, access, so_far, zeros)
+
+    for name in ("accessibility", "tours_so_far"):
+        section[name] = Term().parse(0.0, name)
+    base = value()
+    section["income"] = Term().parse({"form": "bands", "edges": [40_000], "values": [0.1, 0.7]}, "income")
+    section["tours_so_far"] = Term().parse({"form": "categories", "values": {1: -0.5}}, "tours_so_far")
+    spline = {"form": "spline", "knots": [30], "values": [0.02, -0.01]}
+    section["person_columns"] = {"age": Term().parse(spline, "age")}
+    section["accessibility"] = Term().parse({"form": "bands", "edges": [0], "values": [0.0, 0.3]}, "accessibility")
+
+    age = population.person_columns["age"]
+    expected = base + np.where(population.income[population.household_index] < 40_000, 0.1, 0.7)
+    expected += np.where(so_far == 1, -0.5, 0.0) + 0.02 * np.minimum(age, 30) - 0.01 * np.maximum(age - 30, 0)
+    expected += np.where(access >= 0, 0.3, 0.0)
+    expected[access == -np.inf] = -np.inf  # no destination, whatever the form
+    np.testing.assert_allclose(value(), expected, atol=1e-12)

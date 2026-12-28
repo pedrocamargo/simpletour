@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
+from simpletour._steps.cars import logsum_utility
 from simpletour._steps.location import commutes_today
 
 
@@ -54,16 +56,19 @@ def utility(
     household = population.household_index[persons]
     by_type = np.array([section["person_type"][name] for name in ctx.settings.person_types])
     value = by_type[population.person_type[persons]]
-    value += section["tours_so_far"] * tours_so_far
+    value += _forms.evaluate(section["tours_so_far"], tours_so_far)
     value += section["log_income"] * income
-    if section["accessibility"]:  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
-        value += section["accessibility"] * access
-    for name, coefficient in section["person_columns"].items():
-        value += coefficient * population.person_columns[name][persons]
-    for name, coefficient in section["household_columns"].items():
-        value += coefficient * population.hh_columns[name][household]
-    for name, coefficient in section["zone_columns"].items():
-        value += coefficient * ctx.landuse.column(name)[population.home_zone[household]]
+    if not _forms.is_zero(section["income"]):
+        value += _forms.evaluate(section["income"], np.maximum(population.income[household], 0.0))
+    # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
+    if not _forms.is_zero(section["accessibility"]):
+        value += logsum_utility(section["accessibility"], access)
+    for name, term in section["person_columns"].items():
+        value += _forms.evaluate(term, population.person_columns[name][persons])
+    for name, term in section["household_columns"].items():
+        value += _forms.evaluate(term, population.hh_columns[name][household])
+    for name, term in section["zone_columns"].items():
+        value += _forms.evaluate(term, ctx.landuse.column(name)[population.home_zone[household]])
     return value
 
 

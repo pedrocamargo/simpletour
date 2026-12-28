@@ -112,9 +112,10 @@ between runs with the same coefficients do.
    [feedback](feedback.qmd) has the difference of two assignments, which the keyed draws keep to the tours whose
    utilities changed.
 4. **Purposes with `logsum: 0`** are exact when their destination utilities and the zones within reach are the same in
-   both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance terms and zone
-   terms), and `consumer_surplus` warns when it differs, as when a scenario changes the road distances or the land use:
-   the surplus of those purposes then includes the moves between destinations.
+   both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance and time terms
+   and zone terms), and `consumer_surplus` warns when it differs, as when a scenario changes the road distances, the
+   road times of a time term or the land use: the surplus of those purposes then includes the moves between
+   destinations.
 
 ## Example
 

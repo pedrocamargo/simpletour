@@ -22,9 +22,11 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._steps import destination, frequency, logsums
 from simpletour._steps.cars import log_income
+from simpletour._steps.common import road_matrix
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -71,8 +73,8 @@ def consumer_surplus(
     utility of a tour of a purpose is finite in one run only, who gains or loses all access to it, is left out of that
     purpose's surplus and counted in `excluded`. The surplus of a purpose with `logsum: 0` is exact where its
     destination utilities and the zones within reach are the same in both runs; where the utilities differ, as when a
-    scenario changes the road distances or the land use, a warning says that its surplus includes the moves between
-    destinations.
+    scenario changes the road distances, the road times of a time term or the land use, a warning says that its surplus
+    includes the moves between destinations.
 
     Parameters
     ----------
@@ -266,7 +268,7 @@ def _per_unit(
 
 def _digests(ctx: ModelContext) -> dict[str, str]:
     """What consumer_surplus compares: a digest of the long-term decisions, and a digest of the destination utilities
-    without the logsum (sizes, distance terms, zone terms) of each purpose with `logsum: 0`, by name"""
+    without the logsum (sizes, distance and time terms, zone terms) of each purpose with `logsum: 0`, by name"""
     decisions = hashlib.blake2b(digest_size=16)
     for array in (ctx.landuse.zone_ids, ctx.work_zone, ctx.school_zone, ctx.wfh_tier, ctx.cars):
         decisions.update(np.ascontiguousarray(array))
@@ -276,7 +278,11 @@ def _digests(ctx: ModelContext) -> dict[str, str]:
     for name, entry in zero.items():
         digest = hashlib.blake2b(distance, digest_size=16)
         digest.update(destination.zone_utility(ctx, entry))
-        digest.update(np.array([entry["distance"]["linear"], entry["distance"]["log"], entry["intrazonal"]]))
+        own = [entry, *entry["segments"]["values"].values()]
+        if any("time" in values and not _forms.is_zero(values["time"]) for values in own):
+            digest.update(road_matrix(ctx, "time"))
+        terms_of_zones = [entry["distance"], entry["time"], entry["segments"], entry["intrazonal"]]
+        digest.update(json.dumps(terms_of_zones, sort_keys=True).encode())
         utilities[name] = digest.hexdigest()
     return {"long_term_decisions": decisions.hexdigest(), "destination_utilities": json.dumps(utilities)}
 

@@ -57,6 +57,30 @@ def test_implausible_values_are_warned_of(folder):
     assert warned(folder / "settings.yml") == REGION | set(changes) | small_scale
 
 
+def test_distance_and_time_terms_that_make_farther_zones_more_attractive_are_warned_of(folder):
+    path = folder / "coefficients" / "tour_destination.yml"
+    spline = {"form": "spline", "knots": [2.0, 10.0]}
+    edit(path, ["escort", "distance"], spline | {"values": [-0.5, -0.1, 0.0]})  # flat beyond 10 km: a cap
+    edit(path, ["shopping", "distance"], spline | {"values": [-0.5, -0.1, 0.02]})
+    edit(path, ["social", "distance"], {"linear": 0.05, "log": -0.35})
+    edit(path, ["social", "time"], 0.01)
+    segments = {
+        0: {"time": {"form": "log", "value": -0.2}},
+        1: {"distance": {"form": "bands", "edges": [5.0], "values": [0.0, 0.5]}},
+        2: {"distance": 0.0},  # and no time term
+    }
+    edit(path, ["personal_business", "segments"], {"by": "car_sufficiency", "values": segments})
+    warnings = check_model(folder / "settings.yml")
+    found = warnings[warnings.file == "tour_destination.yml"].set_index("key").message.to_dict()
+    assert found == {
+        "shopping.distance": "farther zones are more attractive beyond 10 km",
+        "social.distance": "farther zones are more attractive beyond 6 km",
+        "social.time": "farther zones are more attractive at every road time up to 90 min",
+        "personal_business.segments.values.1.distance": "farther zones are more attractive from 4.9 to 5 km",
+        "personal_business.segments.values.2.distance": "no distance term: distance acts only through the logsum",
+    }
+
+
 def test_checks_follow_the_purposes_and_person_types_of_the_settings(folder):
     rename_work(folder)  # its tours still go to the usual work zone, whose choice is checked
     edit(folder / "settings.yml", ["population", "person_types"], TWO_TYPES)

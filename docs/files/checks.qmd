@@ -70,7 +70,8 @@ check_model(settings_file())
 | a boarding beyond the first | above 30 minutes in vehicle | it would all but rule out transfers |
 | mode `constants` | beyond ±10 | it multiplies the odds of a mode by over 22,000, which all but forces or removes it |
 | `time_scale`, and `lot_scale` in a model with station access | below 0.1 | the kernels work in single precision, so alternatives more than about 87 scaled units below a mode's best legs drop out |
-| distance terms of work, school and tour destinations | utility rises with distance anywhere up to 50 km, or both are zero | of two equal zones, the farther one should not be the more attractive |
+| `distance` and `time` terms of work, school and tour destinations and their [segments](#impedance), of any [form](forms.qmd) | utility rises with distance anywhere up to 50 km, or with road time anywhere up to 90 minutes | of two equal zones, the farther one should not be the more attractive |
+| the same terms | neither the distance nor the time term has a coefficient other than zero | distance then acts only through the logsum |
 | `logsum` of work, school and tour destinations | outside (0, 1] | it is the scale of the choice of mode and time under the destination: at 0 their times and costs don't matter, and outside [0, 1] the nested logit is not consistent with utility maximisation [@benakiva1985; @train2009] |
 | `commute_logsum` of work from home and its hybrid tiers, where work is a purpose | positive | the easier the commute, the more workers would work from home |
 | size terms | no zone can be chosen | their land-use columns total 0, or the zones that have them have no jobs or enrolments |
@@ -83,3 +84,22 @@ check_model(settings_file())
 | `skims.parking_cap_column` | zones with a cap above 0 and at most one hour's rate | every tour there pays the cap, whatever its hours |
 | `skims.free_parking_column` | the work purpose's `parking_share` is below 1 | the share and the multiplier both stand for the employer's part, which is counted twice |
 | `skims.free_parking_column` | no purpose's usual location is work | nobody parks free |
+
+## Distance and time terms {#impedance}
+
+Each term is checked on its own, at every 0.1 km from 0 to 50 km or every 0.1 minute from 0 to 90 minutes, so a time
+term that rises is warned of even where the distance term falls. The warning gives the range over which the utility of
+the term rises, such as `farther zones are more attractive beyond 10 km` for the `shopping.distance` of
+
+```{.yaml filename="tour_destination.yml (part)"}
+shopping:
+  distance: {form: spline, knots: [2, 10], values: [-0.5, -0.1, 0.02]}
+```
+
+A flat stretch, such as a spline with a last value of 0, is not a rise. A band with a higher value than the one below it
+is, and is reported at its edge, for example `from 4.9 to 5 km`.
+
+The terms that a segment of `segments` gives are checked the same way, with the key of the segment, such as
+`shopping.segments.values.0.distance`. A segment is also warned of where its own terms, with those of the entry for the
+ones it leaves out, are all zero.
+

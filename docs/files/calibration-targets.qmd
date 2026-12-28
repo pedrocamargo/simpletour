@@ -26,7 +26,7 @@ section, purpose, mode, person type, zone or period is an error.
 | --- | --- | --- | --- | --- |
 | `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day | tour frequency constants or person-type terms |
 | `mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's tours; under `all`, of [all tours](#mode-shares-of-all-tours) | mode constants of the purpose; under `all`, of every purpose |
-| `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance terms; for work and education, those of the usual location |
+| `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance and time terms, [with those of their segments](#distance-terms); for work and education, those of the usual location |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour | outbound hour terms |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour | return hour terms |
 | `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure | duration terms |
@@ -146,10 +146,10 @@ Each iteration makes every choice, then adjusts the coefficients of every target
   for `worked_at_home` all of them alike, by the change of the log-odds of the share of workers at home on the day;
 - stop frequency constants of a leg by the change of the log-odds of a stop on it;
 - the zone constants of a zone target's purposes by ln(target / model);
-- destination distance terms are multiplied by (model / target) squared, because the mean distance responds weakly to
-  them: the mode logsum also deters distance. In large regions it responds more strongly and the square overshoots, so
-  a purpose's exponent is halved when its mean distance crosses the target, and doubled back up to 2 while it stays on
-  one side.
+- destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
+  distance responds weakly to them: the mode logsum also deters distance. In large regions it responds more strongly and
+  the square overshoots, so a purpose's exponent is halved when its mean distance crosses the target, and doubled back
+  up to 2 while it stays on one side.
 
 No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that overshoots. A
 mode or hour share of exactly zero, which no tour can take, is left alone.
@@ -157,9 +157,31 @@ mode or hour share of exactly zero, which no tour can take, is left alone.
 The rest stays as estimated or transferred:
 
 - the differences between a mode's constants by car sufficiency, which move together;
-- the split between linear and log distance, and the intrazonal term: the distance terms are scaled together;
+- the shape of the distance and time terms, whose coefficients are scaled together, and the intrazonal term;
 - size weights, logsum coefficients, level-of-service terms, nest scales, `commute_probability` and, but for their
   rates, the stop models.
+
+## Distance and time terms {#distance-terms}
+
+A `tour_distances` target of a purpose multiplies every coefficient of its `distance` and `time` terms by the same
+factor, and those of the terms in its `segments`. For work that is the `commute` entry, and for education every school
+level. This holds for every [form](forms.qmd): each value of a spline or of bands is scaled, and its knots, edges,
+shift and power stay. So the ratios between distance and time, between lengths of trips and between segments are those
+of the estimated or transferred terms. At a factor of 1.2, for example,
+
+```{.yaml filename="tour_destination.yml (part)"}
+social:
+  distance: {form: spline, knots: [2, 10], values: [-0.5, -0.1, 0.0]}
+  time: -0.02
+```
+
+becomes
+
+```{.yaml filename="tour_destination.yml (calibrated)"}
+social:
+  distance: {form: spline, knots: [2, 10], values: [-0.6, -0.12, 0.0]}
+  time: -0.024
+```
 
 ## Running calibration
 
@@ -184,8 +206,9 @@ model.write_coefficients("mount_isa/demand_model/calibrated")
 the calibrated coefficients, and the report's `attrs["history"]` holds the model value of every target at every
 iteration.
 
-The files with calibrated values are rewritten and lose their comments. To run with them, point `coefficients` in the
-[settings file](settings.qmd) at this folder.
+The files with calibrated values are rewritten and lose their comments. Terms keep their form, and calibrated
+`segments` are written whole, in the entry of their purpose or school level, even where they came from `all`. To run
+with them, point `coefficients` in the [settings file](settings.qmd) at this folder.
 
 A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier
 ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride

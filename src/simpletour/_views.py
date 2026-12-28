@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse
@@ -297,9 +298,9 @@ def distance_decay(
     """How the pull of a destination falls with distance, for every destination choice of a model
 
     Of a model's current coefficients, or of those of its files, without the population. Each value is
-    $\\exp(\\beta_\\text{linear}\\,d + \\beta_\\text{log} \\ln(1 + d))$ of the choice's `distance` coefficients at road
-    distance $d$: 1 at 0 km, and below 1 the factor by which distance multiplies a zone's odds of being chosen against
-    an equal zone next door. The logsum, size, intrazonal and zone terms of the choices are left out.
+    $\\exp(f(d) - f(0))$ of the choice's `distance` term $f$, of any form, at road distance $d$: 1 at 0 km, and below 1
+    the factor by which distance multiplies a zone's odds of being chosen against an equal zone next door. The logsum,
+    size, intrazonal, zone and road time terms of the choices, and their segments, are left out.
 
     Parameters
     ----------
@@ -320,7 +321,7 @@ def distance_decay(
     choices |= coefficients.school_location["levels"]
     choices |= coefficients.tour_destination
     decay = {
-        name: np.exp(choice["distance"]["linear"] * km + choice["distance"]["log"] * np.log1p(km))
+        name: np.exp(_forms.evaluate(choice["distance"], km) - _forms.evaluate(choice["distance"], np.zeros(())))
         for name, choice in choices.items()
     }
     return pd.DataFrame(decay, pd.Index(km, name="distance_km"))

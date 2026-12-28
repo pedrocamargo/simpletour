@@ -20,7 +20,9 @@ module](../setup.qmd#example-run-module) and the [intrazonal ratio](skims.qmd#in
 ## Sections
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive; an unknown
-section, purpose, mode, person type, zone or period, or a segment or code that the model doesn't have, is an error.
+section, purpose, mode, person type, zone or period, or a segment or code that the model doesn't have, is an error. So is
+a code [of a group](#groups) that no household (car ownership), worker (work from home), person (tour rates) or tour (the
+others) has, and a plain target of a mode or tier named `all`, `by`, `values` or `districts`.
 Rates, shares, distances and hours can also be [by segment, column or district](#groups).
 
 | Section | By purpose | Entries | Value | Adjusts |
@@ -110,10 +112,17 @@ holds integers, or one of `hh_size`, `adults`, `children` and `workers`. An entr
 
 `all` sets the level, as it does for [district rates](#district-rates): a code moves by its own step less what `all`
 moves, and where the codes with targets hold every chooser, by its step less their mean step, so that `all` sets the
-level and the codes the differences between them. If the two don't agree, `all` is met and the codes are off. In the
-report, the code of a tour rate, distance or same-district share is its category, such as `income_band=1`; that of
-other targets is in their purpose, such as `work.car_sufficiency=0`, or is their purpose for car ownership and work from
-home.
+level and the codes the differences between them. If the two don't agree, `all` is met and the codes are off.
+
+Targets of parts set the level too. Mode shares of codes under `all`, without an `all` target of the same mode, take as
+their level what the targets by purpose move the mode, weighted by the code's tours in each purpose; `worked_at_home`
+codes likewise what plain targets move each tier. Where every purpose, or tier, has such a target and the codes hold
+every chooser, they move by their steps less their mean step. A `car_ownership` code moves the numbers of cars that it
+has targets for, against its other numbers.
+
+In the report, the code of a tour rate, distance or same-district share is its category, such as `income_band=1`; that
+of other targets is in their purpose, such as `work.car_sufficiency=0`, or is their purpose for car ownership and work
+from home, after `districts.` for those by district.
 
 ### Distances and same-district shares by segment {#segments}
 
@@ -174,7 +183,8 @@ work_from_home:
 `car_ownership` and `work_from_home` can also be by home district, as [tour rates](#district-rates) are, with `shares`
 in place of `rates`. Calibration moves a [`categories`](forms.qmd) term on the column, or on the land-use column of the
 districts, and adds it where there is none; other forms on that column are an error. For `income_band` it is a `bands`
-term on the household `income`, with the edges of `population.income_bands`.
+term on the household `income`, with the edges of `population.income_bands`. Terms that calibration creates for every
+code of a column, or every income band, are collinear with the constants if the calibrated files are later estimated.
 
 | Targets | Term |
 | --- | --- |
@@ -354,12 +364,14 @@ district](#groups) by the same steps:
   the square overshoots, so a purpose's exponent is halved when its mean distance crosses the target, and doubled back
   up to 2 while it stays on one side.
 
-No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that overshoots. A
-mode or hour share of exactly zero, which no tour can take, is left alone.
+No target's step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
+overshoots; a code's term, which moves by its step less the level, can move by more. A mode or hour share of exactly
+zero, which no tour can take, is left alone.
 
 The rest stays as estimated or transferred:
 
-- the differences between a mode's constants by car sufficiency, which move together;
+- the differences between a mode's constants by car sufficiency, which move together unless mode-share targets by car
+  sufficiency set them;
 - the shape of the distance and time terms, whose coefficients are scaled together, and the intrazonal term;
 - size weights, logsum coefficients, level-of-service terms, nest scales, `commute_probability` and, but for their
   rates, the stop models.
@@ -369,9 +381,10 @@ The rest stays as estimated or transferred:
 A `tour_distances` or `trip_distances` target of a purpose multiplies every coefficient of its `distance` and `time`
 terms by the same factor, and those of the terms in its `segments`; a target [by segment](#segments) multiplies the
 segment's by one more. For work that is the `commute` entry, and for
-education every school level. This holds for every [form](forms.qmd): each value of a spline or of bands is scaled, and its knots, edges,
-shift and power stay. So the ratios between distance and time, between lengths of trips and between segments are those
-of the estimated or transferred terms. At a factor of 1.2, for example,
+education every school level. This holds for every [form](forms.qmd): each value of a spline or of bands is scaled, and
+its knots, edges, shift and power stay. So the ratios between distance and time, between lengths of trips and, unless
+targets by segment set them, between segments are those of the estimated or transferred terms. At a factor of 1.2, for
+example,
 
 ```{.yaml filename="tour_destination.yml (part)"}
 social:
@@ -409,6 +422,9 @@ model.write_coefficients("mount_isa/demand_model/calibrated")
 `max_iterations` (default 10) and `tolerance` (default 0.01, relative to each target) set when it stops. The model keeps
 the calibrated coefficients, and the report's `attrs["history"]` holds the model value of every target at every
 iteration.
+
+Each code with a target of shares, hours or durations runs departure time and mode once more over its persons' tours in
+every iteration, so a `by` whose codes hold everyone adds about one such pass.
 
 The files with calibrated values are rewritten and lose their comments. Terms keep their form, and calibrated
 `segments` are written whole, in the entry of their purpose or school level, even where they came from `all`. To run

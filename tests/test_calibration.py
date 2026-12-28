@@ -461,7 +461,7 @@ def test_unknown_districts_are_refused(region, tmp_path, districts, message):
         model.calibrate(path)
 
 
-def _with_groups(region, tmp_path):
+def _with_groups(region, tmp_path, income_bands=(40_000, 80_000)):
     """A model of the region with districts, income bands, distance terms by segment in one form or the other, and
     departure shifts by car sufficiency"""
     folder = shutil.copytree(region.parent, tmp_path / "groups", ignore=shutil.ignore_patterns("output"))
@@ -469,7 +469,7 @@ def _with_groups(region, tmp_path):
     land["district"] = np.digitize(land["x"], np.quantile(land["x"], [1 / 3, 2 / 3])) + 1
     land.to_parquet(folder / "landuse.parquet", index=False)
     edit(folder / region.name, ["districts"], "district")
-    edit(folder / region.name, ["population", "income_bands"], [40_000, 80_000])
+    edit(folder / region.name, ["population", "income_bands"], list(income_bands))
     files = folder / "coefficients"
     by = {"linear": -0.08, "log": -0.35, "by": "car_sufficiency", "values": {0: {"log": -0.7}}}
     edit(files / "tour_destination.yml", ["social", "distance"], by)
@@ -588,6 +588,45 @@ def test_rates_and_shares_by_population_column_and_district(region, tmp_path):
     assert sum(persons[code] * value for code, value in values.items()) == pytest.approx(0, abs=1e-6)
 
 
+def test_a_car_ownership_code_shares_the_target_of_every_household(region, tmp_path):
+    model = _with_groups(region, tmp_path)
+    # households of one person have a target for one car alone, and so are part of that of no car
+    targets = {"car_ownership": {"all": {0: 0.1}, "by": "hh_size", "values": {1: {1: 0.33}}}}
+    _calibrate_and_write(model, tmp_path, targets, tolerance=0.02)
+    ctx = model._context
+    assert np.mean(ctx.cars[ctx.population.hh_columns["hh_size"] == 1] == 0) > 0.1
+
+
+def test_codes_under_all_leave_the_level_to_the_targets_by_purpose(region, tmp_path):
+    model = _with_groups(region, tmp_path)
+    purposes = model.settings.purposes
+
+    def targets(share):
+        """car_driver by purpose and by income band, `share` giving each from its purpose in the report"""
+        bands = {band: {"car_driver": share(f"all.income_band={band}")} for band in (1, 2, 3)}
+        by_purpose = {name: {"car_driver": share(name)} for name in purposes}
+        return {"mode_shares": by_purpose | {"all": {"by": "income_band", "values": bands}}}
+
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets(lambda _: 0.5)), encoding="utf-8")
+    initial = model.calibrate(path, max_iterations=0).set_index("purpose")["initial"]
+
+    # targets 1.25 times the model's shares, which agree with each other: a step of both would overshoot
+    path.write_text(yaml.safe_dump(targets(lambda name: float(min(1.25 * initial[name], 0.95)))), encoding="utf-8")
+    report = _with_groups(region, tmp_path / "again").calibrate(path, max_iterations=1)
+    error = report[["initial", "final"]].div(report["target"], axis=0).sub(1).abs().max()
+    assert error["final"] < 0.6 * error["initial"], report
+
+
+def test_a_code_without_households_is_refused(region, tmp_path):
+    model = _with_groups(region, tmp_path, income_bands=(40_000, 1e9))
+    path = tmp_path / "targets.yml"
+    targets = {"car_ownership": {"by": "income_band", "values": {3: {0: 0.1}}}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match="no household has income_band 3"):
+        model.calibrate(path)
+
+
 def test_mode_shares_by_car_sufficiency_income_band_and_column(region, tmp_path):
     model = _with_groups(region, tmp_path)
     constants = model._context.coefficients.departure_mode.asc.copy()
@@ -624,6 +663,7 @@ def test_mode_shares_by_car_sufficiency_income_band_and_column(region, tmp_path)
         ({"tour_distances": {"social": {"by": "income_band", "values": {4: 3.0}}}}, "no income_band 4"),
         ({"tour_distances": {"social": {"by": "nope", "values": {1: 3.0}}}}, "no integer column 'nope'"),
         ({"tour_rates": {"social": {"by": "sex", "values": {2: 0.3}}}}, "no sex 2"),
+        ({"tour_distances": {"work": {"by": "person_type", "values": {"retired": 3.0}}}}, "no tour has person_type"),
         ({"car_ownership": {"by": "car_sufficiency", "values": {0: {0: 0.1}}}}, "cars are not chosen before"),
         ({"mode_shares": {"work": {"by": "sex", "values": {0: {"walk": 0.1}}}}}, "give sex under all"),
         (

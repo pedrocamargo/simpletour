@@ -9,6 +9,7 @@ const words = (name) => name.replaceAll("_", " ");
 const COLUMN_STARTS = { licence: 1, hh_size: 2, adults: 2, workers: 1, age: 40 }; // of columns; 0 for the others
 const CARS = ["0 cars", "1 car", "2 cars", "3+ cars"];
 const CLASSES = ["car", "transit", "walk or bike"];
+const SUFFICIENCY = ["none", "fewer than adults", "one per adult"]; // the car sufficiencies 0, 1 and 2
 
 const number = (name, label, start, min, max, step = 1, group) => ({ name, label, kind: "number", start, min, max, step, group });
 const option = (name, label, start, options, group) => ({ name, label, kind: "option", start, options, group });
@@ -18,9 +19,10 @@ const list = (labels) => labels.map((label, i) => [i, words(String(label))]);
 // The knots, edges or categories of a term, which a column's slider reaches past
 const points = (term) => term.knots ?? term.edges ?? (term.form === "categories" ? Object.keys(term.values).map(Number) : []);
 
-// The columns of the persons or households that a file names, as [name, term], held in `values.columns`
-function columnInputs(entries, group = "Columns") {
-  const names = [...new Set(entries.map(([name]) => name))];
+// The columns of the persons or households that a file names, as [name, term], held in `values.columns`, but for
+// those in `own`, which follow from other inputs of the traveller
+function columnInputs(entries, group = "Columns", own = []) {
+  const names = [...new Set(entries.map(([name]) => name))].filter((name) => !own.includes(name));
   return names.map((name) => {
     const reached = entries.filter(([other]) => other === name).flatMap(([, term]) => points(term).map((x) => Math.ceil(1.2 * x)));
     const start = COLUMN_STARTS[name] ?? 0;
@@ -72,6 +74,7 @@ function departureMode(data, model) {
   const elastic = data.departure.terms.some((c) => c.cost_income_elasticity); // the income itself scales costs
   const columnTerms = (byMode) => Object.values(byMode).flatMap(Object.entries);
   const type = Math.max(0, data.personTypes.indexOf("full_time_worker"));
+  const incomes = elastic || columnTerms(data.departure.columns).some(([name]) => name === "income");
   const limits = data.incomeBands;
   const thousands = (limit) => `${format(limit / 1000)}k`;
   const bandNames = [`up to ${thousands(limits[0])}`, ...limits.slice(1).map((limit, i) => `${thousands(limits[i])} to ${thousands(limit)}`), `over ${thousands(limits.at(-1))}`];
@@ -79,12 +82,12 @@ function departureMode(data, model) {
   const fareName = (name) => (groups.length > 1 ? `fare, ${words(name)}` : "fare");
   const inputs = () => [
     number("distance", "distance (km)", 5, 0, 30, 0.5, "Tour"),
-    option("sufficiency", "household cars", 2, list(["none", "fewer than adults", "one per adult"]), "Tour"),
+    option("sufficiency", "household cars", 2, list(SUFFICIENCY), "Tour"),
     option("type", "person type", type, list(data.personTypes), "Tour"),
     { ...flag("drives", "can drive", true, "Tour"), follows: true },
-    ...(bands > 1 && !elastic ? [option("band", "household income", 1, list(bandNames), "Tour")] : []),
-    ...(elastic ? [number("income", "household income", 80000, 0, 250000, 1000, "Tour")] : []),
-    ...columnInputs(columnTerms(data.departure.columns), "Tour"),
+    ...(bands > 1 && !incomes ? [option("band", "household income", 1, list(bandNames), "Tour")] : []),
+    ...(incomes ? [number("income", "household income", 80000, 0, 250000, 1000, "Tour")] : []),
+    ...columnInputs(columnTerms(data.departure.columns), "Tour", ["income"]),
     ...zoneInputs(data, [...new Set(columnTerms(data.departure.zoneColumns).map(([name]) => name))], "destination", "dest"),
     { ...number("car_time", "car time (min)", 0, 0, 90, 0.5, "Each way, from the distance"), follows: true },
     ...(kinds.has("transit") ? [{ ...number("transit_ivt", "in-vehicle time (min)", 0, 0, 120, 0.5, "Each way, from the distance"), follows: true }] : []),
@@ -108,7 +111,7 @@ function departureMode(data, model) {
   ];
 
   const solve = (values, held, purpose) => {
-    const band = elastic ? data.incomeBands.filter((limit) => limit <= values.income).length : (values.band ?? 0);
+    const band = incomes ? data.incomeBands.filter((limit) => limit <= values.income).length : (values.band ?? 0);
     const settled = engine.settle(data, { ...nest(followZone(data, { ...values }, held, "destination", "dest")), purpose, band }, held);
     return { settled, ...engine.departureMode(data, settled) };
   };
@@ -266,7 +269,7 @@ function carOwnership(data) {
       number("children", "children", 0, 0, 6, 1, "Household"),
       number("income", "household income", 80000, 0, 250000, 1000, "Household"),
       ...["work_accessibility", "shopping_accessibility"].filter(used).map((name) => number(name, words(name), 0, -5, 20, 0.1, "Accessibility")),
-      ...columnInputs(Object.entries(household_columns), "Household"),
+      ...columnInputs(Object.entries(household_columns), "Household", ["income"]),
       ...zoneInputs(data, Object.keys(zone_columns)),
     ],
     settle: (values, held) => followZone(data, { ...values }, held),
@@ -287,7 +290,7 @@ function workFromHome(data) {
       option("sector", "sector", 0, list(data.sectors), "Worker"),
       flag("part_time", "works part time", false, "Worker"),
       number("income", "household income", 80000, 0, 250000, 1000, "Worker"),
-      ...columnInputs(tiers.flatMap(([, tier]) => Object.entries(tier.person_columns)), "Worker"),
+      ...columnInputs(tiers.flatMap(([, tier]) => Object.entries(tier.person_columns)), "Worker", ["income"]),
       ...(logsum ? [number("commute_logsum", "commute logsum", 0, -10, 20, 0.1, "Accessibility")] : []),
     ],
     note: logsum ? "The commute logsum needs the model's skims: set it below." : "",
@@ -309,8 +312,11 @@ function tourFrequency(data) {
       option("type", "person type", type, list(data.personTypes), "Person"),
       number("tours_so_far", "tours of earlier purposes", 0, 0, 6, 1, "Person"),
       number("income", "household income", 80000, 0, 250000, 1000, "Person"),
+      ...(columns(purpose, "household_columns").some(([name]) => name === "car_sufficiency")
+        ? [option("sufficiency", "household cars", 2, list(SUFFICIENCY), "Person")]
+        : []),
       ...(uses(purpose, "accessibility") ? [number("accessibility", "accessibility (logsum)", 0, -5, 20, 0.1, "Person")] : []),
-      ...columnInputs([...columns(purpose, "person_columns"), ...columns(purpose, "household_columns")], "Person"),
+      ...columnInputs([...columns(purpose, "person_columns"), ...columns(purpose, "household_columns")], "Person", ["income", "car_sufficiency"]),
       ...zoneInputs(data, Object.keys(data.frequency[purpose].zone_columns)),
     ],
     settle: (values, held) => followZone(data, { ...values }, held),

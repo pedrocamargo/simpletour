@@ -77,12 +77,13 @@ check_model(settings_file())
 | the same terms | neither the distance nor the time term has a coefficient other than zero | distance then acts only through the logsum |
 | `same_district` of work, school and tour destinations and their segments | beyond ±3 | it multiplies the odds of the zones of the home district by over 20 |
 | `logsum` of work, school and tour destinations | outside (0, 1] | it is the scale of the choice of mode and time under the destination: at 0 their times and costs don't matter, and outside [0, 1] the nested logit is not consistent with utility maximisation [@benakiva1985; @train2009] |
-| `commute_logsum` of work from home and its hybrid tiers, where work is a purpose | positive | the easier the commute, the more workers would work from home |
+| `commute_logsum` of work from home and its hybrid tiers, where work is a purpose, of any [form](forms.qmd) | utility rises with the logsum anywhere (linear: positive) | the easier the commute, the more workers would work from home |
 | size terms | no zone can be chosen | their land-use columns total 0, or the zones that have them have no jobs or enrolments |
 | `person_type` shifts of tour frequency | 4 or more either way | it multiplies or divides the odds of a tour by 55 or more |
-| `tours_so_far` | positive | a tour takes time from the next one |
-| `accessibility` of tour frequency | negative | easier travel should not mean fewer tours |
-| `location.impedance` of stops | zero, for the stops of a kind of mode of the model (station access makes none) | stops would ignore how far out of the way they are (positive values are errors) |
+| `tours_so_far`, of any form | utility rises with the tours so far anywhere, from none to the `max_tours` of all purposes together (linear: positive) | a tour takes time from the next one |
+| `accessibility` of tour frequency, of any form | utility falls as the logsum rises anywhere (linear: negative) | easier travel should not mean fewer tours |
+| `location.impedance` of stops, of the kinds of mode of the model (station access makes none) | zero | stops would ignore how far out of the way they are |
+| the same terms, of any form | utility rises with the detour anywhere up to 90 minutes (car and transit) or 50 km (walk and bike); a positive `linear`, `log` or `box_cox` value is an error | of two stops, the one farther out of the way should not be the more attractive |
 | `candidates` of a station-access mode | above its lots or stations | every zone has them all, so the number limits nothing |
 | a group of `transit_groups` | no mode takes its skims | a mode may name the wrong group, and the model holds the group's skims all the same |
 | `skims.parking_cap_column` | zones with a cap above 0 and at most one hour's rate | every tour there pays the cap, whatever its hours |

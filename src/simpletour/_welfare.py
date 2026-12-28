@@ -43,7 +43,7 @@ DIGESTS = ("long_term_decisions", "destination_utilities", "money")
 UNITS = ("minutes", "currency")  # over |car_time| in departure_mode.yml, and over the marginal utility of money
 _CAR_DRIVER, _CAR_PASSENGER = terms.KINDS.index("car_driver"), terms.KINDS.index("car_passenger")
 # The kinds of mode whose car legs the traveller pays in full, and those with transit legs
-_CAR_LEGS = [_CAR_DRIVER, *(terms.KINDS.index(name) for name in ("park_and_ride", "kiss_and_ride"))]
+_CAR_LEGS = [_CAR_DRIVER, terms.KINDS.index("park_and_ride")]
 _TRANSIT_LEGS = [terms.KINDS.index(k) for k in ("transit", "park_and_ride", "kiss_and_ride", "bike_and_ride")]
 _PARKED = [terms.KINDS.index(name) for name in terms.PARKED_KINDS]  # the kinds that leave a vehicle at the station
 
@@ -122,7 +122,6 @@ def consumer_surplus(
         message = "consumer_surplus: the destination utilities of %s differ: their surplus includes moves between zones"
         logger.warning(message, ", ".join(moved))
     money = [json.loads(run.attrs["money"]) for run in runs]
-    formed = {*money[0]["formed"], *money[1]["formed"]}  # whose marginal utility of money differs between runs
     band = runs[0]["income_band"].to_numpy() - 1
 
     purposes = [column.removesuffix("_tours") for column in runs[0].columns if column.endswith("_tours")]
@@ -135,8 +134,8 @@ def consumer_surplus(
         columns = {key: runs[0][key] for key in keys} | {"tours_base": tours[0], "tours_scenario": tours[1]}
         for unit in UNITS:
             before, after = (run[f"{name}_{unit}"].to_numpy(np.float64) for run in runs)
-            if unit == "currency" and name in formed:  # the scenario's utility in the base's money
-                at = [np.take(run_money["by_band"][name], band, mode="clip") for run_money in money]  # one, or bands
+            if unit == "currency":  # the scenario's utility in the base's money
+                at = [np.take(run_money[name], band, mode="clip") for run_money in money]  # one value, or by band
                 with np.errstate(divide="ignore", invalid="ignore"):  # 0: no value in currency
                     after = after * (at[1] / at[0])
             change = np.where(both, half * (after - before), 0.0)
@@ -166,7 +165,8 @@ def _utilities(ctx: ModelContext, usual: bool) -> tuple[dict[int, np.ndarray], d
                 at_zone[purpose] = np.full(len(zone), np.nan)
                 at_zone[purpose][persons] = logsums.at_usual_zone(ctx, role, ctx.segment, persons)
             else:
-                access = ctx.term_accessibility.get(purpose, logsums.accessibility(ctx, purpose)[None])
+                access = logsums.accessibility(ctx, purpose)  # which fills term_accessibility
+                access = ctx.term_accessibility.get(purpose, access[None])
                 scale = ctx.coefficients.tour_destination[settings.purposes[purpose]]["logsum"]
                 utility = access / scale if scale else destination.accessibility(ctx, purpose, True, True)
                 by_zone[purpose] = access, utility
@@ -175,7 +175,7 @@ def _utilities(ctx: ModelContext, usual: bool) -> tuple[dict[int, np.ndarray], d
 
 def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
     purposes, zone_ids = sorted(by_zone), ctx.landuse.zone_ids
-    values = [_per_unit(by_zone[purpose][1][0], _car_time(ctx, purpose)) for purpose in purposes]  # the own terms
+    values = [_per_unit(_band_terms(ctx, p, by_zone[p][1]), _car_time(ctx, p)) for p in purposes]
     minutes = np.stack(values, axis=1) if values else np.empty((len(zone_ids), 0, 0), np.float32)
     _, n_purposes, n_segments = minutes.shape  # by zone, purpose and segment
     # The parts of a logsum segment: ((band * fare classes + fare class) * 5 + the segment of car sufficiency and age
@@ -198,13 +198,26 @@ def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
     )
 
 
+# The utility of a tour of a purpose by home zone and logsum segment, from `utility` by term segment, home zone and
+# logsum segment: with the entry's own destination terms or, where the logsum segments carry the income band, those
+# of the band's `segments`
+def _band_terms(ctx: ModelContext, purpose: int, utility: np.ndarray) -> np.ndarray:
+    segments = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]]["segments"]
+    if ctx.bands == 1 or segments["by"] != "income_band":
+        return utility[0]
+    names = list(segments["values"])
+    rows = np.array([names.index(band) + 1 if band in names else 0 for band in range(1, ctx.bands + 1)])
+    column = np.arange(utility.shape[2])
+    return utility[rows[column // (column.size // ctx.bands)], :, column].T
+
+
 def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
     population = ctx.population
     household = population.household_index
     home, segment = population.home_zone[household], ctx.person_segment(ctx.segment)
     band = ctx.band(household)
     tours = _expected_tours(ctx, at_zone, by_zone, home, segment)
-    money, formed = _money(ctx)
+    money = _money(ctx)
     columns = {
         "person_id": population.person_id,
         "home_zone_id": ctx.landuse.zone_ids[home],
@@ -220,8 +233,8 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
         for unit, coefficient in zip(UNITS, coefficients, strict=True):
             columns[f"{name}_{unit}"] = _per_unit(utility, coefficient)
     frame = pd.DataFrame(columns)
-    by_band = dict(zip(ctx.settings.purposes, money.tolist(), strict=True))
-    frame.attrs.update(_digests(ctx) | {"money": json.dumps({"formed": formed, "by_band": by_band})})
+    by_purpose = dict(zip(ctx.settings.purposes, money.tolist(), strict=True))
+    frame.attrs.update(_digests(ctx) | {"money": json.dumps(by_purpose)})
     return frame
 
 
@@ -278,13 +291,13 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
     return tours
 
 
-def _money(ctx: ModelContext) -> tuple[np.ndarray, list[str]]:
-    """The marginal utility of money by purpose and VoT band, float64, and the purposes where it varies with what is
-    paid or the distance, those with `log_cost` or `cost_distance_elasticity`
+def _money(ctx: ModelContext) -> np.ndarray:
+    """The marginal utility of money by purpose and VoT band, float64
 
-    For those, it is at the average tour of the purpose and band: at the mean of what the run's tours paid and of their
-    road distance from home to the destination; without such tours, at a payment of 0 and the reference distance. Times
-    the band's mean income factor.
+    Where it varies with what is paid or the distance, with `log_cost` or `cost_distance_elasticity`, it is at the
+    average tour of the purpose and band: at the mean of what the run's tours paid and of their road distance from home
+    to the destination; without such tours, at a payment of 0 and the reference distance. Times the band's mean income
+    factor.
     """
     coefficients = ctx.coefficients.departure_mode
     mode_terms, cost = coefficients.mode_terms, coefficients.cost_by_band
@@ -311,7 +324,7 @@ def _money(ctx: ModelContext) -> tuple[np.ndarray, list[str]]:
     money = np.abs(money_slope(mode_terms, cost, paid, km))
     if (factors := band_income_factors(ctx, mode_terms)) is not None:
         money = money * factors
-    return money, names
+    return money
 
 
 def _tour_paid(ctx: ModelContext) -> np.ndarray:
@@ -418,8 +431,9 @@ def _person_logsums(side: DemandModel | pd.DataFrame | str | Path) -> pd.DataFra
         return side.person_logsums()
     table = pq.read_table(side)
     metadata = table.schema.metadata or {}
-    if any(key.encode() not in metadata for key in DIGESTS):
-        raise ValueError(f"{Path(side).name}: not a person_logsums file of write_outputs: no digests in its metadata")
+    if missing := [key for key in DIGESTS if key.encode() not in metadata]:
+        where = f"{Path(side).name}: not a person_logsums file of write_outputs of 0.7"
+        raise ValueError(f"{where}: no {', '.join(missing)} in its metadata")
     frame = table.to_pandas()
     frame.attrs = {key: metadata[key.encode()].decode() for key in DIGESTS}
     return frame

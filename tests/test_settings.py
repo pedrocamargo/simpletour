@@ -346,6 +346,13 @@ def test_stops_take_forms_and_terms(folder):
         load(folder)
 
 
+def test_car_ownership_log_income_takes_no_log_of_it(folder):
+    value = {"form": "log", "value": [0, 0.1, 0.2, 0.3]}
+    edit(folder / "coefficients" / "car_ownership.yml", ["terms", "log_income"], value)
+    with pytest.raises(ValueError, match="car_ownership.yml: terms.log_income: unknown form 'log'"):
+        load(folder)
+
+
 def test_disabled_purpose_is_ignored(folder):
     data = yaml.safe_load((folder / "settings.yml").read_text())
     del data["purposes"]["escort"]

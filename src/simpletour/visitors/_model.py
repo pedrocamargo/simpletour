@@ -378,9 +378,10 @@ class VisitorModel(DemandModel):
         -------
         pandas.DataFrame
             One row per target: `measure`, `purpose` (the segment of `visitor_totals`, the gateway of `gateway_trips`),
-            `category`, `target`, and the `initial` and `final` model values. With `gateway_trips`, rows of measure
-            `car_share`, without a target, give the share of the parties of each segment and entry of day visitors that
-            have a car. Its `attrs["history"]` holds the values of every iteration of the choices, in their rows.
+            `category`, `target`, `goal` (as in `DemandModel.calibrate`), and the `initial` and `final` model values.
+            With `gateway_trips`, rows of measure `car_share`, without a target, give the share of the parties of each
+            segment and entry of day visitors that have a car. Its `attrs["history"]` holds the values of every
+            iteration of the choices, in their rows.
         """
         return _calibration.calibrate(self, targets_path, max_iterations, tolerance)
 

@@ -116,6 +116,9 @@ EXPECTED: dict[str, tuple[str, ...]] = {
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 IMPEDANCES = ("distance", "time")  # the terms of the location choices in what their zones are away
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
+# Share that the targets of out-of-home hours and modes leave to the unlisted ones, unless those start with less, as
+# the constants of targets that leave them nothing would all rise
+REST_FLOOR = 0.025
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 # Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
 OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency"), ("stops.yml", "number")}
@@ -181,14 +184,15 @@ def calibrate(
         found = dict(zip(summed, sums, strict=True))
         history.append(_measure(seen, targets, zones, groups, found, home_trips, home_based))
         goal = _goals(targets, history[-1])
-        goal, floor = _reachable(ctx, targets, goal, warned, Path(targets_path).name)
+        goal, floor = _reachable(ctx, targets, goal, history[0], warned, Path(targets_path).name)
         errors = np.where(np.isnan(floor), 0.0, np.abs(history[-1] / goal - 1))
         error, median = errors.max(), np.median(errors)
         logger.info(
             "calibration iteration %d: largest relative error %.4f, median %.4f", len(history) - 1, error, median
         )
         if error <= tolerance or len(history) > max_iterations:
-            report = targets.assign(initial=history[0], final=history[-1])
+            met = np.where(np.isclose(goal, targets["target"], rtol=1e-9, atol=0), np.nan, goal)
+            report = targets.assign(goal=met, initial=history[0], final=history[-1])
             report.attrs["history"] = pd.DataFrame(np.column_stack(history), index=report.index).rename_axis(
                 columns="iteration"
             )
@@ -1176,9 +1180,11 @@ def _goals(targets: pd.DataFrame, model: np.ndarray) -> np.ndarray:
 # The goals, with those of out-of-home tours by hour and mode within what the stays and allowed modes permit, and of
 # each of those targets the share of the tours that can take none of the targeted hours or modes of its purpose. A
 # target of more than the share of the tours that can take it is skipped, with nan there. The others of a purpose are
-# rescaled together where the tours that can take only targeted ones, or none, leave them no other total
+# rescaled together where the tours that can take only targeted ones, or none, leave them no other total, or where they
+# leave others less from the tours that can take both than REST_FLOOR, or than those had at `start` if less: more might
+# be out of reach, and every constant would then fall
 def _reachable(
-    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, warned: set[int], file: str
+    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, start: np.ndarray, warned: set[int], file: str
 ) -> tuple[np.ndarray, np.ndarray]:
     settings = ctx.settings
     goal, floor = goal.copy(), np.zeros(len(targets))
@@ -1205,11 +1211,16 @@ def _reachable(
                 found = f"only {share:.4f} of the out-of-home tours can {of}"
                 logger.warning("%s: the target of %g is skipped, as %s", where, target, found)
         floor[rows[skipped]] = np.nan
-        rows, wanted, columns = rows[~skipped], wanted[~skipped], columns[~skipped]
+        rows, wanted, columns, most = rows[~skipped], wanted[~skipped], columns[~skipped], most[~skipped]
         if not rows.size:
             continue
         least = np.mean(~opened[:, columns].any(axis=1))
-        rest = min(max(1 - wanted.sum(), least), np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
+        others = np.delete(opened, columns, axis=1).any(axis=1)
+        # nor more than the room left by the listed ones that the tours able to take an unlisted one can also take
+        shared = opened[others][:, columns].any(axis=0)
+        room = (most - wanted)[shared].min() if shared.any() else REST_FLOOR
+        hold = min(REST_FLOOR, max(1 - least - start[rows].sum(), 0), room)
+        rest = min(max(1 - wanted.sum(), least + hold), np.mean(others))
         goal[rows] = wanted * ((1 - rest) / wanted.sum())
         floor[rows] = least
     return goal, floor

@@ -90,7 +90,9 @@ hour, within the stay at their anchor, or go by the mode, among those allowed, i
 share and doesn't count towards convergence. The listed shares are also rescaled together where the stays and allowed
 modes force their total down or up, as tours that can take none of the listed hours or modes can't move to them, and
 tours that can take no other can't move away. These targets keep the `departure` and mode constants that they move between
--10 and 10.
+-10 and 10. Listed hour or mode targets are scaled down together where needed, so that the unlisted ones keep, besides
+the tours that can take only them, 0.025 of the tours or less: no more than they had at the start of calibration, nor
+than the listed targets leave room for. To target those hours or modes too, list them with small positive targets.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 out_of_home_rates: {work: 0.25, education: 0.15}
@@ -570,7 +572,8 @@ aeq -p mount_isa run calibrate
 ```
 
 It writes to `demand_model/calibrated/` a copy of the coefficient files with the calibrated values, and
-`calibration_report.csv` with the target and the initial and final model value of each. From Python, on a model:
+`calibration_report.csv` with the target and the initial and final model value of each, and in `goal` the value it was
+met against where that differs from the target, as where listed shares are rescaled. From Python, on a model:
 
 ```python
 model = last_run("mount_isa")  # of run/simpletour_aequilibrae.py: with the skims of the project's last run

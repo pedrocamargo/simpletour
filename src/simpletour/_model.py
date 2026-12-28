@@ -812,7 +812,7 @@ class DemandModel:
         max_iterations : int
             Largest number of adjustments of the coefficients.
         tolerance : float
-            Stop once every model value is within this share of its target.
+            Stop once every model value is within this share of its target, or of its goal where that differs.
 
         Returns
         -------
@@ -821,7 +821,8 @@ class DemandModel:
             for mode, destination purpose and stops-per-leg shares under `all`, and for a zone target that names none),
             category (person type, "all" or a group of choosers as column=code, mode, clock hour, leg, number of stops,
             number of cars, tier, destination purpose or zone id; the group of an hour or mode share is in its purpose,
-            as work.car_sufficiency=0, and of car ownership and work from home is the purpose), target, and the initial
+            as work.car_sufficiency=0, and of car ownership and work from home is the purpose), target, goal (what it
+            was met against where that differs from the target, as where shares are rescaled, else NaN), and the initial
             and final model values. Its `attrs["history"]` holds the model values of every iteration: a table with a
             row per target, in the same order, and a column per iteration from 0.
         """

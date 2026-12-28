@@ -190,6 +190,74 @@ def test_targets_out_of_reach_are_skipped_and_the_others_met(demand_model, tmp_p
     assert np.abs(own["constant"]).max() <= 10
 
 
+def calibrate_hours(region, tmp_path, departure: dict, hours: dict) -> tuple[pd.DataFrame, float]:
+    """100 iterations to out-of-home hour targets from the given departure constants: the report and the largest
+    constant"""
+    model = model_with(region, tmp_path, ["departure", "all"], departure)
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": hours}}), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=100, tolerance=0.0)
+    own = model._context.coefficients.out_of_home
+    return report, max(np.abs(own["departure"][anchor]).max() for anchor in own["anchors"])
+
+
+def test_listed_hours_that_add_to_1_leave_some_to_the_others(region, tmp_path):
+    # no constant of the listed hours can empty hour 17, so they would rise together to the bound
+    hours = {9: 0.1, 10: 0.2, 11: 0.2, 12: 0.2, 14: 0.2, 16: 0.1}
+    report, largest = calibrate_hours(region, tmp_path, {12: 2.0, 17: 6.0}, hours)
+    assert largest <= 9
+    assert 0.9 < report["goal"].sum() < 0.975
+    assert report["final"].sum() == pytest.approx(report["goal"].sum(), abs=0.01)
+    np.testing.assert_allclose(report["final"], report["goal"], atol=0.005)
+
+
+def test_a_rare_listed_hour_keeps_the_listed_total(region, tmp_path):
+    departure = {10: -6.0, 12: 2.0, 13: 1.6, 17: 3.0}  # about half the tours leave in the listed hours at first
+    report, largest = calibrate_hours(region, tmp_path, departure, {10: 0.4, 12: 0.3, 13: 0.3})
+    assert report["initial"].sum() < 0.6
+    assert report["final"].sum() > 0.9
+    np.testing.assert_allclose(report["final"], report["goal"], atol=0.005)
+    assert largest <= 9
+
+
+def test_a_rarely_allowed_unlisted_mode_moves_no_other_constant(region, tmp_path):
+    # about 1% of the tours can go by walk_transit, which starts with about 0.75%: holding it there moves no other
+    allowed = {
+        "car_driver": ["car_driver", "walk"],
+        "bike": ["bike", "walk"],
+        "walk_transit": ["walk_transit", "walk", "car_passenger"],
+        "other": ["walk", "car_passenger"],
+    }
+    folder = shutil.copytree(region.parent, tmp_path / "model", ignore=shutil.ignore_patterns("output"))
+    edit(folder / "coefficients" / "out_of_home.yml", ["mode", "allowed"], allowed)
+    edit(folder / "coefficients" / "out_of_home.yml", ["mode", "constant", "walk_transit"], 4.0)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    modes = {"car_driver": 0.57, "car_passenger": 0.21, "walk": 0.16, "bike": 0.06}
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_mode_shares": {"all": modes}}), encoding="utf-8")
+    before = model._context.coefficients.out_of_home["constant"].copy()
+    report = model.calibrate(path, max_iterations=40, tolerance=0.0)
+    np.testing.assert_allclose(model._context.coefficients.out_of_home["constant"], before, atol=0.5)
+    np.testing.assert_allclose(report["final"], report["goal"].fillna(report["target"]), atol=0.01)
+
+
+def test_rarely_open_unlisted_hours_move_no_other_constant(region, tmp_path):
+    # every hour that a tour can leave in but 4 to 6, which 2% of the tours can
+    hours = {7: 0.01, 8: 0.02, 9: 0.04, 10: 0.08, 11: 0.08, 12: 0.28, 13: 0.228, 14: 0.1, 15: 0.06, 16: 0.04, 17: 0.03}
+    hours |= {18: 0.01, 19: 0.005, 20: 0.003, 21: 0.002, 22: 0.002, 23: 0.004, 0: 0.002, 1: 0.002, 2: 0.002}
+    model = DemandModel(shutil.copytree(region.parent, tmp_path / "model") / region.name)
+    set_skims(model, SyntheticSupply(region.parent))
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": hours}}), encoding="utf-8")
+    departure = model._context.coefficients.out_of_home["departure"]["work"]
+    before = departure.copy()
+    report = model.calibrate(path, max_iterations=40, tolerance=0.0)
+    common = range(9, 16)  # the hours of enough tours for their constants to be settled
+    np.testing.assert_allclose([departure[h] for h in common], [before[h] for h in common], atol=0.75)
+    np.testing.assert_allclose(report["final"], report["goal"].fillna(report["target"]), atol=0.012)
+
+
 @pytest.mark.parametrize(
     ("targets", "match"),
     [

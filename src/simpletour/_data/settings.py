@@ -359,7 +359,7 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     one for each of n income bands; read as the list), a `Term` (a number or a functional form), a dict of specs (those
     keys only) or a tuple (allowed keys or None, spec of each value, what a key is called).
     """
-    if isinstance(spec, (Term, Segments, DistrictPairs, SizeForm, SizeScale)):
+    if isinstance(spec, (Term, Segments, DistrictPairs, SizeForm, SizeScale, FirstOf)):
         return spec.parse(value, where)
     if isinstance(spec, dict):
         value = check_mapping(value, where, spec)
@@ -381,6 +381,19 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     if not isinstance(values, list) or not values or (spec and len(values) != spec):
         raise ValueError(f"{where}: expected a list of {spec or 'one or more'} numbers")
     return [check_number(v, where) for v in values]
+
+
+class FirstOf:
+    """The spec of a list of n numbers or more, of which the first n are read; missing, n zeros"""
+
+    def __init__(self, n: int):
+        self.n = n
+
+    def parse(self, value: Any, where: str) -> list[float]:
+        values = [0.0] * self.n if value is None else value
+        if not isinstance(values, list) or len(values) < self.n:
+            raise ValueError(f"{where}: expected a list of at least {self.n} numbers")
+        return [check_number(v, where) for v in values][: self.n]
 
 
 class SizeForm:
@@ -1208,13 +1221,14 @@ def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...],
     if not 1 <= most <= len(STOP_NAMES[0]):
         raise ValueError(f"{file}: max_per_leg: expected 1 to {len(STOP_NAMES[0])}, got {most}")
 
-    def stop_spec(width: int) -> dict:  # a coefficient per alternative
-        term = Term(width=width, by=by)
+    def stop_spec(width: int, longer: bool = False) -> dict:  # a coefficient per alternative
+        term = Term(width=width, by=by, longer=longer)
+        numbers = FirstOf(width) if longer else width
         return {
-            "constant": width,
+            "constant": numbers,
             "duration": term,
-            "transit": width,
-            "active": width,
+            "transit": numbers,
+            "active": numbers,
             "return_hour": term,
             "distance": term,
             "person_columns": (None, term, "column"),
@@ -1224,7 +1238,7 @@ def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...],
 
     # Which legs have a stop, and how many a leg that has one has
     frequency = _by_purpose(raw.get("frequency"), stop_spec(4), settings.purposes, f"{file}: frequency", named)
-    number_spec = stop_spec(most) | {"return_leg": most}
+    number_spec = stop_spec(most, longer=True) | {"return_leg": FirstOf(most)}  # max_per_leg can change under them
     number = _by_purpose(raw.get("number"), number_spec, settings.purposes, f"{file}: number", named)
 
     stops = (named, float, "purpose")

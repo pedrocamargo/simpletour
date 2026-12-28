@@ -329,7 +329,9 @@ class DemandModel:
         further = {}  # the stops of each leg after the first
         for k in range(1, ctx.coefficients.stops["max_per_leg"]):
             for leg, names in enumerate(STOP_NAMES):
-                purpose, zone = tours.stops(leg)[k]
+                stops = tours.stops(leg)
+                # none before the stops are chosen
+                purpose, zone = stops[k] if k < len(stops) else (np.full(len(tours), -1, np.int32),) * 2
                 further[f"stop_{names[k]}_purpose"] = _named(purpose, purposes)
                 further[f"stop_{names[k]}_zone_id"] = _ids(zone_ids, zone)
         return {
@@ -754,10 +756,10 @@ class DemandModel:
         -------
         pandas.DataFrame
             One row per target: measure, purpose ("all" for car ownership, work from home and trip distances by mode,
-            for mode and destination purpose shares under `all`, and for a zone target that names none), category
-            (person type, "all" or a group of choosers as column=code, mode, clock hour, leg, number of cars, tier,
-            destination purpose or zone id; the group of an hour or mode share is in its purpose, as
-            work.car_sufficiency=0, and of car ownership and work from home is the purpose), target, and the initial
+            for mode, destination purpose and stops-per-leg shares under `all`, and for a zone target that names none),
+            category (person type, "all" or a group of choosers as column=code, mode, clock hour, leg, number of stops,
+            number of cars, tier, destination purpose or zone id; the group of an hour or mode share is in its purpose,
+            as work.car_sufficiency=0, and of car ownership and work from home is the purpose), target, and the initial
             and final model values. Its `attrs["history"]` holds the model values of every iteration: a table with a
             row per target, in the same order, and a column per iteration from 0.
         """

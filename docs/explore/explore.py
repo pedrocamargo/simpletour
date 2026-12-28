@@ -493,7 +493,7 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
         tables["tour_destination"].append(_table("Zone constants, by zone_id", constants))
     tables["stops"] = [
         {
-            "title": "Number of stops",
+            "title": "Which legs have stops",
             "kind": "utility",
             "columns": list(STOP_CHOICES),
             "rows": [
@@ -679,7 +679,7 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
     for mode, named in coefficients.departure_mode.zone_columns.items():
         for column in named:
             use("land use", column, "departure_mode", f"zone_columns.{mode}")
-    for part in ("frequency", "number"):
+    for part in ("frequency", "number") if coefficients.stops["max_per_leg"] > 1 else ("frequency",):
         for purpose, entry in coefficients.stops[part].items():
             for section, kind in (("person_columns", "person"), ("household_columns", "household")):
                 for column in entry[section]:
@@ -707,7 +707,9 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
 def _by_uses(coefficients, use: Callable) -> None:
     """The population columns that `by` terms read"""
     nodes = {name: getattr(coefficients, name) for name in ("work_location", "school_location", "tour_frequency")}
-    nodes |= {"tour_destination": coefficients.tour_destination, "stops": coefficients.stops}
+    stops = coefficients.stops
+    stops = {k: v for k, v in stops.items() if k != "number" or stops["max_per_leg"] > 1}  # `number` is read above 1
+    nodes |= {"tour_destination": coefficients.tour_destination, "stops": stops}
     nodes["departure_mode"] = coefficients.departure_mode.person_columns
     nodes["car_ownership"] = coefficients.car_ownership
     for node, tree in nodes.items():

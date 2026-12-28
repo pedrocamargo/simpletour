@@ -399,8 +399,8 @@ def test_tours_take_the_cost_of_their_households_band(model):
         departure_mode.run(model)
         own = model.population.income_band[model.tours.household_index] == b
         for field in dataclasses.fields(Tours):
-            values = getattr(model.tours, field.name)[own]
-            np.testing.assert_array_equal(getattr(by_band, field.name)[band == b], values, field.name)
+            if (values := getattr(model.tours, field.name)) is not None:  # not of further stops
+                np.testing.assert_array_equal(getattr(by_band, field.name)[band == b], values[own], field.name)
 
 
 # The design's gate: income bands that share one cost, run as three bands in the kernels, make every choice of one band

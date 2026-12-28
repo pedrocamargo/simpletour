@@ -174,10 +174,14 @@ def test_more_stops_follow_the_constants_and_keep_the_legs_and_first_stops_of_on
     assert not tours.stop_count(0).max() > 1
     several(ctx, [0.0, -0.5, -1.0])
     stops.run(ctx)
+    # but for the zones of walk and bike legs, whose range holds for the whole of a leg with several stops
+    active = np.isin(tours.mode, [WALK, BIKE])
     for name, value in zip(STOP_FIELDS, before, strict=True):
-        np.testing.assert_array_equal(getattr(tours, name), value)
+        np.testing.assert_array_equal(getattr(tours, name)[~active], value[~active])
+    for leg, zone in enumerate((before[1], before[3])):
+        np.testing.assert_array_equal(tours.stop_count(leg) > 0, zone >= 0)
 
-    number = np.concatenate([tours.stop_count(0), tours.stop_count(1)])
+    number = np.concatenate([tours.stop_count(0)[~active], tours.stop_count(1)[~active]])
     count = np.bincount(number)[1:]
     share = np.exp([0.0, -0.5, -1.0])
     share /= share.sum()
@@ -194,11 +198,44 @@ def test_more_stops_follow_the_constants_and_keep_the_legs_and_first_stops_of_on
     assert np.diff(trips.trip_id)[same].tolist() == [1] * int(same.sum())
 
 
+@pytest.mark.parametrize("form", ["linear", "spline"])
+def test_walk_and_bike_legs_with_several_stops_are_within_their_range(ctx, form):
+    if form == "spline":
+        impedance = ctx.coefficients.stops["location"]["impedance"]
+        for mode in ("walk", "bike"):
+            impedance[mode] = as_spline(impedance[mode])
+    several(ctx, [0.0, 0.0, 0.0])
+    table = ctx.settings._mode_table
+    active = [m for m, kind in enumerate(table.kind.tolist()) if terms.KINDS[kind] in ("walk", "bike")]
+    tours = random_tours(ctx, 20_000, modes=tuple(active))
+    stops.run(ctx)
+    for leg, (start, end) in enumerate(((tours.origin, tours.destination), (tours.destination, tours.origin))):
+        km, at = np.zeros(len(tours)), start
+        for _, zone in tours.stops(leg):
+            made = zone >= 0
+            field = (table.kind[tours.mode] == terms.KINDS.index("bike")).astype(int)
+            km[made] += ctx.skims._active[field[made], at[made], zone[made]]
+            at = np.where(made, zone, at)
+        km += ctx.skims._active[field, at, end]
+        number = tours.stop_count(leg)
+        assert (number > 1).any()
+        assert (km[number > 1] <= table.max_km[tours.mode][number > 1].astype(np.float32)).all()
+
+
+def test_further_stops_are_held_only_where_allowed(ctx):
+    tours = random_tours(ctx, 100)
+    stops.run(ctx)
+    assert tours.stop_out2_zone is None and len(tours.stops(0)) == 1
+    several(ctx, [0.0, 0.0])
+    stops.run(ctx)
+    assert tours.stop_out2_zone is not None and tours.stop_out3_zone is None and len(tours.stops(1)) == 2
+
+
 def test_further_stops_follow_from_the_stop_before(ctx):
     several(ctx, [-20.0, -20.0, 0.0])  # three on every leg that has stops
     tours = random_tours(ctx, 20_000)
     stops.run(ctx)
-    assert (tours.stop_out3_zone >= 0).sum() > 1_000
+    assert (tours.stops(0)[2][1] >= 0).sum() > 1_000
     distance = ctx.skims._active
     for rows, start, stop, end, _ in stops_of(tours):
         transit = tours.mode[rows] == WALK_TRANSIT

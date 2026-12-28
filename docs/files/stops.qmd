@@ -74,7 +74,8 @@ table(["tour purpose", "term", "none", "outbound", "return", "both"], rows, labe
 `max_per_leg` is the most stops on a leg, 1 (the default) to 3. Above 1, each leg that `frequency` gives stops draws how
 many it has, from a logit over 1 to `max_per_leg` stops, each leg on its own. `number` holds its terms: those of
 `frequency`, merged likewise, every coefficient a list of one per number of stops, one stop first, and `return_leg`,
-added on the return leg. Missing terms are zero, so without `number` every number of stops is equally likely.
+added on the return leg. Missing terms are zero, so without `number` every number of stops is equally likely. A list may
+be longer than `max_per_leg`, and its first entries are read, so `max_per_leg` can change without editing the lists.
 
 $$P(n \mid \text{the leg has stops}) \propto \exp V_n, \qquad n = 1, \dots, N$$
 
@@ -95,7 +96,7 @@ number:
 ```
 
 The frequency draws of a tour are the same whatever `max_per_leg` is, and so are the purpose and zone of the first stop
-of each leg.
+of each leg, but for the zone on a walk or bike leg with several stops, [whose range](#location) holds for the whole leg.
 
 ## `purpose`
 
@@ -133,8 +134,11 @@ with $\alpha_{pj}$ the zone's [constant](tour-destination.qmd#keys) of purpose $
 | `size.<purpose>.<column>` | $\gamma_{pc}$; a size term for every stop purpose with a positive weight, non-negative, at least one positive |
 
 There is no intrazonal transit, so a transit tour reaches a stop in the zone of $o$ or $d$ on foot. The range of a walk
-or bike mode applies from $o$ to the stop and from the stop to $d$. A stop without an available zone is dropped, with
-those after it on the leg. Every trip of a leg departs in the leg's period and hour.
+or bike mode applies from $o$ to the stop and from the stop to $d$, so a leg with one stop can be up to twice `max_km`
+long. A leg with several stops is within `max_km` as a whole: each of them, the first too, goes only where the km to it
+from the stop before, or the leg's start, and on to the leg's end are within what the leg has left of the range. Where no
+zone allows that for the first stop, the leg has the one stop that it would have alone. A stop without an available zone
+is dropped, with those after it on the leg. Every trip of a leg departs in the leg's period and hour.
 
 Each impedance is a number, $\beta$, or a `linear`, `log`, `linear_log`, `box_cox`, `spline` or `bands`
 [form](forms.qmd) $f_m$ of the detour, which replaces $\beta_m\,(t_{oj} + t_{jd})$ with

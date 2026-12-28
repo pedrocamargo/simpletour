@@ -72,7 +72,8 @@ def utility(
     for name, term in section["person_columns"].items():
         value += added(term, population.person_columns[name][persons])
     for name, term in section["household_columns"].items():
-        value += added(term, population.hh_columns[name][household])
+        column = ctx.segment.astype(np.float64) if name == "car_sufficiency" else population.hh_columns[name]
+        value += added(term, column[household])
     for name, term in section["zone_columns"].items():
         value += added(term, measures.zone_column(ctx, name)[population.home_zone[household]])
     return value

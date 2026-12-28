@@ -1,5 +1,5 @@
 import shutil
-from dataclasses import replace
+from dataclasses import fields, replace
 
 import numpy as np
 import pandas as pd
@@ -457,5 +457,187 @@ def test_unknown_districts_are_refused(region, tmp_path, districts, message):
     model, _ = _with_districts(region, tmp_path)
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"tour_rates": {"shopping": {"districts": districts}}}), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        model.calibrate(path)
+
+
+def _with_groups(region, tmp_path):
+    """A model of the region with districts, income bands, distance terms by segment in one form or the other, and
+    departure shifts by car sufficiency"""
+    folder = shutil.copytree(region.parent, tmp_path / "groups", ignore=shutil.ignore_patterns("output"))
+    land = pd.read_parquet(folder / "landuse.parquet")
+    land["district"] = np.digitize(land["x"], np.quantile(land["x"], [1 / 3, 2 / 3])) + 1
+    land.to_parquet(folder / "landuse.parquet", index=False)
+    edit(folder / region.name, ["districts"], "district")
+    edit(folder / region.name, ["population", "income_bands"], [40_000, 80_000])
+    files = folder / "coefficients"
+    by = {"linear": -0.08, "log": -0.35, "by": "car_sufficiency", "values": {0: {"log": -0.7}}}
+    edit(files / "tour_destination.yml", ["social", "distance"], by)
+    segments = {"by": "car_sufficiency", "values": {0: {"distance": {"linear": -0.1, "log": -0.5}}}}
+    edit(files / "tour_destination.yml", ["personal_business", "segments"], segments)
+    (files / "segment.csv").write_text("purpose,segment,term,hour,value\nwork,1,duration,9,0.2\n")
+    edit(files / "departure_mode.yml", ["segment_departure"], {"by": "car_sufficiency", "file": "segment.csv"})
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    return model
+
+
+def _calibrate_and_write(model, tmp_path, targets, tolerance):
+    """Calibrate to targets that the model is off, and check that what is written loads as the model has it"""
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20, tolerance=tolerance)
+    error = report[["initial", "final"]].div(report["target"], axis=0).sub(1).abs()
+    assert (error["final"] <= tolerance).all() and error["initial"].max() > 0.2, report
+
+    model.write_coefficients(tmp_path / "coefficients")
+    ctx = model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    for name in ("tour_frequency", "tour_destination", "work_location", "school_location", "car_ownership", "stops"):
+        assert getattr(written, name) == getattr(ctx.coefficients, name), name
+    for field in fields(written.departure_mode):
+        value, expected = (
+            getattr(written.departure_mode, field.name),
+            getattr(ctx.coefficients.departure_mode, field.name),
+        )
+        if isinstance(expected, np.ndarray):
+            np.testing.assert_allclose(value, expected, rtol=1e-12, err_msg=field.name)
+        else:
+            assert value == expected, field.name
+    return report
+
+
+def test_distances_and_same_district_shares_by_segment(region, tmp_path):
+    model = _with_groups(region, tmp_path)
+    targets = {
+        "tour_distances": {
+            "shopping": {"all": 3.2, "by": "income_band", "values": {1: 2.7, 3: 3.6}},
+            "social": {"by": "car_sufficiency", "values": {0: 2.6, 2: 3.8}},
+            "personal_business": {"by": "income_band", "values": {1: 3.0, 3: 3.6}},
+            "work": {"all": 3.6, "by": "person_type", "values": {"full_time_worker": 3.8, "part_time_worker": 3.0}},
+        },
+        "trip_distances": {"education": {"by": "sex", "values": {0: 2.4, 1: 3.0}}},
+        "same_district_shares": {"work": {"by": "person_type", "values": {"part_time_worker": 0.65}}},
+    }
+    _calibrate_and_write(model, tmp_path, targets, tolerance=0.03)
+
+    files = model.coefficients["tour_destination"]
+    shopping = files["shopping"]["segments"]  # created from the entry's terms
+    assert shopping["by"] == "income_band" and list(shopping["values"]) == [1, 3]
+    assert files["social"]["distance"]["by"] == "car_sufficiency"  # a code added to the `by` term
+    assert list(files["social"]["distance"]["values"]) == [0, 2]
+    # an entry with segments by another `by` gets terms by the targets' in them and in its own
+    business = files["personal_business"]
+    assert business["distance"]["by"] == business["segments"]["values"][0]["distance"]["by"] == "income_band"
+    worker = model.coefficients["work_location"]["commute"]["segments"]["values"]["part_time_worker"]
+    assert set(worker) == {"distance", "same_district"}
+
+
+def test_hour_targets_by_segment_move_its_shifts(region, tmp_path):
+    model = _with_groups(region, tmp_path)
+    before = model._context.coefficients.departure_mode.out_hour.copy()
+    targets = {
+        "departure_hours": {
+            "work": {"all": {8: 0.4}, "by": "car_sufficiency", "values": {0: {7: 0.45}, 2: {7: 0.2}}},
+            "shopping": {"by": "car_sufficiency", "values": {0: {12: 0.3}, 1: {12: 0.2}, 2: {12: 0.1}}},
+        },
+        "return_hours": {"work": {"by": "car_sufficiency", "values": {0: {17: 0.3}}}},
+        "trip_departure_hours": {"education": {"by": "car_sufficiency", "values": {2: {7: 0.3}}}},
+        "tour_durations": {"social": {"by": "car_sufficiency", "values": {1: {3: 0.5}}}},
+    }
+    _calibrate_and_write(model, tmp_path, targets, tolerance=0.01)
+
+    departure = model._context.coefficients.departure_mode
+    names = model.settings.purposes
+    np.testing.assert_array_equal(departure.out_hour[names.index("shopping")], before[names.index("shopping")])
+    assert np.count_nonzero(departure.out_hour_seg[names.index("shopping")][1:]) == 3
+    table = pd.read_csv(tmp_path / "coefficients" / "segment.csv")
+    assert set(table["segment"]) == {0, 1, 2}
+
+
+def test_rates_and_shares_by_population_column_and_district(region, tmp_path):
+    model = _with_groups(region, tmp_path)
+    targets = {
+        "tour_rates": {
+            "shopping": {"all": 0.3, "by": "sex", "values": {0: 0.36, 1: 0.24}},
+            "social": {"by": "car_sufficiency", "values": {1: 0.3, 2: 0.15}},
+            "personal_business": {"by": "income_band", "values": {1: 0.3, 3: 0.2}},
+        },
+        "car_ownership": {
+            "all": {0: 0.05},
+            "by": "income_band",
+            "values": {1: {0: 0.12}, 3: {3: 0.35}},
+            "districts": {"column": "district", "shares": {1: {2: 0.5}}},
+        },
+        "work_from_home": {
+            "all": {"home": 0.1},
+            "by": "sex",
+            "values": {0: {"home": 0.07}, 1: {"home": 0.13}},
+            "districts": {"column": "district", "shares": {1: {"home": 0.15}}},
+        },
+    }
+    _calibrate_and_write(model, tmp_path, targets, tolerance=0.03)
+
+    ctx = model._context
+    frequency = ctx.coefficients.tour_frequency
+    assert list(frequency["social"]["household_columns"]["car_sufficiency"]["values"]) == [1, 2]
+    assert frequency["personal_business"]["household_columns"]["income"]["edges"] == [40_000, 80_000]
+    # every person has a code with a target, so `all` sets the level and the codes the differences
+    values = frequency["shopping"]["person_columns"]["sex"]["values"]
+    persons = pd.Series(ctx.population.person_columns["sex"]).value_counts()
+    assert sum(persons[code] * value for code, value in values.items()) == pytest.approx(0, abs=1e-6)
+
+
+def test_mode_shares_by_car_sufficiency_income_band_and_column(region, tmp_path):
+    model = _with_groups(region, tmp_path)
+    constants = model._context.coefficients.departure_mode.asc.copy()
+    targets = {
+        "mode_shares": {
+            "work": {"by": "car_sufficiency", "values": {2: {"car_driver": 0.65, "bike": 0.06}}},
+            "all": {"by": "income_band", "values": {1: {"walk": 0.2}, 3: {"walk": 0.06}}},
+        },
+        "trip_mode_shares": {"shopping": {"by": "car_sufficiency", "values": {1: {"bike": 0.1}}}},
+    }
+    _calibrate_and_write(model, tmp_path, targets, tolerance=0.01)
+
+    ctx = model._context
+    moved = np.argwhere(ctx.coefficients.departure_mode.asc != constants)  # purpose, car sufficiency, mode
+    modes, purposes = list(ctx.settings._mode_table.names), ctx.settings.purposes
+    expected = [("work", 2, "car_driver"), ("work", 2, "bike"), ("shopping", 1, "bike")]
+    assert sorted(map(tuple, moved)) == sorted((purposes.index(p), s, modes.index(m)) for p, s, m in expected)
+    assert model.coefficients["departure_mode"]["person_columns"]["walk"]["income"]["form"] == "bands"
+
+    path = tmp_path / "column.yml"
+    shares = {"by": "sex", "values": {0: {"bike": 0.11}, 1: {"bike": 0.05}}}
+    path.write_text(yaml.safe_dump({"mode_shares": {"all": shares}}), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+    assert list(model.coefficients["departure_mode"]["person_columns"]["bike"]["sex"]["values"]) == [0, 1]
+
+
+@pytest.mark.parametrize(
+    ("targets", "message"),
+    [
+        ({"departure_hours": {"work": {"by": "income_band", "values": {1: {8: 0.4}}}}}, "segment_departure"),
+        ({"departure_hours": {"work": {"by": "car_sufficiency", "values": {3: {8: 0.4}}}}}, "no car_sufficiency 3"),
+        ({"tour_distances": {"social": {"by": "person_type", "values": {"alien": 3.0}}}}, "no person_type 'alien'"),
+        ({"tour_distances": {"social": {"by": "income_band", "values": {4: 3.0}}}}, "no income_band 4"),
+        ({"tour_distances": {"social": {"by": "nope", "values": {1: 3.0}}}}, "no integer column 'nope'"),
+        ({"tour_rates": {"social": {"by": "sex", "values": {2: 0.3}}}}, "no sex 2"),
+        ({"car_ownership": {"by": "car_sufficiency", "values": {0: {0: 0.1}}}}, "cars are not chosen before"),
+        ({"mode_shares": {"work": {"by": "sex", "values": {0: {"walk": 0.1}}}}}, "give sex under all"),
+        (
+            {
+                "tour_distances": {"work": {"by": "sex", "values": {0: 3.0}}},
+                "same_district_shares": {"work": {"by": "income_band", "values": {1: 0.5}}},
+            },
+            "one `by` of segments",
+        ),
+    ],
+)
+def test_unknown_segments_and_codes_are_refused(region, tmp_path, targets, message):
+    model = _with_groups(region, tmp_path)
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         model.calibrate(path)

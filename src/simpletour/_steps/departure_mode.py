@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import itertools
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -32,7 +32,9 @@ _ESTIMATED = [terms.MODE_TERMS.index(term) for term in terms.ESTIMATED_TERMS]
 _ELASTICITY = terms.MODE_TERMS.index("cost_income_elasticity")
 
 
-def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> None:
+def run(
+    ctx: ModelContext, expected: bool = False, by_mode: bool = False, persons: Sequence[np.ndarray] = ()
+) -> list[dict[str, np.ndarray]]:
     """Choose the mode, departure periods and hours, and stations of every tour, and price the full lots.
 
     Takes `ctx.tours` sorted by person, purpose and instance, the order in which a person's tours are scheduled, and
@@ -47,6 +49,13 @@ def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> Non
         Also set `ctx.expected_departure`, which calibration compares with its targets.
     by_mode : bool, optional
         With `expected`, also its sums by mode and hour, `out_hour_mode` and `ret_hour_mode`.
+    persons : sequence of np.ndarray, optional
+        With `expected`, masks of the persons of the model whose tours to sum on their own too.
+
+    Returns
+    -------
+    list of dict
+        Of each mask of `persons`, its sums as `ctx.expected_departure`.
     """
     ctx.measures_current = False  # the lot prices move
     settings, tours = ctx.settings, ctx.tours
@@ -71,6 +80,10 @@ def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> Non
         )
 
     choices = _price_lots(ctx, simulate, expected, candidates)
+    of_persons = []
+    for mask in persons:  # the same probabilities, as all the tours of a person are summed or none
+        sums = simulate(np.flatnonzero(mask[tours.person_index]))
+        of_persons.append({n.removeprefix("expected_"): v for n, v in sums.items() if n.startswith("expected_")})
     ctx.expected_departure = {}
     if expected:
         del choices["expected_pair"]
@@ -81,6 +94,7 @@ def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> Non
     found = tours.mode >= 0
     ctx.tours = tours if found.all() else tours.take(found)
     logger.info("Dropped %d of %d tours without an available mode", len(tours) - len(ctx.tours), len(tours))
+    return of_persons
 
 
 def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None)) -> dict[str, np.ndarray]:

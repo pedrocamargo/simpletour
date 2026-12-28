@@ -16,6 +16,42 @@ export function softmax(u, scale = 1) {
   return u.map((x) => (x === -Infinity ? 0 : Math.exp((x - all) / scale)));
 }
 
+// Functional forms -----------------------------------------------------------------------------------------------------
+
+// A term's utility at x, as `evaluate` of src/simpletour/_forms.py gives it; `a` picks the alternative where the
+// coefficients are lists
+export function evaluate(term, x, a) {
+  const of = (coefficient) => (a === undefined ? coefficient : coefficient[a]);
+  switch (term.form) {
+    case "linear":
+      return of(term.value) * x;
+    case "log":
+      return of(term.value) * ln(x + term.shift);
+    case "linear_log":
+      return of(term.linear) * x + of(term.log) * Math.log1p(x);
+    case "box_cox": {
+      const shifted = x + term.shift;
+      return of(term.value) * (term.power === 0 ? ln(shifted) : (shifted ** term.power - 1) / term.power);
+    }
+    case "spline": {
+      const { knots, values } = term;
+      let u = of(values[0]) * Math.min(x, knots[0]) + of(values[knots.length]) * Math.max(x - knots.at(-1), 0);
+      for (let i = 1; i < knots.length; i++) u += of(values[i]) * Math.min(Math.max(x - knots[i - 1], 0), knots[i] - knots[i - 1]);
+      return u;
+    }
+    case "bands":
+      return of(term.values[term.edges.filter((edge) => x >= edge).length]);
+    default: // categories, keyed by the number as text
+      return Object.entries(term.values).reduce((u, [category, value]) => u + (Number(category) === x ? of(value) : 0), 0);
+  }
+}
+
+// Whether every coefficient of a term is 0
+export const isZero = (term) => ![term.value, term.linear, term.log, ...Object.values(term.values ?? {})].flat().some(Boolean);
+
+// The sum of the terms of columns, {column: term}, at their values
+const columnTerms = (terms, values, a) => Object.entries(terms).reduce((u, [name, term]) => u + evaluate(term, values[name] ?? 0, a), 0);
+
 // Departure time and mode ----------------------------------------------------------------------------------------------
 
 const ACCESS = ["park_and_ride", "kiss_and_ride", "bike_and_ride"];
@@ -37,8 +73,23 @@ export function settle(data, tour, held) {
   return t;
 }
 
+// The utility of paying x once: cost * x, or with the purpose's forms of cost (a log of the payment, an elasticity to
+// household income, damping by the distance of the tour)
+function payment(data, t) {
+  const c = data.departure.terms[t.purpose];
+  const bands = data.departure.cost[t.purpose];
+  const cost = bands[bands.length > 1 ? t.band : 0];
+  const income = c.cost_income_elasticity
+    ? (c.income_reference / Math.max(t.income, 0.1 * c.income_reference)) ** c.cost_income_elasticity
+    : 1;
+  const damping = c.cost_distance_elasticity
+    ? (Math.max(t.distance, c.cost_distance_minimum) / c.cost_distance_reference) ** -c.cost_distance_elasticity
+    : 1;
+  return (x) => income * damping * (cost * x + c.log_cost * Math.log1p(x));
+}
+
 // What a mode's utility is made of, out and back, but for the departure terms; null where the tour can't take it
-function utilityTerms(data, t, m, cost) {
+function utilityTerms(data, t, m, pay) {
   const mode = data.modes[m];
   const c = data.departure.terms[t.purpose];
   const kind = mode.kind;
@@ -46,16 +97,21 @@ function utilityTerms(data, t, m, cost) {
   const terms = { Constant: data.departure.asc[t.purpose][t.sufficiency][m] };
   const add = (name, value) => (terms[name] = (terms[name] ?? 0) + value);
   const station = ACCESS.includes(kind);
+  // A car leg's operating cost and toll are one payment, which matters to a log of cost
+  const drive = (share) => {
+    const [running, toll] = [share * t.operating_cost * t.distance, share * t.toll];
+    if (c.log_cost) return add("Operating cost and tolls", 2 * pay(running + toll));
+    add("Operating cost", 2 * pay(running));
+    add("Tolls", 2 * pay(toll));
+  };
 
   if (kind === "car_driver") {
     add("Car time", 2 * c.car_time * t.car_time);
-    add("Operating cost", 2 * cost * t.operating_cost * t.distance);
-    add("Tolls", 2 * cost * t.toll);
-    add("Parking per tour", cost * c.parking_share * t.parking);
+    drive(1);
+    add("Parking per tour", pay(c.parking_share * t.parking));
   } else if (kind === "car_passenger") {
     add("Passenger time", 2 * c.car_passenger_time * t.car_time);
-    add("Operating cost", 2 * cost * c.passenger_cost_share * t.operating_cost * t.distance);
-    add("Tolls", 2 * cost * c.passenger_cost_share * t.toll);
+    drive(c.passenger_cost_share);
   } else if (kind === "walk" || kind === "bike") {
     if (t.distance > mode.maxKm) return null;
     const perKm = (60 / mode.speed) * (kind === "walk" ? c.walk_time : c.bike_time);
@@ -70,19 +126,19 @@ function utilityTerms(data, t, m, cost) {
     add("Waiting", 2 * c.transit_wait * t.wait);
     add("Walking to and from stops", 2 * c.transit_walk * t.walk);
     add("Transfers", 2 * c.transit_boarding * (t.boardings - 1));
-    add("Fare", 2 * cost * paid);
+    add("Fare", 2 * pay(paid));
   }
   if (kind === "park_and_ride" || kind === "kiss_and_ride") {
     add("Car time to the station", (2 * c.access_car_time * 60 * t.access_km) / t.car_speed);
   }
-  if (kind === "park_and_ride") add("Operating cost", 2 * cost * t.operating_cost * t.access_km);
+  if (kind === "park_and_ride") add("Operating cost", 2 * pay(t.operating_cost * t.access_km));
   if (kind === "bike_and_ride") {
     if (t.access_km > mode.maxKm) return null;
     add("Bike time", (2 * c.bike_time * 60 * t.access_km) / mode.speed);
   }
-  if (kind === "park_and_ride" || kind === "bike_and_ride") add("Station lot cost", cost * t.lot_cost);
-  for (const [column, beta] of Object.entries(data.departure.columns[mode.name] ?? {})) {
-    add(column, beta * (t.columns[column] ?? 0));
+  if (kind === "park_and_ride" || kind === "bike_and_ride") add("Station lot cost", pay(t.lot_cost));
+  for (const [columns, values] of [[data.departure.columns, t.columns], [data.departure.zoneColumns, t.dest]]) {
+    for (const [column, term] of Object.entries(columns[mode.name] ?? {})) add(column, evaluate(term, values[column] ?? 0));
   }
   return terms;
 }
@@ -138,17 +194,17 @@ export function nested(data, purpose, u) {
 export function departureMode(data, t) {
   const d = data.departure;
   const p = t.purpose;
-  const cost = d.cost[p][d.cost[p].length > 1 ? t.band : 0];
+  const pay = payment(data, t);
   const scale = d.timeScale[p];
   const [out, ret, duration] = [d.out[p][t.type], d.ret[p][t.type], d.duration[p][t.type]];
   const hourly = t.parking_rate
-    ? (n) => cost * d.terms[p].parking_share * Math.min(t.parking_rate * Math.max(n, 1), t.parking_cap || Infinity)
+    ? (n) => pay(d.terms[p].parking_share * Math.min(t.parking_rate * Math.max(n, 1), t.parking_cap || Infinity))
     : undefined;
   const plain = departure(hourPairs(out, ret, duration), scale);
   const parked = hourly ? departure(hourPairs(out, ret, duration, hourly), scale) : plain;
 
   const modes = data.modes.map((mode, m) => {
-    const terms = utilityTerms(data, t, m, cost);
+    const terms = utilityTerms(data, t, m, pay);
     const hours = mode.kind === "car_driver" ? parked : plain;
     if (!terms) return { terms: null, hours, u: -Infinity };
     terms["Departure and return times"] = hours.value;
@@ -166,17 +222,15 @@ const logIncome = (income) => ln(Math.max(income, 1000) / 10_000);
 // Shares of 0, 1, 2 and 3+ cars. v.columns holds the household columns, v.zone the home zone's
 export function carOwnership(data, v) {
   const { terms, household_columns, zone_columns } = data.car;
-  const values = { constant: 1, adults: v.adults, workers: v.workers, children: v.children };
+  const values = { adults: v.adults, workers: v.workers, children: v.children };
   values.log_income = logIncome(v.income);
   values.income = Math.max(v.income, 0);
   values.work_accessibility = v.work_accessibility;
   values.shopping_accessibility = v.shopping_accessibility;
   const u = [0, 1, 2, 3].map((cars) => {
-    let x = 0;
-    for (const [name, beta] of Object.entries(terms)) x += beta[cars] * values[name];
-    for (const [name, beta] of Object.entries(household_columns)) x += beta[cars] * (v.columns[name] ?? 0);
-    for (const [name, beta] of Object.entries(zone_columns)) x += beta[cars] * (v.zone[name] ?? 0);
-    return x;
+    let x = terms.constant[cars];
+    for (const [name, term] of Object.entries(terms)) if (name !== "constant") x += evaluate(term, values[name], cars);
+    return x + columnTerms(household_columns, v.columns, cars) + columnTerms(zone_columns, v.zone, cars);
   });
   return softmax(u);
 }
@@ -184,10 +238,9 @@ export function carOwnership(data, v) {
 // Shares of commuting and of each tier of work from home
 export function workFromHome(data, v) {
   const tiers = Object.values(data.workFromHome).map((tier) => {
-    let x = tier.constant + tier.part_time * v.part_time + (tier.income_100k * v.income) / 100_000;
-    x += tier.sector[data.sectors[v.sector]] + tier.commute_logsum * v.commute_logsum;
-    for (const [name, beta] of Object.entries(tier.person_columns)) x += beta * (v.columns[name] ?? 0);
-    return x;
+    let x = tier.constant + tier.part_time * v.part_time + evaluate(tier.income_100k, v.income / 100_000);
+    x += tier.sector[data.sectors[v.sector]] + evaluate(tier.commute_logsum, v.commute_logsum);
+    return x + columnTerms(tier.person_columns, v.columns);
   });
   return softmax([0, ...tiers]);
 }
@@ -195,12 +248,11 @@ export function workFromHome(data, v) {
 // The probability of 0, 1, …, max_tours tours of a purpose: a chain of binary logits
 export function tourFrequency(data, purpose, v) {
   const f = data.frequency[purpose];
-  let value = f.person_type[data.personTypes[v.type]] + f.tours_so_far * v.tours_so_far;
-  value += f.log_income * logIncome(v.income) + f.accessibility * v.accessibility;
-  value += f.income * Math.max(v.income, 0);
-  for (const [name, beta] of Object.entries(f.person_columns)) value += beta * (v.columns[name] ?? 0);
-  for (const [name, beta] of Object.entries(f.household_columns)) value += beta * (v.columns[name] ?? 0);
-  for (const [name, beta] of Object.entries(f.zone_columns)) value += beta * (v.zone[name] ?? 0);
+  let value = f.person_type[data.personTypes[v.type]] + evaluate(f.tours_so_far, v.tours_so_far);
+  value += f.log_income * logIncome(v.income) + evaluate(f.income, Math.max(v.income, 0));
+  if (!isZero(f.accessibility)) value += evaluate(f.accessibility, v.accessibility);
+  value += columnTerms(f.person_columns, v.columns) + columnTerms(f.household_columns, v.columns);
+  value += columnTerms(f.zone_columns, v.zone);
   const shares = [];
   let made = 1;
   for (let k = 0; k < data.maxTours[purpose]; k++) {
@@ -213,7 +265,14 @@ export function tourFrequency(data, purpose, v) {
 }
 
 // Shares of no stop, a stop outbound, on the return and both. mode: 0 car, 1 transit, 2 walk or bike
-export function stopNumber(data, purpose, hours, mode) {
+export function stopNumber(data, purpose, v, mode) {
   const f = data.stops[purpose];
-  return softmax(f.constant.map((c, i) => c + f.duration[i] * hours + (mode === 1 ? f.transit[i] : 0) + (mode === 2 ? f.active[i] : 0)));
+  const u = f.constant.map((constant, a) => {
+    let x = constant + (mode === 1 ? f.transit[a] : 0) + (mode === 2 ? f.active[a] : 0);
+    x += evaluate(f.duration, v.hours, a) + evaluate(f.return_hour, v.return_hour ?? 0, a);
+    x += evaluate(f.distance, v.distance ?? 0, a);
+    x += columnTerms(f.person_columns, v.columns, a) + columnTerms(f.household_columns, v.columns, a);
+    return x + columnTerms(f.zone_columns, v.zone, a);
+  });
+  return softmax(u);
 }

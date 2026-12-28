@@ -190,7 +190,7 @@ const columnsOf = (node) => {
 };
 
 const cellMatches = (key, words) => Boolean(words) && key?.toLowerCase().includes(words);
-const rowMatches = (row, words) => Boolean(words) && (row.name.toLowerCase().includes(words) || row.values.some((v, i) => v !== null && v !== 0 && cellMatches(row.keys[i], words)));
+const rowMatches = (row, words) => Boolean(words) && (`${row.name} ${row.note ?? ""}`.toLowerCase().includes(words) || row.values.some((v, i) => v !== null && v !== 0 && cellMatches(row.keys[i], words)));
 
 // How many rows of a node's tables mention what is searched
 function matches(node, words) {
@@ -278,7 +278,8 @@ function tableHtml(table, warned, words) {
       const tip = warning ? ` data-tip="${escape(`${warning.key} = ${warning.value}: ${warning.message}`)}"` : row.keys[i] ? ` title="${escape(row.keys[i])}"` : "";
       return `<td class="${marks}"${tip}${shade(utility)}>${escape(text)}</td>`;
     });
-    return `<tr class="${rowMatches(row, words) ? "match" : ""}"><th>${escape(row.name)}</th>${cells.join("")}</tr>`;
+    const note = row.note ? `<small>${escape(row.note)}</small>` : "";
+    return `<tr class="${rowMatches(row, words) ? "match" : ""}"><th>${escape(row.name)}${note}</th>${cells.join("")}</tr>`;
   });
   return table.columns.length
     ? `<div class="table-scroll"><table class="coefficients"><thead><tr><th></th>${head}</tr></thead><tbody>${body.join("")}</tbody></table></div>`
@@ -312,9 +313,10 @@ function toolbar(tables) {
   if (tables.some((t) => t.kind === "size")) {
     parts.push(group("Size terms", [button("share", 0, "Weight", !units.share), button("share", 1, "Share of attraction", units.share)]));
   }
+  const formed = model.simulator.departure.terms.some((c) => c.log_cost || c.cost_income_elasticity || c.cost_distance_elasticity);
   const notes = {
     minutes: "Minutes of car time of the same purpose: positive is as bad as that much more driving.",
-    money: "Money at the cost coefficient of the same purpose: positive is as bad as paying that much more.",
+    money: "Money at the cost coefficient of the same purpose: positive is as bad as paying that much more." + (formed ? " It is the linear cost alone, not the other forms of cost." : ""),
     odds: "exp(coefficient): the factor on the odds.",
   };
   const note = unit !== "coefficient" && tables.some((t) => t.kind === "utility") ? `<span class="note">${notes[unit]}</span>` : "";

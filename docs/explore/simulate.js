@@ -6,7 +6,7 @@ import * as engine from "./engine.js";
 const { escape, percent, format } = charts;
 
 const words = (name) => name.replaceAll("_", " ");
-const COLUMN_STARTS = { licence: 1, hh_size: 2 }; // of person and household columns; 0 for the others
+const COLUMN_STARTS = { licence: 1, hh_size: 2, adults: 2, workers: 1, age: 40 }; // of columns; 0 for the others
 const CARS = ["0 cars", "1 car", "2 cars", "3+ cars"];
 const CLASSES = ["car", "transit", "walk or bike"];
 
@@ -15,13 +15,22 @@ const option = (name, label, start, options, group) => ({ name, label, kind: "op
 const flag = (name, label, start, group) => ({ name, label, kind: "flag", start, group });
 const list = (labels) => labels.map((label, i) => [i, words(String(label))]);
 
-// The columns of the persons or households that a file names, held in `values.columns`
-const columnInputs = (names, group = "Columns") =>
-  [...new Set(names)].map((name) => number(`columns.${name}`, name, COLUMN_STARTS[name] ?? 0, 0, Math.max(10, COLUMN_STARTS[name] ?? 0), 1, group));
+// The knots, edges or categories of a term, which a column's slider reaches past
+const points = (term) => term.knots ?? term.edges ?? (term.form === "categories" ? Object.keys(term.values).map(Number) : []);
+
+// The columns of the persons or households that a file names, as [name, term], held in `values.columns`
+function columnInputs(entries, group = "Columns") {
+  const names = [...new Set(entries.map(([name]) => name))];
+  return names.map((name) => {
+    const reached = entries.filter(([other]) => other === name).flatMap(([, term]) => points(term).map((x) => Math.ceil(1.2 * x)));
+    const start = COLUMN_STARTS[name] ?? 0;
+    return number(`columns.${name}`, name, start, 0, Math.max(10, start, ...reached), 1, group);
+  });
+}
 
 // {"columns.x": 1} as {columns: {x: 1}}
 function nest(values) {
-  const v = { columns: {}, zone: {} };
+  const v = { columns: {}, zone: {}, dest: {} };
   for (const [name, value] of Object.entries(values)) {
     const [head, tail] = name.split(".");
     if (tail === undefined) v[name] = value;
@@ -33,18 +42,19 @@ function nest(values) {
 const card = (id, title, note = "") =>
   `<section class="sim-card" data-card="${id}"><h3>${title}</h3>${note ? `<p class="note">${note}</p>` : ""}<div></div></section>`;
 
-// The inputs of the home zone's columns: they follow the zone picked until set
-function zoneInputs(data, names) {
+// The inputs of a zone's columns, the home's or the destination's: they follow the zone picked until set
+function zoneInputs(data, names, pick = "home", head = "zone") {
   if (!names.length) return [];
   const ids = data.zones.ids.map((id, i) => [i, `zone ${id}`]);
+  const group = `${pick[0].toUpperCase()}${pick.slice(1)} zone`;
   return [
-    option("home", "home zone", 0, ids, "Home zone"),
-    ...names.map((name) => ({ ...number(`zone.${name}`, name, 0, 0, 0, "any", "Home zone"), follows: true })),
+    option(pick, `${pick} zone`, 0, ids, group),
+    ...names.map((name) => ({ ...number(`${head}.${name}`, name, 0, 0, 0, "any", group), follows: true })),
   ];
 }
-const followZone = (data, values, held) => {
+const followZone = (data, values, held, pick = "home", head = "zone") => {
   for (const [name, column] of Object.entries(data.zones.columns)) {
-    if (`zone.${name}` in values && !held.has(`zone.${name}`)) values[`zone.${name}`] = column[values.home];
+    if (`${head}.${name}` in values && !held.has(`${head}.${name}`)) values[`${head}.${name}`] = column[values[pick]];
   }
   return values;
 };
@@ -59,6 +69,8 @@ function departureMode(data, model) {
   const station = ["park_and_ride", "kiss_and_ride", "bike_and_ride"].some((kind) => kinds.has(kind));
   const transit = station || kinds.has("transit");
   const bands = data.departure.cost[0].length;
+  const elastic = data.departure.terms.some((c) => c.cost_income_elasticity); // the income itself scales costs
+  const columnTerms = (byMode) => Object.values(byMode).flatMap(Object.entries);
   const type = Math.max(0, data.personTypes.indexOf("full_time_worker"));
   const limits = data.incomeBands;
   const thousands = (limit) => `${format(limit / 1000)}k`;
@@ -70,8 +82,10 @@ function departureMode(data, model) {
     option("sufficiency", "household cars", 2, list(["none", "fewer than adults", "one per adult"]), "Tour"),
     option("type", "person type", type, list(data.personTypes), "Tour"),
     { ...flag("drives", "can drive", true, "Tour"), follows: true },
-    ...(bands > 1 ? [option("band", "household income", 1, list(bandNames), "Tour")] : []),
-    ...columnInputs(Object.values(data.departure.columns).flatMap(Object.keys), "Tour"),
+    ...(bands > 1 && !elastic ? [option("band", "household income", 1, list(bandNames), "Tour")] : []),
+    ...(elastic ? [number("income", "household income", 80000, 0, 250000, 1000, "Tour")] : []),
+    ...columnInputs(columnTerms(data.departure.columns), "Tour"),
+    ...zoneInputs(data, [...new Set(columnTerms(data.departure.zoneColumns).map(([name]) => name))], "destination", "dest"),
     { ...number("car_time", "car time (min)", 0, 0, 90, 0.5, "Each way, from the distance"), follows: true },
     ...(kinds.has("transit") ? [{ ...number("transit_ivt", "in-vehicle time (min)", 0, 0, 120, 0.5, "Each way, from the distance"), follows: true }] : []),
     ...groups.map((name, g) => ({ ...number(`fare_${g}`, fareName(name), 0, 0, 20, 0.05, "Each way, from the distance"), follows: true })),
@@ -94,7 +108,8 @@ function departureMode(data, model) {
   ];
 
   const solve = (values, held, purpose) => {
-    const settled = engine.settle(data, { ...nest(values), purpose, band: values.band ?? 0 }, held);
+    const band = elastic ? data.incomeBands.filter((limit) => limit <= values.income).length : (values.band ?? 0);
+    const settled = engine.settle(data, { ...nest(followZone(data, { ...values }, held, "destination", "dest")), purpose, band }, held);
     return { settled, ...engine.departureMode(data, settled) };
   };
   const clock = (h) => `${String((data.dayStart + h) % 24).padStart(2, "0")}:00`;
@@ -112,7 +127,8 @@ function departureMode(data, model) {
       const t = solve(values, held, purpose).settled;
       const followed = { drives: t.drives, car_time: t.car_time, transit_ivt: t.transit_ivt };
       groups.forEach((_, g) => (followed[`fare_${g}`] = t[`fare_${g}`]));
-      return { ...values, ...Object.fromEntries(Object.entries(followed).filter(([name]) => name in values)) };
+      const known = Object.entries(followed).filter(([name]) => name in values);
+      return followZone(data, { ...values, ...Object.fromEntries(known) }, held, "destination", "dest");
     },
     note: `An example, not a forecast. The model's skims aren't read: times, fares and parking are the assumptions below, the same all day, and fare zones cost nothing. The shares are those of a person's first tour of the day.${parking}`,
     cards: [
@@ -140,7 +156,7 @@ function departureMode(data, model) {
         (result.shares.some((s) => s > 0) ? "" : '<p class="warning">No mode is available to this traveller.</p>') +
         charts.choiceTree(tree(-1, "root", 1), chartWidth(part("tree")));
 
-      const variables = inputs().filter((v) => v.kind === "number" && !v.name.startsWith("columns."));
+      const variables = inputs().filter((v) => v.kind === "number" && !/^(columns|dest)\./.test(v.name));
       const variable = variables.find((v) => v.name === state.x) ?? variables[0];
       const xs = Array.from({ length: 61 }, (_, i) => variable.min + (i * (variable.max - variable.min)) / 60);
       const swept = xs.map((x) => solve({ ...values, [variable.name]: x }, new Set([...held, variable.name]), purpose).shares);
@@ -242,7 +258,7 @@ function simple({ purposes = false, inputs, settle = (values) => values, note, a
 
 function carOwnership(data) {
   const { terms, household_columns, zone_columns } = data.car;
-  const used = (name) => terms[name]?.some((beta) => beta);
+  const used = (name) => !engine.isZero(terms[name]);
   return simple({
     inputs: () => [
       number("adults", "adults", 2, 0, 6, 1, "Household"),
@@ -250,7 +266,7 @@ function carOwnership(data) {
       number("children", "children", 0, 0, 6, 1, "Household"),
       number("income", "household income", 80000, 0, 250000, 1000, "Household"),
       ...["work_accessibility", "shopping_accessibility"].filter(used).map((name) => number(name, words(name), 0, -5, 20, 0.1, "Accessibility")),
-      ...columnInputs(Object.keys(household_columns), "Household"),
+      ...columnInputs(Object.entries(household_columns), "Household"),
       ...zoneInputs(data, Object.keys(zone_columns)),
     ],
     settle: (values, held) => followZone(data, { ...values }, held),
@@ -265,13 +281,13 @@ function carOwnership(data) {
 
 function workFromHome(data) {
   const tiers = Object.entries(data.workFromHome);
-  const logsum = tiers.some(([, tier]) => tier.commute_logsum);
+  const logsum = tiers.some(([, tier]) => !engine.isZero(tier.commute_logsum));
   return simple({
     inputs: () => [
       option("sector", "sector", 0, list(data.sectors), "Worker"),
       flag("part_time", "works part time", false, "Worker"),
       number("income", "household income", 80000, 0, 250000, 1000, "Worker"),
-      ...columnInputs(tiers.flatMap(([, tier]) => Object.keys(tier.person_columns)), "Worker"),
+      ...columnInputs(tiers.flatMap(([, tier]) => Object.entries(tier.person_columns)), "Worker"),
       ...(logsum ? [number("commute_logsum", "commute logsum", 0, -10, 20, 0.1, "Accessibility")] : []),
     ],
     note: logsum ? "The commute logsum needs the model's skims: set it below." : "",
@@ -285,8 +301,8 @@ function workFromHome(data) {
 
 function tourFrequency(data) {
   const type = Math.max(0, data.personTypes.indexOf("full_time_worker"));
-  const columns = (purpose, section) => Object.keys(data.frequency[purpose][section]);
-  const uses = (purpose, name) => data.frequency[purpose][name] !== 0;
+  const columns = (purpose, section) => Object.entries(data.frequency[purpose][section]);
+  const uses = (purpose, name) => !engine.isZero(data.frequency[purpose][name]);
   return simple({
     purposes: true,
     inputs: (purpose) => [
@@ -295,7 +311,7 @@ function tourFrequency(data) {
       number("income", "household income", 80000, 0, 250000, 1000, "Person"),
       ...(uses(purpose, "accessibility") ? [number("accessibility", "accessibility (logsum)", 0, -5, 20, 0.1, "Person")] : []),
       ...columnInputs([...columns(purpose, "person_columns"), ...columns(purpose, "household_columns")], "Person"),
-      ...zoneInputs(data, columns(purpose, "zone_columns")),
+      ...zoneInputs(data, Object.keys(data.frequency[purpose].zone_columns)),
     ],
     settle: (values, held) => followZone(data, { ...values }, held),
     note: "Accessibility, where the purpose uses it, needs the model's skims: set it below.",
@@ -311,14 +327,21 @@ function stopNumber(data) {
   const transit = data.modes.some((mode) => mode.kind === "transit");
   const labels = transit ? CLASSES : [CLASSES[0], CLASSES[2]];
   const modeClass = (v) => (transit ? v.mode : 2 * v.mode);
+  const columns = (purpose, section) => Object.entries(data.stops[purpose][section]);
+  const uses = (purpose, name) => !engine.isZero(data.stops[purpose][name]);
   return simple({
     purposes: true,
-    inputs: () => [
+    inputs: (purpose) => [
       number("hours", "hours away", 8, 0, 23, 1, "Tour"),
+      ...(uses(purpose, "return_hour") ? [number("return_hour", "hour of return", 17, 0, 23, 1, "Tour")] : []),
+      ...(uses(purpose, "distance") ? [number("distance", "distance (km)", 5, 0, 30, 0.5, "Tour")] : []),
       option("mode", "mode", 0, list(labels), "Tour"),
+      ...columnInputs([...columns(purpose, "person_columns"), ...columns(purpose, "household_columns")], "Tour"),
+      ...zoneInputs(data, Object.keys(data.stops[purpose].zone_columns)),
     ],
+    settle: (values, held) => followZone(data, { ...values }, held),
     alternatives: () => ["no stop", "outbound", "return", "both"],
-    shares: (v, purpose) => engine.stopNumber(data, purpose, v.hours, modeClass(v)),
+    shares: (v, purpose) => engine.stopNumber(data, purpose, v, modeClass(v)),
     x: "hours",
     rows: { title: "By mode", name: "mode", labels },
   });

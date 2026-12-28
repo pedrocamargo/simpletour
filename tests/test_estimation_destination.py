@@ -43,7 +43,8 @@ def perturb(section, place):
         f"{place}.intrazonal": section["intrazonal"],
     }
     section["logsum"] *= 0.5
-    section["distance"] = {"linear": section["distance"]["linear"] * 1.5, "log": section["distance"]["log"] * 0.5}
+    old = section["distance"]
+    section["distance"] = old | {"linear": old["linear"] * 1.5, "log": old["log"] * 0.5}
     section["intrazonal"] = 0.0
     return truth
 

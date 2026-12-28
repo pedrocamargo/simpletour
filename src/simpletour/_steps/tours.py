@@ -74,7 +74,8 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
             persons = np.arange(len(population.person_id))
             hold(index)
             with timer("frequency"):
-                access = logsums.accessibility(ctx, index)[home, segment]
+                logsums.accessibility(ctx, index)
+                access = logsums.chooser_accessibility(ctx, index, home, segment, persons=persons)
         with timer("frequency"):
             makers = frequency.run(ctx, index, persons, access, tours_so_far, income)
             person = np.concatenate(makers)

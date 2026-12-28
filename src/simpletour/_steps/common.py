@@ -19,21 +19,6 @@ UNREACHABLE = {"distance": UNREACHABLE_KM, "time": 10_000.0}  # of the road skim
 ACCELERATION_DEPTH = 3
 
 
-def od_terms(ctx: ModelContext) -> np.ndarray:
-    """Distance terms of the location choices, from the road distance of the reference period.
-
-    Returns
-    -------
-    float32 [2, Z, Z]
-        Distance in km and ln(1 + distance); pairs without a road path are 10,000 km apart.
-    """
-    road = road_matrix(ctx, "distance")
-    terms = np.empty((2, *road.shape), np.float32)
-    terms[0] = road
-    np.log1p(terms[0], out=terms[1])
-    return terms
-
-
 def road_matrix(ctx: ModelContext, field: str) -> np.ndarray:
     """A road skim of the reference period, float32 [Z, Z]: `distance` in km or `time` in minutes; pairs without a road
     path are 10,000 apart"""

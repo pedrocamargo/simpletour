@@ -23,7 +23,7 @@ For a chooser of kind $t$ (sector, school level or purpose) and [logsum segment]
 $o$, zone $j$ has
 
 $$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
-      + \theta_t\, LS_{osj} + \beta_{t1}\, d_{oj} + \beta_{t2} \ln(1 + d_{oj}) + \kappa_t\, [j = o]$$
+      + \theta_t\, LS_{osj} + f_{tm}(d_{oj}) + g_{tm}(t_{oj}) + \kappa_t\, [j = o]$$
 
 | Term | Meaning |
 | --- | --- |
@@ -32,11 +32,14 @@ $$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \al
 | $\mu_j$ | Shadow price (usual locations only) |
 | $\alpha_{tj}$ | Constant of one zone (`zone_constants`): tour destination; also stops |
 | $LS_{osj}$ | Logsum of [departure time and mode](departure-time.qmd) from $o$ to $j$ |
-| $d_{oj}$ | Road distance in km of the reference period |
+| $f_{tm}(d_{oj})$ | Distance term: road distance in km of the reference period, in a [functional form](../files/forms.qmd) |
+| $g_{tm}(t_{oj})$ | Time term: road time in minutes of the reference period, in a [functional form](../files/forms.qmd); none unless the entry gives `time` |
 | $[j = o]$ | Intrazonal constant |
 
-The keys of these terms are in the files of [work location](../files/work-location.qmd), [school
-location](../files/school-location.qmd) and [tour destination](../files/tour-destination.qmd). The entry of shopping
+The distance and time terms can differ between [term segments](../files/tour-destination.qmd#segments) $m$ of the
+choosers (income band, person type or car sufficiency). The keys of these terms are in the files of [work
+location](../files/work-location.qmd), [school location](../files/school-location.qmd) and [tour
+destination](../files/tour-destination.qmd). The entry of shopping
 tours in the example model, for example, gives the size term and the distance terms:
 
 ```{python}

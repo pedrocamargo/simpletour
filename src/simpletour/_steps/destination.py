@@ -6,16 +6,18 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._engine import _destination, _rng
-from simpletour._steps.common import ln_size, od_terms, zone_constants
+from simpletour._steps.common import ln_size, road_matrix, zone_constants
+from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
 
 
 class GroupedChoice:
-    """Destination MNL over all zones of choosers grouped by origin, kind and logsum segment.
+    """Destination MNL over all zones of choosers grouped by origin, kind, term segment and logsum segment.
 
     A kind is what shares one set of coefficients: a sector, a school level or a tour purpose. The methods take
     `base`, float64 [K, Z]: the ln size and other zone terms of each kind, -inf where a zone is unavailable.
@@ -24,8 +26,6 @@ class GroupedChoice:
     ----------
     ctx : ModelContext
         With the destination logsums of the kinds' purposes held; the zone ids of its land use key the errors.
-    od : np.ndarray
-        float32 [2, Z, Z]: the distance and log distance of every zone pair, from `common.od_terms`.
     origin : np.ndarray
         int [n]: home zone index of each chooser.
     kind : np.ndarray
@@ -35,28 +35,45 @@ class GroupedChoice:
     purpose_of_kind : array-like
         int [K]: index of the purpose whose destination logsums each kind uses.
     coefficients : list of dict
-        Per kind, the `logsum`, `distance` (`linear`, `log`) and `intrazonal` coefficients.
+        Per kind, the location entry: `logsum`, `distance`, `time`, `intrazonal` and `segments`.
+    persons : np.ndarray, optional
+        int [n]: the person index of each chooser, which gives the income band and person type of `segments`.
+    term_segments : np.ndarray, optional
+        int [n]: instead, the term segment of each chooser (`term_segment`).
     """
 
     def __init__(
         self,
         ctx: ModelContext,
-        od: np.ndarray,
         origin: np.ndarray,
         kind: np.ndarray,
         segment: np.ndarray,
         purpose_of_kind: np.ndarray | list[int],
         coefficients: list[dict],
+        persons: np.ndarray | None = None,
+        term_segments: np.ndarray | None = None,
     ):
         kind = kind.astype(np.int64)  # industry codes are int8
-        n_segments = self.n_segments = ctx.logsums.shape[2]
-        self.order, origin, types, self.offsets = _destination.group_choosers(origin, kind * n_segments + segment)
+        n_segments = ctx.logsums.shape[2]
+        if term_segments is None:
+            term_segments = np.zeros(kind.size, np.int64)
+            for k, entry in enumerate(coefficients):
+                if entry["segments"]["by"]:
+                    rows = np.flatnonzero(kind == k)
+                    who = None if persons is None else persons[rows]
+                    term_segments[rows] = term_segment(ctx, entry, persons=who, segment=segment[rows])
+        n_terms = int(term_segments.max(initial=0)) + 1
+        self.n_rows = n_terms * n_segments  # rows of `base` and the coefficients of each kind
+        types = (kind * n_terms + term_segments) * n_segments + segment
+        self.order, origin, types, self.offsets = _destination.group_choosers(origin, types)
         self.group = np.empty(self.order.size, np.int32)
         self.group[self.order] = np.repeat(np.arange(types.size, dtype=np.int32), np.diff(self.offsets))
-        held = np.array([ctx.logsum_purposes.index(purpose) for purpose in purpose_of_kind])[types // n_segments]
+        held = np.array([ctx.logsum_purposes.index(purpose) for purpose in purpose_of_kind])[types // self.n_rows]
+
+        od, od_coef = _od_terms(ctx, coefficients, n_terms)
 
         def per_type(values: list) -> np.ndarray:
-            return np.repeat(np.array(values, np.float64), n_segments, axis=0)
+            return np.repeat(np.array(values, np.float64), self.n_rows, axis=0)
 
         self.arguments = {
             "group_origin": origin,
@@ -65,7 +82,7 @@ class GroupedChoice:
             "logsums": ctx.logsums.reshape(-1, ctx.logsums.shape[-1]),
             "ls_coef": per_type([c["logsum"] for c in coefficients]),
             "od_terms": od,
-            "od_coef": per_type([[c["distance"]["linear"], c["distance"]["log"]] for c in coefficients]),
+            "od_coef": np.repeat(od_coef, n_segments, axis=0),
             "intrazonal": per_type([c["intrazonal"] for c in coefficients]),
             "alt_keys": _rng.alt_keys(ctx.landuse.zone_ids),
         }
@@ -74,7 +91,7 @@ class GroupedChoice:
         return _destination.destination_choice(
             offsets=offsets,
             chooser_keys=chooser_keys,
-            base=np.repeat(base, self.n_segments, axis=0),
+            base=np.repeat(base, self.n_rows, axis=0),
             choose=chooser_keys is not None,
             **self.arguments,
             **expected,
@@ -95,7 +112,7 @@ class GroupedChoice:
         return self._kernel(
             base,
             np.concatenate([[0], counts.cumsum()]),
-            expected_row_of_type=np.repeat(np.arange(len(base)), self.n_segments),
+            expected_row_of_type=np.repeat(np.arange(len(base)), self.n_rows),
             n_expected_rows=len(base),
         )[2]
 
@@ -107,11 +124,78 @@ class GroupedChoice:
         return out
 
 
+def _od_terms(ctx: ModelContext, coefficients: list[dict], n_terms: int) -> tuple[np.ndarray, np.ndarray]:
+    """The kernel's od terms of the location entries `coefficients`, float32 [K, Z, Z], and their coefficients, float64
+    [kinds * n_terms, K]: a row for the entry's own distance and time terms, then one for those of each of its segments
+    """
+    term_sets = []
+    for entry in coefficients:
+        own = {"distance": entry["distance"], "time": entry["time"]}
+        term_sets.append([own, *(own | other for other in entry["segments"]["values"].values())])
+    used: dict[tuple, dict] = {}  # by road field and form, a term with those basis functions
+    for terms in (terms for sets in term_sets for terms in sets):
+        for field, term in terms.items():
+            # The linear_log distance terms stay whatever their coefficients, and come first
+            if (field == "distance" and term["form"] == "linear_log") or not _forms.is_zero(term):
+                used.setdefault((field, _forms.key(term)), term)
+    used = dict(sorted(used.items(), key=lambda item: item[0] != ("distance", ("linear_log",))))
+
+    arrays = [od_basis(ctx, field, term) for (field, _), term in used.items()]
+    n_zones = len(ctx.landuse.zone_ids)
+    od = arrays[0] if len(arrays) == 1 else np.concatenate([np.empty((0, n_zones, n_zones), np.float32), *arrays])
+    od_coef = []
+    for sets in term_sets:
+        for k in range(n_terms):
+            terms = sets[k] if k < len(sets) else sets[0]
+            row = []
+            for (field, form), like in used.items():
+                own = _forms.key(terms[field]) == form
+                row += _forms.coefficients(terms[field]) if own else [0.0] * len(_forms.coefficients(like))
+            od_coef.append(row)
+    return od, np.array(od_coef, np.float64)
+
+
+def od_basis(ctx: ModelContext, field: str, term: dict) -> np.ndarray:
+    """The basis functions of a term over the road `field` of the current skims, float32 [basis, Z, Z], computed once"""
+    key = (field, _forms.key(term))
+    if key not in ctx.od_terms:
+        ctx.od_terms[key] = np.stack(_forms.basis(term, road_matrix(ctx, field)))
+    return ctx.od_terms[key]
+
+
 def distance_terms(ctx: ModelContext) -> np.ndarray:
-    """`common.od_terms` of the current skims, computed once"""
-    if ctx.od_terms is None:
-        ctx.od_terms = od_terms(ctx)
-    return ctx.od_terms
+    """The distance in km and ln(1 + distance) of every zone pair, float32 [2, Z, Z]: the basis of linear_log"""
+    return od_basis(ctx, "distance", {"form": "linear_log"})
+
+
+def term_segment(
+    ctx: ModelContext,
+    entry: dict,
+    persons: np.ndarray | None = None,
+    households: np.ndarray | None = None,
+    segment: np.ndarray | None = None,
+) -> np.ndarray | int:
+    """Which distance and time terms of a location entry each chooser has: 0 its own, k those of its k-th segment
+
+    By the chooser's income band (of `households`, or of those of `persons`), person type (of `persons`) or car
+    sufficiency (of the logsum `segment`), as the entry's `segments` are; 0 where it has none, or that isn't given.
+    """
+    by, names = entry["segments"]["by"], list(entry["segments"]["values"])
+    population, settings = ctx.population, ctx.settings
+    if households is None and persons is not None:
+        households = population.household_index[persons]
+    if by == "income_band" and households is not None:
+        value, codes = population.income_band[households], [band - 1 for band in names]
+    elif by == "person_type" and persons is not None:
+        value, codes = population.person_type[persons], [settings.person_types.index(name) for name in names]
+    elif by == "car_sufficiency" and segment is not None:
+        own = segment % N_LOGSUM_SEGMENTS
+        value, codes = own - (N_SEGMENTS - 1) * (own >= N_SEGMENTS), names
+    else:
+        return 0
+    position = np.zeros(max(N_SEGMENTS, len(settings.person_types), len(settings.income_bands) + 1), np.int64)
+    position[codes] = np.arange(1, len(codes) + 1)
+    return position[value]
 
 
 def zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
@@ -120,7 +204,9 @@ def zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
     return utility + zone_constants(ctx.landuse, coefficients)
 
 
-def accessibility(ctx: ModelContext, purpose_index: int, mean: bool = False) -> np.ndarray:
+def accessibility(
+    ctx: ModelContext, purpose_index: int, mean: bool = False, by_term_segment: bool = False
+) -> np.ndarray:
     """Tour destination logsum of a purpose without a usual location, from every zone.
 
     Parameters
@@ -132,25 +218,34 @@ def accessibility(ctx: ModelContext, purpose_index: int, mean: bool = False) -> 
     mean : bool
         Instead, the mean of the purpose's destination logsums (those of departure time and mode) over the destination
         probabilities.
+    by_term_segment : bool
+        Where the purpose has `segments` by income band or person type, give every term segment (`term_segment`).
 
     Returns
     -------
     np.ndarray
-        float64 [Z, logsum segments], by home zone and segment; -inf where no destination is available.
+        float64 [Z, logsum segments], by home zone and segment, with the entry's own distance and time terms, or those
+        of the segment's car sufficiency; -inf where no destination is available. With `by_term_segment`, float64 [term
+        segments, Z, logsum segments], the first being these.
     """
     n_zones, n_segments = len(ctx.landuse.zone_ids), ctx.logsums.shape[2]
     coefficients = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose_index]]
+    segments = coefficients["segments"]
+    n_terms = 1
+    if by_term_segment and segments["by"] in ("income_band", "person_type"):
+        n_terms += len(segments["values"])
     choice = GroupedChoice(
         ctx,
-        distance_terms(ctx),
-        origin=np.repeat(np.arange(n_zones), n_segments),
-        kind=np.zeros(n_zones * n_segments, np.int64),
-        segment=np.tile(np.arange(n_segments), n_zones),
+        origin=np.tile(np.repeat(np.arange(n_zones), n_segments), n_terms),
+        kind=np.zeros(n_terms * n_zones * n_segments, np.int64),
+        segment=np.tile(np.arange(n_segments), n_terms * n_zones),
         purpose_of_kind=[purpose_index],
         coefficients=[coefficients],
+        term_segments=np.repeat(np.arange(n_terms), n_zones * n_segments) if n_terms > 1 else None,
     )
     base = zone_utility(ctx, coefficients)[None]
-    return (choice.mean_logsums(base) if mean else choice.logsums(base)).reshape(n_zones, n_segments)
+    values = (choice.mean_logsums(base) if mean else choice.logsums(base)).reshape(n_terms, n_zones, n_segments)
+    return values if by_term_segment else values[0]
 
 
 def run(ctx: ModelContext, person: np.ndarray, purpose: np.ndarray, instance: np.ndarray) -> np.ndarray:
@@ -174,12 +269,12 @@ def run(ctx: ModelContext, person: np.ndarray, purpose: np.ndarray, instance: np
     coefficients = [ctx.coefficients.tour_destination[settings.purposes[i]] for i in kinds]
     choice = GroupedChoice(
         ctx,
-        distance_terms(ctx),
         origin=population.home_zone[population.household_index[person]],
         kind=np.searchsorted(kinds, purpose),
         segment=ctx.person_segment(ctx.segment, person),
         purpose_of_kind=kinds,
         coefficients=coefficients,
+        persons=person,
     )
     chooser_keys = _rng.chooser_keys(
         settings.seed, keys.TOUR_DESTINATION, population.person_id[person], settings._purpose_codes[purpose], instance

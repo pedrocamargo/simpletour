@@ -27,15 +27,16 @@ code("coefficients/tour_destination.yml")
 
 For a tour of a purpose from home zone $o$, zone $j$ has
 
-$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj})
+$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj})
 + \kappa\,[j = o] + \alpha_j$$
 
 | Key | Symbol | Meaning |
 | --- | --- | --- |
 | `size.<column>` | $\gamma_c$ | weight of a land-use column in the size term; required for every purpose, non-negative, at least one positive; a zone of size 0 is unavailable |
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the purpose, for the person's logsum segment (car sufficiency, and whether under the driving age) |
-| `distance.linear` | $\beta_1$ | per km of road distance $d$ in the reference period |
-| `distance.log` | $\beta_2$ | of $\ln(1 + d)$ |
+| `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
+| `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
+| `segments` | | optional: [other distance and time terms](#segments) by income band, person type or car sufficiency |
 | `intrazonal` | $\kappa$ | added for the home zone |
 | `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
 | `zone_constants.<zone id>` | $\alpha_j$ | constant of one zone, also added in stop location for stops of the purpose |
@@ -50,6 +51,32 @@ zone of size 0 available.
 all:
   zone_constants: {52: 1.24} # the mine, for every purpose
 ```
+
+## Segments
+
+`segments` gives some choosers distance and time terms of their own: `by` is `income_band` (from 1, by
+[`population.income_bands`](settings.qmd#population)), `person_type` (the name of a [person
+type](settings.qmd#person-types)) or `car_sufficiency` (0 no car, 1 fewer cars than adults, 2 at least one car per
+adult), and `values` maps a segment to its `distance`, its `time` or both.
+
+```{.yaml filename="coefficients/tour_destination.yml (format only)"}
+shopping:
+  distance: {linear: -0.12, log: -0.35}
+  segments:
+    by: person_type
+    values:
+      retired:
+        distance: {linear: -0.2, log: -0.35} # replaces the whole term
+        time: -0.01
+```
+
+A segment's term replaces the entry's term as a whole, so a `linear` or `log` that it doesn't give is 0; a term that it
+doesn't give is the entry's, as are both for the choosers of the segments not listed. An entry has one `by`; in
+`tour_destination.yml`, a purpose's `values` replaces those of `all`.
+
+The purpose's accessibility takes them too: tour frequency reads that of each person's segment, and car ownership that
+of the household's car sufficiency and income band. A household has no one person type, so car ownership reads the
+entry's own terms where `by` is `person_type`.
 
 ## By purpose
 

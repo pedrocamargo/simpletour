@@ -3,6 +3,7 @@ import pytest
 
 from simpletour import _keys as keys
 from simpletour._engine import _rng
+from simpletour._forms import Term
 from simpletour._steps import destination
 from simpletour._terms import ROAD_FIELDS
 
@@ -65,3 +66,100 @@ def test_accessibility(model):
 
     model.coefficients.tour_destination["shopping"]["logsum"] += 0.2
     assert (destination.accessibility(model, shopping) > low).all()
+
+
+def term(value):
+    """A parsed distance or time term"""
+    return Term(default="linear_log").parse(value, "test")
+
+
+def road(ctx, field, origin):
+    return ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index(field)].astype(float)[origin]
+
+
+def assert_chosen(ctx, chosen, person, purpose, impedance):
+    """The tours of `person` go where the utility with `impedance`, float64 [n, Z], in place of distance puts them"""
+    settings, population = ctx.settings, ctx.population
+    coefficients = ctx.coefficients.tour_destination[settings.purposes[purpose]]
+    origin = population.home_zone[population.household_index[person]]
+    segment = ctx.person_segment(ctx.segment, person)
+    with np.errstate(divide="ignore"):
+        v = np.tile(np.log(ctx.landuse.size(coefficients["size"])), (len(person), 1))
+    v += coefficients["logsum"] * ctx.logsums[origin, ctx.logsum_purposes.index(purpose), segment].astype(float)
+    v += impedance
+    v[np.arange(len(person)), origin] += coefficients["intrazonal"]
+    code = np.full(len(person), settings._purpose_codes[purpose])
+    chooser_keys = _rng.chooser_keys(
+        settings.seed, keys.TOUR_DESTINATION, population.person_id[person], code, np.ones(len(person))
+    )
+    np.testing.assert_array_equal(
+        chosen, (v + _rng.gumbels(chooser_keys, _rng.alt_keys(ctx.landuse.zone_ids))).argmax(1)
+    )
+
+
+def spline(d):
+    return -0.5 * np.minimum(d, 2) - 0.2 * np.clip(d - 2, 0, 3) - 0.05 * np.maximum(d - 5, 0)
+
+
+@pytest.mark.parametrize(
+    ("distance", "want"),
+    [
+        ({"form": "spline", "knots": [2, 5], "values": [-0.5, -0.2, -0.05]}, spline),
+        ({"form": "bands", "edges": [3], "values": [1.0, -2.0]}, lambda d: np.where(d < 3, 1.0, -2.0)),
+    ],
+)
+def test_distance_forms_and_time(model, distance, want):
+    purposes = model.settings.purposes
+    shopping, social = purposes.index("shopping"), purposes.index("social")
+    entry = model.coefficients.tour_destination["shopping"]
+    n = len(model.population.person_id)
+    person, one = np.arange(n), np.ones(n, np.int8)
+    before = destination.run(model, person, np.full(n, shopping, np.int8), one)
+    entry |= {"distance": term(distance), "time": term(-0.04)}
+    both = np.repeat(np.array([shopping, social], np.int8), n)  # with a purpose of the legacy terms in the same choice
+    chosen = destination.run(model, np.tile(person, 2), both, np.ones(2 * n, np.int8))
+    assert (chosen[:n] != before).any()
+
+    origin = model.population.home_zone[model.population.household_index]
+    d, t = road(model, "distance", origin), road(model, "time", origin)
+    assert_chosen(model, chosen[:n], person, shopping, want(d) - 0.04 * t)
+    other = model.coefficients.tour_destination["social"]["distance"]
+    assert_chosen(model, chosen[n:], person, social, other["linear"] * d + other["log"] * np.log1p(d))
+
+
+@pytest.mark.parametrize("by", ["income_band", "person_type", "car_sufficiency"])
+def test_segments_give_their_choosers_their_terms(model, by):
+    population, settings = model.population, model.settings
+    shopping = settings.purposes.index("shopping")
+    entry = model.coefficients.tour_destination["shopping"]
+    n = len(population.person_id)
+    person, purpose, one = np.arange(n), np.full(n, shopping, np.int8), np.ones(n, np.int8)
+    if by == "income_band":
+        population.income_band = (np.arange(len(population.household_id)) % 2).astype(np.int8)
+        key, mine = 2, population.income_band[population.household_index] == 1
+    elif by == "person_type":
+        key, mine = "retired", population.person_type == settings.person_types.index("retired")
+    else:
+        key, mine = 1, model.segment[population.household_index] == 1
+    assert mine.any() and not mine.all()
+    own = entry["distance"]
+    entry["segments"] = {"by": by, "values": {key: {"distance": term({"linear": -1.0, "log": 0.0})}}}
+    chosen = destination.run(model, person, purpose, one)
+
+    d = road(model, "distance", population.home_zone[population.household_index])
+    usual = own["linear"] * d + own["log"] * np.log1p(d)
+    assert_chosen(model, chosen, person, shopping, np.where(mine[:, None], -1.0 * d, usual))
+
+    # The accessibility of the run takes them too
+    model.logsums = np.abs(model.logsums)
+    values = destination.accessibility(model, shopping, by_term_segment=True)
+    entry["segments"] = {"by": None, "values": {}}
+    without = destination.accessibility(model, shopping)
+    entry["distance"] = term({"linear": -1.0, "log": 0.0})
+    segment = destination.accessibility(model, shopping)
+    if by == "car_sufficiency":  # part of the logsum segment: of 1, with those of persons under the driving age
+        assert values.shape[0] == 1
+        np.testing.assert_array_equal(values[0][:, [1, 3]], segment[:, [1, 3]])
+        np.testing.assert_array_equal(values[0][:, [0, 2, 4]], without[:, [0, 2, 4]])
+    else:
+        np.testing.assert_array_equal(values, np.stack([without, segment]))

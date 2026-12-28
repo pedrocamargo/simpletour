@@ -13,7 +13,7 @@ from simpletour import _keys as keys
 from simpletour._data.settings import wfh_tiers
 from simpletour._engine import _choice, _rng
 from simpletour._steps.common import ln_size, update_shadow_prices
-from simpletour._steps.destination import GroupedChoice, distance_terms
+from simpletour._steps.destination import GroupedChoice
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -33,7 +33,7 @@ class UsualChoice(NamedTuple):
     kind: np.ndarray  # int (n): their sector or school level, 0..K-1
     base: np.ndarray  # float64 (K, Z): ln size and zone terms, without shadow prices; -inf without capacity
     capacity: np.ndarray  # float64 (K, Z): employment or enrolment
-    coefficients: list[dict]  # per kind: `logsum`, `distance` and `intrazonal`
+    coefficients: list[dict]  # per kind: the location entry
 
 
 def work_choice(ctx: ModelContext) -> UsualChoice:
@@ -176,12 +176,12 @@ def _shadow_priced(
     household = population.household_index[persons]
     grouped = GroupedChoice(
         ctx,
-        distance_terms(ctx),
         origin=population.home_zone[household],
         kind=kind,
         segment=ctx.person_segment(segment, persons),
         purpose_of_kind=np.full(len(base), ctx.settings.usual_location.index(usual)),
         coefficients=coefficients,
+        persons=persons,
     )
     shadow = ctx.shadow_prices.setdefault(usual, np.zeros(base.shape))
 

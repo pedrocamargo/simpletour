@@ -459,7 +459,7 @@ def _data(
             correction[row, : here.size] = np.log(counts[here]) - (v_row[here] - total[row])
 
     grouped = destination.GroupedChoice(
-        ctx, od, origin, kind, segment, np.full(len(base), purpose), [coefficients] * len(base)
+        ctx, origin, kind, segment, np.full(len(base), purpose), [coefficients] * len(base), persons=person
     )
     engine = grouped.logsums(base)
     assert np.allclose(total, engine, rtol=0, atol=1e-8), f"{name}: the utilities differ from the engine's"

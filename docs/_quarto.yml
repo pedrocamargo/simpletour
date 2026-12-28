@@ -88,6 +88,7 @@ website:
                 - files/skims.qmd
             - files/settings.qmd
             - files/modes.qmd
+            - files/forms.qmd
             - section: "Coefficient files"
               contents:
                 - files/work-location.qmd

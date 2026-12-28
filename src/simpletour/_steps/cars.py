@@ -56,7 +56,7 @@ def utility(ctx: ModelContext) -> np.ndarray:
     work = "work" in settings.usual_location
     commuter = np.flatnonzero(ctx.work_zone >= 0)
     household = population.household_index[commuter]
-    shopping = ctx.accessibility[settings._accessibility_purpose] if settings._accessibility_purpose >= 0 else None
+    shopping, households = settings._accessibility_purpose, np.arange(n)  # a household has no one person type
     band = ctx.band()  # the first segment of the household's VoT band, which the shopping accessibility reads
     first = 0 if band is None else band.astype(np.int32) * len(settings._fares) * terms.N_LOGSUM_SEGMENTS
     for cars in range(N_CARS):
@@ -65,8 +65,9 @@ def utility(ctx: ModelContext) -> np.ndarray:
         if work:
             logsum = logsums.at_usual_zone(ctx, "work", segment, commuter)
             access.append((term["work_accessibility"][cars], np.bincount(household, logsum, minlength=n)))
-        if shopping is not None:
-            access.append((term["shopping_accessibility"][cars], shopping[home, first + segment]))  # the general fare
+        if shopping >= 0:  # the general fare
+            values = logsums.chooser_accessibility(ctx, shopping, home, first + segment, households=households)
+            access.append((term["shopping_accessibility"][cars], values))
         for coefficient, values in access:
             if coefficient:  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
                 utility[:, cars] += coefficient * values

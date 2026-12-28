@@ -86,12 +86,12 @@ def test_expected_usual_logsums_are_the_means_of_the_location_model(demand_model
             segment = np.full(len(run.population.household_id), sufficiency, np.int8)
             grouped = destination.GroupedChoice(
                 run,
-                destination.distance_terms(run),
                 origin=run.population.home_zone[run.population.household_index[persons]],
                 kind=kind,
                 segment=run.person_segment(segment, persons),
                 purpose_of_kind=np.full(len(choice.base), purpose),
                 coefficients=choice.coefficients,
+                persons=persons,
             )
             expected = grouped.mean_logsums(choice.base + run.shadow_prices[usual])
             np.testing.assert_array_equal(ctx.usual_logsum[usual][:, sufficiency], expected.astype(np.float32))

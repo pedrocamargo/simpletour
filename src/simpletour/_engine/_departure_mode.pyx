@@ -91,6 +91,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const double* parking_cap
         const double* free_share
         const double* zone_terms
+        const double* zone_segment_terms
         int32_t ref_period
 
     cdef struct Tours:
@@ -228,7 +229,7 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.lot_scale = <const double*>_data(keep, coefficients.lot_scale, np.float64)
     m.hour_period = <const int8_t*>_data(keep, settings._hour_period, np.int8)
     m.parking_cost = <const double*>_data(keep, parking_cost, np.float64)
-    m.parking_rate = m.parking_cap = m.free_share = m.zone_terms = NULL
+    m.parking_rate = m.parking_cap = m.free_share = m.zone_terms = m.zone_segment_terms = NULL
     if parking is not None:  # the hourly rate and the cap of every zone
         m.parking_rate = <const double*>_data(keep, parking[0], np.float64)
         m.parking_cap = <const double*>_data(keep, parking[1], np.float64)
@@ -282,7 +283,8 @@ cdef Tours _tours(list keep, person_id, purpose, instance, origin, destination, 
 
 
 def destination_logsums(skims, coefficients, stations, candidates, settings, parking_cost, float[:, :, :, ::1] out,
-                        zone_fares=None, parking=None, free_share=None, band_scale=None, zone_terms=None):
+                        zone_fares=None, parking=None, free_share=None, band_scale=None, zone_terms=None,
+                        zone_segment_terms=None):
     """
     Departure time and mode logsum for every origin, purpose, logsum segment and destination.
 
@@ -327,6 +329,9 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
         float64 (NP, VoT bands): the income factor of the cost coefficients of each purpose and band; 1 without.
     zone_terms : numpy.ndarray, optional
         float64 (NP, modes of the table, Z): utility added to each mode by the destination zone; none without.
+    zone_segment_terms : numpy.ndarray, optional
+        float64 (VoT bands, car sufficiencies, modes of the table, Z): what the travellers of each VoT band and car
+        sufficiency add to `zone_terms`; none without.
 
     Returns
     -------
@@ -340,6 +345,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
         model.free_share = <const double*>_data(keep, free_share, np.float64)
     if zone_terms is not None:
         model.zone_terms = <const double*>_data(keep, zone_terms, np.float64)
+    if zone_segment_terms is not None:
+        model.zone_segment_terms = <const double*>_data(keep, zone_segment_terms, np.float64)
     with nogil:
         destination_logsums_kernel(model, &out[0, 0, 0, 0])
 

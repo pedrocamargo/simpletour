@@ -1,6 +1,6 @@
 // Destination choice over every zone for groups of choosers that share an origin and a type, with keyed Gumbel
 // errors. Each group's utility row
-//     V_j = base[t, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k][o, j]
+//     V_j = base[t / base_every, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k][o, j]
 //           + sum_m od_coef[t, K + m] * district_terms[m, district[o], district[j]] + intrazonal[t] * (j == o)
 // (t type, o origin, r logsum row, K od terms) serves all its choosers.
 #pragma once
@@ -27,7 +27,8 @@ struct Groups {
     const int32_t* type;
     const int32_t* ls_row;     // -1: no logsum term
     const int64_t* offsets;    // n_groups + 1, into the choosers
-    const double* base;        // [types, zones], -inf unavailable
+    const double* base;        // [rows, zones], -inf unavailable
+    int64_t base_every;        // types per row of base, one after the other
     const float* logsums;      // [rows, zones]
     const double* ls_coef;     // [types]
     const float* const* od_terms;  // [n_od], each [zones, zones]
@@ -40,7 +41,7 @@ struct Groups {
 
 inline void utility_row(const Groups& d, int64_t g, double* V) {
     const int64_t Z = d.n_zones, t = d.type[g], o = d.origin[g], r = d.ls_row[g];
-    std::copy_n(d.base + t * Z, Z, V);
+    std::copy_n(d.base + t / d.base_every * Z, Z, V);
     if (r >= 0) {
         const float* ls = d.logsums + r * Z;
         const double coef = d.ls_coef[t];

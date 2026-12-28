@@ -67,7 +67,7 @@ class GroupedChoice:
                     who = None if persons is None else persons[rows]
                     term_segments[rows] = term_segment(ctx, entry, persons=who, segment=segment[rows])
         n_terms = int(term_segments.max(initial=0)) + 1
-        self.n_rows = n_terms * n_segments  # rows of `base` and the coefficients of each kind
+        self.n_rows = n_terms * n_segments  # types of each kind, which share its row of `base`
         types = (kind * n_terms + term_segments) * n_segments + segment
         self.order, origin, types, self.offsets = _destination.group_choosers(origin, types)
         self.group = np.empty(self.order.size, np.int32)
@@ -97,7 +97,8 @@ class GroupedChoice:
         return _destination.destination_choice(
             offsets=offsets,
             chooser_keys=chooser_keys,
-            base=np.repeat(base, self.n_rows, axis=0),
+            base=base,
+            base_every=self.n_rows,
             choose=chooser_keys is not None,
             **self.arguments,
             **expected,
@@ -205,7 +206,8 @@ def district_basis(
 
 def term_dims(ctx: ModelContext, entry: dict) -> dict[str, list]:
     """What tells the term segments of a location entry apart, the `by` of its `segments` and of its distance and time
-    terms, each with the data codes that have terms of their own, those of the segments first"""
+    terms, each with the data codes that have terms of their own, those of the segments first; car sufficiency, which
+    the logsum segment gives, comes last"""
     segments = entry["segments"]
     by, names = segments["by"], list(segments["values"])
     dims: dict[str, list] = {}
@@ -220,6 +222,8 @@ def term_dims(ctx: ModelContext, entry: dict) -> dict[str, list]:
             if term and term["form"] == "by":
                 codes = dims.setdefault(term["by"], [])
                 codes += [code for code in term["codes"] if code not in codes]
+    if "car_sufficiency" in dims:
+        dims["car_sufficiency"] = dims.pop("car_sufficiency")
     return dims
 
 
@@ -320,18 +324,13 @@ def accessibility(
     coefficients = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose_index]]
     dims = term_dims(ctx, coefficients)
     n_terms = 1
-    if by_term_segment and set(dims) - {"car_sufficiency"}:
-        n_terms = math.prod(len(codes) + 1 for codes in dims.values())
+    if by_term_segment:
+        n_terms = math.prod(len(codes) + 1 for by, codes in dims.items() if by != "car_sufficiency")
     segment = np.tile(np.arange(n_segments), n_terms * n_zones)
     term_segments = None
-    if n_terms > 1:
+    if n_terms > 1:  # plus that of the car sufficiency of the logsum segment, whose stride is `n_terms`
         term_segments = np.repeat(np.arange(n_terms), n_zones * n_segments)
-        stride = 1
-        for by, codes in dims.items():
-            if by == "car_sufficiency":  # that of the logsum segment, whichever the term segment
-                term_segments -= term_segments // stride % (len(codes) + 1) * stride
-                term_segments += term_segment(ctx, coefficients, segment=segment)
-            stride *= len(codes) + 1
+        term_segments += term_segment(ctx, coefficients, segment=segment)
     choice = GroupedChoice(
         ctx,
         origin=np.tile(np.repeat(np.arange(n_zones), n_segments), n_terms),

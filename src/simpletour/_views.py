@@ -184,14 +184,19 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
 
 
 def departure_terms(
-    model: DemandModel | str | Path, purpose: str, person_type: str | None = None, *, mode: str | None = None
+    model: DemandModel | str | Path,
+    purpose: str,
+    person_type: str | None = None,
+    *,
+    mode: str | None = None,
+    segment: int | None = None,
 ) -> pd.DataFrame:
     """The hourly departure terms of a purpose, combined for every pair of outbound and return hours
 
     Of a model's current coefficients, or of those of its files, without the population. For outbound hour $h_1$ and
     return hour $h_2 \\ge h_1$ the value is `out_hour[h1] + ret_hour[h2] + duration[h2 - h1]` of `departure_mode.yml`,
-    with the shifts of a person type's departure table (`person_type_departure`) and of a mode's
-    (`mode_departure`) when one is given; it is NaN where $h_2 < h_1$.
+    with the shifts of a person type's departure table (`person_type_departure`), of a mode's
+    (`mode_departure`) and of a segment's (`segment_departure`) when one is given; it is NaN where $h_2 < h_1$.
 
     Parameters
     ----------
@@ -203,18 +208,25 @@ def departure_terms(
         A person type of the settings, whose departure shifts are added.
     mode : str, optional
         A mode of the settings, whose departure shifts are added.
+    segment : int, optional
+        A segment with rows in the table of `segment_departure`, a value of its `by`, whose departure shifts are added.
 
     Returns
     -------
     pandas.DataFrame
         By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
     """
-    settings, surface, _ = _surface(model, purpose, person_type, mode)
+    settings, surface, _ = _surface(model, purpose, person_type, mode, segment)
     return _by_hours(settings, surface)
 
 
 def departure_shares(
-    model: DemandModel | str | Path, purpose: str, person_type: str | None = None, *, mode: str | None = None
+    model: DemandModel | str | Path,
+    purpose: str,
+    person_type: str | None = None,
+    *,
+    mode: str | None = None,
+    segment: int | None = None,
 ) -> pd.DataFrame:
     """The shares of tours by pair of outbound and return hours that the departure terms of a purpose alone give
 
@@ -231,19 +243,21 @@ def departure_shares(
         A person type of the settings, whose departure shifts are added.
     mode : str, optional
         A mode of the settings, whose departure shifts are added.
+    segment : int, optional
+        A segment with rows in the table of `segment_departure`, a value of its `by`, whose departure shifts are added.
 
     Returns
     -------
     pandas.DataFrame
         By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
     """
-    settings, surface, time_scale = _surface(model, purpose, person_type, mode)
+    settings, surface, time_scale = _surface(model, purpose, person_type, mode, segment)
     weight = np.exp((surface - np.nanmax(surface)) / time_scale)
     return _by_hours(settings, weight / np.nansum(weight))
 
 
 def _surface(
-    model: DemandModel | str | Path, purpose: str, person_type: str | None, mode: str | None
+    model: DemandModel | str | Path, purpose: str, person_type: str | None, mode: str | None, segment: int | None
 ) -> tuple[Settings, np.ndarray, float]:
     """The departure terms of a purpose by outbound and return hour from day_start, and its time scale"""
     settings, _, coefficients = _read(model)
@@ -262,6 +276,11 @@ def _surface(
             raise ValueError(f"unknown mode {mode!r}; the settings have {', '.join(modes)}")
         m = modes.index(mode)
         out, ret, duration = out + d.out_hour_mode[r, m], ret + d.ret_hour_mode[r, m], duration + d.duration_mode[r, m]
+    if segment is not None:
+        if segment not in d.segment_values:
+            raise ValueError(f"unknown segment {segment!r}; segment_departure has {list(d.segment_values)}")
+        s = d.segment_values.index(segment) + 1  # row 0: no shift
+        out, ret, duration = out + d.out_hour_seg[r, s], ret + d.ret_hour_seg[r, s], duration + d.duration_seg[r, s]
     hour = np.arange(terms.HOURS)
     away = hour[None, :] - hour[:, None]
     surface = np.where(away >= 0, out[:, None] + ret[None, :] + duration[np.maximum(away, 0)], np.nan)

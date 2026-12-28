@@ -9,7 +9,7 @@ import importlib
 import io
 import json
 import os
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -235,11 +235,23 @@ def open_model(settings_path: str, targets_path: str = "") -> str:
             },
             "tables": tables,
             "columns": columns,
-            "simulator": simulator,
+            "simulator": _listed(simulator),
             "targets": targets,
             "hourTargets": hours,
         }
     )
+
+
+def _listed(node):
+    """`node` with the values of its `by` terms as a list, in the order of their codes: JavaScript sorts number keys"""
+    if isinstance(node, list):
+        return [_listed(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out = {key: _listed(value) for key, value in node.items()}
+    if node.get("form") == "by":
+        out["values"] = list(out["values"].values())
+    return out
 
 
 def panel(node: str) -> str:
@@ -285,6 +297,15 @@ def _figure(title: str, figure) -> str:
 def _coefficients(term: dict, unit: str) -> Iterator[tuple[str, str, object]]:
     """The coefficients of a term: the ending of each one's key, what it is the coefficient of, and its value"""
     form = term["form"]
+    if form == "by":  # the own term's, then those of each code
+        endings = iter(_forms.suffixes(term))
+        for code, (_, part) in zip([None, *term["values"]], _forms.parts(term), strict=True):
+            of = None
+            if code is not None:
+                of = SUFFICIENCY[code] if term["by"] == "car_sufficiency" else f"{term['by']} {code}".replace("_", " ")
+            for _, note, value in _coefficients(part, unit):
+                yield f".{next(endings)}", ", ".join(filter(None, (of, note))), value
+        return
     if form == "linear":
         yield "", "", term["value"]
         return
@@ -617,6 +638,7 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
                 use(kind, column, "stops", f"frequency.{purpose}.{section}")
         for column in entry["zone_columns"]:
             use("land use", column, "stops", f"frequency.{purpose}.zone_columns")
+    _by_uses(coefficients, use)
     # A column that another file says is a person's, or a household's, is listed once
     for kind, column in [key for key in uses if key[0] == "person or household"]:
         for known in ("person", "household"):
@@ -632,6 +654,17 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
         }
         for (kind, name), found in uses.items()
     ]
+
+
+def _by_uses(coefficients, use: Callable) -> None:
+    """The population columns that `by` terms read"""
+    nodes = {name: getattr(coefficients, name) for name in ("work_location", "school_location", "tour_frequency")}
+    nodes |= {"tour_destination": coefficients.tour_destination, "stops": coefficients.stops}
+    nodes["departure_mode"] = coefficients.departure_mode.person_columns
+    nodes["car_ownership"] = coefficients.car_ownership
+    for node, tree in nodes.items():
+        for column in dict.fromkeys(model_settings._by_columns(tree)):
+            use("household" if node == "car_ownership" else "person or household", column, node, "by")
 
 
 def _tables_of_sizes(coefficients) -> dict[str, dict[str, dict]]:
@@ -712,6 +745,11 @@ def _simulator(settings, landuse, coefficients) -> dict:
             "outMode": d.out_hour_mode.tolist(),
             "retMode": d.ret_hour_mode.tolist(),
             "durationMode": d.duration_mode.tolist(),
+            "segmentBy": d.segment_by,
+            "segmentValues": list(d.segment_values),
+            "outSeg": d.out_hour_seg.tolist(),
+            "retSeg": d.ret_hour_seg.tolist(),
+            "durationSeg": d.duration_seg.tolist(),
             "outAll": d.out_hour.tolist(),
             "retAll": d.ret_hour.tolist(),
             "durationAll": d.duration.tolist(),

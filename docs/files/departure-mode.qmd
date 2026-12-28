@@ -237,7 +237,10 @@ person_columns:
 `zone_columns` has the same shape and terms on [land-use columns](landuse.qmd) of the tour's primary destination zone,
 for what draws a mode to some destinations and that times, costs and parking don't explain, such as a dummy of the city
 centre. Unlike the person terms, they also enter the destination logsums, at each destination, so that destination
-choice, accessibility, car ownership, tour frequency and [welfare](../concepts/welfare.qmd) respond to them:
+choice, accessibility, car ownership, tour frequency and [welfare](../concepts/welfare.qmd) respond to them. A [term
+with `by`](forms.qmd#by) there can tell apart only what [destination
+logsums](../concepts/destination-choice.qmd#destination-logsums) do: `car_sufficiency`, and `income_band` where the bands
+have costs of their own (a list in `cost`, or `cost_income_elasticity`).
 
 ```{.yaml filename="departure_mode.yml (format only)"}
 zone_columns:

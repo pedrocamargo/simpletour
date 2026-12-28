@@ -148,8 +148,9 @@ time:
 | the `distance` and `time` of the location choices, and of their `segments` | any |
 | `accessibility`, `tours_so_far`, `income`, `person_columns`, `household_columns` and `zone_columns` of [tour frequency](tour-frequency.qmd) | any |
 | `duration`, `return_hour`, `distance`, `person_columns`, `household_columns` and `zone_columns` of the [stop frequency](stops.qmd) | any |
-| `person_columns` and `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | any |
-| `income_100k`, `commute_logsum` and `person_columns` of [work from home](work-location.qmd) | any but `car_sufficiency`: cars are chosen later |
+| `person_columns` of [departure time and mode](departure-mode.qmd#person-columns) | any |
+| `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | `car_sufficiency`, or `income_band` where the bands have costs of their own: what destination logsums tell apart |
+| `income_100k`, `commute_logsum`, `person_columns` and `zone_columns` of [work from home](work-location.qmd) | any but `car_sufficiency`: cars are chosen later |
 | the `terms` other than `constant`, `household_columns` and `zone_columns` of [car ownership](car-ownership.qmd) | `income_band` or a household column |
 
 The other terms take no `by`, among them the level of service of departure time and mode (`utility`, such as

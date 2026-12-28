@@ -78,3 +78,12 @@ def test_estimation_recovers_the_terms_of_each_code(survey, tmp_path, name, plac
     result.write(tmp_path / "estimated")
     again = make(survey) if name == "mode_choice" else make(survey, "shopping")
     np.testing.assert_allclose([again.values[place] for place in places], estimates["value"], rtol=1e-5)
+
+
+def test_a_by_term_checks_the_domain_of_the_codes_it_is_for():
+    value = {"value": 0.0, "by": "employed", "values": {1: {"form": "log", "value": 0.3, "shift": 0}}}
+    term = _forms.Term(by={}).parse(value, "file.yml: x")
+    hours, employed = np.array([0.0, 8.0]), np.array([0, 1])
+    np.testing.assert_allclose(_forms.evaluate(term, hours, employed), [0.0, 0.3 * np.log(8.0)])
+    with pytest.raises(ValueError, match="x.values.1: x \\+ shift must be positive"):
+        _forms.evaluate(term, hours, employed[::-1])

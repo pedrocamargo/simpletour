@@ -197,6 +197,25 @@ def test_segments_give_their_choosers_their_terms(model, by):
         np.testing.assert_array_equal(values, np.stack([without, segment]))
 
 
+def test_accessibility_by_car_sufficiency_and_another_segment(model):
+    entry = model.coefficients.tour_destination["shopping"]
+    shopping = model.settings.purposes.index("shopping")
+    model.logsums = np.abs(model.logsums)
+    parse = Term(by={"car_sufficiency": {0: 0}, "income_band": {1: 0}}).parse
+
+    def plain(distance, time):
+        entry["distance"], entry["time"] = parse(distance, "x"), parse(time, "x")
+        return destination.accessibility(model, shopping)
+
+    carless, others = -0.6, -0.15
+    expected = [(plain(carless, time), plain(others, time)) for time in (0.0, -0.05)]
+    entry["distance"] = parse({"value": others, "by": "car_sufficiency", "values": {0: carless}}, "x")
+    entry["time"] = parse({"value": 0.0, "by": "income_band", "values": {1: -0.05}}, "x")
+    values = destination.accessibility(model, shopping, by_term_segment=True)  # by income band, not by cars
+    none = np.arange(values.shape[2]) % 5 == 0  # the logsum segments without a car
+    np.testing.assert_allclose(values, [np.where(none, a, b) for a, b in expected], rtol=1e-12)
+
+
 def test_log_of_a_zone_column_with_zeros_is_refused(model):
     entry = model.coefficients.tour_destination["shopping"]
     log = {"form": "log", "value": 0.4, "shift": 0}

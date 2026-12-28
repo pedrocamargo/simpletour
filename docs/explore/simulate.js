@@ -16,7 +16,10 @@ const flag = (name, label, start, group) => ({ name, label, kind: "flag", start,
 const list = (labels) => labels.map((label, i) => [i, words(String(label))]);
 
 // The knots, edges or categories of a term, which a column's slider reaches past
-const points = (term) => term.knots ?? term.edges ?? (term.form === "categories" ? Object.keys(term.values).map(Number) : []);
+const points = (term) =>
+  term.form === "by"
+    ? [term.term, ...term.values].flatMap(points)
+    : (term.knots ?? term.edges ?? (term.form === "categories" ? Object.keys(term.values).map(Number) : []));
 
 // The columns of the persons or households that a file names, as [name, term], held in `values.columns`
 function columnInputs(entries, group = "Columns") {
@@ -71,6 +74,10 @@ function departureMode(data, model) {
   const bands = data.departure.cost[0].length;
   const elastic = data.departure.terms.some((c) => c.cost_income_elasticity); // the income itself scales costs
   const columnTerms = (byMode) => Object.values(byMode).flatMap(Object.entries);
+  const { columns, zoneColumns, segmentBy, segmentValues } = data.departure;
+  // Whether a departure term or segment_departure tells income bands apart
+  const banded = segmentBy === "income_band" || [...columnTerms(columns), ...columnTerms(zoneColumns)].some(([, term]) => term.by === "income_band");
+  const segmentColumn = [null, "income_band", "car_sufficiency"].includes(segmentBy) ? [] : [[segmentBy, { knots: segmentValues }]];
   const type = Math.max(0, data.personTypes.indexOf("full_time_worker"));
   const limits = data.incomeBands;
   const thousands = (limit) => `${format(limit / 1000)}k`;
@@ -82,9 +89,9 @@ function departureMode(data, model) {
     option("sufficiency", "household cars", 2, list(["none", "fewer than adults", "one per adult"]), "Tour"),
     option("type", "person type", type, list(data.personTypes), "Tour"),
     { ...flag("drives", "can drive", true, "Tour"), follows: true },
-    ...(bands > 1 && !elastic ? [option("band", "household income", 1, list(bandNames), "Tour")] : []),
+    ...((bands > 1 || banded) && !elastic ? [option("band", "household income", 1, list(bandNames), "Tour")] : []),
     ...(elastic ? [number("income", "household income", 80000, 0, 250000, 1000, "Tour")] : []),
-    ...columnInputs(columnTerms(data.departure.columns), "Tour"),
+    ...columnInputs([...columnTerms(columns), ...segmentColumn], "Tour"),
     ...zoneInputs(data, [...new Set(columnTerms(data.departure.zoneColumns).map(([name]) => name))], "destination", "dest"),
     { ...number("car_time", "car time (min)", 0, 0, 90, 0.5, "Each way, from the distance"), follows: true },
     ...(kinds.has("transit") ? [{ ...number("transit_ivt", "in-vehicle time (min)", 0, 0, 120, 0.5, "Each way, from the distance"), follows: true }] : []),

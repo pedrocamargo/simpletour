@@ -201,6 +201,7 @@ quartodoc:
           contents:
             - departure_time
             - mode_choice
+            - work_from_home
             - tour_destination
             - work_location
             - school_location

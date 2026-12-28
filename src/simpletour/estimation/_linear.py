@@ -1,4 +1,4 @@
-"""The data of a logit that is linear in its coefficients: car ownership and tour frequency."""
+"""The data of a logit that is linear in its coefficients: work from home, car ownership and tour frequency."""
 
 from __future__ import annotations
 
@@ -7,10 +7,17 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 
+from simpletour import _forms
 from simpletour.estimation._spec import EstimationData, Spec, _element, _loaded
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
+
+
+def term_columns(place: str, term: dict, x: np.ndarray) -> dict[str, np.ndarray]:
+    """What each coefficient of a term multiplies, by its place: `place` for a linear term, else `place.<name>`"""
+    places = [place] if term["form"] == "linear" else [f"{place}.{name}" for name in _forms.names(term)]
+    return dict(zip(places, _forms.basis(term, x), strict=True))
 
 
 def linear(

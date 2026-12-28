@@ -215,7 +215,7 @@ class DepartureModeCoefficients:
     out_hour_pt: np.ndarray
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
-    person_columns: dict[str, dict[str, float]]
+    person_columns: dict[str, dict[str, dict]]  # {mode: {column: term}}
     shadow_pricing: dict[str, float]  # of the park-and-ride lots
 
 
@@ -865,10 +865,11 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     wfh = {
         "constant": float,
         "part_time": float,
-        "income_100k": float,
-        "commute_logsum": float,
+        "income_100k": Term(),
+        # forms defined at negative logsums
+        "commute_logsum": Term(forms=("linear", "spline", "bands")),
         "sector": dict.fromkeys(settings.sectors, float),
-        "person_columns": named,
+        "person_columns": (None, Term(), "column"),
     }
     wfh["hybrid"] = (None, wfh | {"commute_probability": float}, "tier")
     commute = location | {"sector_size": (settings.sectors, columns, "sector"), "zone_columns": columns}
@@ -1005,7 +1006,7 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     # optional: no constants is a meaningful set, and calibration may write them for one purpose only
     constants = by_purpose("constants", dict.fromkeys(modes, terms.N_SEGMENTS), optional=True)
     departure = by_purpose("departure", dict.fromkeys(DEPARTURE_TERMS, terms.HOURS))
-    person_spec = (modes, (None, float, "column"), "mode")
+    person_spec = (modes, (None, Term(), "column"), "mode")
     person_columns = _fill(raw.get("person_columns"), person_spec, f"{file}: person_columns")
     where = f"{file}: shadow_pricing"
     pricing = LOT_PRICING | check_mapping(raw.get("shadow_pricing"), where, tuple(LOT_PRICING))

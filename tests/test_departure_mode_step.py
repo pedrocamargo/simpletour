@@ -156,15 +156,22 @@ def test_lot_prices_bring_use_to_capacity(model, expected_use):
 
 def test_person_and_household_columns(model):
     coefficients = model.coefficients.departure_mode
-    coefficients.person_columns = {"car_passenger": {"sex": 100.0}}
+    coefficients.person_columns = {"car_passenger": {"sex": {"form": "linear", "value": 100.0}}}
     departure_mode.run(model)
     boosted = model.population.person_columns["sex"][model.tours.person_index] == 1
     passenger = model.tours.mode == CAR_PASSENGER
     assert passenger[boosted].all() and not passenger[~boosted].all()
 
-    coefficients.person_columns = {"car_passenger": {"hh_size": 100.0}}
+    coefficients.person_columns = {"car_passenger": {"hh_size": {"form": "linear", "value": 100.0}}}
     departure_mode.run(model)
     assert (model.tours.mode == CAR_PASSENGER).all()
+
+    bands = {"form": "bands", "edges": [40.0], "values": [0.0, 100.0]}
+    coefficients.person_columns = {"car_passenger": {"age": bands}}
+    departure_mode.run(model)
+    older = model.population.age[model.tours.person_index] >= 40
+    passenger = model.tours.mode == CAR_PASSENGER
+    assert passenger[older].all() and not passenger[~older].all()
 
 
 def test_tours_without_a_mode_are_dropped(model):

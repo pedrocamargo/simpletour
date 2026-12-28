@@ -1,0 +1,100 @@
+"""Whether workers work from home, full time or on some days a week."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from simpletour._data.settings import wfh_tiers
+from simpletour._steps import destination, location, logsums
+from simpletour.estimation._destination import _require_prices
+from simpletour.estimation._linear import linear, term_columns
+
+if TYPE_CHECKING:
+    from simpletour.estimation._spec import EstimationData
+    from simpletour.estimation._survey import Survey
+
+
+def work_from_home(survey: Survey) -> EstimationData:
+    """The logit over commuting and the tiers of work from home, one row per worker, with the places of
+    `work_from_home` in `work_location.yml`
+
+    The observed choice is `works_from_home` of the survey's persons, and with hybrid tiers `wfh_tier`, coded as in
+    the outputs. The commute logsum is that of the location choice with the model's shadow prices: call `run_long_term`
+    first, and after each `load_coefficients` or `load_state`, or this raises. A linear term has one place, such as
+    `work_from_home.income_100k`; a form one per coefficient, such as `work_from_home.income_100k.values.1`.
+    """
+    _require_prices(survey, "work_from_home")
+    ctx = survey._context()
+    population, sectors = ctx.population, ctx.settings.sectors
+    section = ctx.coefficients.work_location["work_from_home"]
+    tiers = wfh_tiers(section)
+
+    choice = location.work_choice(ctx)
+    workers = choice.persons
+    purpose = ctx.settings.usual_location.index("work")
+    logsums.need(ctx, purpose)
+    grouped = destination.GroupedChoice(
+        ctx,
+        destination.distance_terms(ctx),
+        origin=population.home_zone[population.household_index[workers]],
+        kind=choice.kind,
+        segment=ctx.person_segment(ctx.segment, workers),
+        purpose_of_kind=np.full(len(choice.base), purpose),
+        coefficients=choice.coefficients,
+    )
+    logsum = grouped.logsums(choice.base + ctx.shadow_prices.get("work", 0.0))
+
+    column = "wfh_tier" if section["hybrid"] else "works_from_home"
+    if column not in population.person_columns:
+        raise ValueError(f"work_from_home: the persons need a {column} column")
+    code = np.nan_to_num(population.person_columns[column][workers], nan=-1.0)
+    known, reachable = code >= 0, np.isfinite(logsum)
+    if (bad := known & ~np.isin(code, np.arange(1 + len(tiers)))).any():
+        raise ValueError(f"work_from_home: {column} must be from 0 to {len(tiers)}, got {code[bad][0]:g}")
+    keep = known & reachable
+    dropped = {f"no {column}": int((~known).sum()), "no reachable job": int((known & ~reachable).sum())}
+
+    chosen = code[keep].astype(np.int64)
+    v = location.tier_utilities(ctx, workers, section)(logsum)[keep]
+    log_probability = v[np.arange(len(chosen)), chosen] - np.log(np.exp(v).sum(axis=1))
+
+    persons, commute = workers[keep], logsum[keep]
+    household = population.household_index[persons]
+    income = population.income[household] / 100_000
+    places, columns = [], []
+
+    def add(place: str, tier: int, x: np.ndarray) -> None:
+        of_codes = np.zeros((len(persons), 1 + len(tiers)))
+        of_codes[:, tier] = x
+        places.append(place)
+        columns.append(of_codes)
+
+    for tier, (name, coefficients) in enumerate(tiers.items(), 1):
+        prefix = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
+        add(f"{prefix}.constant", tier, np.ones(len(persons)))
+        add(f"{prefix}.part_time", tier, population.worker[persons] == 2)
+        for s, sector in enumerate(sectors):
+            add(f"{prefix}.sector.{sector}", tier, population.industry[persons] == s)
+        terms = {"income_100k": (coefficients["income_100k"], income)}
+        terms["commute_logsum"] = (coefficients["commute_logsum"], commute)
+        for person_column, term in coefficients["person_columns"].items():
+            terms[f"person_columns.{person_column}"] = (term, population.column(person_column, persons))
+        for key, (term, x) in terms.items():
+            for place, values in term_columns(f"{prefix}.{key}", term, x).items():
+                add(place, tier, values)
+
+    weight = survey.weights["persons"][persons]
+    return linear(
+        survey.model,
+        "work_from_home",
+        "work_location",
+        places,
+        columns,
+        chosen,
+        weight / weight.mean(),
+        log_probability,
+        {reason: n for reason, n in dropped.items() if n},
+        {"household_id": population.household_id[household], "person_id": population.person_id[persons]},
+    )

@@ -34,9 +34,9 @@ class Survey:
         `cars`, any column that a coefficient file names, and optionally `weight`.
     persons : pd.DataFrame, str or Path
         `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry` and any named column; optionally
-        `work_zone_id`, `school_zone_id`, `works_from_home` (-1 or null: unknown), `commutes_today` (0 for a hybrid
-        worker at home on the day; 1 or null otherwise), `free_parking` (1 parks free at work, 0 pays; -1 or null: drawn
-        as in a run) and `weight`.
+        `work_zone_id`, `school_zone_id`, `works_from_home` (-1 or null: unknown), `wfh_tier` (with hybrid tiers, for
+        `work_from_home`), `commutes_today` (0 for a hybrid worker at home on the day; 1 or null otherwise),
+        `free_parking` (1 parks free at work, 0 pays; -1 or null: drawn as in a run) and `weight`.
     tours : pd.DataFrame, str or Path
         `person_id`, `purpose` and `mode` (names), `destination_id`, `out_hour` and `ret_hour` (clock hours), as in
         `model.tours`, with null (or -1 for the numbers) for unknown; optionally `instance` and `weight`.

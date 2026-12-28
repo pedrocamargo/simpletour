@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
@@ -156,8 +157,8 @@ def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
     utility = np.zeros((len(tours), len(modes)))
     for mode, columns in coefficients.person_columns.items():
         m = modes.index(mode)
-        for name, coefficient in columns.items():
-            utility[:, m] += coefficient * population.column(name, tours.person_index)
+        for name, term in columns.items():
+            utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index))
     return utility
 
 

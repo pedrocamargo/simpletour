@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations, read_centroids
 from simpletour._data.landuse import LandUse
@@ -236,9 +237,11 @@ def _distance_effect(linear: float, log: float) -> str | None:
 def _work_from_home(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
         key = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
-        if "work" in settings.usual_location and tier["commute_logsum"] > 0:
+        term = tier["commute_logsum"]
+        rises = term["form"] != "bands" and max(_forms.coefficients(term)) > 0  # a slope above 0
+        if "work" in settings.usual_location and rises:
             message = "the easier the commute, the more workers work from home"
-            yield "work_location.yml", f"{key}.commute_logsum", tier["commute_logsum"], message
+            yield "work_location.yml", f"{key}.commute_logsum", _forms.plain(term), message
 
 
 def _frequency(coefficients: Coefficients) -> Iterator[Row]:

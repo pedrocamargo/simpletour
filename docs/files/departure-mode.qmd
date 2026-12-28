@@ -158,9 +158,19 @@ table(["mode", *by_purpose], rows)
 
 ## `person_columns` {#person-columns}
 
-`<mode>: {<column>: coefficient}` adds the coefficient times a column of the persons, or else of the households, to the
-utility of a mode of the settings, for every purpose. These terms apply to tours only: destination logsums are computed
-by origin, purpose and [logsum segment](../concepts/destination-choice.qmd#destination-logsums), without these terms.
+`<mode>: {<column>: term}` adds a term on a column of the persons, or else of the households, to the utility of a mode
+of the settings, for every purpose. A term is a number, the coefficient times the column, or a [functional
+form](forms.qmd) of it. These terms apply to tours only: destination logsums are computed by origin, purpose and [logsum
+segment](../concepts/destination-choice.qmd#destination-logsums), without these terms.
+
+```{.yaml filename="departure_mode.yml (format only)"}
+person_columns:
+  walk_transit:
+    age: {form: spline, knots: [18, 30, 65], values: [0.06, -0.05, 0.0, 0.03]} # slope per year between the knots
+```
+
+In [estimation](../concepts/estimation.qmd#departure-time-and-mode), a form has a key per coefficient, such as
+`person_columns.walk_transit.age.values.1`.
 
 ## `departure` {#departure}
 

@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from simpletour import _calibration
+from simpletour import _calibration, _forms
 from simpletour import _terms as terms
 from simpletour._data.settings import Coefficients, Settings, load_coefficients
 
@@ -302,6 +302,7 @@ class Result:
         before = load_coefficients(settings, ctx.landuse, population=False)
         purposes = list(before.tour_destination) if name == "tour_destination" else settings.purposes
         raw = _unshared(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
+        formed: dict[tuple[str, ...], dict] = {}  # by their keys, the terms of which coefficients are written
         sizes: dict[str, int] = {}  # the elements of each list that the data reads one by one
         for stem, i in map(_element, self.data.values):
             if i is not None:
@@ -310,6 +311,11 @@ class Result:
         for place, value in self.values.items():
             stem, i = _element(place)
             number = _six(value)
+            if coefficient := _term_coefficient(before, stem):
+                keys, term, k = coefficient
+                _forms.set_coefficient(formed.setdefault(keys, term), k, number)
+                written[stem] = {None: number}
+                continue
             at = _purpose_key(name, stem)
             shared = at is not None and stem.split(".")[at] == "all"
             expanded = [_with_purpose(name, stem, p) or stem for p in purposes] if shared else [stem]
@@ -344,6 +350,8 @@ class Result:
                     if None in expected:  # one number for a list, such as the cost of every income band
                         expected.update(dict.fromkeys(range(len(loaded)), expected.pop(None)))
                     expected[i] = number
+        for keys, term in formed.items():  # as a whole, with its form
+            _put(raw, list(keys), _forms.plain(term), None, None, 0)
         original = path.read_bytes()
         path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
         try:
@@ -404,18 +412,40 @@ def _put(entry: dict, keys: list[str], number: Any, i: int | None, loaded: Any, 
     entry[key] = values
 
 
+def _term_coefficient(coefficients: Coefficients, place: str) -> tuple[tuple[str, ...], dict, int] | None:
+    """Of a place that names a coefficient of a form in `person_columns` or `work_from_home`, such as
+    `person_columns.walk.age.values.1`: the keys of its term, the loaded term and the coefficient's position. None for
+    other places, among them the linear terms."""
+    keys = place.split(".")
+    if keys[0] == "person_columns":
+        node: Any = coefficients.departure_mode.person_columns
+    elif keys[0] == "work_from_home":
+        node = coefficients.work_location["work_from_home"]
+    else:
+        return None
+    for i in range(1, len(keys)):
+        node = node.get(keys[i]) if isinstance(node, dict) else None
+        if isinstance(node, dict) and isinstance(node.get("form"), str):
+            name = ".".join(keys[i + 1 :])
+            return (tuple(keys[: i + 1]), node, _forms.names(node).index(name)) if name else None
+    return None
+
+
 def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: str) -> Any:
     """The loaded value of a place that is not under `all`, a number or a list"""
+    if coefficient := _term_coefficient(coefficients, place):
+        _, term, k = coefficient
+        return _forms.coefficients(term)[k]
     keys = place.split(".")
     if file != "departure_mode":
         node: Any = getattr(coefficients, file)
         for key in keys:
             node = node[key] if key in node else node[_key(key)]
-        return node
+        return node["value"] if isinstance(node, dict) and node.get("form") == "linear" else node
     departure = coefficients.departure_mode
     section, first, *rest = keys
     if section == "person_columns":
-        return departure.person_columns[first][rest[0]]
+        return departure.person_columns[first][rest[0]]["value"]
     r = settings.purposes.index(first)
     if section == "utility" and rest[0] == "cost":
         return np.broadcast_to(departure.cost_by_band[r], len(settings.income_bands) + 1).tolist()

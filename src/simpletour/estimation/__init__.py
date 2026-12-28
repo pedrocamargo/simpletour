@@ -28,6 +28,7 @@ from simpletour.estimation._spec import (
 )
 from simpletour.estimation._survey import Survey
 from simpletour.estimation._tour_frequency import tour_frequency
+from simpletour.estimation._work_from_home import work_from_home
 
 __all__ = [
     "EstimationData",
@@ -47,5 +48,6 @@ __all__ = [
     "to_biogeme",
     "tour_destination",
     "tour_frequency",
+    "work_from_home",
     "work_location",
 ]

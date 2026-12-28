@@ -153,6 +153,17 @@ def test_work_from_home_responds_to_its_constant(model):
     np.testing.assert_array_equal(home[3], model.population.worker > 0)
 
 
+def test_forms_of_work_from_home(model):
+    work = model.coefficients.work_location["work_from_home"]
+    work["constant"] = -90.0
+    work["income_100k"] = {"form": "bands", "edges": [0.8], "values": [0.0, 60.0]}
+    work["person_columns"] = {"age": {"form": "bands", "edges": [40.0], "values": [0.0, 60.0]}}
+    location.work(model, synthetic(model))
+    population = model.population
+    both = (population.income[population.household_index] >= 80_000) & (population.age >= 40)
+    np.testing.assert_array_equal(model.work_zone == location.HOME, both & (population.worker > 0))
+
+
 def test_hybrid_tiers(region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "region")
     path = folder / "coefficients" / "work_location.yml"

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._data.settings import wfh_tiers
 from simpletour._engine import _choice, _rng
@@ -123,33 +124,47 @@ def commutes_today(ctx: ModelContext) -> np.ndarray:
 
 def _work_from_home(ctx: ModelContext, workers: np.ndarray, section: dict) -> Callable[[np.ndarray], np.ndarray]:
     """The tier of work from home of each of `workers`, as a function of their commute destination logsums."""
+    utilities = tier_utilities(ctx, workers, section)
+    chooser_keys = _rng.chooser_keys(ctx.settings.seed, keys.WORK_FROM_HOME, ctx.population.person_id[workers])
+    alt_keys = _rng.alt_keys(np.arange(1 + len(wfh_tiers(section))))  # the codes
+
+    def tier(logsum: np.ndarray) -> np.ndarray:
+        chosen = _choice.mnl_choose(utilities(logsum), chooser_keys, alt_keys)
+        # a worker with no zone to commute to works from home full time
+        return np.where(np.isfinite(logsum), chosen, FULL_TIME).astype(np.int8)
+
+    return tier
+
+
+def tier_utilities(ctx: ModelContext, workers: np.ndarray, section: dict) -> Callable[[np.ndarray], np.ndarray]:
+    """The utility of each code of work from home, float64 [workers, codes] with 0 for commuting, as a function of the
+    commute destination logsums of `workers`, taken as 0 where not finite"""
     population = ctx.population
     household = population.household_index[workers]
-    tiers = list(wfh_tiers(section).values())  # codes 1 onwards; commuting, code 0, has utility 0
+    tiers = list(wfh_tiers(section).values())  # codes 1 onwards
     utility = []  # of each tier, without its commute logsum term
     for coefficients in tiers:
         by_sector = np.array([coefficients["sector"][sector] for sector in ctx.settings.sectors])
+        income, term = population.income[household], coefficients["income_100k"]
+        linear = term["form"] == "linear"  # the product first, then the division
         value = (
             coefficients["constant"]
             + coefficients["part_time"] * (population.worker[workers] == 2)
-            + coefficients["income_100k"] * population.income[household] / 100_000
+            + (term["value"] * income / 100_000 if linear else _forms.evaluate(term, income / 100_000))
             + by_sector[population.industry[workers]]
         )
-        for column, coefficient in coefficients["person_columns"].items():
-            value += coefficient * population.column(column, workers)
+        for column, term in coefficients["person_columns"].items():
+            value += _forms.evaluate(term, population.column(column, workers))
         utility.append(value)
-    chooser_keys = _rng.chooser_keys(ctx.settings.seed, keys.WORK_FROM_HOME, population.person_id[workers])
-    alt_keys = _rng.alt_keys(np.arange(1 + len(tiers)))  # the codes
 
-    def tier(logsum: np.ndarray) -> np.ndarray:
-        reachable = np.isfinite(logsum)  # a worker with no zone to commute to works from home full time
-        commute = np.where(reachable, logsum, 0.0)
+    def at(logsum: np.ndarray) -> np.ndarray:
+        commute = np.where(np.isfinite(logsum), logsum, 0.0)
         v = np.zeros((workers.size, 1 + len(tiers)))
         for code, (value, coefficients) in enumerate(zip(utility, tiers, strict=True), 1):
-            v[:, code] = value + coefficients["commute_logsum"] * commute
-        return np.where(reachable, _choice.mnl_choose(v, chooser_keys, alt_keys), FULL_TIME).astype(np.int8)
+            v[:, code] = value + _forms.evaluate(coefficients["commute_logsum"], commute)
+        return v
 
-    return tier
+    return at
 
 
 def _shadow_priced(

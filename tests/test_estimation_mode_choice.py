@@ -1,6 +1,7 @@
 import shutil
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from region import SyntheticSupply, price_parking, set_skims, write_survey
@@ -18,6 +19,9 @@ TRUTH = {
     "nesting.all.nest_scale.car": 0.8,
     "nesting.all.time_scale": 0.5,
 }
+# The slopes of walk_transit utility by age, a spline on a person column
+AGE = {"form": "spline", "knots": [18, 30, 65], "values": [0.06, -0.08, 0.0, 0.05]}
+TRUTH |= {f"person_columns.walk_transit.age.values.{i}": value for i, value in enumerate(AGE["values"])}
 SHIFTED = {"car_passenger": 0.5, "walk": -0.5}  # in the files that the estimation starts from
 
 
@@ -33,6 +37,7 @@ def perturb(entries) -> None:
     entries["utility"]["all"] |= {"car_time": -0.02, "walk_time": -0.045, "bike_time": -0.07, "transit_wait": -0.03}
     entries["nesting"]["all"]["nest_scale"]["car"] = 0.95
     entries["nesting"]["all"]["time_scale"] = 0.6
+    entries["person_columns"]["walk_transit"]["age"]["values"] = [0.02, -0.03, 0.02, 0.0]
     for by_mode in entries["constants"].values():
         for mode, shift in SHIFTED.items():
             if mode in by_mode:
@@ -56,7 +61,7 @@ def survey(region, tmp_path_factory):
     def bands_and_person_term(entries):
         entries["utility"]["all"]["cost"] = [-0.35, -0.25, -0.15]
         entries["utility"]["work"]["cost"] = [-0.25, -0.18, -0.1]
-        entries["person_columns"] = {"walk": {"age": -0.01}}
+        entries["person_columns"] = {"walk": {"age": -0.01}, "walk_transit": {"age": AGE}}
 
     edit_coefficients(folder, bands_and_person_term)
     model = DemandModel(folder / region.name)
@@ -94,3 +99,17 @@ def test_estimation_recovers_the_mode_choice(survey):
     work = survey.model.settings.purposes.index("work")
     hours = survey.model._context.coefficients.departure_mode.out_hour[work]
     np.testing.assert_allclose(result.values["departure.work.out_hour"], hours * scale / 0.6)
+
+
+def test_forms_are_written_back(survey, tmp_path):
+    files = survey.model.settings.coefficients_folder
+    data = estimation.mode_choice(survey)
+    spec = estimation.Spec(data)
+    spec.set("person_columns.walk_transit.age.values.1", -0.125)
+    spec.set("person_columns.walk.age", -0.5)
+    result = estimation.Result(pd.DataFrame(), {p: spec[p] for p in spec._places}, 0, 0, 0, True, None, data)
+    result.write(tmp_path / "written")
+    written = yaml.safe_load((tmp_path / "written/departure_mode.yml").read_text())["person_columns"]
+    survey.model.load_coefficients(files)
+    assert written["walk"] == {"age": -0.5}
+    assert written["walk_transit"]["age"] == AGE | {"values": [0.02, -0.125, 0.02, 0.0]}

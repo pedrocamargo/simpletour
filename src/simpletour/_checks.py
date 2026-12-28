@@ -267,8 +267,13 @@ def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
             message = "no distance term: distance acts only through the logsum"
             yield file, f"{path}.distance", _forms.plain(applied["distance"]), message
         for name, checked in IMPEDANCES.items():
-            if name in own and (message := _farther_preferred(own[name], *checked)):
-                yield file, f"{path}.{name}", _forms.plain(own[name]), message
+            if name not in own:
+                continue
+            labels = [None, *own[name]["values"]] if own[name]["form"] == "by" else [None]
+            for label, (_, term) in zip(labels, _forms.parts(own[name]), strict=True):
+                if message := _farther_preferred(term, *checked):
+                    of_code = "" if label is None else f".values.{label}"
+                    yield file, f"{path}.{name}{of_code}", _forms.plain(term), message
         if abs(value := own.get("same_district", 0.0)) > MAX_SAME_DISTRICT:
             message = f"multiplies the odds of the zones of the home district by {math.exp(value):.3g}"
             yield file, f"{path}.same_district", value, message
@@ -304,7 +309,8 @@ def _work_from_home(settings: Settings, coefficients: Coefficients) -> Iterator[
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
         key = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
         term = tier["commute_logsum"]
-        if "work" in settings.usual_location and (_logsum_steps(term) > 1e-12).any():
+        rises = any((_logsum_steps(part) > 1e-12).any() for _, part in _forms.parts(term))
+        if "work" in settings.usual_location and rises:
             message = "the easier the commute, the more workers work from home"
             yield "work_location.yml", f"{key}.commute_logsum", _forms.plain(term), message
 
@@ -317,16 +323,16 @@ def _frequency(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
             if abs(shift) >= MAX_SHIFT:
                 message = f"multiplies the odds of a tour by {math.exp(shift):.3g}"
                 yield file, f"{purpose}.person_type.{person_type}", shift, message
-        term = section["tours_so_far"]
-        with np.errstate(divide="ignore"):  # a log of 0, with a shift of 0
-            rise = np.diff(_forms.evaluate(term, so_far)).max(initial=0.0)
-        if rise > 1e-12:
-            message = f"a tour of an earlier purpose multiplies the odds of a tour by up to {math.exp(rise):.3g}"
-            yield file, f"{purpose}.tours_so_far", _forms.plain(term), message
-        term = section["accessibility"]
-        if (_logsum_steps(term) < -1e-12).any():
-            message = "the more accessible the home zone, the fewer the tours"
-            yield file, f"{purpose}.accessibility", _forms.plain(term), message
+        for _, term in _forms.parts(section["tours_so_far"]):
+            with np.errstate(divide="ignore"):  # a log of 0, with a shift of 0
+                rise = np.diff(_forms.evaluate(term, so_far)).max(initial=0.0)
+            if rise > 1e-12:
+                message = f"a tour of an earlier purpose multiplies the odds of a tour by up to {math.exp(rise):.3g}"
+                yield file, f"{purpose}.tours_so_far", _forms.plain(term), message
+        for _, term in _forms.parts(section["accessibility"]):
+            if (_logsum_steps(term) < -1e-12).any():
+                message = "the more accessible the home zone, the fewer the tours"
+                yield file, f"{purpose}.accessibility", _forms.plain(term), message
 
 
 def _stops(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:

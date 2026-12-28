@@ -11,6 +11,7 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.settings import DEPARTURE_TERMS
 from simpletour._steps import departure_mode
+from simpletour._steps.common import term_codes
 from simpletour.estimation._linear import term_columns
 from simpletour.estimation._spec import EstimationData
 
@@ -155,7 +156,8 @@ def mode_choice(survey: Survey) -> EstimationData:
                 if term["form"] == "linear":
                     values[place], of_column[m][place] = term["value"], f"{prefix}.{name}"
                     continue
-                basis = term_columns(place, term, columns[f"{prefix}.{name}"])
+                codes = term_codes(ctx, term, sample.person_index)
+                basis = term_columns(place, term, columns[f"{prefix}.{name}"], codes)
                 for (key, column), coefficient in zip(basis.items(), _forms.coefficients(term), strict=True):
                     columns[f"basis.{key}"] = column
                     values[key], of_column[m][key] = coefficient, f"basis.{key}"

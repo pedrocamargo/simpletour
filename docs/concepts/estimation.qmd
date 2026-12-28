@@ -365,6 +365,7 @@ a key of its own, after the `<section>`: `commute`, `levels.<level>` or the purp
 | `linear_log` | `<section>.distance.linear`, `.distance.log` |
 | `spline`, `bands` | `<section>.distance.values.0`, `.distance.values.1`, and so on |
 | [A segment's own](../files/tour-destination.qmd#segments) | `<section>.segments.<segment>.distance`, and so on by its form |
+| [With `by`](../files/forms.qmd#by) | `<section>.distance.value` or the form's keys, and `<section>.distance.by.<code>`, `.by.<code>.linear`, and so on |
 
 The keys of `time` are alike, and a `time` that the file leaves out can be freed as `<section>.time`. A segment
 has keys only for the terms that the file gives it: its choosers take the others from the entry, and the entry's own

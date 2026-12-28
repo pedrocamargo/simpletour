@@ -532,7 +532,7 @@ def _form_coefficient(node: Any, place: str) -> tuple[str, int] | None:
     keys = place.split(".")
     for j, key in enumerate(keys):
         if isinstance(node, dict) and _form(node) not in (None, "linear"):
-            return ".".join(keys[:j]), _forms.names(node).index(".".join(keys[j:]))
+            return ".".join(keys[:j]), _forms.suffixes(node).index(".".join(keys[j:]))
         node = node.get(key, node.get(_key(key))) if isinstance(node, dict) else None
     return None
 

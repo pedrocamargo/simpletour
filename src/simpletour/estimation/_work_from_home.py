@@ -8,6 +8,7 @@ import numpy as np
 
 from simpletour._data.settings import wfh_tiers
 from simpletour._steps import destination, location, logsums, measures
+from simpletour._steps.common import term_codes
 from simpletour.estimation._destination import _require_prices
 from simpletour.estimation._linear import linear, term_columns
 
@@ -85,7 +86,7 @@ def work_from_home(survey: Survey) -> EstimationData:
             x = measures.zone_column(ctx, zone_column)[population.home_zone[household]]
             terms[f"zone_columns.{zone_column}"] = (term, x)
         for key, (term, x) in terms.items():
-            for place, values in term_columns(f"{prefix}.{key}", term, x).items():
+            for place, values in term_columns(f"{prefix}.{key}", term, x, term_codes(ctx, term, persons)).items():
                 add(place, tier, values)
 
     weight = survey.weights["persons"][persons]

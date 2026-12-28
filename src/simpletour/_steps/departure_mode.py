@@ -15,7 +15,7 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
-from simpletour._steps.common import update_shadow_prices
+from simpletour._steps.common import term_codes, update_shadow_prices
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -246,7 +246,8 @@ def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray 
 
 def zone_terms(ctx: ModelContext) -> np.ndarray | None:
     """float64 (modes of the table, zones): the utility that the land-use columns of the coefficient file add to each
-    mode by destination, in tours and destination logsums; None when it names no column"""
+    mode by destination, in tours and destination logsums; None when it names no column. Of a `by` term, its own term:
+    the logsums don't know who travels"""
     modes, zone_columns = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.zone_columns
     if not any(zone_columns.values()):
         return None
@@ -269,9 +270,17 @@ def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
     for mode, columns in coefficients.person_columns.items():
         m = modes.index(mode)
         for name, term in columns.items():
-            utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index))
+            codes = term_codes(ctx, term, tours.person_index)
+            utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index), codes)
     if zonal is not None:
-        utility += zonal[:, tours.destination].T
+        utility += zonal[:, tours.destination].T  # with the own term of each `by`
+    for mode, columns in coefficients.zone_columns.items():
+        m = modes.index(mode)
+        for name, term in columns.items():
+            if term["form"] == "by":  # what the term of the tour's traveller adds to the own term
+                x = ctx.landuse.column(name)[tours.destination]
+                codes = term_codes(ctx, term, tours.person_index)
+                utility[:, m] += _forms.evaluate(term, x, codes) - _forms.evaluate(term["term"], x)
     return utility
 
 

@@ -10,6 +10,7 @@ from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
 from simpletour._steps import measures
 from simpletour._steps.cars import logsum_utility
+from simpletour._steps.common import term_codes
 from simpletour._steps.location import commutes_today
 
 
@@ -57,19 +58,23 @@ def utility(
     household = population.household_index[persons]
     by_type = np.array([section["person_type"][name] for name in ctx.settings.person_types])
     value = by_type[population.person_type[persons]]
-    value += _forms.evaluate(section["tours_so_far"], tours_so_far)
+
+    def added(term: dict, x: np.ndarray) -> np.ndarray:
+        return _forms.evaluate(term, x, term_codes(ctx, term, persons))
+
+    value += added(section["tours_so_far"], tours_so_far)
     value += section["log_income"] * income
     if not _forms.is_zero(section["income"]):
-        value += _forms.evaluate(section["income"], np.maximum(population.income[household], 0.0))
+        value += added(section["income"], np.maximum(population.income[household], 0.0))
     # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
-    if not _forms.is_zero(section["accessibility"]):
-        value += logsum_utility(section["accessibility"], access)
+    if not _forms.is_zero(term := section["accessibility"]):
+        value += logsum_utility(term, access, term_codes(ctx, term, persons))
     for name, term in section["person_columns"].items():
-        value += _forms.evaluate(term, population.person_columns[name][persons])
+        value += added(term, population.person_columns[name][persons])
     for name, term in section["household_columns"].items():
-        value += _forms.evaluate(term, population.hh_columns[name][household])
+        value += added(term, population.hh_columns[name][household])
     for name, term in section["zone_columns"].items():
-        value += _forms.evaluate(term, measures.zone_column(ctx, name)[population.home_zone[household]])
+        value += added(term, measures.zone_column(ctx, name)[population.home_zone[household]])
     return value
 
 

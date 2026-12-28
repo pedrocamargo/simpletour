@@ -14,7 +14,7 @@ from simpletour import _keys as keys
 from simpletour._data.settings import wfh_tiers
 from simpletour._engine import _choice, _rng
 from simpletour._steps import measures
-from simpletour._steps.common import size_utility, update_shadow_prices
+from simpletour._steps.common import size_utility, term_codes, update_shadow_prices
 from simpletour._steps.destination import GroupedChoice, zone_column_utility
 
 if TYPE_CHECKING:
@@ -151,20 +151,26 @@ def tier_utilities(ctx: ModelContext, workers: np.ndarray, section: dict) -> Cal
         value = (
             coefficients["constant"]
             + coefficients["part_time"] * (population.worker[workers] == 2)
-            + (term["value"] * income / 100_000 if linear else _forms.evaluate(term, income / 100_000))
+            + (
+                term["value"] * income / 100_000
+                if linear
+                else _forms.evaluate(term, income / 100_000, term_codes(ctx, term, workers))
+            )
             + by_sector[population.industry[workers]]
         )
         for column, term in coefficients["person_columns"].items():
-            value += _forms.evaluate(term, population.column(column, workers))
+            value += _forms.evaluate(term, population.column(column, workers), term_codes(ctx, term, workers))
         for column, term in coefficients["zone_columns"].items():
-            value += _forms.evaluate(term, measures.zone_column(ctx, column)[population.home_zone[household]])
+            x = measures.zone_column(ctx, column)[population.home_zone[household]]
+            value += _forms.evaluate(term, x, term_codes(ctx, term, workers))
         utility.append(value)
 
     def at(logsum: np.ndarray) -> np.ndarray:
         commute = np.where(np.isfinite(logsum), logsum, 0.0)
         v = np.zeros((workers.size, 1 + len(tiers)))
         for code, (value, coefficients) in enumerate(zip(utility, tiers, strict=True), 1):
-            v[:, code] = value + _forms.evaluate(coefficients["commute_logsum"], commute)
+            term = coefficients["commute_logsum"]
+            v[:, code] = value + _forms.evaluate(term, commute, term_codes(ctx, term, workers))
         return v
 
     return at

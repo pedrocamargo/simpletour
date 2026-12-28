@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
 from simpletour import _forms
 from simpletour import _keys as keys
-from simpletour._data.settings import Segments
 from simpletour._engine import _destination, _rng
 from simpletour._steps import measures
-from simpletour._steps.common import road_matrix, size_utility, zone_constants
+from simpletour._steps.common import by_codes, road_matrix, size_utility, zone_constants
 from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
 if TYPE_CHECKING:
@@ -62,7 +62,7 @@ class GroupedChoice:
         if term_segments is None:
             term_segments = np.zeros(kind.size, np.int64)
             for k, entry in enumerate(coefficients):
-                if entry["segments"]["by"]:
+                if term_dims(ctx, entry):
                     rows = np.flatnonzero(kind == k)
                     who = None if persons is None else persons[rows]
                     term_segments[rows] = term_segment(ctx, entry, persons=who, segment=segment[rows])
@@ -137,12 +137,11 @@ def _od_terms(
     every zone, int32 [Z]; M district terms, float32 [D, D]; and their coefficients, float64 [kinds * n_terms, K + M], a
     row for the entry's own terms, then one for those of each of its segments
     """
-    term_sets = []
-    for entry in coefficients:
-        own = {name: entry[name] for name in ("distance", "time", "same_district")}
-        term_sets.append([own, *(own | other for other in entry["segments"]["values"].values())])
+    of_entries = [
+        [{name: term for name, (term, _) in own.items()} for own in term_sets(ctx, entry)] for entry in coefficients
+    ]
     used: dict[tuple, dict] = {}  # by road field and form, a term with those basis functions
-    for terms in (terms for sets in term_sets for terms in sets):
+    for terms in (terms for sets in of_entries for terms in sets):
         for field in ("distance", "time"):
             term = terms[field]
             # The linear_log distance terms stay whatever their coefficients, and come first
@@ -152,7 +151,7 @@ def _od_terms(
 
     od = [matrix for (field, _), term in used.items() for matrix in od_basis(ctx, field, term)]
     od_coef, same = [], []
-    for sets in term_sets:
+    for sets in of_entries:
         for k in range(n_terms):
             terms = sets[k] if k < len(sets) else sets[0]
             row = []
@@ -204,6 +203,54 @@ def district_basis(
     return district.astype(np.int32), table
 
 
+def term_dims(ctx: ModelContext, entry: dict) -> dict[str, list]:
+    """What tells the term segments of a location entry apart, the `by` of its `segments` and of its distance and time
+    terms, each with the data codes that have terms of their own, those of the segments first"""
+    segments = entry["segments"]
+    by, names = segments["by"], list(segments["values"])
+    dims: dict[str, list] = {}
+    if by == "income_band":
+        dims[by] = [band - 1 for band in names]
+    elif by == "person_type":
+        dims[by] = [ctx.settings.person_types.index(name) for name in names]
+    elif by:
+        dims[by] = names[:]
+    for own in (entry, *segments["values"].values()):
+        for term in (own.get("distance"), own.get("time")):
+            if term and term["form"] == "by":
+                codes = dims.setdefault(term["by"], [])
+                codes += [code for code in term["codes"] if code not in codes]
+    return dims
+
+
+def term_sets(ctx: ModelContext, entry: dict) -> list[dict]:
+    """The distance, time and same_district terms of every term segment of a location entry, by name: the term that its
+    choosers have, and whose it is, (segment, code): the segment (None: the entry) and, of a `by` term, the code (None:
+    its own term)"""
+    segments, dims = entry["segments"], term_dims(ctx, entry)
+    names = list(segments["values"])
+    sets = []
+    for index in range(math.prod(len(codes) + 1 for codes in dims.values())):
+        code, segment, rest = {}, None, index
+        for by, codes in dims.items():
+            rest, k = divmod(rest, len(codes) + 1)
+            code[by] = codes[k - 1] if k else None
+            if by == segments["by"] and 0 < k <= len(names):
+                segment = names[k - 1]
+        own = {}
+        for field in ("distance", "time", "same_district"):
+            holder = segment if segment is not None and field in segments["values"][segment] else None
+            term = entry[field] if holder is None else segments["values"][holder][field]
+            at = None
+            if field != "same_district" and term["form"] == "by":
+                of_code = dict(_forms.parts(term))
+                at = code[term["by"]] if code[term["by"]] in of_code else None
+                term = of_code[at]
+            own[field] = term, (holder, at)
+        sets.append(own)
+    return sets
+
+
 def term_segment(
     ctx: ModelContext,
     entry: dict,
@@ -211,30 +258,23 @@ def term_segment(
     households: np.ndarray | None = None,
     segment: np.ndarray | None = None,
 ) -> np.ndarray | int:
-    """Which distance and time terms of a location entry each chooser has: 0 its own, k those of its k-th segment
+    """Which distance and time terms of a location entry each chooser has, a position in `term_sets`: 0 its own
 
     By the chooser's income band (of `households`, or of those of `persons`), person type (of `persons`), car
     sufficiency (of the logsum `segment`) or population column (a person column of `persons`, a household one of
-    `households`), as the entry's `segments` are; 0 where it has none, or that isn't given.
+    `households`), as the entry's `segments` and the `by` of its terms are; what isn't given counts as no code.
     """
-    by, names = entry["segments"]["by"], list(entry["segments"]["values"])
-    population, settings = ctx.population, ctx.settings
-    if households is None and persons is not None:
-        households = population.household_index[persons]
-    if by == "income_band" and households is not None:
-        value, codes = population.income_band[households], [band - 1 for band in names]
-    elif by == "person_type" and persons is not None:
-        value, codes = population.person_type[persons], [settings.person_types.index(name) for name in names]
-    elif by == "car_sufficiency" and segment is not None:
+    cars = None
+    if segment is not None:
         own = segment % N_LOGSUM_SEGMENTS
-        value, codes = own - (N_SEGMENTS - 1) * (own >= N_SEGMENTS), names
-    elif by is None or by in Segments.BY or households is None or (persons is None and by in population.person_columns):
-        return 0  # none, or not given: a person column of a household
-    elif by in population.person_columns:
-        value, codes = population.person_columns[by][persons], names
-    else:
-        value, codes = population.hh_columns[by][households], names
-    return np.select([value == code for code in codes], list(range(1, len(codes) + 1)), 0)
+        cars = own - (N_SEGMENTS - 1) * (own >= N_SEGMENTS)
+    index, stride = 0, 1
+    for by, codes in term_dims(ctx, entry).items():
+        value = by_codes(ctx, by, persons, households, cars)
+        if value is not None:
+            index += stride * np.select([value == code for code in codes], list(range(1, len(codes) + 1)), 0)
+        stride *= len(codes) + 1
+    return index
 
 
 def zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
@@ -266,7 +306,8 @@ def accessibility(
         Instead, the mean of the purpose's destination logsums (those of departure time and mode) over the destination
         probabilities.
     by_term_segment : bool
-        Where the purpose has `segments` other than by car sufficiency, give every term segment (`term_segment`).
+        Where the purpose's terms differ by other than car sufficiency (`segments`, `by`), give every term segment
+        (`term_segment`).
 
     Returns
     -------
@@ -277,18 +318,28 @@ def accessibility(
     """
     n_zones, n_segments = len(ctx.landuse.zone_ids), ctx.logsums.shape[2]
     coefficients = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose_index]]
-    segments = coefficients["segments"]
+    dims = term_dims(ctx, coefficients)
     n_terms = 1
-    if by_term_segment and segments["by"] not in (None, "car_sufficiency"):
-        n_terms += len(segments["values"])
+    if by_term_segment and set(dims) - {"car_sufficiency"}:
+        n_terms = math.prod(len(codes) + 1 for codes in dims.values())
+    segment = np.tile(np.arange(n_segments), n_terms * n_zones)
+    term_segments = None
+    if n_terms > 1:
+        term_segments = np.repeat(np.arange(n_terms), n_zones * n_segments)
+        stride = 1
+        for by, codes in dims.items():
+            if by == "car_sufficiency":  # that of the logsum segment, whichever the term segment
+                term_segments -= term_segments // stride % (len(codes) + 1) * stride
+                term_segments += term_segment(ctx, coefficients, segment=segment)
+            stride *= len(codes) + 1
     choice = GroupedChoice(
         ctx,
         origin=np.tile(np.repeat(np.arange(n_zones), n_segments), n_terms),
         kind=np.zeros(n_terms * n_zones * n_segments, np.int64),
-        segment=np.tile(np.arange(n_segments), n_terms * n_zones),
+        segment=segment,
         purpose_of_kind=[purpose_index],
         coefficients=[coefficients],
-        term_segments=np.repeat(np.arange(n_terms), n_zones * n_segments) if n_terms > 1 else None,
+        term_segments=term_segments,
     )
     base = zone_utility(ctx, coefficients)[None]
     values = (choice.mean_logsums(base) if mean else choice.logsums(base)).reshape(n_terms, n_zones, n_segments)

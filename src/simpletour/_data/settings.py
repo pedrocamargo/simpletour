@@ -1030,7 +1030,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for entry in stops["frequency"].values():
         named += [("stops.yml", person, name) for name in entry["person_columns"]]
         named += [("stops.yml", household, name) for name in entry["household_columns"]]
-    by_column = [
+    by_column: list[tuple[str, tuple[str, ...], str]] = [
         (f"{where}.segments.by", either, by)
         for where, entry in choices
         if (by := entry["segments"]["by"]) and by not in Segments.BY

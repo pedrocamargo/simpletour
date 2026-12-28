@@ -117,6 +117,48 @@ segments:
 Choosers whose code has no entry have the entry's own terms. The three names above are never read as columns. Where both
 tables have the column, that of the persons is used.
 
+## Terms that differ between choosers {#by}
+
+A term with `by` differs between choosers, such as distance by income band or age by person type. `values` gives a term
+for each code, a number or a form of its own, and the choosers of every other code have the own term: the rest of the
+mapping.
+
+```{.yaml filename="format only"}
+distance: {linear: -0.12, log: -0.35, by: income_band, values: {1: {linear: -0.2, log: -0.35}, 3: {log: -0.3}}}
+age: {value: 0.01, by: car_sufficiency, values: {0: -0.02}}
+```
+
+`by` is `income_band`, `person_type`, `car_sufficiency` or an integer column of the persons or households table, with
+the codes of [segments](#segments). The term of a code replaces the own term, so a coefficient that it leaves out is 0:
+the band 3 above has no linear term. A number as the own term is `value`. A `spline`, `bands` or `categories` term has
+`values` of its own, so it goes under `term`:
+
+```{.yaml filename="format only"}
+time:
+  by: income_band
+  term: {form: spline, knots: [10], values: [-0.05, -0.02]}
+  values:
+    1: {form: spline, knots: [10], values: [-0.08, -0.03]}
+```
+
+| Terms that take `by` | What it may be |
+| --- | --- |
+| the `distance` and `time` of the location choices, and of their `segments` | any |
+| `accessibility`, `tours_so_far`, `income`, `person_columns`, `household_columns` and `zone_columns` of [tour frequency](tour-frequency.qmd) | any |
+| `duration`, `return_hour`, `distance`, `person_columns`, `household_columns` and `zone_columns` of the [stop frequency](stops.qmd) | any |
+| `person_columns` and `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | any |
+| `income_100k`, `commute_logsum` and `person_columns` of [work from home](work-location.qmd) | any but `car_sufficiency`: cars are chosen later |
+| the `terms` other than `constant`, `household_columns` and `zone_columns` of [car ownership](car-ownership.qmd) | `income_band` or a household column |
+
+The other terms take no `by`, among them the level of service of departure time and mode (`utility`, such as
+`walk_time`), the `zone_columns` of the location choices and the detour of the stop locations. A purpose's term with
+`by`, or over one with `by`, replaces the `all` entry's as a whole.
+
+Each coefficient has a key of its own for [estimation](../concepts/estimation.qmd): that of the own term as without
+`by`, but `<term>.value` for a number, and `<term>.by.<code>` for the number of a code, followed by the coefficient's
+name for a form, such as `shopping.distance.by.1.linear`. Calibration moves them all by one factor, as it does the
+coefficients of a term. [`distance_decay`](`~simpletour.distance_decay`) draws the own term.
+
 ## Where forms are accepted
 
 | Terms | Forms | Variable $x$ |

@@ -15,9 +15,9 @@ The fixed parameters (shift, power, knots, edges, categories) make the basis fun
 coefficients are numbers, or lists of one per alternative in a choice whose terms differ by alternative (`width`).
 
 A term with `by` differs between choosers: `values` gives the term of each code of an income band, person type, car
-sufficiency or integer population column, and the choosers of other codes have the own term, the rest of the mapping (or
-`term`, for a form with `values` of its own). Parsed, its form is "by": the own `term`, the `values` by code and the data
-`codes` of those.
+sufficiency or integer population column, and the choosers of other codes have the own term, the rest of the mapping
+(or `term`, for a form with `values` of its own). Parsed, its form is "by": the own `term`, the `values` by code and the
+data `codes` of those.
 """
 
 from __future__ import annotations
@@ -105,13 +105,15 @@ class Term:
         for label in values:
             if known is None:
                 code = _number(label, f"{where}.values")
-                if not code.is_integer():
+                if code % 1:
                     raise ValueError(f"{where}.values: expected an integer code of {by}, got {label!r}")
                 codes.append(int(code))
             elif label in known:
                 codes.append(known[label])
             else:
-                raise ValueError(f"{where}.values: unknown {by} {label!r}; expected one of {', '.join(map(str, known))}")
+                raise ValueError(
+                    f"{where}.values: unknown {by} {label!r}; expected one of {', '.join(map(str, known))}"
+                )
         own = {k: v for k, v in value.items() if k not in ("by", "values")}
         if "term" in own:
             if unknown := [k for k in own if k != "term"]:
@@ -170,7 +172,8 @@ def parts(term: dict) -> list[tuple[Any, dict]]:
 
 def suffixes(term: dict) -> list[str]:
     """What the place of each coefficient has after that of the term, in the order of `coefficients`: nothing for a
-    linear term, else `names`; of a `by` term `value` or the names of its own term, then `by.<code>...` of each code's"""
+    linear term, else `names`; of a `by` term `value` or the names of its own term, then `by.<code>...` of each
+    code's"""
     if term["form"] == "linear":
         return [""]
     if term["form"] != "by":

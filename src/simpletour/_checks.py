@@ -260,10 +260,13 @@ def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
             message = "no distance term: distance acts only through the logsum"
             yield file, f"{path}.distance", _forms.plain(applied["distance"]), message
         for name, checked in IMPEDANCES.items():
-            for code, term in _forms.parts(own[name]) if name in own else []:
+            if name not in own:
+                continue
+            labels = [None, *own[name]["values"]] if own[name]["form"] == "by" else [None]
+            for label, (_, term) in zip(labels, _forms.parts(own[name]), strict=True):
                 if message := _farther_preferred(term, *checked):
-                    of_code = "" if code is None else f" (of {own[name]['by']} code {code})"
-                    yield file, f"{path}.{name}", _forms.plain(term), message + of_code
+                    of_code = "" if label is None else f".values.{label}"
+                    yield file, f"{path}.{name}{of_code}", _forms.plain(term), message
         if abs(value := own.get("same_district", 0.0)) > MAX_SAME_DISTRICT:
             message = f"multiplies the odds of the zones of the home district by {math.exp(value):.3g}"
             yield file, f"{path}.same_district", value, message

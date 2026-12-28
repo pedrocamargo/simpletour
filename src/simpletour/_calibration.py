@@ -1180,7 +1180,7 @@ def _goals(targets: pd.DataFrame, model: np.ndarray) -> np.ndarray:
 # each of those targets the share of the tours that can take none of the targeted hours or modes of its purpose. A
 # target of more than the share of the tours that can take it is skipped, with nan there. The others of a purpose are
 # rescaled together where the tours that can take only targeted ones, or none, leave them no other total, or where they
-# leave less than REST_FLOOR to others that tours can take
+# leave less than REST_FLOOR to others from the tours that can take both
 def _reachable(
     ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, warned: set[int], file: str
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -1213,7 +1213,7 @@ def _reachable(
         if not rows.size:
             continue
         least = np.mean(~opened[:, columns].any(axis=1))
-        rest = max(1 - wanted.sum(), least, REST_FLOOR)
+        rest = max(1 - wanted.sum(), least + REST_FLOOR)
         rest = min(rest, np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
         goal[rows] = wanted * ((1 - rest) / wanted.sum())
         floor[rows] = least

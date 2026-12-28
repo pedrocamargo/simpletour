@@ -123,6 +123,8 @@ struct Model {
     const double* parking_cap;   // Z: the most a tour pays of it; inf without a cap
     const double* free_share;    // NP, Z: the share of car drivers who pay no parking, in the logsums; null without
     const double* zone_terms;    // NP, M, Z: utility of each mode by destination, in the logsums; null without
+    // n_bands, N_SEGMENTS, M, Z: what the travellers of a band and car sufficiency add to zone_terms; null without
+    const double* zone_segment_terms;
     int32_t ref_period;          // whose road distance damps the costs that are paid once a tour
 
     // Whether mode m has shifts of the hour terms of purpose r
@@ -1212,7 +1214,7 @@ private:
                     }
                     over_parent_scale(row(m), m, j0, n);
                 }
-                segments(n, out + (b_ * model_.n_fares + f_) * N_LOGSUM_SEGMENTS * Z_ + j0, share);
+                segments(j0, n, out + (b_ * model_.n_fares + f_) * N_LOGSUM_SEGMENTS * Z_ + j0, share);
             }
         }
     }
@@ -1229,13 +1231,13 @@ private:
 
     // Every segment's logsum, into rows of out Z apart. share, where the block has free parking: that share of the
     // logsum with the car drivers parking free takes the place of as much of the logsum with them paying
-    void segments(int n, float* out, const double* share) {
-        for (int s = 0; s < N_LOGSUM_SEGMENTS; ++s) root(s, n, out + s * Z_);
+    void segments(int64_t j0, int n, float* out, const double* share) {
+        for (int s = 0; s < N_LOGSUM_SEGMENTS; ++s) root(s, j0, n, out + s * Z_);
         if (!share) return;
         swap_free(n);
         float free[BLOCK];
         for (int s = 1; s < N_SEGMENTS; ++s) {  // the segments whose persons can drive and have a car
-            root(s, n, free);
+            root(s, j0, n, free);
             float* __restrict to = out + s * Z_;
             for (int i = 0; i < n; ++i) {
                 to[i] = to[i] > -INF ? to[i] + static_cast<float>(share[i]) * (free[i] - to[i]) : to[i];
@@ -1253,7 +1255,7 @@ private:
 
     // Nests and root of segment s, from the leaves up. A mode's constant, or -inf where the segment can't use it, is
     // added before the largest of its nest is taken out: the exponential of a large constant overflows
-    void root(int s, int n, float* out) {
+    void root(int s, int64_t j0, int n, float* out) {
         const PurposeLogsum& u = setup_.purposes[r_];
         const Children& tree = setup_.children;
         const int N = model_.modes.n_nests;
@@ -1263,6 +1265,11 @@ private:
             const float* __restrict value = row(m);
             float* __restrict e = entry(m);
             for (int i = 0; i < n; ++i) e[i] = value[i] + asc;
+            if (model_.zone_segment_terms) {
+                const int cars = s < N_SEGMENTS ? s : s - (N_SEGMENTS - 1);  // 3 and 4: 1 and 2, under age
+                const double* zone = model_.zone_segment_terms + ((b_ * N_SEGMENTS + cars) * M_ + m) * Z_ + j0;
+                for (int i = 0; i < n; ++i) e[i] += static_cast<float>(zone[i]) * u.inv[m];
+            }
         }
         // The nests backwards, each after its children, then the root (-1)
         for (int node = N - 1; node >= -1; --node) {

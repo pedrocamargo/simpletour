@@ -18,11 +18,24 @@ export function softmax(u, scale = 1) {
 
 // Functional forms -----------------------------------------------------------------------------------------------------
 
+// What the `by` terms tell apart in the example traveller, by name of `by`; set by each choice before its terms
+let traveller = {};
+
+function travels(data, v) {
+  const band = v.band ?? (v.income === undefined ? undefined : data.incomeBands.filter((limit) => limit <= v.income).length);
+  traveller = { ...v, ...v.columns, income_band: band, person_type: v.type, car_sufficiency: v.sufficiency };
+}
+
 // A term's utility at x, as `evaluate` of src/simpletour/_forms.py gives it; `a` picks the alternative where the
 // coefficients are lists
 export function evaluate(term, x, a) {
   const of = (coefficient) => (a === undefined ? coefficient : coefficient[a]);
   switch (term.form) {
+    case "by": {
+      // the term of the traveller's code, else the own term, also where the traveller has no such value
+      const i = term.codes.indexOf(traveller[term.by]);
+      return evaluate(i < 0 ? term.term : term.values[i], x, a);
+    }
     case "linear":
       return of(term.value) * x;
     case "log":
@@ -47,7 +60,8 @@ export function evaluate(term, x, a) {
 }
 
 // Whether every coefficient of a term is 0
-export const isZero = (term) => ![term.value, term.linear, term.log, ...Object.values(term.values ?? {})].flat().some(Boolean);
+export const isZero = (term) =>
+  term.form === "by" ? [term.term, ...term.values].every(isZero) : ![term.value, term.linear, term.log, ...Object.values(term.values ?? {})].flat().some(Boolean);
 
 // The sum of the terms of columns, {column: term}, at their values
 const columnTerms = (terms, values, a) => Object.entries(terms).reduce((u, [name, term]) => u + evaluate(term, values[name] ?? 0, a), 0);
@@ -196,7 +210,15 @@ export function departureMode(data, t) {
   const p = t.purpose;
   const pay = payment(data, t);
   const scale = d.timeScale[p];
-  const [out, ret, duration] = [d.out[p][t.type], d.ret[p][t.type], d.duration[p][t.type]];
+  travels(data, t);
+  // The person type's hour terms plus segment_departure's shifts of the traveller's segment, row 0 being no shift
+  const segment = { income_band: traveller.income_band + 1, car_sufficiency: t.sufficiency }[d.segmentBy] ?? t.columns[d.segmentBy];
+  const row = d.segmentValues.indexOf(segment) + 1;
+  const [out, ret, duration] = [
+    [d.out, d.outSeg],
+    [d.ret, d.retSeg],
+    [d.duration, d.durationSeg],
+  ].map(([own, shifts]) => own[p][t.type].map((x, h) => x + shifts[p][row][h]));
   const hourly = t.parking_rate
     ? (n) => pay(d.terms[p].parking_share * Math.min(t.parking_rate * Math.max(n, 1), t.parking_cap || Infinity))
     : undefined;
@@ -230,6 +252,7 @@ const logIncome = (income) => ln(Math.max(income, 1000) / 10_000);
 // Shares of 0, 1, 2 and 3+ cars. v.columns holds the household columns, v.zone the home zone's
 export function carOwnership(data, v) {
   const { terms, household_columns, zone_columns } = data.car;
+  travels(data, v);
   const values = { adults: v.adults, workers: v.workers, children: v.children };
   values.log_income = logIncome(v.income);
   values.income = Math.max(v.income, 0);
@@ -245,6 +268,7 @@ export function carOwnership(data, v) {
 
 // Shares of commuting and of each tier of work from home
 export function workFromHome(data, v) {
+  travels(data, v);
   const tiers = Object.values(data.workFromHome).map((tier) => {
     let x = tier.constant + tier.part_time * v.part_time + evaluate(tier.income_100k, v.income / 100_000);
     x += tier.sector[data.sectors[v.sector]] + evaluate(tier.commute_logsum, v.commute_logsum);
@@ -256,6 +280,7 @@ export function workFromHome(data, v) {
 // The probability of 0, 1, …, max_tours tours of a purpose: a chain of binary logits
 export function tourFrequency(data, purpose, v) {
   const f = data.frequency[purpose];
+  travels(data, v);
   let value = f.person_type[data.personTypes[v.type]] + evaluate(f.tours_so_far, v.tours_so_far);
   value += f.log_income * logIncome(v.income) + evaluate(f.income, Math.max(v.income, 0));
   if (!isZero(f.accessibility)) value += evaluate(f.accessibility, v.accessibility);
@@ -275,6 +300,7 @@ export function tourFrequency(data, purpose, v) {
 // Shares of no stop, a stop outbound, on the return and both. mode: 0 car, 1 transit, 2 walk or bike
 export function stopNumber(data, purpose, v, mode) {
   const f = data.stops[purpose];
+  travels(data, v);
   const u = f.constant.map((constant, a) => {
     let x = constant + (mode === 1 ? f.transit[a] : 0) + (mode === 2 ? f.active[a] : 0);
     x += evaluate(f.duration, v.hours, a) + evaluate(f.return_hour, v.return_hour ?? 0, a);

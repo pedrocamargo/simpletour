@@ -231,6 +231,8 @@ def is_zero(term: dict) -> bool:
 
 def key(term: dict) -> tuple:
     """What makes the term's basis functions: its form and fixed parameters, without the coefficients"""
+    if term["form"] == "by":
+        return ("by", term["by"], tuple(term["codes"]), *(key(part) for _, part in parts(term)))
     fixed = tuple(
         tuple(term[name]) if isinstance(term[name], list) else term[name] for name in _FIXED.get(term["form"], ())
     )
@@ -239,15 +241,27 @@ def key(term: dict) -> tuple:
     return (term["form"], *fixed)
 
 
-def check_domain(term: dict, x: np.ndarray | float) -> None:
-    """Raise where a log or box_cox term has x + shift <= 0; a box_cox of a positive power is also defined at 0"""
-    for _, part in parts(term):
+def _applies(term: dict, codes: np.ndarray | None) -> list:
+    """Of each of `parts`, whether it is the term of each chooser of data code `codes`, which may be one bool for all;
+    None: every chooser has the own term"""
+    if term["form"] != "by":
+        return [True]
+    if codes is None:
+        return [True, *(False for _ in term["codes"])]
+    return [~np.isin(codes, term["codes"]), *(codes == code for code in term["codes"])]
+
+
+def check_domain(term: dict, x: np.ndarray | float, codes: np.ndarray | None = None) -> None:
+    """Raise where a log or box_cox term has x + shift <= 0 for a chooser whose term it is (`codes` as in `basis`); a
+    box_cox of a positive power is also defined at 0"""
+    for here, (_, part) in zip(_applies(term, codes), parts(term), strict=True):
         if part["form"] not in ("log", "box_cox"):
             continue
         closed = part["form"] == "box_cox" and part["power"] > 0
         low = -part["shift"]
-        if np.any(x < low if closed else x <= low):
-            raise ValueError(f"{part['where']}: x + shift must be positive, but x goes down to {np.nanmin(x):g}")
+        if np.any(here & (x < low if closed else x <= low)):
+            lowest = np.nanmin(np.where(here, x, np.nan))
+            raise ValueError(f"{part['where']}: x + shift must be positive, but x goes down to {lowest:g}")
 
 
 def basis(term: dict, x: np.ndarray, codes: np.ndarray | None = None, check: bool = True) -> list[np.ndarray]:
@@ -259,13 +273,11 @@ def basis(term: dict, x: np.ndarray, codes: np.ndarray | None = None, check: boo
     """
     form = term["form"]
     if check:
-        check_domain(term, x)
+        check_domain(term, x, codes)
     if form == "by":
-        applies = [True if codes is None else ~np.isin(codes, term["codes"])]
-        applies += [False if codes is None else codes == code for code in term["codes"]]
         return [
             np.where(here, values, 0)
-            for here, (_, part) in zip(applies, parts(term), strict=True)
+            for here, (_, part) in zip(_applies(term, codes), parts(term), strict=True)
             for values in basis(part, x, check=False)
         ]
     if form == "linear":

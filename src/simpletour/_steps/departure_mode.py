@@ -246,8 +246,8 @@ def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray 
 
 def zone_terms(ctx: ModelContext) -> np.ndarray | None:
     """float64 (modes of the table, zones): the utility that the land-use columns of the coefficient file add to each
-    mode by destination, in tours and destination logsums; None when it names no column. Of a `by` term, its own term:
-    the logsums don't know who travels"""
+    mode by destination, in tours and destination logsums; None when it names no column. Of a `by` term, its own term,
+    to which `zone_terms_by_segment` adds"""
     modes, zone_columns = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.zone_columns
     if not any(zone_columns.values()):
         return None
@@ -256,6 +256,29 @@ def zone_terms(ctx: ModelContext) -> np.ndarray | None:
         m = modes.index(mode)
         for name, term in columns.items():
             utility[m] += _forms.evaluate(term, ctx.landuse.column(name))
+    return utility
+
+
+def zone_terms_by_segment(ctx: ModelContext) -> np.ndarray | None:
+    """float64 (VoT bands, car sufficiencies, modes of the table, zones): what the `by` terms of the `zone_columns`,
+    of income band or car sufficiency, add to `zone_terms` in the destination logsums of each; None without them"""
+    modes, zone_columns = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.zone_columns
+    found = [
+        (modes.index(mode), name, term)
+        for mode, columns in zone_columns.items()
+        for name, term in columns.items()
+        if term["form"] == "by"
+    ]
+    if not found:
+        return None
+    codes = {
+        "income_band": np.arange(ctx.bands)[:, None, None],
+        "car_sufficiency": np.arange(terms.N_SEGMENTS)[None, :, None],
+    }
+    utility = np.zeros((ctx.bands, terms.N_SEGMENTS, len(modes), len(ctx.landuse.zone_ids)))
+    for m, name, term in found:
+        x = ctx.landuse.column(name)
+        utility[:, :, m] += _forms.evaluate(term, x, codes[term["by"]]) - _forms.evaluate(term["term"], x)
     return utility
 
 

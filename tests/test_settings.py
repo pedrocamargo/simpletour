@@ -543,6 +543,18 @@ def test_forms_of_cost(folder):
             "work_from_home.commute_logsum: unknown form 'log'",
         ),
         ("departure_mode.yml", ["nesting", "all", "time_scale"], 0.65, "nesting.work: needs 0 < lot_scale"),
+        (
+            "departure_mode.yml",
+            ["zone_columns"],
+            {"walk": {"density": {"value": 1.0, "by": "hh_size", "values": {1: 0.0}}}},
+            "zone_columns.walk.density.by: expected car_sufficiency",
+        ),
+        (
+            "departure_mode.yml",
+            ["segment_departure"],
+            {"by": "person_type", "file": "segments.csv"},
+            "segment_departure.by: expected income_band",
+        ),
         ("tour_destination.yml", ["all", "size_form"], "sum", "all.size_form: expected log_sum or separate"),
         ("school_location.yml", ["levels", "primary", "size_scale"], 0, "levels.primary.size_scale: must be above 0"),
         (

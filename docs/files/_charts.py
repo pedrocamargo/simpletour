@@ -196,8 +196,8 @@ def car_ownership(settings_path: str | Path) -> Figure:
         if name == "constant":
             values[name] = term
         else:  # a row per coefficient of a term that isn't linear
-            for key, coefficient in zip(_forms.names(term), _forms.coefficients(term), strict=True):
-                values[name if term["form"] == "linear" else f"{name}.{key}"] = coefficient
+            for key, coefficient in zip(_forms.suffixes(term), _forms.coefficients(term), strict=True):
+                values[f"{name}.{key}" if key else name] = coefficient
     table = pd.DataFrame(values, index=["0 cars", "1 car", "2 cars", "3+ cars"]).T
     table = table[(table != 0).any(axis=1)]
     fig, ax = subplots(figsize=(6, 0.4 * len(table) + 0.5))

@@ -20,6 +20,7 @@ cdef extern from "destination.hpp" namespace "simpletour" nogil:
         const int32_t* ls_row
         const int64_t* offsets
         const double* base
+        int64_t base_every
         const float* logsums
         const double* ls_coef
         const float* const* od_terms
@@ -71,11 +72,11 @@ def group_choosers(origin, group_type):
 
 def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_keys, base, logsums, ls_coef,
                        od_terms, od_coef, intrazonal, alt_keys, choose=True, expected_row_of_type=None,
-                       n_expected_rows=0, mean_logsums=False, district=None, district_terms=None):
+                       n_expected_rows=0, mean_logsums=False, district=None, district_terms=None, base_every=1):
     """MNL destination choice over every zone for groups of choosers sharing an origin and a type.
 
     The utility of zone j for group g, with t = group_type[g], o = group_origin[g] and r = group_ls_row[g], is
-    ``base[t, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k][o, j]
+    ``base[t // base_every, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k][o, j]
     + sum_m od_coef[t, K + m] * district_terms[m, district[o], district[j]] + intrazonal[t] * (j == o)``.
 
     Parameters
@@ -83,15 +84,15 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
     group_origin : int32 [G]
         Origin zone index of each group.
     group_type : int32 [G]
-        Type of each group: the row of `base`, `ls_coef`, `od_coef` and `intrazonal` it uses.
+        Type of each group: the row of `ls_coef`, `od_coef` and `intrazonal` it uses, and by `base_every` of `base`.
     group_ls_row : int32 [G]
         Row of `logsums`; -1 leaves the logsum term out.
     offsets : int64 [G + 1]
         Choosers of group g are ``offsets[g]:offsets[g + 1]``.
     chooser_keys : uint64 [n] or None
         Keys of the choosers' errors, in group order; unused when `choose` is False.
-    base : float64 [T, Z]
-        Utility of each zone by type, before the other terms; -inf marks an unavailable zone.
+    base : float64 [T // base_every, Z]
+        Utility of each zone by row of types, before the other terms; -inf marks an unavailable zone.
     logsums : float32 [R, Z]
         Rows of destination logsums; -inf marks a zone that cannot be reached.
     ls_coef : float64 [T]
@@ -116,6 +117,8 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
         District index of each zone, 0..D-1.
     district_terms : float32 [M, D, D], optional
         Terms by the district of the origin and that of the destination.
+    base_every : int
+        Types that share a row of `base`, one after the other.
 
     Returns
     -------
@@ -156,6 +159,7 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
     d.ls_row = &ls_row[0]
     d.offsets = &starts[0]
     d.base = &base_v[0, 0]
+    d.base_every = base_every
     d.logsums = &logsum_v[0, 0]
     d.ls_coef = &ls_coef_v[0]
     d.od_terms = od_p.data()

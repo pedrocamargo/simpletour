@@ -1301,6 +1301,15 @@ def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> Depa
     if (cost == cost[:, :1]).all() and not any(utility[p]["cost_income_elasticity"] for p in purposes):
         cost = cost[:, :1].copy()
     first = [utility[p] | {"cost": utility[p]["cost"][0]} for p in purposes]  # with the cost of the first band
+    # the destination logsums have these zone terms by logsum segment, which tells no other travellers apart
+    segmented = ("car_sufficiency", "income_band") if cost.shape[1] > 1 else ("car_sufficiency",)
+    for mode, named_terms in zone_columns.items():
+        for column, term in named_terms.items():
+            if term["form"] == "by" and term["by"] not in segmented:
+                raise ValueError(
+                    f"{file}: zone_columns.{mode}.{column}.by: expected {' or '.join(segmented)}, got {term['by']!r}; "
+                    "income_band needs a cost by band or a cost_income_elasticity"
+                )
 
     hourly = {term: np.array([departure[p][term] for p in purposes]) for term in DEPARTURE_TERMS}
     n_types = len(settings.person_types)
@@ -1321,7 +1330,7 @@ def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> Depa
         where = f"{file}: segment_departure"
         spec = check_mapping(spec, where, ("by", "file"), ("by", "file"))
         segment_by = spec["by"]
-        if not isinstance(segment_by, str):
+        if not isinstance(segment_by, str) or segment_by == "person_type":  # which has person_type_departure
             raise ValueError(f"{where}.by: expected income_band, car_sufficiency or a population column")
         path, table = _read_shifts(settings, f"{where}.file", spec["file"])
         if segment_by == "income_band":

@@ -91,6 +91,19 @@ def test_departure_terms_combines_the_hourly_terms(region):
     assert np.nansum(shares.to_numpy()) == pytest.approx(1.0)
 
 
+def test_departure_terms_of_a_segment(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    by = {"by": "car_sufficiency", "file": "segments.csv"}
+    edit(folder / "coefficients" / "departure_mode.yml", ["segment_departure"], by)
+    rows = "purpose,segment,term,hour,value\nwork,2,out_hour,4,1.0\n"
+    (folder / "coefficients" / "segments.csv").write_text(rows)
+    path = folder / "settings.yml"
+    own, shifted = (departure_terms(path, "work", segment=segment) for segment in (None, 2))
+    assert shifted.iloc[4, 13] - own.iloc[4, 13] == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="unknown segment 3"):
+        departure_shares(path, "work", segment=3)
+
+
 def test_departure_terms_of_a_person_type_of_the_model(region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "region")
     edit(folder / "settings.yml", ["population", "person_types"], TWO_TYPES)

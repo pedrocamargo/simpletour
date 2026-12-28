@@ -503,3 +503,22 @@ def test_an_income_elasticity_gives_a_vot_band_per_income_band(region, tmp_path)
     mode_terms = model._context.coefficients.departure_mode.mode_terms
     factors = departure_mode.band_income_factors(model._context, mode_terms)
     assert (np.diff(factors) < 0).all()  # the higher the band, the less a unit of currency weighs
+
+
+def test_zone_columns_by_car_sufficiency_in_the_logsums(model):
+    coefficients = model.coefficients.departure_mode
+    zones = len(model.landuse.zone_ids)
+    model.landuse.columns["centre"] = (np.arange(zones) < zones // 2).astype(np.float64)
+
+    def shopping_logsums(term):
+        coefficients.zone_columns = {"walk_transit": {"centre": term}}
+        logsums.reset(model)
+        position = logsums.need(model, model.settings.purposes.index("shopping"))
+        return model.logsums[:, position].copy()
+
+    own, carless = ({"form": "linear", "value": value} for value in (0.6, 1.5))
+    by = {"form": "by", "by": "car_sufficiency", "codes": [0], "term": own, "values": {0: carless}}
+    values = shopping_logsums(by)  # by origin, logsum segment and destination
+    none = np.arange(values.shape[1]) % 5 == 0  # the segments without a car
+    np.testing.assert_allclose(values[:, none], shopping_logsums(carless)[:, none], rtol=0, atol=1e-6)  # float32
+    np.testing.assert_array_equal(values[:, ~none], shopping_logsums(own)[:, ~none])

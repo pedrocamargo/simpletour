@@ -168,8 +168,8 @@ persons are both the parties, so that the same data functions estimate the visit
 [`visitor_tours`](`~simpletour.estimation.visitor_tours`) makes the tours table from a diary of trips: `party_id`,
 `purpose` of the destination (a purpose of the model, `lodging` (the gateway itself for day visitors), or `gateway` for the trip of an arrival or departure),
 `destination_id`, `mode`, `hour` and optionally `weight`, each party's trips in the order made. The primary purpose of a
-tour is the first in the settings' order among those of its trips. [What to transfer to another
-region](../files/visitors.qmd#transfer) says which estimates to keep.
+tour is the first in the settings' order among those of its trips, and a tour that ends at a gateway counts as one from
+the lodging. [What to transfer to another region](../files/visitors.qmd#transfer) says which estimates to keep.
 
 ## The likelihood is checked
 

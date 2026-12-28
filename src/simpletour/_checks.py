@@ -87,7 +87,14 @@ def check_model(settings_path: str | Path, *, population: bool = True) -> pd.Dat
         `utility.work.cost`; `value`; and `message`, what the value implies. Values are checked as each purpose applies
         them, so one set for `all` purposes gives a row for every purpose.
     """
-    settings, landuse, coefficients = _read(settings_path, population)
+    from simpletour.visitors import _files, _model  # which import this module
+
+    if _files.is_visitor_settings(path := Path(settings_path).resolve()):
+        settings = _files.load_visitor_settings(path)
+        landuse = LandUse.read(settings.landuse_sources)
+        coefficients = _model.VisitorModel._read(settings, landuse)[1]
+    else:
+        settings, landuse, coefficients = _read(settings_path, population)
     _, stations = read_centroids(settings.centroids_path, landuse.zone_ids, settings._mode_table, settings.file)
     load_zone_fares(settings, landuse, stations)  # for its errors
     return _warnings(Path(settings_path).name, settings, landuse, stations, coefficients)

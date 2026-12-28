@@ -22,7 +22,7 @@ counted twice.
 ## Files {#files}
 
 A visitor model has a settings file of its own, such as `visitors/settings.yml`, in the format of
-[settings.yml](settings.qmd), with its coefficients folder:
+[settings.yml](settings.qmd), with its coefficients folder ([`check_model`](`~simpletour.check_model`) checks it too):
 
 | File | Content |
 | --- | --- |
@@ -33,8 +33,9 @@ A visitor model has a settings file of its own, such as `visitors/settings.yml`,
 
 `inputs.households`, `inputs.persons`, `population` and `long_term_decisions` are not read, and there are no
 `work_location.yml` or `school_location.yml`. Visitors have no usual locations, so no purpose is named `work`,
-`education` or `school` (name a purpose of business trips `business`), and no modes with station access. Use the
-residents' land use, centroids, periods and transit groups to share their skims.
+`education` or `school` (name a purpose of business trips `business`), no modes with station access and no
+`out_of_home.yml`. Use the residents' land use, centroids, periods and their transit periods, transit groups and
+`skims.intrazonal_ratio` to share their skims.
 
 In `car_ownership.yml` give 2 and 3 cars a constant such as -40: a party has a car for its members or none.
 
@@ -128,20 +129,34 @@ name these household columns: `party_size`, `adults`, `children`, `has_children`
 (1 for day visitors), `no_car` (1 for day visitors with `car: false`), `arriving` and `departing` (1 for a staying party
 on the day of its arrival or departure), `party_type` and `lodging` (codes from 0, in the order of visitors.yml; -1 for
 day visitors' lodging). A party with a car has car sufficiency 2, one without 0, and only the former can be car drivers.
+The household column `nights` is the party's own stay, not `nights` of visitors.yml: in a synthesised party it is the
+`stay_nights` of its segment, so its terms can't be told apart from those of the segments.
+
+To keep those who must be back early, such as cruise passengers, from returning late, shift their return hours with
+[`person_type_departure`](departure-mode.qmd#person-type-departure).
 
 ## Weighting {#weighting}
 
 A trip of a mode of kind `car_driver` or `car_passenger` (taxis included) counts `ceil(party_size / seats)` vehicles in
-the matrices and vehicle km, where the mode is assigned. Other trips count persons. The
-[summary](../concepts/scenarios.qmd#summary-of-a-run) counts tours, trips and person km of persons.
+the matrices and vehicle km, where the mode is assigned; a mode without an assignment class has no vehicles. Other trips
+count persons. The [summary](../concepts/scenarios.qmd#summary-of-a-run) counts tours, trips and person km of persons.
 
 ## Arrivals and departures {#gateways}
 
 Of the parties of a segment on the day, `1 / stay_nights` arrive and as many leave. They come through each gateway in
 the share `arrivals`, and leave through it in the share `departures`; shares that add up to less than 1 leave the rest
-to come another way. [Day visitors](#day-visitors) have no such trips. Each such party makes one trip between the gateway and its lodging. Its mode is a logit of the
-utility of `gateway_purpose` in departure_mode.yml, on the gateway's modes and constants and without parking costs. Its
-hour is drawn from `arrival_hours` or `departure_hours`, or else by the departure time choice.
+to come another way. Where those of a direction add up to more than a segment's `stay_nights`, all of its parties
+travel, through the gateways in their order. [Day visitors](#day-visitors) have no such trips.
+
+Each such party makes one trip between the gateway and its lodging. Its mode is a logit of the utility of
+`gateway_purpose` in departure_mode.yml, on the gateway's modes and constants and without parking costs. **That is the
+utility of a round tour** from the lodging to the gateway and back, of which the trip is one leg: it counts the time and
+cost of both legs, about twice what a one-way choice with the same coefficients would. Its hour is drawn from
+`arrival_hours` or `departure_hours`, and the mode is then chosen on the level of service of that hour; without them the
+departure time choice draws it.
+
+As a simplification, arrivals and departures are drawn independently of the party's tours: a party that arrives in the
+evening may also tour that morning, and one that has left may still tour.
 
 **Drop the visitors' airport trips of your existing airport ground-access demand from the run module**, or they are
 counted twice. Keep that of residents.
@@ -162,8 +177,9 @@ for name, values in visitors.trip_matrices("am1", list(demand)).items():
 visitors.write_outputs("demand_results", iteration=1)
 ```
 
-With VoT bands, add the visitors' car matrix to one of the residents' bands. In a feedback loop, run both models in each
-iteration, on the same skims.
+With VoT bands, ask the visitors for `car`, not `car_vot1`, and add it to one of the residents' bands. In a feedback
+loop, run both models in each iteration, on the same skims. When calling the steps one by one, end with
+`choose_gateway_trips`.
 
 ## Outputs {#outputs}
 
@@ -176,14 +192,22 @@ iteration, on the same skims.
 | `visitor_trips.parquet` | a row per trip, gateway trips included (`tour_id` -1, `purpose` arrival or departure): as the residents' [trips](outputs.qmd#trips), with `party_id`, `segment`, `party_size`, `vehicles` and `gateway`; for day visitors, `dest_purpose` lodging is their gateway |
 | `visitor_summary.parquet` | with `summary=True`, the table of `summary` |
 
-Party, tour and trip ids are the visitor model's own: don't join them with those of the residents' tables.
+Party ids are `zone_id * 10,000,000 + 5,000,000 + k`, with `k` from 1, and tour and trip ids build on them as the
+residents' do. A resident person id can't be a party's if its last seven digits make at most 5,000,000, as those of
+[`simpletour.synthesis`](../synthesis/index.qmd) do with fewer than 5,000,000 persons a zone, or if it is
+below 5,000,000. With other ids, keep a column that tells residents from visitors.
+
+[`person_logsums`](`~simpletour.VisitorModel.person_logsums`) gives a row per party whose `<purpose>_tours` are those
+of its persons, so [`consumer_surplus`](../concepts/welfare.qmd) weighs parties by their size; its `excluded` counts
+parties. Gateway trips are not part of it.
 
 ## Calibration {#calibration}
 
 [`calibrate`](`~simpletour.VisitorModel.calibrate`) reads a targets file of the
 [sections](calibration-targets.qmd#sections) of the residents, where every measure counts persons (`tour_rates` are
 tours per person, by segment where given as person types, `mode_shares` shares of the persons' tours, and `car_ownership: {1: 0.4}` the share of persons whose
-party has a car, day visitors included), and these:
+party has a car, day visitors included). The trip measures, such as `trip_mode_shares` and `trip_departure_hours`,
+count the trips of tours, not gateway trips. Visitors also have these sections:
 
 | Section | Entries | Value | Adjusts |
 | --- | --- | --- | --- |
@@ -211,9 +235,12 @@ the last as a `departure`, so a total for an airport includes those who fly in a
 only the staying visitors to meet it (and the gateway's mode constants, which are theirs). Day visitors are as many as
 their `persons`, set in visitors.yml or by `visitor_totals`, not by the gateway's `arrivals` and `departures`, and their
 modes are those of their tours, which `mode_shares` calibrates. A target that day visitors alone reach is an error.
+Calibration doesn't raise a share past where the shares of its direction add up to the shortest `stay_nights`. Where a
+gateway and direction has both `persons` and `vehicles` totals, its share moves to a compromise of the two.
 
 Totals and counts are met in expectation; the parties are whole, so a zone of few visitors may be off by a party.
-Mode shares, departure hours and gateway trips are expected values too.
+Mode shares, departure hours and gateway trips are expected values too: the parties choose as they are, and a party of
+four counts four times in them.
 [`write_coefficients`](`~simpletour.VisitorModel.write_coefficients`) writes the calibrated visitors.yml with the
 coefficient files.
 
@@ -234,11 +261,12 @@ OpenStreetMap and GTFS, say). Its visitors.yml names the segments of the survey.
 
 A travel diary of trips becomes the tours table with [`visitor_tours`](`~simpletour.estimation.visitor_tours`): one row
 per trip with `party_id`, `purpose` (that of its destination, `lodging`, or `gateway` for a trip to or from a gateway),
-`destination_id`, `mode` and `hour`. A survey with a table of parties and a diary of geocoded trips, such as the
-OahuMPO 2024 Visitor Survey, maps onto these: the zones of both trip ends; the party size, purpose of the visit,
-lodging, nights and income to the parties; the transport used to `car`; and the airport-to-lodging mode to
-[`gateway_trips`](#calibration) shares of that region. What else parties differ by, such as the market they come from,
-goes into the segments.
+`destination_id`, `mode` and `hour`. A tour that ends at a gateway counts as one from the lodging. A survey with a table
+of parties and a diary of geocoded trips maps onto these: the zones of both trip ends; the party size, purpose of the
+visit, lodging, nights and income to the parties; the transport used to `car`; and the airport-to-lodging mode to
+[`gateway_trips`](#calibration) shares of that region. The OahuMPO 2024 Visitor Survey has such tables, as described by
+OahuMPO's visitor model documentation ([OahuTDFM](https://github.com/OahuMPO/OahuTDFM)). What else parties differ by,
+such as the market they come from, goes into the segments.
 
 ```python
 from simpletour import VisitorModel, estimation
@@ -253,18 +281,21 @@ data = estimation.tour_frequency(survey, "leisure")
 
 | Keep from the estimate | Reset for the region |
 | --- | --- |
-| effects of party composition, segment and arrival or departure on the hire car, tour frequency and stops | every constant |
+| effects of party composition, segment and arrival or departure on the hire car and tour frequency | every constant |
 | departure time terms | size terms |
-| time coefficients | distance and time decay of destination choice |
-| nest scales and the logsum coefficient | cost coefficients, from a local value of time |
+| | distance and time decay of destination choice |
+| | cost coefficients, from a local value of time |
 
 Set the gateway shares, constants and hours from local data. Reset constants with `car_ownership`, `tour_rates`,
-`mode_shares`, `stop_rates` and the departure hours, and the distance decay with `tour_distances`.
+`mode_shares`, `stop_rates` and the departure hours, and the distance decay with `tour_distances`. Stops are not
+estimated: write `stops.yml` and calibrate it.
 
-**Time and cost sensitivities transfer poorly**: travel time and cost, land use and logsum terms caused the most
-trouble in tests of transferred activity-based models
-([Bowman and Bradley, 2017](https://journals.sagepub.com/doi/10.3141/2669-07)), and destination choice is too
-dependent on the area to be transferred
+**Time, cost, land use and logsum terms transfer least reliably.** In tests of activity-based models transferred
+between regions, transferability was supported overall, best from a similar region (in the same state, or of similar
+density), and those terms caused the most problems
+([Bowman and Bradley, 2017](https://journals.sagepub.com/doi/10.3141/2669-07)). So choose a surveyed region like yours,
+and keep the time coefficients, nest scales and logsum coefficients only as starting values, to check against local
+data. Destination choice is too dependent on the area to be transferred
 ([FHWA transfer guide](https://rosap.ntl.bts.gov/view/dot/55895/dot_55895_DS1.pdf)). Those are tests of resident models,
 and none of visitor models is known: that composition effects carry over is an assumption. Check the results against
 local counts near lodging and attractions.
@@ -285,7 +316,7 @@ Check the terms of each before using or sharing it.
 | --- | --- | --- |
 | Visitors and nights | Tourism Research Australia's international and domestic surveys (by state and tourism region); state surveys, such as Tasmania's | PNAD Contínua Turismo (by state); Anuário Estatístico de Turismo |
 | Visitors by zone | Census place of enumeration, visitors by SA2. The night is in August, and 2021 was affected by COVID-19 restrictions | no census count of visitors |
-| Lodging | Census and place-of-work jobs of accommodation; official short-stay registers or dashboards; OpenStreetMap | Cadastur registered rooms and beds; OpenStreetMap |
+| Lodging | Census and place-of-work jobs of accommodation (to verify as a measure of beds); official short-stay registers or dashboards; OpenStreetMap | Cadastur registered rooms and beds; OpenStreetMap |
 | Gateways | BITRE airport passengers; port authorities' cruise calls | ANAC movements; SAC air passenger survey; cruise terminal figures |
 
 - OpenStreetMap and Cadastur data are under the Open Database Licence: a zone table derived from them carries

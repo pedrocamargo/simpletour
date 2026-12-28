@@ -10,6 +10,7 @@ measures are simulated; the keyed errors make them deterministic, so they serve 
 from __future__ import annotations
 
 import copy
+import dataclasses
 import logging
 import math
 import shutil
@@ -121,8 +122,17 @@ class Group(NamedTuple):
     district: bool = False  # by home district
 
 
-def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, tolerance: float) -> pd.DataFrame:
-    """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes"""
+def calibrate(
+    ctx: ModelContext,
+    targets_path: str | Path,
+    max_iterations: int,
+    tolerance: float,
+    members: np.ndarray | None = None,
+) -> pd.DataFrame:
+    """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes
+
+    With `members`, the persons of each party of a visitor model, the measures and adjustments are of persons.
+    """
     targets, zones, groups, home_trips = _read_targets(Path(targets_path), ctx)
     # The groups whose expected values are summed on their own, by `by` and code
     summed = {(g.by, g.label): g for i, g in groups.items() if targets["measure"][i] in EXPECTED}
@@ -140,16 +150,20 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
         tours.run(ctx)
         persons = [_members(ctx, group) for group in summed.values()]
         by_mode = bool(set(targets["measure"]) & set(MODE_HOURS))
-        sums = departure_mode.run(ctx, expected=True, by_mode=by_mode, persons=persons)
+        if members is None:
+            sums = departure_mode.run(ctx, expected=True, by_mode=by_mode, persons=persons)
+        else:
+            sums = _sums_of_persons(ctx, members, persons, by_mode)
         stops.run(ctx)
+        seen = ctx if members is None else _by_member(ctx, members)  # whose choosers are measured
         if not history:  # a group without choosers, as their car sufficiency and tours are only now known
             for i, group in groups.items():
                 measure = targets["measure"][i]
-                if not _choosers(ctx, measure, group.purpose, group):
+                if not _choosers(seen, measure, group.purpose, group):
                     of = {"car_ownership": "household", "work_from_home": "worker", "tour_rates": "person"}
                     where = _place(Path(targets_path).name, measure, group.purpose)
                     raise ValueError(f"{where}: no {of.get(measure, 'tour')} has {group.by} {group.label!r}")
-        history.append(_measure(ctx, targets, zones, groups, dict(zip(summed, sums, strict=True)), home_trips))
+        history.append(_measure(seen, targets, zones, groups, dict(zip(summed, sums, strict=True)), home_trips))
         goal = _goals(targets, history[-1])
         errors = np.abs(history[-1] / goal - 1)
         error, median = errors.max(), np.median(errors)
@@ -164,7 +178,42 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
             return report
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
-        _adjust(ctx, targets, zones, goal, history[-1], exponent, groups, home_trips)
+        _adjust(seen, targets, zones, goal, history[-1], exponent, groups, home_trips)
+
+
+# departure_mode.run with `expected` for parties, which it chooses for as they are: the sums of those of each size times
+# its members
+def _sums_of_persons(ctx: ModelContext, members: np.ndarray, persons: list, by_mode: bool) -> list[dict]:
+    sizes = np.unique(members).tolist()
+    masks = [np.ones(len(members), bool), *persons]
+    of_size = [mask & (members == size) for mask in masks for size in sizes]
+    found = departure_mode.run(ctx, expected=True, by_mode=by_mode, persons=of_size)
+    totals = []
+    for i in range(0, len(found), len(sizes)):
+        parts = found[i : i + len(sizes)]
+        totals.append({name: sum(s * part[name] for s, part in zip(sizes, parts, strict=True)) for name in parts[0]})
+    ctx.expected_departure = totals[0]
+    return totals[1:]
+
+
+# `ctx` and its choices with every member of a party as a chooser of its own, who makes the party's tours
+def _by_member(ctx: ModelContext, members: np.ndarray) -> ModelContext:
+    population = ctx.population
+    party = np.repeat(np.arange(len(members)), members)
+    values: dict[str, Any] = {}
+    for field in dataclasses.fields(population):
+        value = getattr(population, field.name)
+        values[field.name] = {n: v[party] for n, v in value.items()} if isinstance(value, dict) else value[party]
+    values["household_index"] = np.arange(len(party), dtype=np.int32)
+    out = copy.copy(ctx)
+    out.population = type(population)(**values)
+    out.tours = ctx.tours.take(np.repeat(np.arange(len(ctx.tours)), members[ctx.tours.person_index]))
+    first = np.cumsum(members, dtype=np.int32) - members
+    out.tours.person_index = out.tours.household_index = first[out.tours.person_index]
+    for name in ("cars", "segment", "work_zone", "school_zone", "wfh_tier"):
+        if (value := getattr(ctx, name)).size:
+            setattr(out, name, value[party])
+    return out
 
 
 # The targets that the long-term decisions make: of car ownership, work from home and where work and school are

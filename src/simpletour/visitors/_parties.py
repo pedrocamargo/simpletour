@@ -14,7 +14,7 @@ import pandas as pd
 
 from simpletour._data.population import Population
 from simpletour._engine import _rng
-from simpletour.synthesis import ZONE_IDS
+from simpletour.synthesis import MAX_ZONE_ID, ZONE_IDS
 from simpletour.visitors._files import INCOME, LEGS
 
 if TYPE_CHECKING:
@@ -85,6 +85,8 @@ def synthesise(visitors: Visitors, settings: Settings, landuse: LandUse) -> pd.D
     The expected parties of each zone, kind by kind, are rounded by systematic sampling with one draw of the zone.
     """
     kinds, zone_ids = cells(visitors), landuse.zone_ids
+    if (zone_ids > MAX_ZONE_ID).any():
+        raise ValueError(f"visitors: zone ids up to {MAX_ZONE_ID:,}, as their ids are built on them")
     share = beds(visitors, landuse)
     expected = np.zeros((len(zone_ids), len(kinds)))
     for i, lodging in enumerate(visitors.lodging):

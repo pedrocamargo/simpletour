@@ -35,24 +35,26 @@ def visitor_tours(model: VisitorModel, trips: pd.DataFrame | str | Path) -> pd.D
     pandas.DataFrame
         One row per tour, the trips from the lodging back to it: `party_id`; `purpose`, `destination_id` and `mode` of
         the trip to the primary destination; `out_hour`, when the tour left the lodging; `ret_hour`, when it left the
-        primary destination; and `weight` where the trips have it, that of the tour's first. Trips to or from a gateway,
-        and tours that don't end at the lodging, are left out.
+        primary destination; and `weight` where the trips have it, that of the trip to the primary destination. A tour
+        that ends at a gateway is one from the lodging; other trips to or from a gateway, and tours that end elsewhere,
+        are left out.
     """
-    trips = read_table(trips if isinstance(trips, pd.DataFrame) else Path(trips), ("party_id", "hour"), "trips")
+    numbers = ("party_id", "destination_id", "hour")
+    trips = read_table(trips if isinstance(trips, pd.DataFrame) else Path(trips), numbers, "trips")
+    if missing := [column for column in ("purpose", "mode") if column not in trips]:
+        raise ValueError(f"trips: missing column {missing[0]!r}")
     purposes = model.settings.purposes
     known = [*purposes, "lodging", "gateway"]
     if (bad := ~trips.purpose.isin(known)).any():
         raise ValueError(f"trips: unknown purpose {trips.purpose[bad].iloc[0]!r}")
     trips = trips.sort_values("party_id", kind="stable").reset_index(drop=True)
-    home, gateway = trips.purpose == "lodging", trips.purpose == "gateway"
-    # A tour ends with the trip to the lodging, and a gateway trip stands alone
-    starts = (trips.party_id != trips.party_id.shift()) | (home | gateway).shift(fill_value=False) | gateway
-    trips["tour"] = starts.cumsum()
-    at_lodging = trips.groupby("tour").purpose.transform("last") == "lodging"
-    trips = trips[at_lodging].copy()
+    ends = trips.purpose.isin(["lodging", "gateway"])
+    trips["tour"] = ((trips.party_id != trips.party_id.shift()) | ends.shift(fill_value=False)).cumsum()
+    ended = trips.groupby("tour").purpose.transform("last").isin(["lodging", "gateway"])
+    trips = trips[ended].copy()
     trips["next_hour"] = trips.groupby("tour").hour.shift(-1)
     trips["left"] = trips.groupby("tour").hour.transform("first")
-    stays = trips[trips.purpose != "lodging"]
+    stays = trips[~trips.purpose.isin(["lodging", "gateway"])]
     priority = pd.Index(purposes).get_indexer(stays.purpose)
     primary = stays.iloc[np.lexsort((priority, stays.tour))].drop_duplicates("tour")
     primary = primary.drop(columns="hour").rename(columns={"left": "out_hour", "next_hour": "ret_hour"})

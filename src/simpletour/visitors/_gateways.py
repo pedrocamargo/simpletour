@@ -2,7 +2,8 @@
 
 The mode is that of the departure-time and mode choice of a tour from the lodging zone to the gateway, with the utility
 of `gateway_purpose`, the constants and modes of the gateway and no parking; the trip is its leg from the gateway
-(arrival) or to it (departure).
+(arrival) or to it (departure). Where the gateway has hours, both legs leave at the party's, so that the mode is that of
+the level of service then.
 """
 
 from __future__ import annotations
@@ -28,8 +29,9 @@ if TYPE_CHECKING:
     from simpletour.visitors._files import Visitors
 
 
-def _context(ctx: ModelContext, visitors: Visitors, g: int, leg: int, persons: np.ndarray) -> ModelContext:
-    """`ctx` with the coefficients of one gateway and direction, and a tour of each of `persons` to the gateway"""
+def _context(ctx: ModelContext, visitors: Visitors, g: int, leg: int, persons: np.ndarray, hour: int) -> ModelContext:
+    """`ctx` with the coefficients of one gateway and direction, and a tour of each of `persons` to the gateway; both
+    legs of the tours leave at `hour`, from day_start, unless it is -1"""
     settings, coefficients = ctx.settings, ctx.coefficients.departure_mode
     gateway = list(visitors.gateways.values())[g]
     r = settings.purposes.index(visitors.gateway_purpose)
@@ -40,7 +42,13 @@ def _context(ctx: ModelContext, visitors: Visitors, g: int, leg: int, persons: n
     mode_terms[r, terms.MODE_TERMS.index("parking_share")] = 0.0
 
     out = copy.copy(ctx)
-    own = dataclasses.replace(coefficients, asc=asc, mode_terms=mode_terms)
+    hours = {}
+    if hour >= 0:
+        closed = np.where(np.arange(terms.HOURS) == hour, 0.0, -np.inf)
+        for name in ("out_hour", "out_hour_pt", "ret_hour", "ret_hour_pt"):
+            hours[name] = getattr(coefficients, name).copy()
+            hours[name][r] += closed
+    own = dataclasses.replace(coefficients, asc=asc, mode_terms=mode_terms, **hours)
     out.coefficients = dataclasses.replace(ctx.coefficients, departure_mode=own)
     # Draws apart from those of the tours, by gateway and direction
     seed = (settings.seed + (2 * g + leg + 1) * 0x9E3779B97F4A7C15) % 2**64
@@ -71,29 +79,29 @@ def choose(ctx: ModelContext, visitors: Visitors, parties: pd.DataFrame) -> Trip
     for g, name in enumerate(visitors.gateways):
         for leg, direction in enumerate(LEGS):
             persons = np.flatnonzero(parties[f"{direction}_gateway"] == name)
-            own = _context(ctx, visitors, g, leg, persons)
-            departure_mode.run(own)
-            tours = own.tours
-            hour = tours.ret_hour if leg == 0 else tours.out_hour
-            given = parties[f"{direction}_hour"].to_numpy()[tours.person_index]
-            hour = np.where(given >= 0, given, hour).astype(np.int8)
-            ends = tours.origin, tours.destination
-            fixed = np.full(len(tours), n + leg, np.int8)
-            chunks.append(
-                Trips(
-                    trip_id=ctx.population.person_id[tours.person_index] * 1000 + leg + 1,
-                    tour_index=tours.person_index,
-                    leg=np.full(len(tours), leg, np.int8),
-                    origin=ends[1 - leg],
-                    destination=ends[leg],
-                    period=settings._hour_period[hour],
-                    hour=hour,
-                    mode=tours.mode,
-                    purpose=fixed,
-                    dest_purpose=fixed,
-                    assignment_class=classes[tours.mode, 1],
+            given = parties[f"{direction}_hour"].to_numpy()[persons]
+            for at in np.unique(given).tolist():  # -1: the choice draws the hour
+                own = _context(ctx, visitors, g, leg, persons[given == at], at)
+                departure_mode.run(own)
+                tours = own.tours
+                hour = tours.ret_hour if leg == 0 else tours.out_hour
+                ends = tours.origin, tours.destination
+                fixed = np.full(len(tours), n + leg, np.int8)
+                chunks.append(
+                    Trips(
+                        trip_id=ctx.population.person_id[tours.person_index] * 1000 + leg + 1,
+                        tour_index=tours.person_index,
+                        leg=np.full(len(tours), leg, np.int8),
+                        origin=ends[1 - leg],
+                        destination=ends[leg],
+                        period=settings._hour_period[hour],
+                        hour=hour,
+                        mode=tours.mode,
+                        purpose=fixed,
+                        dest_purpose=fixed,
+                        assignment_class=classes[tours.mode, 1],
+                    )
                 )
-            )
     out = Trips(*(np.concatenate([getattr(c, f.name) for c in chunks]) for f in dataclasses.fields(Trips)))
     return out.take(np.argsort(out.trip_id, kind="stable"))
 
@@ -101,7 +109,12 @@ def choose(ctx: ModelContext, visitors: Visitors, parties: pd.DataFrame) -> Trip
 def expected(ctx: ModelContext, visitors: Visitors, g: int, leg: int, groups: Sequence[np.ndarray]) -> np.ndarray:
     """float64 (groups, modes): the expected parties of each group that would take each mode, were all to travel"""
     persons = np.flatnonzero(np.any(groups, axis=0))
-    own = _context(ctx, visitors, g, leg, persons)
-    sums = departure_mode.run(own, expected=True, persons=groups)
+    weights = list(visitors.gateways.values())[g][f"{LEGS[leg]}_hours"]
+    hours = {-1: 1.0} if weights is None else {h: w / weights.sum() for h, w in enumerate(weights.tolist()) if w}
     r = ctx.settings.purposes.index(visitors.gateway_purpose)
-    return np.stack([group["mode"][r] for group in sums])
+    found = []
+    for hour, share in hours.items():
+        own = _context(ctx, visitors, g, leg, persons, hour)
+        sums = departure_mode.run(own, expected=True, persons=groups)
+        found.append(share * np.stack([group["mode"][r] for group in sums]))
+    return np.sum(found, axis=0)

@@ -8,9 +8,11 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from simpletour import _terms as terms
-from simpletour._data.settings import check_mapping, check_number
+from simpletour._data.settings import _read_yaml, check_mapping, check_number, load_settings
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from simpletour._data.landuse import LandUse
     from simpletour._data.settings import Settings
 
@@ -52,6 +54,28 @@ class Visitors:
     def party_types(self) -> list[str]:
         entries = [*self.segments.values(), *self.day_visitors.values()]
         return list(dict.fromkeys(name for entry in entries for name in entry["parties"]))
+
+    def vehicles(self, mode: np.ndarray, size: np.ndarray, assignment_class: np.ndarray) -> np.ndarray:
+        """The vehicles of trips of parties of `size` persons: 0 for a mode without seats or an assignment class"""
+        seats = self.seats[mode]
+        return np.where((seats > 0) & (assignment_class > 0), -(-size // np.maximum(seats, 1)), 0)
+
+
+def is_visitor_settings(path: Path) -> bool:
+    """Whether a settings file is of visitors: its coefficients folder holds visitors.yml"""
+    folder = check_mapping(_read_yaml(path), path.name).get("coefficients")
+    return folder is not None and (path.parent / str(folder).replace("\\", "/") / FILE).is_file()
+
+
+def load_visitor_settings(path: Path) -> Settings:
+    """A visitor settings file, as that of a model without a population of its own"""
+    raw = check_mapping(_read_yaml(path), path.name, required=("coefficients",))
+    folder = path.parent / str(raw["coefficients"]).replace("\\", "/")
+    names = segment_names(check_mapping(_read_yaml(folder / FILE), FILE))
+    inputs = check_mapping(raw.get("inputs"), f"{path.name}: inputs")
+    person_types = {"names": names, "column": "segment"}
+    population = {"driving_age": 17, "sectors": [], "school_levels": [], "person_types": person_types}
+    return load_settings(path, {"inputs": inputs | {"households": ".", "persons": "."}, "population": population})
 
 
 def segment_names(raw: dict) -> list[str]:

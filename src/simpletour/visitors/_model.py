@@ -19,20 +19,15 @@ from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._data.containers import Trips
 from simpletour._data.landuse import LandUse
-from simpletour._data.settings import (
-    Coefficients,
-    Settings,
-    _read_yaml,
-    check_mapping,
-    load_coefficients,
-    load_settings,
-)
+from simpletour._data.settings import Coefficients, Settings, _read_yaml, check_mapping, load_coefficients
 from simpletour._data.skims import SkimStore, _index
 from simpletour._model import DemandModel, _clock_hours, _named
 from simpletour._steps import parking
 from simpletour.visitors import _calibration, _files, _gateways, _parties
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from aequilibrae.matrix import AequilibraeMatrix
 
 
@@ -62,16 +57,7 @@ class VisitorModel(DemandModel):
     def __init__(
         self, settings_path: str | Path, *, skims: SkimStore | None = None, threads: int | None = None
     ) -> None:
-        path = Path(settings_path).resolve()
-        raw = check_mapping(_read_yaml(path), path.name)
-        folder = path.parent / str(raw.get("coefficients")).replace("\\", "/")
-        visitors = check_mapping(_read_yaml(folder / _files.FILE), _files.FILE)
-        names = _files.segment_names(visitors)
-        inputs = check_mapping(raw.get("inputs"), f"{path.name}: inputs")
-        person_types = {"names": names, "column": "segment"}
-        population = {"driving_age": 17, "sectors": [], "school_levels": [], "person_types": person_types}
-        extra = {"inputs": inputs | {"households": ".", "persons": "."}, "population": population}
-        settings = load_settings(path, extra)
+        settings = _files.load_visitor_settings(Path(settings_path).resolve())
         if threads is not None:
             settings = dataclasses.replace(settings, threads=threads)
         if any(settings.usual_location):
@@ -81,20 +67,21 @@ class VisitorModel(DemandModel):
             raise ValueError(f"{settings.file}: modes: visitors have no modes with station access")
 
         landuse = LandUse.read(settings.landuse_sources)
-        self._visitors, coefficients = self._read(settings, landuse)
+        self._visitors, coefficients, self._table, population = self._read(settings, landuse)
         self._loaded = copy.deepcopy(_calibrated(self._visitors))
-        self._table = _parties.synthesise(self._visitors, settings, landuse)
-        population = _parties.population(self._table, self._visitors, settings, landuse)
         self._open(settings, landuse, coefficients, population, skims)
         self._gateway = Trips.empty(0)
         if skims is not None:
             periods = tuple(period.name for period in settings.periods)
             groups = settings._mode_table.transit_groups
-            same = (skims.periods, skims.transit_periods, skims.transit_groups)
-            if same != (periods, settings.transit_periods, groups) or not np.array_equal(
-                skims.centroid_ids, self.centroid_ids
+            found = (skims.periods, skims.transit_periods, skims.transit_groups, skims._ratio)
+            if (
+                found != (periods, settings.transit_periods, groups, settings.intrazonal_ratio)
+                or not np.array_equal(skims._transit_period_of, settings._transit_period_of)
+                or not np.array_equal(skims.centroid_ids, self.centroid_ids)
             ):
-                raise ValueError("skims: of other centroids, periods or transit groups than the visitor settings")
+                differ = "centroids, periods, transit periods, transit groups or intrazonal ratio"
+                raise ValueError(f"skims: of other {differ} than the visitor settings")
             stations = self._context.stations  # none of the visitors', while shared skims may hold the residents'
             stations.capacity = stations.daily_cost = stations.shadow_price = np.zeros((0, skims._road_zs.shape[3]))
 
@@ -103,15 +90,20 @@ class VisitorModel(DemandModel):
         return f"VisitorModel({parties:,} parties, {tours:,} tours, {len(self._context.trips):,} trips)"
 
     @staticmethod
-    def _read(settings: Settings, landuse: LandUse) -> tuple[_files.Visitors, Coefficients]:
-        """visitors.yml and the coefficient files of the settings' folder"""
+    def _read(
+        settings: Settings, landuse: LandUse
+    ) -> tuple[_files.Visitors, Coefficients, pd.DataFrame, _parties.Parties]:
+        """visitors.yml and the coefficient files of the settings' folder, the parties and their population"""
+        if (settings.coefficients_folder / "out_of_home.yml").exists():
+            raise ValueError("out_of_home.yml: visitors make no out-of-home tours: take it out of their coefficients")
         path = settings.coefficients_folder / _files.FILE
         visitors = _files.parse(check_mapping(_read_yaml(path), _files.FILE), settings, landuse)
         if visitors.names != list(settings.person_types):
             names = ", ".join(settings.person_types)
             raise ValueError(f"{_files.FILE}: segments: a model of the segments {names} can't take others")
-        # The columns that the coefficient files may name, checked on a population of one day
-        population = _parties.population(_parties.synthesise(visitors, settings, landuse), visitors, settings, landuse)
+        # The columns that the coefficient files may name are checked on the population of the day
+        table = _parties.synthesise(visitors, settings, landuse)
+        population = _parties.population(table, visitors, settings, landuse)
         persons = pd.DataFrame(index=range(len(population.person_id)))
         coefficients = load_coefficients(settings, landuse, frames=(pd.DataFrame(population.hh_columns), persons))
         if visitors.value_of_time is not None:  # the cost of every purpose from its car time
@@ -119,13 +111,15 @@ class VisitorModel(DemandModel):
             cost = departure.mode_terms[:, terms.MODE_TERMS.index("car_time")] * 60 / visitors.value_of_time
             departure.mode_terms[:, terms.MODE_TERMS.index("cost")] = cost
             departure.cost_by_band = np.repeat(cost[:, None], departure.cost_by_band.shape[1], axis=1)
-        return visitors, coefficients
+        return visitors, coefficients, table, population
 
-    def _new_parties(self) -> None:
-        """Synthesise the parties again, and drop the choices"""
+    def _new_parties(self, synthesised: tuple[pd.DataFrame, _parties.Parties] | None = None) -> None:
+        """Synthesise the parties again, or take those `synthesised`, and drop the choices"""
         ctx = self._context
-        self._table = _parties.synthesise(self._visitors, ctx.settings, ctx.landuse)
-        population = _parties.population(self._table, self._visitors, ctx.settings, ctx.landuse)
+        if synthesised is None:
+            table = _parties.synthesise(self._visitors, ctx.settings, ctx.landuse)
+            synthesised = table, _parties.population(table, self._visitors, ctx.settings, ctx.landuse)
+        self._table, population = synthesised
         self._context = ModelContext(
             ctx.settings,
             ctx.coefficients,
@@ -144,9 +138,21 @@ class VisitorModel(DemandModel):
         self.choose_gateway_trips()
 
     def choose_gateway_trips(self) -> None:
-        """The mode and hour of the trips of the parties that arrive or leave through a gateway"""
+        """The mode and hour of the trips of the parties that arrive or leave through a gateway
+
+        `choose_tours`, `choose_departure_and_mode` and `run_long_term` drop them: call this after those.
+        """
         self._ready()
         self._gateway = _gateways.choose(self._context, self._visitors, self._table)
+
+    def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
+        if name == "departure_mode":
+            self._gateway = Trips.empty(0)
+        super()._step(name, step)
+
+    def _drive(self, driver: Callable[..., None], *names: str) -> None:
+        self._gateway = Trips.empty(0)
+        super()._drive(driver, *names)
 
     @property
     def parties(self) -> pd.DataFrame:
@@ -198,9 +204,7 @@ class VisitorModel(DemandModel):
         parts = (tour, self._gateway)
         trips = Trips(*(np.concatenate([getattr(t, f.name) for t in parts]) for f in dataclasses.fields(Trips)))
         size = ctx.population.hh_size[trips.tour_index]
-        seats = self._visitors.seats[trips.mode]
-        assigned = (seats > 0) & (trips.assignment_class > 0)
-        vehicles = np.where(assigned, -(-size // np.maximum(seats, 1)), 0).astype(np.int16)
+        vehicles = self._visitors.vehicles(trips.mode, size, trips.assignment_class).astype(np.int16)
         return trips, tour_id, size, vehicles
 
     def _trip_columns(self) -> dict[str, Any]:
@@ -250,16 +254,21 @@ class VisitorModel(DemandModel):
             The classes to build, by name, such as those of the residents' model, to add to its matrices; a class that
             no visitor mode names is empty. All of the visitors' by default.
         by_vot_band : bool
-            As `DemandModel.trip_matrices` takes it; visitors have one VoT band, so it changes nothing.
+            As `DemandModel.trip_matrices` takes it; visitors have one VoT band, so it changes nothing, and a class of a
+            band, such as `car_vot1`, is an error.
         """
         from aequilibrae.matrix import AequilibraeMatrix
 
         table = self.settings._mode_table
         p = _index(self.skims.periods, period, "period")
+        names = table.classes if classes is None else classes
+        if banded := [name for name in names if name not in table.classes and name[:-1].endswith("_vot")]:
+            message = f"trip_matrices: visitors have no VoT bands, so no {banded[0]!r}"
+            raise ValueError(f"{message}: add their {banded[0][:-5]!r} to one of the bands")
         trips, _, size, vehicles = self._all_trips()
         weight = np.where(self._visitors.seats[trips.mode] > 0, vehicles, size)
         cores = {}
-        for name in table.classes if classes is None else classes:
+        for name in names:
             matrix = cores[name] = np.zeros((len(self.centroid_ids),) * 2)
             if name in table.classes:
                 rows = (trips.period == p) & (trips.assignment_class == table.classes.index(name) + 1)
@@ -267,6 +276,16 @@ class VisitorModel(DemandModel):
         out = AequilibraeMatrix(index=self.centroid_ids)
         out.update(cores)
         return out
+
+    def person_logsums(self) -> pd.DataFrame:
+        """`DemandModel.person_logsums` with a row per party, whose `<purpose>_tours` are those of its persons
+
+        So `consumer_surplus` weighs parties by their size; its `excluded` counts parties.
+        """
+        frame = super().person_logsums()
+        for purpose in self.settings.purposes:
+            frame[f"{purpose}_tours"] *= self._context.population.hh_size
+        return frame
 
     def summary(self) -> pd.DataFrame:
         """The columns of `DemandModel.summary`, of visitors: `tours` and `trips` of persons, `person_km`, `vehicle_km`
@@ -349,7 +368,8 @@ class VisitorModel(DemandModel):
         -------
         pandas.DataFrame
             One row per target: `measure`, `purpose` (the segment of `visitor_totals`, the gateway of `gateway_trips`),
-            `category`, `target`, and the `initial` and `final` model values.
+            `category`, `target`, and the `initial` and `final` model values. Its `attrs["history"]` holds the values
+            of every iteration of the choices, in their rows.
         """
         return _calibration.calibrate(self, targets_path, max_iterations, tolerance)
 
@@ -388,10 +408,10 @@ class VisitorModel(DemandModel):
         """
         ctx = self._context
         settings = dataclasses.replace(ctx.settings, coefficients_folder=Path(folder))
-        self._visitors, ctx.coefficients = self._read(settings, ctx.landuse)
+        self._visitors, ctx.coefficients, table, population = self._read(settings, ctx.landuse)
         self._loaded = copy.deepcopy(_calibrated(self._visitors))
         ctx.settings = settings
-        self._new_parties()
+        self._new_parties((table, population))
 
 
 def _calibrated(visitors: _files.Visitors) -> dict:

@@ -7,7 +7,7 @@ import pytest
 import yaml
 from region import FILES, SyntheticSupply, set_skims
 
-from simpletour import DemandModel, VisitorModel, estimation
+from simpletour import DemandModel, VisitorModel, check_model, consumer_surplus, estimation
 
 SEATS = {"car_driver": 5, "taxi": 4, "car_passenger": 4}
 
@@ -140,6 +140,7 @@ def test_calibration_meets_the_targets(region, visitor_files, visitors, tmp_path
     path.write_text(yaml.safe_dump(targets), encoding="utf-8")
     report = visitors.calibrate(path, max_iterations=20)
     np.testing.assert_allclose(report.final, report.target, rtol=0.02)
+    assert report.attrs["history"].index.isin(report.index).all()
 
     parties, tours, trips = visitors.parties, visitors.tours, visitors.trips
     persons = parties.groupby("segment").party_size.sum()
@@ -161,6 +162,91 @@ def test_calibration_meets_the_targets(region, visitor_files, visitors, tmp_path
     other.load_coefficients(tmp_path / "calibrated")
     other.run()
     pd.testing.assert_frame_equal(other.trips, trips)
+
+
+def test_calibration_of_hours_is_of_the_model_that_runs(visitors, tmp_path):
+    targets = {"departure_hours": {"leisure": {10: 0.2, 17: 0.1}}, "return_hours": {"leisure": {16: 0.25}}}
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = visitors.calibrate(path, max_iterations=20)
+    np.testing.assert_allclose(report.final, report.target, rtol=0.01)
+    # The expected values of the calibrated parties, weighted by their persons, are those of the report
+    again = visitors.calibrate(path, max_iterations=0)
+    np.testing.assert_allclose(again.initial, report.final, rtol=1e-6)
+    tours = visitors.tours[visitors.tours.purpose == "leisure"]
+    for hour, share in ((10, 0.2), (17, 0.1)):
+        assert tours.party_size[tours.out_hour == hour].sum() / tours.party_size.sum() == pytest.approx(share, abs=0.02)
+
+
+def test_persons_and_vehicles_of_a_gateway_together(visitors, tmp_path):
+    path = tmp_path / "targets.yml"
+    airport = {"arrival": {"persons": 3000, "vehicles": 1900}}
+    path.write_text(yaml.safe_dump({"gateway_trips": {"airport": airport}}), encoding="utf-8")
+    found = visitors.calibrate(path, max_iterations=0).initial
+    airport["arrival"] = {"persons": float(1.2 * found[0]), "vehicles": float(1.2 * found[1])}  # consistent with each
+    path.write_text(yaml.safe_dump({"gateway_trips": {"airport": airport}}), encoding="utf-8")
+    report = visitors.calibrate(path)
+    np.testing.assert_allclose(report.final, report.target, rtol=0.01)
+
+
+def test_unassigned_modes_have_no_vehicles_to_calibrate(visitors, tmp_path):
+    path = tmp_path / "targets.yml"
+    targets = {"gateway_trips": {"station": {"arrival": {"vehicles": {"car_passenger": 50}}}}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match="no such trips"):
+        visitors.calibrate(path)
+
+
+def test_gateway_shares_are_cumulative_over_stays(visitors, tmp_path):
+    for gateway in visitors._visitors.gateways.values():
+        gateway["arrivals"] *= 3  # past the 2 nights of business, whose parties all arrive
+    visitors._new_parties()
+    path = tmp_path / "targets.yml"
+    path.write_text("gateway_trips: {station: {arrival: {persons: 1}}}\n", encoding="utf-8")
+    expected = visitors.calibrate(path, max_iterations=0).initial[0]
+    trips = visitors.trips[(visitors.trips.purpose == "arrival") & (visitors.trips.gateway == "station")]
+    assert expected == pytest.approx(trips.party_size.sum(), rel=0.1)
+
+
+def test_out_of_home_is_refused(visitor_files):
+    (visitor_files.parent / "coefficients" / "out_of_home.yml").write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="out_of_home.yml"):
+        VisitorModel(visitor_files)
+
+
+def test_resident_tools_count_visitors_persons(region, visitor_files, visitors):
+    assert check_model(visitor_files).empty
+    logsums, parties = visitors.person_logsums(), visitors.parties
+    of_day = parties.segment == "air_day"
+    np.testing.assert_allclose(logsums[["business_tours", "leisure_tours"]][of_day].sum(axis=1), 1)  # one tour each
+    assert not logsums[["shopping_tours", "dining_tours"]][of_day].any(axis=None)
+    surplus = consumer_surplus(visitors, visitors, by=())
+    columns = [f"{purpose}_tours" for purpose in visitors.settings.purposes]
+    assert surplus.tours_base[0] == pytest.approx(logsums[columns].sum().sum())
+    assert surplus.tours_base[0] == pytest.approx((visitors.tours.party_size).sum(), rel=0.05)
+
+    residents = DemandModel(region)
+    set_skims(residents, SyntheticSupply(region.parent))
+    residents.skims._ratio = 0.3
+    with pytest.raises(ValueError, match="intrazonal ratio"):
+        VisitorModel(visitor_files, skims=residents.skims)
+    with pytest.raises(ValueError, match="car_vot1"):
+        visitors.trip_matrices("midday", ["car_vot1"])
+
+
+def test_tours_that_end_at_a_gateway_are_from_the_lodging(visitors):
+    trips = pd.DataFrame(
+        {
+            "party_id": 1,
+            "purpose": ["gateway", "dining", "lodging", "leisure", "gateway"],
+            "destination_id": [5, 6, 5, 7, 1],
+            "mode": "taxi",
+            "hour": [8, 12, 14, 16, 19],
+        }
+    )
+    tours = estimation.visitor_tours(visitors, trips)
+    assert tours.purpose.tolist() == ["dining", "leisure"]
+    assert tours[["destination_id", "out_hour", "ret_hour"]].to_numpy().tolist() == [[6, 12, 14], [7, 16, 19]]
 
 
 def test_value_of_time_sets_the_cost_coefficient(visitor_files):

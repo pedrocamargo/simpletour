@@ -291,6 +291,9 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
                 after[:, :width] += (1.0 - share)[:, None] * so_far
             tours[purpose, persons] = expected
             so_far = after
+    fixed = population.fixed_purposes(np.arange(n))  # one tour of that purpose, in place of tour frequency
+    if (given := fixed >= 0).any():
+        tours[:, given] = fixed[given] == np.arange(len(tours))[:, None]
     return tours
 
 

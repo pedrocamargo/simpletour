@@ -90,7 +90,9 @@ hour, within the stay at their anchor, or go by the mode, among those allowed, i
 share and doesn't count towards convergence. The listed shares are also rescaled together where the stays and allowed
 modes force their total down or up, as tours that can take none of the listed hours or modes can't move to them, and
 tours that can take no other can't move away. These targets keep the `departure` and mode constants that they move between
--10 and 10.
+-10 and 10. Where two or more listed hours or modes of a purpose leave less than 0.005 to the unlisted ones, which the
+model still gives a share, each target is met as its share among the listed ones, and the unlisted ones keep the share
+that the model gives them.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 out_of_home_rates: {work: 0.25, education: 0.15}

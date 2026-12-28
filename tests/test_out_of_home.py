@@ -180,7 +180,11 @@ def test_targets_out_of_reach_are_skipped_and_the_others_met(demand_model, tmp_p
     report = demand_model.calibrate(path, max_iterations=10, tolerance=0.02)
 
     skipped = report["category"].isin([4, "car_driver"])
-    assert (report["final"] - report["target"])[~skipped].abs().max() <= 0.01, report  # about 9 of the 900 tours
+    of_hours = ~skipped & (report["measure"] == "out_of_home_hours")
+    hours = report[of_hours]  # which add to nearly 1, so are met as their shares among themselves
+    found, wanted = hours["final"] / hours["final"].sum(), hours["target"] / hours["target"].sum()
+    assert (found - wanted).abs().max() <= 0.01, report  # about 9 of the 900 tours
+    assert (report["final"] - report["target"])[~skipped & ~of_hours].abs().max() <= 0.01, report
     warnings = [record.getMessage() for record in caplog.records if "is skipped" in record.getMessage()]
     assert len(warnings) == 2
     assert "out_of_home_hours.all.4: the target of 0.014 is skipped" in warnings[0]
@@ -188,6 +192,19 @@ def test_targets_out_of_reach_are_skipped_and_the_others_met(demand_model, tmp_p
     own = demand_model._context.coefficients.out_of_home
     assert max(np.abs(own["departure"][anchor]).max() for anchor in own["anchors"]) <= 10
     assert np.abs(own["constant"]).max() <= 10
+
+
+def test_listed_hours_that_add_to_1_are_met_among_themselves(region, tmp_path):
+    # no constant of 10 to 14 can empty hour 17, so their constants would rise together to the bound
+    demand_model = model_with(region, tmp_path, ["departure", "all"], {12: 2.0, 17: 6.0})
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": {10: 0.2, 12: 0.5, 14: 0.3}}}), encoding="utf-8")
+    report = demand_model.calibrate(path, max_iterations=100, tolerance=0.0)
+
+    assert report["final"].sum() < 0.5  # the other hours keep their share
+    np.testing.assert_allclose(report["final"] / report["final"].sum(), report["target"], atol=0.01)
+    own = demand_model._context.coefficients.out_of_home
+    assert max(np.abs(own["departure"][anchor]).max() for anchor in own["anchors"]) <= 6
 
 
 @pytest.mark.parametrize(

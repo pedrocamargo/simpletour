@@ -910,8 +910,14 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
 
     def location_file(file: str, spec: dict) -> dict:
         raw = check_mapping(_read_yaml(folder / file), file)
-        check_mapping(raw.get("shadow_pricing"), f"{file}: shadow_pricing", required=shadow)
-        return _fill(raw, spec | {"shadow_pricing": shadow}, file)
+        where = f"{file}: shadow_pricing"
+        pricing = dict(check_mapping(raw.get("shadow_pricing"), where, ("method", *shadow), required=shadow))
+        method = pricing.pop("method", "prices")
+        if method not in ("prices", "cap"):
+            raise ValueError(f"{where}.method: expected prices or cap, got {method!r}")
+        filled = _fill(raw | {"shadow_pricing": pricing}, spec | {"shadow_pricing": shadow}, file)
+        filled["shadow_pricing"]["method"] = method
+        return filled
 
     wfh = {
         "constant": float,

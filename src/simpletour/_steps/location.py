@@ -183,21 +183,28 @@ def _shadow_priced(
     the usual location `usual`. `tier` gives the tiers of work from home from the persons' destination logsums; without
     it, every person travels (COMMUTE). Shadow prices are added to the choice's `base` [K, Z] until the expected
     choosers of each kind who travel are distributed like its `capacity` [K, Z]; zones without capacity are unavailable.
-    The prices start from `ctx.shadow_prices[usual]` and stay there. Persons who reach no zone are counted in a warning
-    that ends with `stranded`.
+    The prices start from `ctx.shadow_prices[usual]` and stay there. With the method cap of `pricing`, choosers over the
+    capacity of a zone then move to others (`_cap`). Persons who reach no zone are counted in a warning that ends with
+    `stranded`.
     """
     persons, kind, base, capacity, coefficients = choice
     population = ctx.population
-    household = population.household_index[persons]
-    grouped = GroupedChoice(
-        ctx,
-        origin=population.home_zone[household],
-        kind=kind,
-        segment=ctx.person_segment(segment, persons),
-        purpose_of_kind=np.full(len(base), ctx.settings.usual_location.index(usual)),
-        coefficients=coefficients,
-        persons=persons,
-    )
+    origin = population.home_zone[population.household_index[persons]]
+    logsum_segment = ctx.person_segment(segment, persons)
+    purpose_of_kind = np.full(len(base), ctx.settings.usual_location.index(usual))
+
+    def among(rows: np.ndarray | slice) -> GroupedChoice:
+        return GroupedChoice(
+            ctx,
+            origin=origin[rows],
+            kind=kind[rows],
+            segment=logsum_segment[rows],
+            purpose_of_kind=purpose_of_kind,
+            coefficients=coefficients,
+            persons=persons[rows],
+        )
+
+    grouped = among(slice(None))
     shadow = ctx.shadow_prices.setdefault(usual, np.zeros(base.shape))
 
     def tiers() -> np.ndarray:
@@ -210,18 +217,67 @@ def _shadow_priced(
         iteration += 1
         start = time.perf_counter()
         expected = grouped.expected(base + shadow, tiers() != FULL_TIME)
-        # Capacity that nobody can reach takes no choosers, so targets and expected values have the same totals
-        reached = np.where(expected > 0, capacity, 0.0)
-        total = reached.sum(axis=1)
-        target = reached * (expected.sum(axis=1) / np.where(total > 0, total, 1.0))[:, None]
-        error = update_shadow_prices(shadow, target, expected, pricing["damping"], history)
+        error = update_shadow_prices(shadow, _targets(capacity, expected), expected, pricing["damping"], history)
         seconds = time.perf_counter() - start
         logger.debug("%s location: shadow pricing iteration %d, error %.3g, %.3f s", usual, iteration, error, seconds)
     logger.info("%s location: %d shadow pricing iterations, last error %.2g", usual, iteration, error)
 
     chosen = tiers()
-    zone = grouped.choose(base + shadow, _rng.chooser_keys(ctx.settings.seed, step, population.person_id[persons]))
+    chooser_keys = _rng.chooser_keys(ctx.settings.seed, step, population.person_id[persons])
+    zone = grouped.choose(base + shadow, chooser_keys)
+    if pricing["method"] == "cap":
+        travel = chosen != FULL_TIME
+        # Whole places of each zone, rounded up so that they hold everyone
+        room = np.ceil(_targets(capacity, grouped.expected(base + shadow, travel)) - 1e-6).astype(np.int64)
+        order = _rng.chooser_keys(ctx.settings.seed, keys.CAPACITY_ORDER, population.person_id[persons])
+
+        def choose(rows: np.ndarray, is_open: np.ndarray) -> np.ndarray:
+            return among(rows).choose(np.where(is_open, base + shadow, -np.inf), chooser_keys[rows])
+
+        moved = _cap(zone, travel, kind, room, _rng.uniforms(order, _rng.alt_keys(np.zeros(1)))[:, 0], choose)
+        logger.info("%s location: %d choosers moved from full zones", usual, moved)
+        if tier is not None:
+            chosen[zone < 0] = FULL_TIME
     if unplaced := np.count_nonzero(zone < 0):
         logger.warning("%s location: %d of %d %s", usual, unplaced, persons.size, stranded)
     zone[chosen == FULL_TIME] = HOME
     return zone, chosen
+
+
+def _targets(capacity: np.ndarray, expected: np.ndarray) -> np.ndarray:
+    """The capacity of each (kind, zone) scaled to the expected choosers of the kind, float64 [K, Z]"""
+    # Capacity that nobody can reach takes no choosers, so targets and expected values have the same totals
+    reached = np.where(expected > 0, capacity, 0.0)
+    total = reached.sum(axis=1)
+    return reached * (expected.sum(axis=1) / np.where(total > 0, total, 1.0))[:, None]
+
+
+def _cap(
+    zone: np.ndarray,
+    travel: np.ndarray,
+    kind: np.ndarray,
+    room: np.ndarray,
+    priority: np.ndarray,
+    choose: Callable[[np.ndarray, np.ndarray], np.ndarray],
+) -> int:
+    """Move the choosers for whom the zone has no `room`, int [K, Z], in `zone`, in place; how many moved.
+
+    Of those who `travel` to a zone over its room, the lowest `priority` keep it. The others choose again among the
+    zones with places left, `choose(rows, is_open)`, until no zone is over its room. A zone index of -1 says that a
+    person reaches none with places left.
+    """
+    left = room.ravel().copy()
+    moving = np.flatnonzero(travel & (zone >= 0))
+    moved = np.zeros(zone.size, bool)
+    while moving.size:
+        cell = kind[moving].astype(np.int64) * room.shape[1] + zone[moving]
+        order = np.lexsort((priority[moving], cell))
+        moving, cell = moving[order], cell[order]
+        over = np.arange(cell.size) - np.searchsorted(cell, cell) >= left[cell]
+        left -= np.bincount(cell[~over], minlength=left.size)
+        moving = moving[over]
+        if moving.size:
+            moved[moving] = True
+            zone[moving] = choose(moving, left.reshape(room.shape) > 0)
+            moving = moving[zone[moving] >= 0]
+    return int(moved.sum())

@@ -14,7 +14,8 @@ an entry of day visitors), a party type (such as couple or family) with its adul
 are day visitors, a lodging type and zone, and a number of nights. Matrices and totals weigh each party by its vehicles
 or persons.
 
-Not modelled: the drivers who drop visitors off without being visitors. Day visitors who drive in from outside the
+Not modelled: the drivers who drop visitors off without being visitors, but for their empty leg as
+[empty running](#empty-running). Day visitors who drive in from outside the
 region take an entry of [day visitors](#day-visitors) with an external station as its gateway, once your model can
 separate their trips from the counts of that station: until then they are part of its external trips, and would be
 counted twice.
@@ -43,7 +44,7 @@ In `car_ownership.yml` give 2 and 3 cars a constant such as -40: a party has a c
 
 ```{.yaml filename="visitors.yml (illustrative numbers)"}
 day_factor: 1.1              # the modelled day against an average day of the year
-nights: {leisure: 3000000, business: 600000}   # visitor-nights a year
+nights: {leisure: 3000000, business: 600000, vfr: 1500000}   # visitor-nights a year
 lodging: {hotel: hotel_rooms, rental: rental_beds, private: households}   # land-use column of the beds of each type
 segments:
   leisure:
@@ -60,6 +61,12 @@ segments:
     parties:
       alone: {share: 0.8, adults: 1}
       group: {share: 0.2, adults: 3}
+  vfr:                       # visiting friends and relatives
+    stay_nights: 6
+    gateway_car: false       # their car is their hosts', not hired at the gateway
+    lodging: {private: 1.0}
+    parties:
+      couple: {share: 1.0, adults: 2}
 day_visitors:                # optional: who come and go on the modelled day, by name
   cruise:                    # passengers ashore
     gateway: port
@@ -77,6 +84,7 @@ day_visitors:                # optional: who come and go on the modelled day, by
       alone: {share: 1.0, adults: 1}
 value_of_time: 25            # optional, per hour: sets every cost coefficient, see below
 seats: {taxi: 4}             # optional: by car mode, else 5 for car_driver and 4 for car_passenger
+empty_running: {taxi: 0.4, drop_off: 1.0}   # optional: share of each mode's vehicle trips run back empty
 gateway_purpose: leisure     # optional: whose utility chooses the gateway mode, else the first purpose
 gateways:
   port:
@@ -99,13 +107,31 @@ terms from a segment: give it its own, or repeat a segment's value under its nam
 A gateway without `modes` is one of day visitors alone. The default `arrivals` and `departures` are equal shares among
 the gateways with modes.
 
+A segment's `gateway_car`, `true` if left out, says that a party with a car picked it up at its arrival gateway and
+returns it at its departure gateway, as a hire car. Give `false` where the car is from elsewhere, such as one borrowed
+from the hosts. It sets the [mode at the gateway](#gateways).
+
+### Empty running {#empty-running}
+
+`empty_running` gives, by mode, the share of each of its vehicle trips that a vehicle runs back empty, from the trip's
+destination to its origin, in the same period and assignment class. Only car modes with an assignment class can have
+it. A taxi dropped off at an airport that leaves without a fare runs empty; so does the driver who drops someone off
+(a `drop_off` mode, say, of kind `car_passenger` with an assignment class) and drives home, a share of 1. The empty
+trips are in the [matrices](#weighting) and the `empty_vehicle_km` of the summary, not in the trips table.
+
+The value is yours to set, from local data where you have it. It is of the loaded vehicle trips, while studies often
+give the empty share of all the distance: a share `f` of it is `empty_running` of `f / (1 - f)`, where the empty trips
+are as long as the loaded ones. In Denver, [Henao and Marshall (2019)](https://doi.org/10.1007/s11116-018-9923-2) put
+the deadheading of ride-hailing at 40.8% of its miles, as a lower estimate, which is about 0.7; the 0.4 of the example
+above makes 29% of the distance empty.
+
 ### Day visitors {#day-visitors}
 
 | Key | Content |
 | --- | --- |
 | `gateway` | a gateway, whose zone is the base of the party: its tours start and end there |
 | `persons` | persons on the modelled day (no `day_factor`) |
-| `car` | `true`: a party may have a hire car, as [`car_ownership.yml`](car-ownership.qmd) chooses; `false`: it has none |
+| `car` | `true`: a party may have a hire car, as [`car_ownership.yml`](car-ownership.qmd) chooses, picked up at the gateway: its tours are then all by car driver; `false`: it has none |
 | `parties` | party types, as those of a segment |
 | `income` | optional, for `log_income` |
 | `purposes` | optional: shares of purposes. Each party then makes exactly one tour, of a purpose drawn from them, as those who fly in for the day do. Without it, tour frequency chooses the tours of the entry's person type: some cruise passengers stay aboard |
@@ -126,9 +152,11 @@ over their size, at the zone of their gateway.
 The steps are the residents': the hire car in place of car ownership, then tour frequency, destination, departure time
 and mode, and stops. A tour starts and ends at the lodging, or at the gateway for day visitors. A coefficient file may
 name these household columns: `party_size`, `adults`, `children`, `has_children`, `nights`, `income`, `day_visitor`
-(1 for day visitors), `no_car` (1 for day visitors with `car: false`), `arriving` and `departing` (1 for a staying party
-on the day of its arrival or departure), `party_type` and `lodging` (codes from 0, in the order of visitors.yml; -1 for
-day visitors' lodging). A party with a car has car sufficiency 2, one without 0, and only the former can be car drivers.
+(1 for day visitors), `no_car` (1 for day visitors with `car: false`), `gateway_car` (1 for the parties of a segment
+with `gateway_car: true`), `arriving` and `departing` (1 for a staying party on the day of its arrival or departure),
+`party_type` and `lodging` (codes from 0, in the order of visitors.yml; -1 for day visitors' lodging). A party with a car
+has car sufficiency 2, one without 0, and only the former can be car drivers. Where a party of day visitors has a car,
+each of its tours is by car driver: it drives from the gateway and back.
 The household column `nights` is the party's own stay, not `nights` of visitors.yml: in a synthesised party it is the
 `stay_nights` of its segment, so its terms can't be told apart from those of the segments.
 
@@ -141,6 +169,10 @@ A trip of a mode of kind `car_driver` or `car_passenger` (taxis included) counts
 the matrices and vehicle km, where the mode is assigned; a mode without an assignment class has no vehicles. Other trips
 count persons. The [summary](../concepts/scenarios.qmd#summary-of-a-run) counts tours, trips and person km of persons.
 
+With [`empty_running`](#empty-running), the matrices also hold that share of the vehicles of each trip from its
+destination to its origin. The summary gives the km of those in `empty_vehicle_km`, and those of the loaded vehicles in
+`vehicle_km`.
+
 ## Arrivals and departures {#gateways}
 
 Of the parties of a segment on the day, `1 / stay_nights` arrive and as many leave. They come through each gateway in
@@ -148,12 +180,16 @@ the share `arrivals`, and leave through it in the share `departures`; shares tha
 to come another way. Where those of a direction add up to more than a segment's `stay_nights`, all of its parties
 travel, through the gateways in their order. [Day visitors](#day-visitors) have no such trips.
 
-Each such party makes one trip between the gateway and its lodging. Its mode is a logit of the utility of
-`gateway_purpose` in departure_mode.yml, on the gateway's modes and constants and without parking costs. **That is the
-utility of a round tour** from the lodging to the gateway and back, of which the trip is one leg: it counts the time and
-cost of both legs, about twice what a one-way choice with the same coefficients would. Its hour is drawn from
-`arrival_hours` or `departure_hours`, and the mode is then chosen on the level of service of that hour; without them the
-departure time choice draws it.
+Each such party makes one trip between the gateway and its lodging. A party of a `gateway_car` segment with a car
+takes it: its mode is car driver (a logit among them, where the gateway has several modes of kind `car_driver`). No
+other party can be a car driver at a gateway: not one without a car, nor one of a segment with `gateway_car: false`,
+whose driver is someone else. Where a gateway has no car driver mode, every party chooses among its modes.
+
+The mode is a logit of the utility of `gateway_purpose` in departure_mode.yml, on the gateway's modes and constants and
+without parking costs. **That is the utility of a round tour** from the lodging to the gateway and back, of which the
+trip is one leg: it counts the time and cost of both legs, about twice what a one-way choice with the same coefficients
+would. Its hour is drawn from `arrival_hours` or `departure_hours`, and the mode is then chosen on the level of service
+of that hour; without them the departure time choice draws it.
 
 As a simplification, arrivals and departures are drawn independently of the party's tours: a party that arrives in the
 evening may also tour that morning, and one that has left may still tour.
@@ -213,14 +249,14 @@ count the trips of tours, not gateway trips. Visitors also have these sections:
 | --- | --- | --- | --- |
 | `visitor_totals` | segments, and entries of day visitors | persons on the day, or for a segment `{person_nights: x}` a year | `nights`; the `persons` of day visitors |
 | `visitor_counts` | `persons`: zone ids, or with `by`, the values of that land-use column | persons staying on the day by place, day visitors apart | `zone_factors`; also the total where the counts hold every zone with lodging and there are no `visitor_totals` |
-| `gateway_trips` | gateways, then `arrival` and `departure`, then `persons` or `vehicles` | trips on the day, a number or one by mode | a number: the gateway's `arrivals` or `departures`; by mode: the gateway's mode constants, shared by both directions, and the shares where every mode of the gateway is named |
+| `gateway_trips` | gateways, then `arrival` and `departure`, then `persons` or `vehicles` | trips on the day, a number or one by mode | a number: the gateway's `arrivals` or `departures`; by mode: the gateway's mode constants, shared by both directions, and for car driver [who has a car](#car-targets); the shares too where every mode of the gateway is named |
 
 ```{.yaml filename="visitor_targets.yml (format only)"}
 visitor_totals: {leisure: 21000, business: {person_nights: 600000}}
 visitor_counts:
   by: sa2
   persons: {101: 5200, 102: 800}
-car_ownership: {1: 0.35}
+car_ownership: {by: gateway_car, values: {0: {1: 0.7}}}
 tour_rates: {leisure: 1.1}
 mode_shares:
   leisure: {car_driver: 0.3, taxi: 0.15, walk: 0.45}
@@ -229,6 +265,8 @@ gateway_trips:
     arrival: {persons: {car_driver: 900, taxi: 700, shuttle: 300}}
     departure: {persons: 1900}
 ```
+
+`vehicles` targets count loaded vehicles alone, not those of `empty_running`.
 
 The `gateway_trips` of a gateway count its day visitors too, the first trip of each of their tours as an `arrival` and
 the last as a `departure`, so a total for an airport includes those who fly in and out on the day. Calibration moves
@@ -243,6 +281,18 @@ Mode shares, departure hours and gateway trips are expected values too: the part
 four counts four times in them.
 [`write_coefficients`](`~simpletour.VisitorModel.write_coefficients`) writes the calibrated visitors.yml with the
 coefficient files.
+
+### Car driver targets of gateways {#car-targets}
+
+The car driver trips of a gateway are those of the parties that hired a car there, so a `gateway_trips` target on car
+driver moves no constant of the gateway: it moves the car choice of the `gateway_car` segments, through the column
+`gateway_car` of car_ownership.yml, which calibration adds. Every gateway and direction with such a target share that
+one term. The car choice is that of each party as simulated, so these targets are met to within a few parties. The
+report gives the share of the parties of each segment with a car, in rows of measure `car_share`.
+
+A `car_ownership` target of every party would move the same choice, so the two together are an error. Give it for the
+others alone, such as those visiting friends and relatives (day visitors among them):
+`car_ownership: {by: gateway_car, values: {0: {1: 0.7}}}`.
 
 ## Estimating from another region {#estimation}
 
@@ -281,7 +331,7 @@ data = estimation.tour_frequency(survey, "leisure")
 
 | Keep from the estimate | Reset for the region |
 | --- | --- |
-| effects of party composition, segment and arrival or departure on the hire car and tour frequency | every constant |
+| effects of party composition, segment and arrival or departure on the hire car and tour frequency | every constant, `gateway_car` included |
 | departure time terms | size terms |
 | | distance and time decay of destination choice |
 | | cost coefficients, from a local value of time |

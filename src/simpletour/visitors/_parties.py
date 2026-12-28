@@ -44,6 +44,9 @@ class Parties(Population):
     def fixed_purposes(self, persons: np.ndarray) -> np.ndarray:
         return self.tour_purpose[persons]
 
+    def must_drive(self, persons: np.ndarray) -> np.ndarray:
+        return self.hh_columns["day_visitor"][self.household_index[persons]] != 0
+
 
 def _uniform(seed: int, step: int, ids: np.ndarray) -> np.ndarray:
     return _rng.uniforms(_rng.chooser_keys(seed, step, ids), _rng.alt_keys(np.zeros(1)))[:, 0]
@@ -166,6 +169,7 @@ def population(parties: pd.DataFrame, visitors: Visitors, settings: Settings, la
         "income": income,
         "day_visitor": parties.segment.isin(visitors.day_visitors).to_numpy(),
         "no_car": parties.segment.isin([n for n, e in visitors.day_visitors.items() if not e["car"]]).to_numpy(),
+        "gateway_car": parties.segment.isin([n for n, e in visitors.segments.items() if e["gateway_car"]]).to_numpy(),
         "party_type": codes("party_type", visitors.party_types),
         "lodging": codes("lodging", list(visitors.lodging)) if "lodging" in parties else np.full(n, -1),
         "weight": values("weight", 1),

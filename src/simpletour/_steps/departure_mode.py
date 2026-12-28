@@ -289,11 +289,13 @@ def distance_terms(ctx: ModelContext) -> dict[int, np.ndarray]:
 
 
 # float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file, its
-# `zone_terms` at the tour's destination and its `distance_terms` add to each mode; None when it has none of them
+# `zone_terms` at the tour's destination and its `distance_terms` add to each mode, -inf for the other modes of a tour
+# that must be by car driver; None when there is none of them
 def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
     population, modes, coefficients = ctx.population, ctx.settings._mode_table.names, ctx.coefficients.departure_mode
     zonal, distance = zone_terms(ctx), distance_terms(ctx)
-    if zonal is None and not distance and not any(coefficients.person_columns.values()):
+    driving = population.must_drive(tours.person_index) & (ctx.segment[tours.household_index] > 0)
+    if zonal is None and not distance and not driving.any() and not any(coefficients.person_columns.values()):
         return None
     utility = np.zeros((len(tours), len(modes)))
     for mode, columns in coefficients.person_columns.items():
@@ -312,6 +314,7 @@ def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
                 utility[:, m] += _forms.evaluate(term, x, codes) - _forms.evaluate(term["term"], x)
     for m, values in distance.items():
         utility[:, m] += values[tours.origin, tours.destination]
+    utility[np.ix_(driving, ctx.settings._mode_table.kind != terms.KINDS.index("car_driver"))] = -np.inf
     return utility
 
 

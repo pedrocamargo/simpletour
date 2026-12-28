@@ -244,7 +244,8 @@ class VisitorModel(DemandModel):
         """Trip matrices of one period by assignment class, float64 over `centroid_ids`, gateway trips included
 
         A trip of a car_driver or car_passenger mode counts its party's vehicles, the party size over the seats of a
-        vehicle (`seats` in visitors.yml), rounded up; other trips count the persons of the party.
+        vehicle (`seats` in visitors.yml), rounded up; other trips count the persons of the party. The modes of
+        `empty_running` in visitors.yml add their share of those vehicles from the destination back to the origin.
 
         Parameters
         ----------
@@ -267,12 +268,14 @@ class VisitorModel(DemandModel):
             raise ValueError(f"{message}: add their {banded[0][:-5]!r} to one of the bands")
         trips, _, size, vehicles = self._all_trips()
         weight = np.where(self._visitors.seats[trips.mode] > 0, vehicles, size)
+        empty = vehicles * self._visitors.empty_running[trips.mode]
         cores = {}
         for name in names:
             matrix = cores[name] = np.zeros((len(self.centroid_ids),) * 2)
             if name in table.classes:
                 rows = (trips.period == p) & (trips.assignment_class == table.classes.index(name) + 1)
                 np.add.at(matrix, (trips.origin[rows], trips.destination[rows]), weight[rows])
+                np.add.at(matrix, (trips.destination[rows], trips.origin[rows]), empty[rows])
         out = AequilibraeMatrix(index=self.centroid_ids)
         out.update(cores)
         return out
@@ -289,8 +292,9 @@ class VisitorModel(DemandModel):
 
     def summary(self) -> pd.DataFrame:
         """The columns of `DemandModel.summary`, of visitors: `tours` and `trips` of persons, `person_km`, `vehicle_km`
-        and `parking_paid` of vehicles, by purpose (with `arrival` and `departure`, of the gateway trips), mode and
-        period"""
+        and `parking_paid` of vehicles, and `empty_vehicle_km`, that of the vehicles that run back empty
+        (`empty_running` in visitors.yml) and that `vehicle_km` leaves out; by purpose (with `arrival` and `departure`,
+        of the gateway trips), mode and period"""
         ctx = self._context
         settings, tours = ctx.settings, ctx.tours
         names = (
@@ -307,6 +311,9 @@ class VisitorModel(DemandModel):
         every = copy.copy(ctx)
         every.trips = trips
         km = _scenarios._trip_km(every)
+        every.trips = dataclasses.replace(trips, origin=trips.destination, destination=trips.origin)
+        km_back = _scenarios._trip_km(every)
+        empty = vehicles * self._visitors.empty_running[trips.mode]
         by_trip = trips.purpose, trips.mode, trips.period
         by_tour = tours.purpose, tours.mode, tours.out_period
         party = ctx.population.hh_size[tours.person_index]
@@ -316,6 +323,7 @@ class VisitorModel(DemandModel):
         frame["trips"] = total(*by_trip, size)
         frame["person_km"] = total(*by_trip, size * km)
         frame["vehicle_km"] = total(*by_trip, vehicles * km)
+        frame["empty_vehicle_km"] = total(*by_trip, empty * km_back)
         frame["parking_paid"] = total(*by_tour, parking.paid(ctx, tours) * -(-party // seats))
         return frame
 
@@ -362,14 +370,16 @@ class VisitorModel(DemandModel):
         Besides the measures of `DemandModel.calibrate`, which count persons here, the targets file may hold
         `visitor_totals` by segment or day visitors, `visitor_counts` by zone or district and `gateway_trips` by
         gateway and direction, as the page Visitors of the documentation describes
-        (https://pedrocamargo.github.io/simpletour/files/visitors.html).
+        (https://pedrocamargo.github.io/simpletour/files/visitors.html). A `gateway_trips` target on car_driver moves
+        who has a car in the `gateway_car` segments, through the `gateway_car` column of car_ownership.yml.
 
         Returns
         -------
         pandas.DataFrame
             One row per target: `measure`, `purpose` (the segment of `visitor_totals`, the gateway of `gateway_trips`),
-            `category`, `target`, and the `initial` and `final` model values. Its `attrs["history"]` holds the values
-            of every iteration of the choices, in their rows.
+            `category`, `target`, and the `initial` and `final` model values. With `gateway_trips`, rows of measure
+            `car_share`, without a target, give the share of the parties of each segment that have a car. Its
+            `attrs["history"]` holds the values of every iteration of the choices, in their rows.
         """
         return _calibration.calibrate(self, targets_path, max_iterations, tolerance)
 

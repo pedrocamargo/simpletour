@@ -26,11 +26,11 @@ INCOME = 10_000.0  # of a party without one: log_income is then 0
 class Visitors:
     """visitors.yml, checked
 
-    `segments` by name hold `stay_nights`, `income`, the shares of `lodging` types and the `parties` by party type, each
-    with its `share` of the segment's persons, `adults` and `children`. `day_visitors` by name hold `gateway` and its
-    `zone`, `persons` on the modelled day, `car`, `income`, `parties` and the shares of `purposes` or None. A gateway
-    holds `zone`, the shares `arrivals` and `departures` of the parties, the constant of each of its `modes` and the
-    weights of `arrival_hours` and `departure_hours`, float64[24] from day_start or None.
+    `segments` by name hold `stay_nights`, `income`, `gateway_car`, the shares of `lodging` types and the `parties` by
+    party type, each with its `share` of the segment's persons, `adults` and `children`. `day_visitors` by name hold
+    `gateway` and its `zone`, `persons` on the modelled day, `car`, `income`, `parties` and the shares of `purposes` or
+    None. A gateway holds `zone`, the shares `arrivals` and `departures` of the parties, the constant of each of its
+    `modes` and the weights of `arrival_hours` and `departure_hours`, float64[24] from day_start or None.
     """
 
     raw: dict  # the file as read, into which calibration writes
@@ -43,6 +43,7 @@ class Visitors:
     gateway_purpose: str
     gateways: dict[str, dict]
     seats: np.ndarray  # by mode of the mode table; 0 for those without vehicles
+    empty_running: np.ndarray  # by mode: the share of its vehicle trips that the vehicle runs back empty
     zone_factors: dict[int, float]
 
     @property
@@ -85,7 +86,8 @@ def segment_names(raw: dict) -> list[str]:
 
 def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
     top = ("day_factor", "nights", "lodging", "segments", "day_visitors", "value_of_time", "seats", "gateway_purpose")
-    check_mapping(raw, FILE, (*top, "gateways", "zone_factors"), ("nights", "lodging", "segments"))
+    top = (*top, "gateways", "zone_factors", "empty_running")
+    check_mapping(raw, FILE, top, ("nights", "lodging", "segments"))
 
     def number(value: Any, where: str, positive: bool = False, kind: type = float) -> Any:
         found = check_number(value, f"{FILE}: {where}", kind)
@@ -116,6 +118,11 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
             for name, entry in entries.items()
         }
 
+    def flag(value: Any, where: str) -> bool:
+        if not isinstance(value, bool):
+            raise ValueError(f"{FILE}: {where}: expected true or false, got {value!r}")
+        return value
+
     def zone(value: Any, where: str) -> int:
         if value not in landuse.zone_ids.tolist():
             raise ValueError(f"{FILE}: {where}: unknown zone id {value!r}")
@@ -126,14 +133,15 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
         if column not in landuse.columns or (landuse.column(column) < 0).any():
             raise ValueError(f"{FILE}: lodging.{name}: land use has no column {column!r} of numbers 0 or more")
 
-    segments = {}
+    segments: dict[str, dict[str, Any]] = {}
     for name, entry in check_mapping(raw["segments"], f"{FILE}: segments").items():
         at = f"segments.{name}"
         required = ("stay_nights", "lodging", "parties")
-        entry = check_mapping(entry, f"{FILE}: {at}", (*required, "income"), required)
+        entry = check_mapping(entry, f"{FILE}: {at}", (*required, "income", "gateway_car"), required)
         segments[name] = {
             "stay_nights": number(entry["stay_nights"], f"{at}.stay_nights", True),
             "income": number(entry.get("income", INCOME), f"{at}.income"),
+            "gateway_car": flag(entry.get("gateway_car", True), f"{at}.gateway_car"),
             "lodging": shares(entry["lodging"], f"{at}.lodging", tuple(lodging)),
             "parties": parties(entry["parties"], f"{at}.parties"),
         }
@@ -149,6 +157,11 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
     seats = np.array([CAR_SEATS.get(kind, 0) for kind in kinds])
     for mode, value in check_mapping(raw.get("seats"), f"{FILE}: seats", cars, what="car mode").items():
         seats[modes.index(mode)] = number(value, f"seats.{mode}", True, int)
+    assigned = [mode for mode in cars if table.assignment[modes.index(mode)]]
+    empty = np.zeros(len(modes))
+    given = check_mapping(raw.get("empty_running"), f"{FILE}: empty_running", assigned, what="assigned car mode")
+    for mode, value in given.items():
+        empty[modes.index(mode)] = number(value, f"empty_running.{mode}")
 
     purpose = raw.get("gateway_purpose", settings.purposes[0])
     if purpose not in settings.purposes:
@@ -194,14 +207,12 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
         entry = check_mapping(entry, f"{FILE}: {at}", (*required, "income", "purposes"), required)
         if entry["gateway"] not in found:
             raise ValueError(f"{FILE}: {at}.gateway: unknown gateway {entry['gateway']!r}")
-        if not isinstance(entry["car"], bool):
-            raise ValueError(f"{FILE}: {at}.car: expected true or false, got {entry['car']!r}")
         purposes = entry.get("purposes")
         day_visitors[name] = {
             "gateway": entry["gateway"],
             "zone": found[entry["gateway"]]["zone"],
             "persons": number(entry["persons"], f"{at}.persons"),
-            "car": entry["car"],
+            "car": flag(entry["car"], f"{at}.car"),
             "income": number(entry.get("income", INCOME), f"{at}.income"),
             "parties": parties(entry["parties"], f"{at}.parties"),
             "purposes": None if purposes is None else shares(purposes, f"{at}.purposes", settings.purposes),
@@ -220,5 +231,6 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
         gateway_purpose=purpose,
         gateways=found,
         seats=seats,
+        empty_running=empty,
         zone_factors={zone(z, "zone_factors"): number(f, f"zone_factors.{z}") for z, f in factors.items()},
     )

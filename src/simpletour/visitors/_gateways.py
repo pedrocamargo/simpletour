@@ -4,6 +4,9 @@ The mode is that of the departure-time and mode choice of a tour from the lodgin
 of `gateway_purpose`, the constants and modes of the gateway and no parking; the trip is its leg from the gateway
 (arrival) or to it (departure). Where the gateway has hours, both legs leave at the party's, so that the mode is that of
 the level of service then.
+
+A party of a `gateway_car` segment with a car picked it up at its gateway, and returns it there: it takes a car_driver
+mode where the gateway has one. The others can't be car drivers there.
 """
 
 from __future__ import annotations
@@ -29,9 +32,16 @@ if TYPE_CHECKING:
     from simpletour.visitors._files import Visitors
 
 
-def _context(ctx: ModelContext, visitors: Visitors, g: int, leg: int, persons: np.ndarray, hour: int) -> ModelContext:
+def _drives(ctx: ModelContext) -> np.ndarray:
+    """bool by party: whether it drives to and from a gateway, in the car that it picked up there"""
+    return (ctx.population.hh_columns["gateway_car"] != 0) & (ctx.segment > 0)
+
+
+def _context(
+    ctx: ModelContext, visitors: Visitors, g: int, leg: int, persons: np.ndarray, hour: int, drive: bool
+) -> ModelContext:
     """`ctx` with the coefficients of one gateway and direction, and a tour of each of `persons` to the gateway; both
-    legs of the tours leave at `hour`, from day_start, unless it is -1"""
+    legs of the tours leave at `hour`, from day_start, unless it is -1; with `drive`, they are car drivers"""
     settings, coefficients = ctx.settings, ctx.coefficients.departure_mode
     gateway = list(visitors.gateways.values())[g]
     r = settings.purposes.index(visitors.gateway_purpose)
@@ -39,6 +49,9 @@ def _context(ctx: ModelContext, visitors: Visitors, g: int, leg: int, persons: n
     asc[r] = -np.inf  # a mode that the gateway doesn't have
     for mode, constant in gateway["modes"].items():
         asc[r, :, settings._mode_table.names.index(mode)] = constant
+    drivers = settings._mode_table.kind == terms.KINDS.index("car_driver")
+    if drivers[[settings._mode_table.names.index(mode) for mode in gateway["modes"]]].any():
+        asc[r][:, drivers != drive] = -np.inf
     mode_terms[r, terms.MODE_TERMS.index("parking_share")] = 0.0
 
     out = copy.copy(ctx)
@@ -76,12 +89,15 @@ def choose(ctx: ModelContext, visitors: Visitors, parties: pd.DataFrame) -> Trip
     settings = ctx.settings
     classes, n = _trips._mode_classes(settings._mode_table), len(settings.purposes)
     chunks = [Trips.empty(0)]
+    drives = _drives(ctx)
     for g, name in enumerate(visitors.gateways):
         for leg, direction in enumerate(LEGS):
             persons = np.flatnonzero(parties[f"{direction}_gateway"] == name)
             given = parties[f"{direction}_hour"].to_numpy()[persons]
-            for at in np.unique(given).tolist():  # -1: the choice draws the hour
-                own = _context(ctx, visitors, g, leg, persons[given == at], at)
+            own_drive = drives[persons]
+            # -1: the choice draws the hour
+            for at, drive in np.unique(np.column_stack([given, own_drive]), axis=0).tolist():
+                own = _context(ctx, visitors, g, leg, persons[(given == at) & (own_drive == drive)], at, bool(drive))
                 departure_mode.run(own)
                 tours = own.tours
                 hour = tours.ret_hour if leg == 0 else tours.out_hour
@@ -112,9 +128,11 @@ def expected(ctx: ModelContext, visitors: Visitors, g: int, leg: int, groups: Se
     weights = list(visitors.gateways.values())[g][f"{LEGS[leg]}_hours"]
     hours = {-1: 1.0} if weights is None else {h: w / weights.sum() for h, w in enumerate(weights.tolist()) if w}
     r = ctx.settings.purposes.index(visitors.gateway_purpose)
+    drives = _drives(ctx)[persons]
     found = []
-    for hour, share in hours.items():
-        own = _context(ctx, visitors, g, leg, persons, hour)
-        sums = departure_mode.run(own, expected=True, persons=groups)
-        found.append(share * np.stack([group["mode"][r] for group in sums]))
+    for drive in np.unique(drives).tolist():
+        for hour, share in hours.items():
+            own = _context(ctx, visitors, g, leg, persons[drives == drive], hour, drive)
+            sums = departure_mode.run(own, expected=True, persons=groups)
+            found.append(share * np.stack([group["mode"][r] for group in sums]))
     return np.sum(found, axis=0)

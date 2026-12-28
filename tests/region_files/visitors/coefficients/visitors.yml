@@ -11,6 +11,7 @@ segments:
       family: {share: 0.4, adults: 2, children: 2}
   business:
     stay_nights: 2
+    gateway_car: false # picked up by colleagues
     lodging: {hotel: 1.0}
     parties:
       alone: {share: 0.7, adults: 1}

@@ -90,6 +90,66 @@ def test_gateway_trips_follow_the_shares(visitors):
     assert set(airport["mode"]) <= {"car_driver", "taxi", "walk_transit"}
 
 
+def test_hired_cars_are_driven_at_the_gateway(visitors):
+    trips = visitors.trips.join(visitors.parties.set_index("party_id").cars, on="party_id")
+    own = trips[trips.gateway == "airport"]
+    driver = own["mode"] == "car_driver"
+    hired = (own.segment == "leisure") & (own.cars == 1)
+    assert hired.any() and ((own.segment == "leisure") & (own.cars == 0)).any()
+    assert ((own.segment == "business") & (own.cars == 1)).any()
+    np.testing.assert_array_equal(driver, hired)
+    air = trips[trips.segment == "air_day"]
+    assert set(air.cars) == {0, 1}
+    np.testing.assert_array_equal(air["mode"] == "car_driver", air.cars == 1)
+
+
+def test_car_driver_targets_of_a_gateway_move_the_hire_cars(visitors, tmp_path):
+    path = tmp_path / "targets.yml"
+    targets = {"gateway_trips": {"airport": {"departure": {"persons": {"car_driver": 1000.0}}}}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    found = visitors.calibrate(path, max_iterations=0).initial[0]
+    targets["gateway_trips"]["airport"]["departure"]["persons"]["car_driver"] = float(0.75 * found)
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    constants = dict(visitors._visitors.gateways["airport"]["modes"])
+    report = visitors.calibrate(path, max_iterations=20)
+    assert report.final[0] == pytest.approx(report.target[0], rel=0.01)
+    assert visitors._visitors.gateways["airport"]["modes"] == constants
+    shares = report[report.measure == "car_share"].set_index("purpose")
+    assert shares.final["leisure"] < 0.8 * shares.initial["leisure"]
+    assert shares.final[["business", "air_day"]].tolist() == pytest.approx(
+        shares.initial[["business", "air_day"]].tolist(), abs=0.01
+    )
+    with pytest.raises(ValueError, match="fight each other"):
+        path.write_text(yaml.safe_dump(targets | {"car_ownership": {1: 0.4}}), encoding="utf-8")
+        visitors.calibrate(path)
+    trips = visitors.trips
+    made = trips[(trips.purpose == "departure") & (trips.gateway == "airport") & (trips["mode"] == "car_driver")]
+    day = trips[(trips.segment == "air_day") & (trips["mode"] == "car_driver")].groupby("tour_id").last()
+    assert made.party_size.sum() + day.party_size.sum() == pytest.approx(report.target[0], rel=0.06)
+
+
+def test_empty_running_adds_the_reverse_trips(region, visitor_files, visitors):
+    file = visitor_files.parent / "coefficients" / "visitors.yml"
+    file.write_text(file.read_text(encoding="utf-8") + "empty_running: {taxi: 0.4}\n", encoding="utf-8")
+    other = VisitorModel(visitor_files)
+    set_skims(other, SyntheticSupply(region.parent))
+    other.run()
+    pd.testing.assert_frame_equal(other.trips, visitors.trips)
+    taxi = other.trips[(other.trips["mode"] == "taxi") & (other.trips.period == "midday")]
+    back = np.zeros((len(other.centroid_ids),) * 2)
+    index = pd.Index(other.centroid_ids)
+    np.add.at(back, (index.get_indexer(taxi.destination_id), index.get_indexer(taxi.origin_id)), 0.4 * taxi.vehicles)
+    assert back.sum() > 0
+    matrices = [dict(model.trip_matrices("midday").items())["car"] for model in (other, visitors)]
+    np.testing.assert_allclose(matrices[0] - matrices[1], back)
+    summary, loaded = other.summary(), visitors.summary()
+    np.testing.assert_allclose(summary.vehicle_km, loaded.vehicle_km)
+    assert loaded.empty_vehicle_km.sum() == 0
+    assert (summary.empty_vehicle_km[summary["mode"] != "taxi"] == 0).all()
+    by_taxi = summary[summary["mode"] == "taxi"]
+    assert by_taxi.empty_vehicle_km.sum() == pytest.approx(0.4 * by_taxi.vehicle_km.sum(), rel=0.05)
+
+
 def test_day_visitors_come_and_go_at_their_gateway(visitors):
     parties, tours, trips = visitors.parties, visitors.tours, visitors.trips
     for name, zone in (("cruise", 2), ("air_day", 1)):
@@ -127,20 +187,21 @@ def test_calibration_meets_the_targets(region, visitor_files, visitors, tmp_path
         "visitor_totals": {"leisure": 9000, "business": {"person_nights": 750_000}, "cruise": 400},
         "visitor_counts": {"persons": {zones[0]: 900, zones[1]: 120}},
         "tour_rates": {"leisure": 0.35},
-        "mode_shares": {"leisure": {"car_driver": 0.35, "walk": 0.2}},
-        "car_ownership": {1: 0.4},
+        "mode_shares": {"leisure": {"car_driver": 0.25, "walk": 0.2}},
+        "car_ownership": {"by": "gateway_car", "values": {0: {1: 0.4}}},
         "gateway_trips": {
             "airport": {
                 "arrival": {"persons": 2400},
-                "departure": {"persons": {"car_driver": 700, "taxi": 1200, "walk_transit": 300}},
+                "departure": {"persons": {"car_driver": 900, "taxi": 1000, "walk_transit": 300}},
             }
         },
     }
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump(targets), encoding="utf-8")
     report = visitors.calibrate(path, max_iterations=20)
-    np.testing.assert_allclose(report.final, report.target, rtol=0.02)
     assert report.attrs["history"].index.isin(report.index).all()
+    report = report[report.measure != "car_share"]
+    np.testing.assert_allclose(report.final, report.target, rtol=0.02)
 
     parties, tours, trips = visitors.parties, visitors.tours, visitors.trips
     persons = parties.groupby("segment").party_size.sum()
@@ -148,8 +209,9 @@ def test_calibration_meets_the_targets(region, visitor_files, visitors, tmp_path
     assert persons["cruise"] == pytest.approx(400, abs=2)
     counted = parties[parties.segment.isin(["leisure", "business"])].groupby("zone_id").party_size.sum()
     assert counted[zones[0]] == pytest.approx(900, abs=5) and counted[zones[1]] == pytest.approx(120, abs=5)
-    # Person-weighted, as simulated
-    assert parties.party_size[parties.cars == 1].sum() / parties.party_size.sum() == pytest.approx(0.4, abs=0.005)
+    # Person-weighted, as simulated; of those who don't pick up a car at a gateway
+    others = parties[parties.segment != "leisure"]
+    assert others.party_size[others.cars == 1].sum() / others.party_size.sum() == pytest.approx(0.4, abs=0.005)
     leisure = tours[tours.purpose == "leisure"].party_size.sum()
     assert leisure / parties.party_size.sum() == pytest.approx(0.35, rel=0.02)
     arrivals = trips[(trips.purpose == "arrival") & (trips.gateway == "airport")]
@@ -186,6 +248,7 @@ def test_persons_and_vehicles_of_a_gateway_together(visitors, tmp_path):
     airport["arrival"] = {"persons": float(1.2 * found[0]), "vehicles": float(1.2 * found[1])}  # consistent with each
     path.write_text(yaml.safe_dump({"gateway_trips": {"airport": airport}}), encoding="utf-8")
     report = visitors.calibrate(path)
+    report = report[report.measure != "car_share"]
     np.testing.assert_allclose(report.final, report.target, rtol=0.01)
 
 

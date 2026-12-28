@@ -1,0 +1,46 @@
+# The visitors of the test region. Illustrative numbers.
+nights: {leisure: 900000, business: 300000} # visitor-nights a year
+lodging: {hotel: emp_service, rental: emp_retail, private: households}
+segments:
+  leisure:
+    stay_nights: 4
+    lodging: {hotel: 0.5, rental: 0.3, private: 0.2}
+    parties:
+      alone: {share: 0.2, adults: 1}
+      couple: {share: 0.4, adults: 2}
+      family: {share: 0.4, adults: 2, children: 2}
+  business:
+    stay_nights: 2
+    lodging: {hotel: 1.0}
+    parties:
+      alone: {share: 0.7, adults: 1}
+      group: {share: 0.3, adults: 3}
+day_visitors:
+  cruise:
+    gateway: port
+    persons: 300
+    car: false
+    parties:
+      couple: {share: 1.0, adults: 2}
+  air_day:
+    gateway: airport
+    persons: 600
+    car: true
+    purposes: {business: 0.8, leisure: 0.2}
+    parties:
+      alone: {share: 1.0, adults: 1}
+gateway_purpose: leisure
+gateways:
+  port:
+    zone: 2
+  airport:
+    zone: 1
+    arrivals: 0.9
+    departures: 0.9
+    modes: {car_driver: 0.0, taxi: -0.5, walk_transit: -1.0}
+    arrival_hours: {9: 1, 14: 2, 20: 1}
+  station:
+    zone: 30
+    arrivals: 0.1
+    departures: 0.1
+    modes: {car_passenger: 0.0, walk_transit: 0.0, walk: -1.0}

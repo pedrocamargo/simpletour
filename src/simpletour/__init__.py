@@ -17,6 +17,7 @@ from simpletour._views import (
     values_of_time,
 )
 from simpletour._welfare import consumer_surplus
+from simpletour.visitors import VisitorModel
 
 __all__ = [
     "DemandModel",
@@ -24,6 +25,7 @@ __all__ = [
     "Period",
     "Settings",
     "SkimStore",
+    "VisitorModel",
     "check_model",
     "choice_tree",
     "compare",

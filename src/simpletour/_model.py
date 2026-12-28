@@ -24,7 +24,7 @@ from simpletour._data.containers import STOP_NAMES, Trips
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.modes import ModeTable
 from simpletour._data.population import Population
-from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
+from simpletour._data.settings import Coefficients, Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
 from simpletour._steps import (
@@ -72,16 +72,29 @@ class DemandModel:
         settings = load_settings(settings_path)
         if threads is not None:
             settings = dataclasses.replace(settings, threads=threads)
-        table = settings._mode_table
         landuse = LandUse.read(settings.landuse_sources)
         coefficients = load_coefficients(settings, landuse)
         population = Population.read(settings.households_path, settings.persons_path, landuse, settings)
+        self._open(settings, landuse, coefficients, population)
+        if settings.long_term_paths:
+            self.load_long_term_decisions(*settings.long_term_paths)
+
+    def _open(
+        self,
+        settings: Settings,
+        landuse: LandUse,
+        coefficients: Coefficients,
+        population: Population,
+        skims: SkimStore | None = None,
+    ) -> None:
+        # The centroids, fares, warnings, skims (new ones without `skims`) and context of a model
+        table = settings._mode_table
         centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table, settings.file)
         zone_fares = load_zone_fares(settings, landuse, stations)
-        warnings = _checks._warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
+        warnings = _checks._warnings(settings.file, settings, landuse, stations, coefficients)
         for warning in warnings.itertuples(index=False):
             logger.warning("%s: %s = %s: %s", *warning)
-        skims = SkimStore(
+        skims = skims or SkimStore(
             centroid_ids,
             len(landuse.zone_ids),
             stations.index,
@@ -96,8 +109,6 @@ class DemandModel:
             settings, coefficients, landuse, population, skims, stations, centroid_ids, zone_fares
         )
         _rng.set_num_threads(settings.threads)
-        if settings.long_term_paths:
-            self.load_long_term_decisions(*settings.long_term_paths)
 
     def __repr__(self) -> str:
         return f"DemandModel({len(self._context.tours):,} tours, {len(self._context.trips):,} trips)"

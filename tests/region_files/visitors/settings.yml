@@ -1,0 +1,46 @@
+# Settings of the visitors of the test region: its zones and centroids, the visitors' purposes and modes.
+seed: 20261228
+threads: 1
+
+inputs:
+  landuse: ../landuse.parquet
+  centroids: ../centroids.csv
+coefficients: coefficients # visitors.yml and the coefficient files
+
+day_start: 3
+periods:
+  - {name: early, start: 3, transit_period: offpeak}
+  - {name: am1, start: 6, transit_period: am}
+  - {name: am2, start: 7, transit_period: am}
+  - {name: am3, start: 8, transit_period: am}
+  - {name: midday, start: 9, transit_period: midday}
+  - {name: pm1, start: 15, transit_period: pm}
+  - {name: pm2, start: 17, transit_period: pm}
+  - {name: night, start: 19, transit_period: offpeak}
+transit_periods: [am, midday, pm, offpeak]
+
+purposes:
+  business: {max_tours: 1, code: 9}
+  leisure: {max_tours: 2, code: 7}
+  shopping: {max_tours: 1}
+  dining: {max_tours: 1, code: 8}
+modes:
+  car_driver: {kind: car_driver, nest: car, assignment: car}
+  taxi: {kind: car_passenger, code: 8, nest: car, assignment: car}
+  car_passenger: {kind: car_passenger, nest: car} # a lift from friends: not assigned
+  walk_transit: {kind: transit, code: 3, nest: transit, assignment: transit}
+  walk: {kind: walk, nest: active}
+nests:
+  car: {}
+  transit: {}
+  active: {}
+
+skims:
+  reference_period: midday
+  operating_cost_per_km: 0.15
+  walk_speed_kmh: 4.8
+  bike_speed_kmh: 15.0
+  max_walk_km: 5.0
+  max_bike_km: 20.0
+  fare: {base: 2.0, per_extra_boarding: 0.5, per_km: 0.05}
+  parking_cost_column: parking_cost

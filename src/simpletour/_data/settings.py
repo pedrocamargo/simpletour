@@ -660,13 +660,15 @@ def _fare_classes(
     return numbers, fare_class, tuple(tuple(table for _, table in of_class) for of_class in classes)
 
 
-def load_settings(path: str | Path) -> Settings:
+def load_settings(path: str | Path, extra: dict | None = None) -> Settings:
     """Read and validate a settings file
 
     Parameters
     ----------
     path : str or Path
         The YAML settings file; relative paths in it resolve from its folder.
+    extra : dict, optional
+        Top-level keys that take the place of the file's.
 
     Returns
     -------
@@ -688,7 +690,8 @@ def load_settings(path: str | Path) -> Settings:
     )
     optional = ("nests", "transit_periods", "transit_groups", "long_term_decisions", "logsum_memory", "districts")
     optional += ("accessibility",)
-    cfg = check_mapping(_read_yaml(path), file, (*top, *optional), top)
+    raw = _read_yaml(path) if extra is None else _read_yaml(path) | extra
+    cfg = check_mapping(raw, file, (*top, *optional), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
         return check_mapping(value, f"{file}: {where}", (*required, *optional), required)
@@ -982,7 +985,11 @@ def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) ->
 
 
 def load_coefficients(
-    settings: Settings, landuse: LandUse, population: bool = True, out_of_home: bool = True
+    settings: Settings,
+    landuse: LandUse,
+    population: bool = True,
+    out_of_home: bool = True,
+    frames: tuple | None = None,
 ) -> Coefficients:
     """Read and validate the coefficient files
 
@@ -996,6 +1003,8 @@ def load_coefficients(
         Check that the household and person columns that the files name are complete numbers, which reads those tables.
     out_of_home : bool, default True
         Read out_of_home.yml.
+    frames : tuple of (pandas.DataFrame, pandas.DataFrame), optional
+        The households and persons to check, in place of the files of the settings.
 
     Returns
     -------
@@ -1065,7 +1074,10 @@ def load_coefficients(
     shadow = {"max_iterations": int, "tolerance": float, "damping": float}
 
     def location_file(file: str, spec: dict) -> dict:
-        raw = check_mapping(_read_yaml(folder / file), file)
+        if (folder / file).is_file() or any(settings.usual_location):
+            raw = check_mapping(_read_yaml(folder / file), file)
+        else:  # no usual locations, as of visitors
+            raw = {"shadow_pricing": dict.fromkeys(shadow, 0)}
         where = f"{file}: shadow_pricing"
         pricing = dict(check_mapping(raw.get("shadow_pricing"), where, ("method", *shadow), required=shadow))
         method = pricing.pop("method", "prices")
@@ -1211,8 +1223,8 @@ def load_coefficients(
     ):
         by_column += [(f"{file}: by", tables, name) for name in dict.fromkeys(_by_columns(node))]
     if population:
-        paths, renamed = (settings.households_path, settings.persons_path), settings._population_columns
-        check_columns(*paths, named, renamed, integers=by_column)
+        households, persons = frames or (settings.households_path, settings.persons_path)
+        check_columns(households, persons, named, settings._population_columns, integers=by_column)
 
     return Coefficients(
         departure_mode=departure,

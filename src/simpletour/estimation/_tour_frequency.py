@@ -50,6 +50,7 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
         "tours of persons without a usual location": int(made.sum() - made[persons].sum()),
         "persons without a reachable destination": int((~reachable).sum()),
     }
+    reachable &= population.fixed_purposes(persons) < 0  # who make no choice
     persons, access = persons[reachable], access[reachable]
     most = settings._max_tours[index]
     dropped["tours above max_tours"] = int(np.maximum(made[persons] - most, 0).sum())

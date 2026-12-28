@@ -1,0 +1,15 @@
+# Tours of a party on the day. Segments are the person types.
+all:
+  constant: [-0.5, -2.0]
+  accessibility: 0.05
+  tours_so_far: -0.4
+business:
+  constant: [-3.0]
+  person_type: {business: 3.5}
+leisure:
+  person_type: {business: -2.0}
+  household_columns: {has_children: 0.3, arriving: -0.8, departing: -0.8}
+shopping:
+  constant: [-1.5]
+dining:
+  constant: [-0.8]

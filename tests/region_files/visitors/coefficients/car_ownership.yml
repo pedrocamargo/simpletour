@@ -1,0 +1,5 @@
+# The hire car of a party (or a car of its own): a logit of 0 against 1; 2 and 3+ cars are not offered.
+terms:
+  constant: [0.0, 0.1, -40.0, -40.0]
+household_columns:
+  party_size: [0.0, 0.15, 0.0, 0.0]

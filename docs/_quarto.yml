@@ -98,6 +98,7 @@ website:
                 - files/tour-destination.qmd
                 - files/departure-mode.qmd
                 - files/stops.qmd
+                - files/out-of-home.qmd
             - files/calibration-targets.qmd
             - files/checks.qmd
             - files/outputs.qmd

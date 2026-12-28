@@ -326,3 +326,60 @@ export function stopsOnLeg(data, purpose, v, mode, leg) {
   const numbers = stopShares(data, data.stopNumbers[purpose], v, mode, leg);
   return [1 - made, ...numbers.map((share) => made * share)];
 }
+
+// Out-of-home tours ------------------------------------------------------------------------------------------------------
+
+// Shares of 0, 1, …, max_per_tour tours during the stay of an anchor tour of purpose `anchor`, made by mode v.mode
+export function outOfHomeNumber(data, anchor, v) {
+  const own = data.outOfHome;
+  const section = own.number[anchor];
+  if (v.stay < 1) return [1, ...Array(own.max).fill(0)];
+  travels(data, v);
+  const u = section.constant.map((constant, a) => {
+    let x = constant + (section.by_mode[data.modes[v.mode].name]?.[a] ?? 0) + evaluate(section.stay_hours, v.stay, a);
+    return x + columnTerms(section.person_columns, columnsOf(v), a) + columnTerms(section.zone_columns, v.zone, a);
+  });
+  return softmax([0, ...u]);
+}
+
+// Shares of the hour of leaving (hours from day_start) and the 0 to 3 hours away of the first out-of-home tour, 24 x 4
+// row by row, between the hour `first` and the hour `last` that the anchor tour leaves for home
+export function outOfHomeHours(data, anchor, first, last) {
+  const { departure, duration } = data.outOfHome;
+  const u = Array.from({ length: 96 }, (_, i) => {
+    const [h, away] = [Math.floor(i / 4), i % 4];
+    return h < first || h + away > last ? -Infinity : departure[anchor][(data.dayStart + h) % 24] + duration[anchor][away];
+  });
+  return u.every((x) => x === -Infinity) ? u.map(() => 0) : softmax(u);
+}
+
+// The mode shares of an out-of-home tour of `purpose` from an anchor tour by mode v.mode, to a destination v.distance km
+// away, by the time and money of both legs
+export function outOfHomeModes(data, purpose, v) {
+  const own = data.outOfHome;
+  const c = data.departure.terms[purpose];
+  const u = data.modes.map((mode, m) => {
+    const { kind, maxKm, speed, group } = mode;
+    if (!own.allowed[v.mode][m]) return -Infinity;
+    let minutes, money = 0;
+    if (kind === "car_driver" || kind === "car_passenger") {
+      minutes = (120 * v.distance) / v.car_speed;
+      money = 2 * (data.operatingCost * v.distance + v.toll);
+      if (kind === "car_passenger") money *= c.passenger_cost_share;
+      else {
+        if (!v.drives) return -Infinity;
+        const hourly = Math.min(v.parking_rate * Math.max(v.away, 1), v.parking_cap || Infinity);
+        money += c.parking_share * (v.parking + hourly);
+      }
+    } else if (kind === "transit") {
+      if (!v.boardings) return -Infinity;
+      minutes = 2 * ((60 * v.distance) / v.transit_speed + v.wait + v.walk);
+      money = 2 * fare(data, v.type, group, v.distance, v.boardings);
+    } else {
+      if (v.distance > maxKm) return -Infinity;
+      minutes = (120 * v.distance) / speed;
+    }
+    return own.constant[purpose][m] + own.time * minutes + own.cost * money;
+  });
+  return u.every((x) => x === -Infinity) ? u.map(() => 0) : softmax(u);
+}

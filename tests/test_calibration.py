@@ -12,7 +12,7 @@ from test_settings import edit
 
 from simpletour import DemandModel, _calibration
 from simpletour import _terms as terms
-from simpletour._data.containers import Tours
+from simpletour._data.containers import OutOfHomeTours, Tours
 from simpletour._data.settings import load_coefficients
 
 RATES_AND_DISTANCES = {
@@ -144,7 +144,8 @@ def test_the_stops_per_leg_are_calibrated_with_the_stop_rates(region, tmp_path):
     stops = [c for c in tours if c.startswith("stop_") and c.endswith("zone_id")]
     assert len(stops) == 6
     between = [*stops, "out_station_id", "ret_station_id"]
-    assert len(trips) == 2 * len(tours) + int((tours[between] >= 0).sum().sum())
+    home = trips["tour_id"].isin(tours["tour_id"])  # without the out-of-home tours' trips
+    assert home.sum() == 2 * len(tours) + int((tours[between] >= 0).sum().sum())
 
     path.write_text(yaml.safe_dump(targets | {"stop_rates": {"work": {"outbound": 0.3}}}), encoding="utf-8")
     with pytest.raises(ValueError, match="of the same quantity"):
@@ -412,7 +413,8 @@ def test_trips_are_counted_by_the_purpose_of_their_destination():
     tours.purpose[:] = work, work, shopping
     tours.stop_out_purpose[:] = escort, -1, shopping
     tours.stop_ret_purpose[:] = shopping, -1, escort
-    ctx: Any = SimpleNamespace(tours=tours, settings=SimpleNamespace(purposes=("work", "shopping", "escort")))
+    settings = SimpleNamespace(purposes=("work", "shopping", "escort"))
+    ctx: Any = SimpleNamespace(tours=tours, settings=settings, out_of_home=OutOfHomeTours.empty(0))
     # by tour purpose, the trips to work, shopping and escort: at a primary destination, and at a stop
     primary, stops = _calibration._dest_purpose_trips(ctx, "left_out")
     np.testing.assert_array_equal(primary, [[2, 0, 0], [0, 1, 0], [0, 0, 0]])

@@ -38,6 +38,7 @@ CHOICES = (
     "fixed_long_term",
     "current_shadow_prices",
     "tours",
+    "out_of_home",
     "trips",
     "expected_departure",
 )

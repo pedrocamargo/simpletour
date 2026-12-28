@@ -100,11 +100,29 @@ class Tours(_Columns):
 
 
 @dataclass
+class OutOfHomeTours(_Columns):
+    """Tours from the primary destination of a home-based tour and back to it, in the order of those anchor tours.
+    Zones, purposes, modes, periods and hours are indices."""
+
+    _FILL: ClassVar[int] = -1
+
+    tour_id: np.ndarray = field(metadata=_INT64)  # person_id * 100 + 1..9, a purpose code of 0
+    anchor_index: np.ndarray = field(metadata=_INT32)  # the row of the anchor tour in Tours
+    purpose: np.ndarray = field(metadata=_INT8)
+    destination: np.ndarray = field(metadata=_INT32)
+    mode: np.ndarray = field(metadata=_INT8)
+    out_period: np.ndarray = field(metadata=_INT8)
+    ret_period: np.ndarray = field(metadata=_INT8)
+    out_hour: np.ndarray = field(metadata=_INT8)
+    ret_hour: np.ndarray = field(metadata=_INT8)
+
+
+@dataclass
 class Trips(_Columns):
     """Trips of the tours; origins and destinations are centroid indices (positions in the model's centroid ids)."""
 
     trip_id: np.ndarray = field(metadata=_INT64)  # tour_id * 10 + sequence within the tour
-    tour_index: np.ndarray = field(metadata=_INT32)
+    tour_index: np.ndarray = field(metadata=_INT32)  # of an out-of-home tour's trips, its anchor tour
     leg: np.ndarray = field(metadata=_INT8)  # 0 outbound, 1 return
     origin: np.ndarray = field(metadata=_INT32)
     destination: np.ndarray = field(metadata=_INT32)

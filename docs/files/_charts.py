@@ -34,6 +34,7 @@ PAGES = {
     "tour_destination": "tour-destination",
     "departure_mode": "departure-mode",
     "stops": "stops",
+    "out_of_home": "out-of-home",
     "assignment": "../setup",  # the example's run module
 }
 

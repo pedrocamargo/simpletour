@@ -19,6 +19,11 @@ COMMUTES_TODAY = 15  # whether a worker of a hybrid tier of work from home commu
 FREE_PARKING = 16  # whether a worker parks free at work
 CAPACITY_ORDER = 17  # the order in which the choosers of a zone over its capacity keep it, with method cap
 STOP_NUMBER = 18  # the number of stops of a leg that has any
+OUT_OF_HOME_NUMBER = 19  # the out-of-home tours of an anchor tour
+OUT_OF_HOME_PURPOSE = 20
+OUT_OF_HOME_DESTINATION = 21
+OUT_OF_HOME_HOURS = 22  # the hour of leaving the anchor and the hours away
+OUT_OF_HOME_MODE = 23
 
 PURPOSES = {"work": 1, "education": 2, "escort": 3, "shopping": 4, "personal_business": 5, "social": 6}
 # The code of a mode named after its kind, unless it gives another

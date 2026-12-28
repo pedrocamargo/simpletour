@@ -36,7 +36,7 @@ from simpletour._data.settings import (
     wfh_tiers,
 )
 from simpletour._engine import _rng
-from simpletour._steps import departure_mode, destination, frequency, long_term, stops, tours
+from simpletour._steps import departure_mode, destination, frequency, long_term, out_of_home, stops, tours
 from simpletour._steps.cars import N_CARS
 from simpletour._steps.common import UNREACHABLE_KM, size_utility
 
@@ -60,7 +60,15 @@ MEASURES = (
     "mode_return_hours",
     "trip_dest_purpose_shares",
     "mode_trip_distances",
+    "out_of_home_rates",
+    "out_of_home_purposes",
+    "out_of_home_mode_shares",
+    "out_of_home_distances",
+    "out_of_home_hours",
 )
+# Of the out-of-home tours: those by the purpose of the anchor tour, and those by their own
+OF_ANCHOR = ("out_of_home_rates", "out_of_home_purposes", "out_of_home_hours")
+OUT_OF_HOME = (*OF_ANCHOR, "out_of_home_mode_shares", "out_of_home_distances")
 # The measure of trips by the purpose of their destination, and what a trip home can have: that of the place left, or
 # none, as it is left out
 DEST_PURPOSES = "trip_dest_purpose_shares"
@@ -70,12 +78,13 @@ MODE_HOURS = ("mode_departure_hours", "mode_return_hours")
 # Of alternatives that exclude each other
 SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "car_ownership", "work_from_home")
 SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS, DEST_PURPOSES, "stops_per_leg")
+SHARES += ("out_of_home_purposes", "out_of_home_mode_shares", "out_of_home_hours")
 MODE_SHARES = ("mode_shares", "trip_mode_shares")
 DISTANCES = ("tour_distances", "trip_distances")
 # Of households or workers, or of the tours of a mode: the file names no purpose, and the report gives `all`
 NOT_BY_PURPOSE = ("car_ownership", "work_from_home", "mode_trip_distances")
 # Of one number a purpose or group, whose group the report names in its category, not in its purpose
-SINGLE = ("tour_rates", *DISTANCES, "same_district_shares")
+SINGLE = ("tour_rates", *DISTANCES, "same_district_shares", "out_of_home_rates", "out_of_home_distances")
 # Those by the segments of `segment_departure`, which move its shifts
 SEGMENTED = ("departure_hours", "return_hours", "tour_durations", "trip_departure_hours")
 DISTRICTS = ("tour_rates", "car_ownership", "work_from_home")  # those that may be by home district
@@ -142,6 +151,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
         by_mode = bool(set(targets["measure"]) & set(MODE_HOURS))
         sums = departure_mode.run(ctx, expected=True, by_mode=by_mode, persons=persons)
         stops.run(ctx)
+        out_of_home.run(ctx)
         if not history:  # a group without choosers, as their car sufficiency and tours are only now known
             for i, group in groups.items():
                 measure = targets["measure"][i]
@@ -278,6 +288,23 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[s
         for term in DEPARTURE_TERMS:
             hours, before = getattr(new.departure_mode, term)[r], getattr(old.departure_mode, term)[r]
             compare("departure_mode.yml", ("departure", purpose, term), hours.tolist(), before.tolist())
+    if new.out_of_home:
+        own, before = new.out_of_home, old.out_of_home
+        file = "out_of_home.yml"
+        for anchor in own["anchors"]:
+            constant, loaded = own["number"][anchor]["constant"], before["number"][anchor]["constant"]
+            compare(file, ("number", anchor, "constant"), constant, loaded)
+            compare(file, ("purpose", anchor), own["purpose"][anchor], before["purpose"][anchor])
+            hours, loaded = own["departure"][anchor].tolist(), before["departure"][anchor].tolist()
+            compare(file, ("departure", anchor), dict(enumerate(hours)), dict(enumerate(loaded)))
+        for purpose, entry in own["destination"].items():
+            term, loaded = entry["distance"], before["destination"][purpose]["distance"]
+            compare(file, ("destination", purpose, "distance"), _forms.plain(term), _forms.plain(loaded))
+        for m, mode in enumerate(settings._mode_table.names):
+            values = own["constant"][:, m].tolist()
+            if values != before["constant"][:, m].tolist():
+                value = values[0] if len(set(values)) == 1 else dict(zip(settings.purposes, values, strict=True))
+                changes.append((file, ("mode", "constant", mode), value))
     compare_impedances("work_location.yml", ("commute",), new.work_location["commute"], old.work_location["commute"])
     section, before = new.work_location["work_from_home"], old.work_location["work_from_home"]
     for name, tier in wfh_tiers(section).items():
@@ -374,6 +401,8 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 modes = check_mapping(modes, f"{where}.{purpose}", settings._mode_table.names, what="mode")
                 by_mode |= {f"{purpose}.{mode}": hours for mode, hours in modes.items()}
             section = by_mode
+        elif measure in OUT_OF_HOME:
+            section = _out_of_home_section(ctx, measure, section, f"{file}: {measure}")
         else:
             if measure == DEST_PURPOSES:
                 section = dict(check_mapping(section, f"{file}: {measure}"))
@@ -424,6 +453,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         where = f"{file}: mode_trip_distances of every mode and {' and '.join(of_purposes)}"
         raise ValueError(f"{where}: of the trips' km twice, which would fight each other")
     _check_dest_purposes(ctx, rows, file)
+    _check_out_of_home(ctx, rows, file)
     segmented: dict[str, set] = {}  # by purpose, the `by` of its targets that move its location entries
     for i, group in groups.items():
         if rows[i][0] in (*DISTANCES, "same_district_shares"):
@@ -438,6 +468,51 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
 # The place of the entry of a purpose of a measure in the targets file
 def _place(file: str, measure: str, purpose: str) -> str:
     return f"{file}: {measure}" if measure in NOT_BY_PURPOSE else f"{file}: {measure}.{purpose}"
+
+
+# The entries by purpose of a measure of the out-of-home tours, under purposes or `all`, not both
+def _out_of_home_section(ctx: ModelContext, measure: str, section: object, where: str) -> dict:
+    own = ctx.coefficients.out_of_home
+    if not own:
+        raise ValueError(f"{where}: the model has no out-of-home tours, which out_of_home.yml gives")
+    allowed = own["anchors"] if measure in OF_ANCHOR else ctx.settings.purposes
+    if measure != "out_of_home_rates":
+        allowed = (*allowed, "all")
+    section = check_mapping(section, where, allowed, what="purpose")
+    if "all" in section and len(section) > 1:
+        raise ValueError(f"{where}: under `all` and under a purpose, which would fight each other")
+    return section
+
+
+# Refuse targets of out-of-home tours that nothing moves
+def _check_out_of_home(ctx: ModelContext, rows: list[tuple], file: str) -> None:
+    own, settings = ctx.coefficients.out_of_home, ctx.settings
+    for measure, purpose, category, _ in rows:
+        if measure not in OUT_OF_HOME:
+            continue
+        where = f"{file}: {measure}.{purpose}"
+        if measure == "out_of_home_purposes":
+            anchors = own["anchors"] if purpose == "all" else [purpose]
+            if not any(own["purpose"][anchor].get(category) for anchor in anchors):
+                raise ValueError(f"{where}.{category}: out_of_home.yml gives the purpose no weight")
+        if measure in OF_ANCHOR or purpose == "all":
+            found = settings.purposes if measure == "out_of_home_distances" else ()
+        else:
+            found = (purpose,)
+            if not any(weights.get(purpose) for weights in own["purpose"].values()):
+                raise ValueError(
+                    f"{where}: no out-of-home tour has this purpose, as out_of_home.yml gives it no weight"
+                )
+        if (
+            measure == "out_of_home_mode_shares"
+            and not own["allowed"][:, settings._mode_table.names.index(category)].any()
+        ):
+            raise ValueError(f"{where}.{category}: mode.allowed of out_of_home.yml has no such mode")
+        if measure == "out_of_home_distances":
+            for name in found:
+                if (form := own["destination"][name]["distance"]["form"]) in ("log", "box_cox"):  # can't take a slope
+                    here = f"destination.{name}.distance of out_of_home.yml has the form {form}"
+                    raise ValueError(f"{where}: {here}; the target needs linear, linear_log, spline or bands")
 
 
 # Refuse targets of destination purposes that no stop purpose weight moves, or that fight each other, and of the stops
@@ -529,8 +604,12 @@ def _entries(ctx: ModelContext, measure: str, value: object, where: str) -> dict
                 found = f"distance.{mode} of departure_mode.yml has the form {form}"
                 raise ValueError(f"{where}.{mode}: {found}; the target needs linear, linear_log, spline or bands")
         return entries
-    if measure in (*DISTANCES, "same_district_shares"):
+    if measure in (*DISTANCES, "same_district_shares", "out_of_home_rates", "out_of_home_distances"):
         return {"all": value}
+    if measure == "out_of_home_purposes":
+        return check_mapping(value, where, settings.purposes, what="purpose")
+    if measure == "out_of_home_mode_shares":
+        return check_mapping(value, where, settings._mode_table.names, what="mode")
     if measure == "work_from_home":
         tiers = (*wfh_tiers(ctx.coefficients.work_location["work_from_home"]), "worked_at_home")
         entries = check_mapping(value, where, tiers, what="tier")
@@ -795,8 +874,13 @@ def _measure(
     settings, population, tours, cars = ctx.settings, ctx.population, ctx.tours, ctx.cars
     road_km = ctx.skims._road[settings._reference_index, terms.ROAD_FIELDS.index("distance")]
     distance = road_km[tours.origin, tours.destination]
-    if {"trip_distances", "mode_trip_distances"} & set(targets["measure"]):
+    own = ctx.out_of_home
+    own_km = np.zeros(0)  # anchor to destination
+    if {"trip_distances", "mode_trip_distances", "out_of_home_distances"} & set(targets["measure"]):
         km, n_trips = _trip_km(ctx, road_km)
+        anchor = tours.destination[own.anchor_index]
+        own_km = road_km[anchor, own.destination]
+        own_trips_km = own_km + road_km[own.destination, anchor]  # of both trips
     if DEST_PURPOSES in set(targets["measure"]):
         dest_trips = _dest_purpose_trips(ctx, home_trips).sum(axis=0)
     tables = {}  # of the expected measures, by purpose, of every chooser and of groups
@@ -816,9 +900,15 @@ def _measure(
             of = cars if group is None else cars[_members(ctx, group, households=True)]
             values.append(np.count_nonzero(of == category) / max(len(of), 1))
             continue
+        if measure in OUT_OF_HOME:
+            values.append(_out_of_home_value(ctx, measure, purpose, category, own_km))
+            continue
         if measure == "mode_trip_distances":
-            of_mode = tours.mode == settings._mode_table.names.index(category)
-            values.append(km[of_mode].sum() / n_trips[of_mode].sum() if of_mode.any() else 0.0)
+            m = settings._mode_table.names.index(category)
+            of_mode, others = tours.mode == m, own.mode == m
+            count = n_trips[of_mode].sum() + 2 * np.count_nonzero(others)
+            total = km[of_mode].sum() + own_trips_km[others].sum() if count else 0.0
+            values.append(total / max(count, 1))
             continue
         if measure == "work_from_home":
             tiers = wfh_tiers(ctx.coefficients.work_location["work_from_home"])
@@ -852,6 +942,10 @@ def _measure(
                 if measure in OF_TOURS:
                     rows = slice(None) if group is None else _members(ctx, group)[tours.person_index]
                     parts = [_expected_trips(ctx, n, sums[n], rows) for n in EXPECTED[measure]]
+                    others = slice(None)
+                    if group is not None:
+                        others = _members(ctx, group)[tours.person_index[own.anchor_index]]
+                    parts += [_out_of_home_trips(ctx, n, sums[n].shape, others) for n in EXPECTED[measure]]
                 else:
                     parts = [sums[n] for n in EXPECTED[measure]]
                 tables[slot] = sum(parts[1:], parts[0])
@@ -881,7 +975,12 @@ def _measure(
             values.append(made / max(int(persons.sum()), 1))
             continue
         if measure == "trip_distances":
-            values.append(km[of_purpose].sum() / n_trips[of_purpose].sum() if of_purpose.any() else 0.0)
+            others = own.purpose == r
+            if group:
+                others &= _members(ctx, group)[tours.person_index[own.anchor_index]]
+            count = n_trips[of_purpose].sum() + 2 * np.count_nonzero(others)
+            total = km[of_purpose].sum() + own_trips_km[others].sum() if count else 0.0
+            values.append(total / max(count, 1))
             continue
         if measure == "tour_distances":
             found = distance[of_purpose]
@@ -895,6 +994,70 @@ def _measure(
     return np.array(values, np.float64)
 
 
+# The trips of the out-of-home tours of `rows` in a table of ModelContext.expected_departure of `shape`: two a tour by
+# mode, or the one that leaves in each hour
+def _out_of_home_trips(ctx: ModelContext, name: str, shape: tuple, rows: np.ndarray | slice) -> np.ndarray:
+    own = ctx.out_of_home
+    column = {"mode": own.mode, "out_hour": own.out_hour, "ret_hour": own.ret_hour}[name]
+    cell = own.purpose[rows].astype(np.intp) * shape[1] + column[rows]
+    return np.bincount(cell, minlength=shape[0] * shape[1]).reshape(shape) * (2 if name == "mode" else 1)
+
+
+# A measure of the out-of-home tours, of those of a purpose of its anchor tours (OF_ANCHOR) or of their own
+def _out_of_home_value(ctx: ModelContext, measure: str, purpose: str, category: Any, km: np.ndarray) -> float:
+    settings, own, tours = ctx.settings, ctx.out_of_home, ctx.tours
+    rows: np.ndarray | slice = slice(None)
+    if purpose != "all":
+        r = settings.purposes.index(purpose)
+        rows = (tours.purpose[own.anchor_index] if measure in OF_ANCHOR else own.purpose) == r
+    if measure == "out_of_home_rates":
+        return int(np.count_nonzero(rows)) / max(int(np.count_nonzero(tours.purpose == r)), 1)
+    if measure == "out_of_home_purposes":
+        found = own.purpose[rows] == settings.purposes.index(category)
+    elif measure == "out_of_home_mode_shares":
+        found = own.mode[rows] == settings._mode_table.names.index(category)
+    elif measure == "out_of_home_hours":
+        found = own.out_hour[rows] == (category - settings.day_start) % terms.HOURS
+    else:
+        found = km[rows]
+    return float(found.mean()) if found.size else 0.0
+
+
+# Move what a target of the out-of-home tours moves by `shift`, the log of the change of its share, rate or mean; a mean
+# distance by a slope per km, shortened by `step`
+def _adjust_out_of_home(
+    ctx: ModelContext, measure: str, purpose: str, category: Any, shift: float, step: float
+) -> None:
+    settings, own = ctx.settings, ctx.coefficients.out_of_home
+    anchors, shift = own["anchors"] if purpose == "all" else (purpose,), float(shift)
+    if measure == "out_of_home_rates":
+        section = own["number"][purpose]
+        section["constant"] = [constant + shift for constant in section["constant"]]
+    elif measure == "out_of_home_purposes":
+        for anchor in anchors:
+            weights = own["purpose"][anchor]
+            if category in weights:
+                weights = weights | {category: weights[category] * math.exp(shift)}
+                own["purpose"][anchor] = _normalised(weights)
+    elif measure == "out_of_home_hours":
+        for anchor in anchors:
+            own["departure"][anchor][category] += shift
+    elif measure == "out_of_home_mode_shares":
+        rows = slice(None) if purpose == "all" else settings.purposes.index(purpose)
+        own["constant"][rows, settings._mode_table.names.index(category)] += shift
+    else:
+        of, tours = ctx.out_of_home, ctx.tours
+        rows = slice(None) if purpose == "all" else of.purpose == settings.purposes.index(purpose)
+        road_km = ctx.skims._road[settings._reference_index, terms.ROAD_FIELDS.index("distance")]
+        km = road_km[tours.destination[of.anchor_index[rows]], of.destination[rows]].astype(np.float64)
+        if not km.size or not km.var():
+            return
+        slope = float(step * shift * km.mean() / km.var())
+        slope = min(max(slope, -MAX_STEP / km.mean()), MAX_STEP / km.mean())
+        for name in settings.purposes if purpose == "all" else (purpose,):
+            _add_slope(own["destination"][name]["distance"], slope, km)
+
+
 # The trips of every tour by tour purpose and the purpose of their destination, (2, purposes, purposes): those that
 # stop purposes don't change, of a primary destination, and those that they do, of a stop. A trip home is left out, or
 # has the purpose of the place left, the last stop of the return leg or else the primary destination
@@ -906,6 +1069,9 @@ def _dest_purpose_trips(ctx: ModelContext, home_trips: str) -> np.ndarray:
         return np.bincount(purpose[rows] * n + dest[rows], minlength=n * n).reshape(n, n)
 
     primary = count(slice(None), tours.purpose)
+    own = ctx.out_of_home  # out to their own purpose and back to the anchor's, which stop purposes don't change
+    for dest in (own.purpose, tours.purpose[own.anchor_index]):
+        primary += np.bincount(own.purpose.astype(np.intp) * n + dest, minlength=n * n).reshape(n, n)
     stops = sum(count(dest >= 0, dest) for leg in (0, 1) for dest, _ in tours.stops(leg))
     if home_trips == "place_left":
         last = tours.stop_ret_purpose
@@ -963,9 +1129,8 @@ def _adjust(
         if group:
             purpose = group.purpose
         # An expected share of zero: no tour can take the alternative. A distance of zero: no tours
-        if measure == DEST_PURPOSES or (
-            value <= 0 and (measure in EXPECTED or measure in (*DISTANCES, "mode_trip_distances"))
-        ):
+        distances = (*DISTANCES, "mode_trip_distances", "out_of_home_distances")
+        if measure == DEST_PURPOSES or (value <= 0 and (measure in EXPECTED or measure in distances)):
             continue
         value = max(value, MIN_VALUE)
         shift = math.log(target / value)
@@ -975,11 +1140,19 @@ def _adjust(
         elif measure == "tour_rates":
             # A Newton step: near saturation the rate barely responds to ln(target / model)
             shift /= max(_sensitivity(ctx, purpose, _persons(ctx, category, group)), MIN_SENSITIVITY)
+        elif measure == "out_of_home_rates":
+            # Likewise: the rate responds to its constants by the share of anchor tours without any
+            of_purpose = np.flatnonzero(ctx.tours.purpose == settings.purposes.index(purpose))
+            none = 1 - int(np.isin(of_purpose, ctx.out_of_home.anchor_index).sum()) / max(len(of_purpose), 1)
+            shift /= max(none, MIN_SENSITIVITY)
         elif measure in ("stop_rates", "same_district_shares"):
             shift -= math.log((1 - target) / max(1 - value, MIN_REST))  # the change of the log-odds
         if measure == "stops_per_leg" and category == 0:  # against every number of stops, targeted or not
             shift = math.log(target / value) - math.log(max(1 - target, MIN_REST) / max(1 - value, MIN_REST))
         shift = min(max(shift, -MAX_STEP), MAX_STEP)
+        if measure in OUT_OF_HOME:
+            _adjust_out_of_home(ctx, measure, purpose, category, shift, float(exponent[i]) / 2)
+            continue
         if measure in DISTANCES:
             shift = -float(exponent[i]) * shift  # the log of the factor, (model / target) ** exponent
         if group:
@@ -1167,7 +1340,14 @@ def _adjust_mode_distance(ctx: ModelContext, mode: str, shift: float) -> None:
     slope = float(shift * scale * km.mean() / (2 * km.var()))
     slope = min(max(slope, -MAX_STEP / km.mean()), MAX_STEP / km.mean())
     term = departure.distance.setdefault(mode, {"form": "linear", "value": 0.0})
-    added = slope * km  # to each leg of the tours of `km`
+    added = _add_slope(term, slope, km)  # to each leg of the tours of `km`
+    for r in range(len(ctx.settings.purposes)):
+        departure.asc[r, :, m] -= 2 * (added[purpose == r] if (purpose == r).any() else added).mean()
+
+
+# Add `slope` per km to a distance term, linear, linear_log, spline or bands, and return what that adds at `km`
+def _add_slope(term: dict, slope: float, km: np.ndarray) -> np.ndarray:
+    added = slope * km
     if term["form"] == "linear":
         term["value"] += slope
     elif term["form"] == "linear_log":
@@ -1180,8 +1360,7 @@ def _adjust_mode_distance(ctx: ModelContext, mode: str, shift: float) -> None:
         middles.append(bounds[-1] + (bounds[-1] - bounds[-2]) / 2)
         term["values"] = [value + slope * middle for value, middle in zip(term["values"], middles, strict=True)]
         added = slope * np.array(middles)[np.searchsorted(term["edges"], km, side="right")]
-    for r in range(len(ctx.settings.purposes)):
-        departure.asc[r, :, m] -= 2 * (added[purpose == r] if (purpose == r).any() else added).mean()
+    return added
 
 
 # Move what the codes of car ownership alone have, towards their shifts by number of cars and code. A code moves the

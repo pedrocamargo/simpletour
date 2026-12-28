@@ -9,8 +9,8 @@ description: "A run's summary, the differences between a scenario and its base, 
 
 | Column | Meaning |
 | --- | --- |
-| `tours` | Tours of the purpose and mode that leave home in the period |
-| `trips` | Trips of those tours' purpose and mode that start in the period |
+| `tours` | Home-based tours of the purpose and mode that leave home in the period |
+| `trips` | Trips of those tours' purpose and mode that start in the period, and those of [out-of-home tours](../files/out-of-home.qmd) of the purpose and mode |
 | `person_km` | Their distance: by road in the period of the trip, and for walk and bike modes the walk or bike distance |
 | `vehicle_km` | The `person_km` of the trips in an assignment class that a car driver mode feeds, and for kiss-and-ride the drive of its driver there and back |
 | `parking_paid` | What those tours pay to [park](../files/landuse.qmd#parking) at their destinations, in currency: after `parking_share`, 0 for those who park free; the lots of station access are not in it |

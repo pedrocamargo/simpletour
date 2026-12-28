@@ -1,0 +1,37 @@
+# Out-of-home tours: tours that start and end at the primary destination of a home-based work or education tour.
+
+anchors: [work, education]
+max_per_tour: 2
+
+number: # MNL over 0, 1, 2 out-of-home tours of each anchor tour; one coefficient per alternative from 1
+  all:
+    constant: [-3.0, -6.0]
+    stay_hours: [0.15, 0.25] # hours from arriving at the anchor to leaving it for home
+  work:
+    by_mode:
+      car_driver: [0.5, 0.6]
+
+purpose: # weights by the anchor tour's purpose; `work` is business
+  work: {work: 0.45, shopping: 0.15, personal_business: 0.2, social: 0.2}
+  education: {shopping: 0.3, personal_business: 0.3, social: 0.4}
+
+destination: # from the anchor: size of the purpose (stops.yml's unless given), road km and the anchor zone itself
+  all:
+    distance: {linear: -0.2, log: -0.8}
+    same_zone: 0.5
+  work:
+    size: {emp_office: 1.0, emp_service: 1.0, emp_industrial: 0.5}
+
+departure: # clock hour of leaving the anchor
+  all: {10: 0.5, 11: 0.8, 12: 2.0, 13: 1.6, 14: 0.8, 15: 0.5}
+
+duration: # hours away: 0, 1, 2, 3 or more
+  all: [0.0, -0.8, -2.0, -3.0]
+
+mode:
+  allowed: # by the anchor tour's mode; only modes that every mode tree of the tests has
+    car_driver: [car_driver, walk]
+    other: [walk, car_passenger]
+  constant: {walk: {all: 0.8, work: 1.0}, car_driver: 1.0, car_passenger: -0.5}
+  time: -0.06
+  cost: -0.2

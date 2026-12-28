@@ -113,9 +113,9 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     Of a model's current coefficients, or of those of its files, without the population. Each node is named after the
     file or step it stands for: the inputs `settings`, `landuse`, `households`, `persons`, `centroids` (when the model
     has a centroids table) and `skims`; the steps `logsums`, `work_location`, `school_location`, `car_ownership`,
-    `tour_frequency`, `tour_destination`, `departure_mode`, `stops` and `trips`; and `assignment`, the assignment and
-    skimming of the code around the model, whose congested skims feed the next iteration. The steps are grouped into
-    the long-term and short-term decisions.
+    `tour_frequency`, `tour_destination`, `departure_mode`, `stops`, `out_of_home` (where the model has it) and
+    `trips`; and `assignment`, the assignment and skimming of the code around the model, whose congested skims feed the
+    next iteration. The steps are grouped into the long-term and short-term decisions.
 
     Parameters
     ----------
@@ -160,6 +160,8 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
         f"{len(settings._pairs)} period pairs<br/>departure_mode.yml",
         "stops": "Stops<br/>number, purpose and zone<br/>stops.yml",
     }
+    if coefficients.out_of_home:
+        steps["out_of_home"] = "Out-of-home tours<br/>from work and school<br/>out_of_home.yml"
     unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment"}
     if unknown:
         raise ValueError(f"no nodes named {', '.join(sorted(unknown))}")
@@ -174,7 +176,8 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     lines += [f'    {name}["{steps[name]}"] --> car_ownership' for name in ("work_location", "school_location")]
     lines += [f'    car_ownership["{steps["car_ownership"]}"]', "  end", "  long --> daily"]
     lines += ['  subgraph daily["Short term: daily, per person"]', "    direction LR"]
-    chain = ("tour_frequency", "tour_destination", "departure_mode", "stops")
+    chain = ("tour_frequency", "tour_destination", "departure_mode", "stops", "out_of_home")
+    chain = [name for name in chain if name in steps]
     lines += ["    " + " --> ".join(f'{name}["{steps[name]}"]' for name in chain), "  end"]
     lines += [f'  daily --> trips["Trips and demand matrices<br/>{len(settings.periods)} periods"]']
     lines += ['  trips -.-> assignment["Assignment and skimming<br/>around the model"]']

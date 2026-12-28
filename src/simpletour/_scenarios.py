@@ -111,6 +111,10 @@ def elasticities(model: DemandModel, tests: Sequence[str] | None, change: float,
         raise ValueError(f"tests: unknown {unknown[0]!r}; expected any of {', '.join(TESTS)}")
     model._ready()  # the candidate stations and their lot prices exist before they are saved
     ctx = model._context
+    if not (long_term or ctx.segment.size):
+        raise ValueError(
+            "elasticities needs the long-term decisions: after run, run_long_term or load_long_term_decisions"
+        )
     choices = {name: getattr(ctx, name) for name in CHOICES}
     shadow_prices = {name: price.copy() for name, price in ctx.shadow_prices.items()}  # which the steps move in place
     lot_prices = ctx.stations.shadow_price.copy()

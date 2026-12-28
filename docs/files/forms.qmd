@@ -1,0 +1,103 @@
+---
+title: "Functional forms"
+description: "The forms a term of a coefficient file can take: linear, log, linear plus log, Box-Cox, spline, bands and categories."
+---
+
+A term of a coefficient file is a number, its coefficient times the variable $x$, or a mapping with a `form`: a
+transformation of $x$ that is linear in its coefficients. [Where forms are accepted](#where-forms-are-accepted) lists the
+terms that take them; every other term is a number.
+
+## The menu
+
+| `form` | Utility of $x$ | Fixed parameters | Coefficients |
+| --- | --- | --- | --- |
+| `linear` | $\beta x$ | | `value` |
+| `log` | $\beta \ln(x + s)$ | `shift` $s$, 1 if left out | `value` |
+| `linear_log` | $\beta_1 x + \beta_2 \ln(1 + x)$ | | `linear`, `log` |
+| `box_cox` | $\beta\,((x + s)^\lambda - 1) / \lambda$, and $\beta \ln(x + s)$ at $\lambda = 0$ | `power` $\lambda$; `shift` $s$, 1 if left out | `value` |
+| `spline` | piecewise linear and continuous, 0 at $x = 0$ | `knots` | `values`: slopes, one more than the knots |
+| `bands` | a constant for each band of $x$ | `edges` | `values`: constants, one more than the edges |
+| `categories` | the constant of the category that $x$ equals; 0 for a value not listed | | `values`: a mapping of category to constant |
+
+Knots and edges are lists of one or more numbers in increasing order. A coefficient that is left out of a `linear`,
+`log`, `linear_log` or `box_cox` term is 0, as is every coefficient of a `spline` or `bands` term without `values`.
+`shift` must keep $x + s$ positive. Where the alternatives of a choice have coefficients of their own, each coefficient
+is a list of one per alternative.
+
+### `linear`
+
+A number is a linear term; the mapping is the same.
+
+```{.yaml filename="the two are the same (format only)"}
+time: -0.02
+time: {form: linear, value: -0.02}
+```
+
+### `log`
+
+```{.yaml filename="format only"}
+distance: {form: log, value: -1.4, shift: 0.5}
+```
+
+### `linear_log`
+
+A mapping of `linear` and `log` needs no `form`.
+
+```{.yaml filename="format only"}
+distance: {linear: -0.12, log: -0.35}
+```
+
+### `box_cox`
+
+Power 1 is linear (less a constant), power 0 the log, and a power between them bends from one to the other.
+
+```{.yaml filename="format only"}
+distance: {form: box_cox, power: 0.5, value: -0.6}
+```
+
+### `spline`
+
+`values[0]` is the slope below the first knot, `values[i]` that between `knots[i - 1]` and `knots[i]`, and the last
+value the slope beyond the last knot. A last value of 0 caps the term.
+
+```{.yaml filename="format only"}
+distance: {form: spline, knots: [2, 8], values: [-0.5, -0.2, -0.05]}
+```
+
+### `bands`
+
+`values[i]` is the constant for `edges[i - 1]` ≤ $x$ < `edges[i]`, and `values[0]` that below `edges[0]`. In a choice
+between alternatives that differ in $x$, such as destinations, only the differences between bands matter, so one band
+is usually left at 0.
+
+```{.yaml filename="format only"}
+distance: {form: bands, edges: [1, 5], values: [0.6, 0.0, -1.1]}
+```
+
+### `categories`
+
+```{.yaml filename="format only"}
+{form: categories, values: {1: 0.4, 2: -0.2}}
+```
+
+## Fixed parameters and coefficients
+
+The fixed parameters (`shift`, `power`, `knots`, `edges` and the categories) are yours: they make the basis functions of
+the term, one per coefficient, and neither [estimation](../concepts/estimation.qmd) nor
+[calibration](calibration-targets.qmd) changes them. To compare knots or powers, estimate the model once with each.
+
+The coefficients are what estimation estimates and calibration moves. Calibration to mean tour distances multiplies every
+coefficient of a location choice's distance and time terms, those of its segments included, by one factor, so their
+shapes stay.
+
+In [`tour_destination.yml`](tour-destination.qmd), a purpose's term with a `form` replaces the `all` entry's [as a
+whole](index.qmd#merging-purpose-entries); two mappings of `linear` and `log` merge key by key.
+
+## Where forms are accepted
+
+| Terms | Forms | Variable $x$ |
+| --- | --- | --- |
+| `distance` of [work](work-location.qmd#commute), [school](school-location.qmd) and [tour destinations](tour-destination.qmd), and of their `segments` | all but `categories` | road distance of the reference period, km |
+| `time` of the same choices, and of their `segments` | all but `categories` | road time of the reference period, minutes |
+
+Pairs of zones without a road path are 10,000 km and 10,000 minutes apart.

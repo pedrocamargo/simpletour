@@ -44,12 +44,15 @@ class ModelContext:
     # Kept from the logsums until the tours have destinations (_steps.logsums): by usual location, "work" or "school",
     # the logsums at the zones that later steps read, float32 (persons with that zone, car sufficiencies), or None until
     # their purpose's logsums go; by the index of a purpose without a usual location, float64 (zones, logsum segments),
-    # its accessibility
+    # its accessibility, and where its terms differ by income band or person type, float64 (term segments, zones, logsum
+    # segments)
     usual_logsum: dict[str, np.ndarray | None] = field(default_factory=dict)
     accessibility: dict[int, np.ndarray] = field(default_factory=dict)
+    term_accessibility: dict[int, np.ndarray] = field(default_factory=dict)
     skims_version: int = -1  # the `SkimStore.version` that the above and `od_terms` are of; -1: none yet
-    # Distance terms of the location choices, float32 (2, zones, zones), of the current skims: _steps.destination
-    od_terms: np.ndarray | None = None
+    # Basis functions of the location choices' distance and time terms over the current skims, by road field and form,
+    # float32 (basis functions, zones, zones): _steps.destination.od_basis
+    od_terms: dict[tuple, np.ndarray] = field(default_factory=dict)
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
     work_zone: np.ndarray = _empty()
     school_zone: np.ndarray = _empty()

@@ -825,7 +825,7 @@ class DemandModel:
         self._set_candidates()
         ctx = self._context
         logsums.reset(ctx)
-        ctx.od_terms = None
+        ctx.od_terms.clear()
         ctx.skims_version = skims.version
 
     def _set_candidates(self) -> None:

@@ -216,12 +216,12 @@ def _expect_usual(ctx: ModelContext, usual: str) -> None:
         segment = ctx.person_segment(np.full(len(population.household_id), sufficiency, np.int8), persons)
         grouped = destination.GroupedChoice(
             ctx,
-            destination.distance_terms(ctx),
             origin=origin,
             kind=kind,
             segment=segment,
             purpose_of_kind=np.full(len(base), purpose),
             coefficients=choice.coefficients,
+            persons=persons,
         )
         table[:, sufficiency] = grouped.mean_logsums(base)
     ctx.usual_logsum[usual] = table

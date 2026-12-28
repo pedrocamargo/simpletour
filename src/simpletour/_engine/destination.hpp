@@ -44,6 +44,7 @@ inline void utility_row(const Groups& d, int64_t g, double* V) {
     for (int64_t k = 0; k < d.n_od; ++k) {
         const float* term = d.od_terms + (k * Z + o) * Z;
         const double coef = d.od_coef[t * d.n_od + k];
+        if (coef == 0.0) continue;  // a term of other types, whose values need not be finite
         for (int64_t j = 0; j < Z; ++j) V[j] += coef * term[j];
     }
     V[o] += d.intrazonal[t];

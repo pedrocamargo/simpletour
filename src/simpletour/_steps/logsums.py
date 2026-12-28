@@ -104,17 +104,39 @@ def reset(ctx: ModelContext) -> None:
     ctx.logsum_purposes = ()
     ctx.usual_logsum.clear()
     ctx.accessibility.clear()
+    ctx.term_accessibility.clear()
 
 
 def accessibility(ctx: ModelContext, purpose: int) -> np.ndarray:
     """The accessibility of a purpose without a usual location (`destination.accessibility`), float64 [Z, segments]
 
-    Computed from the purpose's logsums the first time, and kept until the tours have their destinations.
+    Computed from the purpose's logsums the first time, with that of each term segment of income band or person type,
+    and kept until the tours have their destinations.
     """
     if purpose not in ctx.accessibility:
         need(ctx, purpose)
-        ctx.accessibility[purpose] = destination.accessibility(ctx, purpose)
+        values = destination.accessibility(ctx, purpose, by_term_segment=True)
+        ctx.accessibility[purpose] = values[0]
+        if len(values) > 1:
+            ctx.term_accessibility[purpose] = values
     return ctx.accessibility[purpose]
+
+
+def chooser_accessibility(
+    ctx: ModelContext,
+    purpose: int,
+    zone: np.ndarray,
+    segment: np.ndarray,
+    persons: np.ndarray | None = None,
+    households: np.ndarray | None = None,
+) -> np.ndarray:
+    """The kept `accessibility` of a purpose from `zone` in logsum `segment`, float64, with the distance and time terms
+    of the income band of the `households`, or of the income band or person type of the `persons`"""
+    entry = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]]
+    terms = destination.term_segment(ctx, entry, persons=persons, households=households)
+    if isinstance(terms, int):
+        return ctx.accessibility[purpose][zone, segment]
+    return ctx.term_accessibility[purpose][terms, zone, segment]
 
 
 def keep_usual(ctx: ModelContext, usual: str) -> None:

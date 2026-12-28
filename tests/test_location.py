@@ -248,3 +248,33 @@ def test_shadow_prices_of_competing_zones_are_accelerated():
         return count
 
     assert iterations([]) < iterations(None) / 2
+
+
+def test_a_run_with_forms_and_segments(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+
+    def edit(file, *keys, **values):
+        path = folder / "coefficients" / file
+        data = node = yaml.safe_load(path.read_text())
+        for key in keys:
+            node = node.setdefault(key, {})
+        node.update(values)
+        path.write_text(yaml.safe_dump(data))
+
+    spline = {"form": "spline", "knots": [5], "values": [-0.3, -0.1]}
+    edit("work_location.yml", "commute", distance=spline, time=-0.02)
+    by_car = {"by": "car_sufficiency", "values": {0: {"distance": {"linear": -0.3}}}}
+    edit("school_location.yml", "levels", "primary", segments=by_car)
+    by_type = {"by": "person_type", "values": {"retired": {"distance": {"linear": -5.0}}}}
+    edit("tour_destination.yml", "shopping", distance=0.0, segments=by_type)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    model.run()
+    ctx, population, tours = model._context, model._context.population, model._context.tours
+
+    # The retired shop closer to home than the others, who don't mind distance
+    road = ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index("distance")]
+    shop = tours.purpose == ctx.settings.purposes.index("shopping")
+    km = road[tours.origin[shop], tours.destination[shop]]
+    retired = population.person_type[tours.person_index[shop]] == ctx.settings.person_types.index("retired")
+    assert retired.any() and km[retired].mean() < 0.5 * km[~retired].mean()

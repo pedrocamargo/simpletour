@@ -23,9 +23,9 @@ def log_income(income: np.ndarray) -> np.ndarray:
 
 def logsum_utility(term: dict, logsum: np.ndarray) -> np.ndarray:
     """A nonzero term at logsums; under any form, -inf where no destination is reachable"""
-    if term["form"] == "linear":
-        return term["value"] * logsum
     finite = np.isfinite(logsum)
+    if term["form"] == "linear":
+        return np.where(finite, term["value"] * logsum, -np.inf)
     value = _forms.evaluate(term, np.where(finite, logsum, 0).astype(np.float64))
     return np.where(finite, value, -np.inf)
 
@@ -41,8 +41,9 @@ def run(ctx: ModelContext) -> None:
 def utility(ctx: ModelContext) -> np.ndarray:
     """The utility of 0, 1, 2 and 3+ cars of every household, float64 (households, N_CARS)
 
-    Reads the logsums at the work zones (`logsums.at_usual_zone`) and the kept accessibility of the accessibility
-    purpose (`logsums.accessibility`).
+    A linear work accessibility term is of the sum of the logsums of the household's commuters; any other form is
+    summed over them. Reads the logsums at the work zones (`logsums.at_usual_zone`) and the kept accessibility of the
+    accessibility purpose (`logsums.accessibility`).
     """
     population, settings = ctx.population, ctx.settings
     coefficients = ctx.coefficients.car_ownership
@@ -78,14 +79,20 @@ def utility(ctx: ModelContext) -> np.ndarray:
         access = []
         if work:
             logsum = logsums.at_usual_zone(ctx, "work", segment, commuter)
-            access.append((term["work_accessibility"], np.bincount(household, logsum, minlength=n)))
+            access.append((term["work_accessibility"], logsum, household))
         if shopping >= 0:  # the general fare
             values = logsums.chooser_accessibility(ctx, shopping, home, first + segment, households=households)
-            access.append((term["shopping_accessibility"], values))
-        for attribute, values in access:
+            access.append((term["shopping_accessibility"], values, None))
+        for attribute, values, of_commuter in access:
             own = copy.deepcopy(attribute)  # the term of this alternative alone
             for k, coefficient in enumerate(_forms.coefficients(attribute)):
                 _forms.set_coefficient(own, k, coefficient[cars])
-            if not _forms.is_zero(own):  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
+            if _forms.is_zero(own):  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
+                continue
+            if of_commuter is None:
                 utility[:, cars] += logsum_utility(own, values)
+            elif own["form"] == "linear":
+                utility[:, cars] += logsum_utility(own, np.bincount(of_commuter, values, minlength=n))
+            else:  # 0 without a commuter
+                utility[:, cars] += np.bincount(of_commuter, logsum_utility(own, values), minlength=n)
     return utility

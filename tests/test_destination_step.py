@@ -171,3 +171,14 @@ def test_segments_give_their_choosers_their_terms(model, by):
         np.testing.assert_array_equal(values[0][:, [0, 2, 4]], without[:, [0, 2, 4]])
     else:
         np.testing.assert_array_equal(values, np.stack([without, segment]))
+
+
+def test_log_of_a_zone_column_with_zeros_is_refused(model):
+    entry = model.coefficients.tour_destination["shopping"]
+    log = {"form": "log", "value": 0.4, "shift": 0}
+    entry["zone_columns"] = {"enrol_secondary": Term().parse(log, "tour_destination.yml: shopping.zone_columns.enrol")}
+    with pytest.raises(ValueError, match="tour_destination.yml: shopping.zone_columns.enrol: x \\+ shift"):
+        destination.zone_utility(model, entry)
+    root = {"form": "box_cox", "power": 0.5, "value": 0.4, "shift": 0}  # finite at 0
+    entry["zone_columns"] = {"enrol_secondary": Term().parse(root, "test")}
+    assert np.isfinite(destination.zone_column_utility(model, entry)).all()

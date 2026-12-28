@@ -355,7 +355,10 @@ def distance_decay(
     choices |= coefficients.school_location["levels"]
     choices |= coefficients.tour_destination
     decay = {
-        name: np.exp(_forms.evaluate(choice["distance"], km) - _forms.evaluate(choice["distance"], np.zeros(())))
+        name: np.exp(
+            _forms.evaluate(choice["distance"], km, check=False)
+            - _forms.evaluate(choice["distance"], np.zeros(()), check=False)
+        )
         for name, choice in choices.items()
     }
     return pd.DataFrame(decay, pd.Index(km, name="distance_km"))

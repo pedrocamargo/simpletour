@@ -1,7 +1,8 @@
 // Destination choice over every zone for groups of choosers that share an origin and a type, with keyed Gumbel
 // errors. Each group's utility row
-//     V_j = base[t, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k, o, j] + intrazonal[t] * (j == o)
-// (t type, o origin, r logsum row) serves all its choosers.
+//     V_j = base[t, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k][o, j]
+//           + sum_m od_coef[t, K + m] * district_terms[m, district[o], district[j]] + intrazonal[t] * (j == o)
+// (t type, o origin, r logsum row, K od terms) serves all its choosers.
 #pragma once
 
 #include <omp.h>
@@ -20,6 +21,8 @@ struct Groups {
     int64_t n_groups;
     int64_t n_zones;
     int64_t n_od;
+    int64_t n_district_terms;
+    int64_t n_districts;
     const int32_t* origin;
     const int32_t* type;
     const int32_t* ls_row;     // -1: no logsum term
@@ -27,8 +30,10 @@ struct Groups {
     const double* base;        // [types, zones], -inf unavailable
     const float* logsums;      // [rows, zones]
     const double* ls_coef;     // [types]
-    const float* od_terms;     // [n_od, zones, zones]
-    const double* od_coef;     // [types, n_od]
+    const float* const* od_terms;  // [n_od], each [zones, zones]
+    const int32_t* district;       // [zones]
+    const float* district_terms;   // [n_district_terms, districts, districts]
+    const double* od_coef;         // [types, n_od + n_district_terms]
     const double* intrazonal;  // [types]
     const uint64_t* alt_key;   // [zones]
 };
@@ -41,11 +46,18 @@ inline void utility_row(const Groups& d, int64_t g, double* V) {
         const double coef = d.ls_coef[t];
         for (int64_t j = 0; j < Z; ++j) V[j] += coef * ls[j];
     }
+    const double* od_coef = d.od_coef + t * (d.n_od + d.n_district_terms);
     for (int64_t k = 0; k < d.n_od; ++k) {
-        const float* term = d.od_terms + (k * Z + o) * Z;
-        const double coef = d.od_coef[t * d.n_od + k];
+        const float* term = d.od_terms[k] + o * Z;
+        const double coef = od_coef[k];
         if (coef == 0.0) continue;  // a term of other types, whose values need not be finite
         for (int64_t j = 0; j < Z; ++j) V[j] += coef * term[j];
+    }
+    for (int64_t m = 0; m < d.n_district_terms; ++m) {
+        const float* term = d.district_terms + (m * d.n_districts + d.district[o]) * d.n_districts;
+        const double coef = od_coef[d.n_od + m];
+        if (coef == 0.0) continue;
+        for (int64_t j = 0; j < Z; ++j) V[j] += coef * term[d.district[j]];
     }
     V[o] += d.intrazonal[t];
 }

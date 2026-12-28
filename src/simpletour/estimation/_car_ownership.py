@@ -32,7 +32,7 @@ def car_ownership(survey: Survey) -> EstimationData:
         for section, entries in coefficients.items()
     }
     places, columns = [], []
-    unreachable = np.zeros(len(choice), bool)  # households without a destination for a logsum under a form
+    unreachable = np.zeros(len(choice), bool)  # households without a destination for a logsum of a term
     elements = np.eye(cars.N_CARS).tolist()  # one element 1, everything else 0
 
     def probe(section: str, name: str, one: list | dict) -> np.ndarray:
@@ -53,7 +53,7 @@ def car_ownership(survey: Survey) -> EstimationData:
                     column = probe(section, name, one)
                     if not used:  # as the engine, which skips a zero term: the logsum may be -inf
                         column[np.isinf(column)] = 0.0
-                    elif term["form"] != "linear":
+                    else:
                         unreachable |= np.isinf(column).any(axis=1)
                     places.append(f"{place}[{c}]")
                     columns.append(column)

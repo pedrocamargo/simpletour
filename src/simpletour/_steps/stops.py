@@ -154,6 +154,7 @@ def _fill(out: np.ndarray, out_t: np.ndarray, impedance: np.ndarray, term: dict,
         np.exp(out, out=out)
         out[~available] = 0
     else:
+        _forms.check_domain(term, 0.0)  # a detour goes down to 0
         np.copyto(out, impedance)
         out[~available] = np.inf
     _detour.transpose(out, out_t)

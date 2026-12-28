@@ -336,9 +336,16 @@ _ = departure_hours(settings_file())
 ### Values of time
 
 Each time coefficient over the cost coefficient, in the model's currency per hour
-([](`~simpletour.values_of_time`)). With [forms of cost](#cost-forms) these are of `cost` alone, at
-`income_reference` and `cost_distance_reference`. They are the same for every purpose in the example. The last row is a boarding
+([](`~simpletour.values_of_time`)). They are the same for every purpose in the example. The last row is a boarding
 beyond the first, in minutes of in-vehicle time.
+
+With [forms of cost](#cost-forms) these are of `cost` alone, at `income_reference` and `cost_distance_reference`. Given a
+payment, a leg's road distance or a household income, the marginal utility of money is evaluated there, `log_cost`
+included; arrays give a row for each point:
+
+```python
+values_of_time("demand_model/settings.yml", cost=5.0, distance=[5, 10, 20], income=60_000)
+```
 
 ```{python}
 from _charts import time_values

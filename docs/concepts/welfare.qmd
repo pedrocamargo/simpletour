@@ -57,11 +57,23 @@ mode: the surplus of a tour that both runs make [@small1981; @dejong2007]. The t
 half of it, by the rule of half [@neuburger1971; @williams1977].
 
 $W$ is converted to **minutes** of car time over the purpose's `|car_time|` in
-[departure_mode.yml](../files/departure-mode.qmd), and to **currency** over its `|cost|` in the person's
-[income band](../files/departure-mode.qmd#utility), where `cost` is given by band. With a
-[`cost_income_elasticity`](../files/departure-mode.qmd#cost-forms) that `|cost|` is multiplied by the band's mean income
-factor; `log_cost` and the distance damping are not in it. A purpose whose `cost` is 0, in the band of any of its
-persons, has no value in currency.
+[departure_mode.yml](../files/departure-mode.qmd), and to **currency** over the marginal utility of money $\mu$ of the
+purpose in the person's [income band](../files/departure-mode.qmd#utility). With a linear cost, $\mu$ is `|cost|`, of
+the band where `cost` is given by band; with a [`cost_income_elasticity`](../files/departure-mode.qmd#cost-forms) it is
+multiplied by the band's mean income factor. With a `log_cost` or a `cost_distance_elasticity`, the marginal utility of
+money also varies with what is paid and how far, and $\mu$ is that at the average tour of the purpose and band:
+
+$$\mu = \bar f \left(\frac{\max(\bar d,\ d_{min})}{d_0}\right)^{-\alpha}
+\left| \beta + \frac{\lambda}{1 + \bar x} \right|$$
+
+with the symbols of the [forms of cost](../files/departure-mode.qmd#cost-forms), $\bar f$ the band's mean income factor,
+$\bar x$ the mean of what the run's tours paid (driving costs and tolls, fares, the lot and parking; stops are left out)
+and $\bar d$ their mean road distance from home to the destination in the reference period. This approximates: one value
+stands for every traveller, destination and mode, though money matters otherwise on a shorter or cheaper tour, and the
+logarithm is of each payment in the model, not of the tour's total. A run without simulated tours, such as one that has
+only loaded long-term decisions, takes $\bar x = 0$ and $\bar d = d_0$, with a warning. `consumer_surplus` converts both
+runs with the $\mu$ of the base, so a scenario need not be simulated, but its base must be. A purpose whose $\mu$ is 0,
+in the band of any of its persons, has no value in currency.
 
 The measure leaves out:
 
@@ -73,7 +85,7 @@ The measure leaves out:
   [summary](scenarios.qmd#summary-of-a-run), is such a transfer;
 - who parks free: with [free parking](departure-time.qmd#parking), $W$ of a work tour is that of the expected worker of
   the zone, not of the worker's own draw;
-- income effects: the value in currency assumes a constant marginal utility of money within an income band
+- income effects: the value in currency assumes a constant marginal utility of money within a purpose and income band
   [@small1981];
 - every day but the simulated one.
 
@@ -107,7 +119,7 @@ between runs with the same coefficients do.
 1. **The same persons and long-term decisions.** The scenario loads the base's, with `load_long_term_decisions` or the
    [`long_term_decisions`](../files/settings.qmd#long-term-decisions) of its settings. The person logsums carry a digest
    of the long-term decisions (usual zones, tiers of work from home and cars), and `consumer_surplus` raises when the
-   persons or the digests differ.
+   persons or the digests differ. They also carry the $\mu$ of their run.
 2. **The same coefficients,** except those that the scenario is about. This is not checked.
 3. **Nothing is drawn.** $W$ and $N$ are the same with any seed and any number of threads. What a run takes from its
    simulation is its skims and lot prices: a comparison on given skims has no noise at all, and one with

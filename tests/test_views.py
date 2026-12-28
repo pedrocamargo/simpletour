@@ -3,6 +3,7 @@ import shutil
 from itertools import pairwise
 
 import numpy as np
+import pandas as pd
 import pytest
 from region import MODES
 from test_checks import city
@@ -122,6 +123,29 @@ def test_values_of_time_by_income_band(region, tmp_path):
     assert values.loc["shopping", "transit_boarding_minutes"].tolist() == pytest.approx([0.30 / 0.025] * 3)
     edit(path, ["utility", "all", "cost"], [-0.25] * 3)  # the same in every band: one band
     assert values_of_time(folder / "settings.yml").index.names == ["purpose"]
+
+
+def test_values_of_time_at_a_cost_distance_and_income(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    path = folder / "coefficients" / "departure_mode.yml"
+    utility = {"log_cost": -0.5, "cost_distance_elasticity": 0.3, "cost_distance_reference": 10.0}
+    utility |= {"cost_income_elasticity": 0.5, "income_reference": 50_000}
+    for key, value in utility.items():
+        edit(path, ["utility", "all", key], value)
+    settings = folder / "settings.yml"
+    pd.testing.assert_frame_equal(values_of_time(settings), values_of_time(region))  # at the references, linear
+
+    at = values_of_time(settings, cost=4.0, distance=20.0, income=200_000)
+    value = 60 * 0.030 / (0.25 + 0.5 / 5) * 2**0.3 * 4**0.5  # of the linear values: over beta + lambda / (1 + cost)
+    assert at.index.name == "purpose" and at.loc["shopping", "car_time"] == pytest.approx(value)
+
+    curve = values_of_time(settings, distance=[5.0, 10.0, 20.0], income=50_000)
+    assert curve.index.names == ["purpose", "distance"]
+    linear = values_of_time(region).loc["shopping", "car_time"]
+    assert curve.loc["shopping", "car_time"].tolist() == pytest.approx([linear * 2**e for e in (-0.3, 0.0, 0.3)])
+    points = values_of_time(settings, cost=[0.0, 4.0], income=[50_000, 100_000])
+    assert points.index.names == ["purpose", "cost", "income"]
+    assert points.loc["shopping", "car_time"].tolist() == pytest.approx([60 * 0.030 / 0.75, 60 * 0.030 / 0.35 * 2**0.5])
 
 
 def test_distance_decay_of_each_destination_choice(region):

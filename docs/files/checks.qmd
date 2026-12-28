@@ -63,8 +63,10 @@ check_model(settings_file())
 | Parameter | Warned when | Why |
 |:--------------------|:---------------|:----------------------------------------------|
 | time terms of `utility` that enter a mode of the model, by its kind (`bike_time` also the bike leg of bike-and-ride) | zero or positive | time should make a mode less attractive |
-| `cost` | positive, or zero without `log_cost` | money should make a mode less attractive, and values of time divide by it |
+| `cost`, of any income band | positive, or `cost` + `log_cost` zero or positive | the marginal utility of money, `cost` + `log_cost` / (1 + payment), should be below 0 at every payment: money should make a mode less attractive, and values of time divide by it |
 | `log_cost` | positive | money should make a mode less attractive |
+| [`cost_income_elasticity`](departure-mode.qmd#cost-forms) | outside 0 to 1 | the value of time would fall with income, or rise faster than it |
+| [`cost_distance_elasticity`](departure-mode.qmd#cost-forms) | below 0, or 1 or more | long trips would be more sensitive to cost, or a longer drive could cost less |
 | `transit_boarding` | positive | changing vehicles should not attract |
 | `parking_share`, `passenger_cost_share` | outside 0 to 1 | they are shares of a cost |
 | transit wait and walk time over in-vehicle time | outside 1 to 4 | waiting and walking are commonly valued at twice the time in vehicle, and a meta-analysis of British studies finds substantially less than that [@abrantes2011]; far outside the range, a coefficient is likely wrong |

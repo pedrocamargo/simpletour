@@ -68,6 +68,9 @@ class EstimationData:
     floors: dict[str, float] = field(default_factory=dict)
     # Of `work_location` and `school_location`: the survey and "work" or the school level, for estimate_usual_location
     _usual: tuple[Any, str] | None = field(default=None, repr=False)
+    # The places that are coefficients of the distance and time terms of a location entry: the entry's section, the
+    # segment (None: the entry's own), "distance" or "time", and the coefficient's position in the term
+    _terms: dict[str, tuple[str, Any, str, int]] = field(default_factory=dict, repr=False)
 
 
 def _element(place: str) -> tuple[str, int | None]:
@@ -282,10 +285,11 @@ class Result:
 
         Copies the model's coefficient files into `folder` if it has none, then sets each key of `values` in the file
         of the data, with six significant digits; a key under `all` also removes that key from the purposes' own
-        entries. The files it edits lose their comments. It then loads the folder and compares every written key with
-        the loaded coefficients: a difference raises. A write that raises leaves the file as it was. A write that
-        succeeds loads the folder into the model (`load_coefficients`), so that the next data function reads the
-        estimates.
+        entries. A distance or time term of a location choice is written as a whole, and `segments` with all of its
+        segments, into the entry of the purpose or level. The files it edits lose their comments. It then loads the
+        folder and compares every written key with the loaded coefficients: a difference raises. A write that raises
+        leaves the file as it was. A write that succeeds loads the folder into the model (`load_coefficients`), so
+        that the next data function reads the estimates.
 
         The likelihood held the model's coefficients, and the files must hold the same. It raises before writing where
         the two differ in what `calibrate` moves.
@@ -309,7 +313,16 @@ class Result:
                 sizes[stem] = max(i + 1, sizes.get(stem, 0))
         written: dict[str, dict] = {}  # the values that must load, by place and element (None: the place itself)
         forms: dict[str, dict] = {}  # the functional forms with estimates, by the place of their term, written whole
+        sections: dict[str, dict] = {}  # the location entries with estimated terms
+        moved: dict[tuple[str, Any, str], None] = {}  # those terms: section, segment and distance or time
         for place, value in self.values.items():
+            if place in self.data._terms:
+                of_section, segment, part, k = self.data._terms[place]
+                if of_section not in sections:
+                    sections[of_section] = copy.deepcopy(_loaded(before, settings, name, of_section))
+                _forms.set_coefficient(_term(sections[of_section], segment, part), k, _six(value))
+                moved[of_section, segment, part] = None
+                continue
             stem, i = _element(place)
             number = _six(value)
             if found := _form_coefficient(_term_root(before, name), stem):
@@ -360,6 +373,15 @@ class Result:
             if name == "tour_frequency" and not raw:
                 raw["all"] = {}
             _put(raw, place.split("."), _forms.plain(term), None, None, 0)
+        for of_section, segment, part in moved:
+            node = raw
+            for key in of_section.split("."):
+                node = _child(node, key)
+            entry = sections[of_section]
+            if segment is None:
+                node[part] = _forms.plain(entry[part])
+            else:
+                node["segments"] = _calibration._plain_segments(entry["segments"])
         original = path.read_bytes()
         path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
         try:
@@ -373,6 +395,10 @@ class Result:
                 loaded = _loaded(after, settings, name, place)
                 if _forms.plain(loaded) != _forms.plain(term):
                     raise ValueError(f"{path.name}: {place} loads as {loaded}, not as written: {term}")
+            for of_section, segment, part in moved:
+                expected = _term(sections[of_section], segment, part)
+                if (loaded := _term(_loaded(after, settings, name, of_section), segment, part)) != expected:
+                    raise ValueError(f"{path.name}: {of_section}.{part} loads as {loaded}, not as written: {expected}")
         except Exception:
             path.write_bytes(original)  # the folder loads again
             raise
@@ -448,6 +474,11 @@ def _form_coefficient(node: Any, place: str) -> tuple[str, int] | None:
             return ".".join(keys[:j]), _forms.names(node).index(".".join(keys[j:]))
         node = node.get(key, node.get(_key(key))) if isinstance(node, dict) else None
     return None
+
+
+def _term(entry: dict, segment: Any, part: str) -> dict:
+    """The distance or time term (`part`) of a location entry, or of one of its segments"""
+    return entry[part] if segment is None else entry["segments"]["values"][segment][part]
 
 
 def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: str) -> Any:

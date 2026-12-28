@@ -45,9 +45,9 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `trip_dest_purpose_shares` | yes, or `all` | the model's purposes, by name, and `home_trips` | share of the trips of the purpose's tours, or of all trips, [by the purpose of their destination](#destination-purposes) | stop purpose weights |
 | `mode_trip_distances` | no | the model's [modes](modes.qmd), by name | mean road km of the mode's [trips](#trips), in the reference period, see [by mode](#mode-distances) | the mode's [`distance`](departure-mode.qmd#distance) term and constants |
 
-Shares of mode, hour, duration, stops per leg, destination purpose, car ownership and work from home targets add up to at
-most 1, those of each section and purpose on their own. The modes, hours, numbers of stops, purposes, numbers of cars or
-ways of working not listed share what the listed ones leave.
+Shares of mode, hour, duration, stops per leg, destination purpose, car ownership and work from home targets add up to
+at most 1, those of each section and purpose on their own. The modes, hours, numbers of stops, purposes, numbers of cars
+or ways of working not listed share what the listed ones leave.
 Where none of those is available, as when the targets name every mode of the model, the listed shares are rescaled to
 add up to 1.
 
@@ -133,19 +133,20 @@ Count the survey's trips the same way:
 
 - a trip to a tour's primary destination has the tour's purpose, and a trip to a [stop](stops.qmd) on the way out or
   back has the stop's;
-- a trip home has, with `home_trips: place_left`, the purpose of the place it leaves: the last stop of the return leg, or else
-  the primary destination. This is the "primary purpose" of some surveys. With `left_out`, trips home are not counted:
-  drop them from a survey that has home as a purpose of its own, and divide each share by what is left;
+- a trip home has, with `home_trips: place_left`, the purpose of the place it leaves: the last stop of the return leg,
+  or else the primary destination. This is the "primary purpose" of some surveys. With `left_out`, trips home are not
+  counted: drop them from a survey that has home as a purpose of its own, and divide each share by what is left;
 - a leg through a park-and-ride or bike-and-ride lot, or a kiss-and-ride station, is one trip;
 - the survey's purposes are grouped into the model's, and trips of a purpose that the model doesn't have are dropped or
   spread over them.
 
 Calibration moves the weights in [`purpose`](stops.qmd#purpose) of `stops.yml`, on both legs of the tour purpose, or of
 every tour purpose for a target under `all`, so a destination purpose can't have a target under `all` and under a tour
-purpose. It changes what stops are for, not their number, which `stop_rates`, `stops_per_leg` and the number of tours set. Trips to the
-primary destinations, and home from them, stay as the [tour rates](#sections) make them: a share below theirs can't be
-reached, and calibration then drives the purpose's weight towards 0. A purpose that stops of those tours can't have, as
-`stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share may not reach the tolerance.
+purpose. It changes what stops are for, not their number, which `stop_rates`, `stops_per_leg` and the number of tours
+set. Trips to the primary destinations, and home from them, stay as the [tour rates](#sections) make them: a share below
+theirs can't be reached, and calibration then drives the purpose's weight towards 0. A purpose that stops of those tours
+can't have, as `stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share may not
+reach the tolerance.
 
 In the report, `purpose` is the tour purpose or `all`, and `category` the destination purpose.
 

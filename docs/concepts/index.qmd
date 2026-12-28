@@ -141,10 +141,10 @@ station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, make no st
 
 ## Trips and demand
 
-A leg is one trip, or two through its station, or one more for each of its stops. Car driver trips are vehicle trips, so there are no occupancy
-factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other trips are person trips.
-Each period's demand has a matrix for each [assignment class](../files/modes.qmd#assignment-classes) that the modes
-name, such as `car` for road assignment and `transit`.
+A leg is one trip, or two through its station, or one more for each of its stops. Car driver trips are vehicle trips, so
+there are no occupancy factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other
+trips are person trips. Each period's demand has a matrix for each [assignment
+class](../files/modes.qmd#assignment-classes) that the modes name, such as `car` for road assignment and `transit`.
 
 | Tour mode, by kind | Assigned as |
 | --- | --- |

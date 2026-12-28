@@ -39,12 +39,11 @@ def run(ctx: ModelContext) -> None:
         at = np.flatnonzero(count > k)
         drawn[at] = _stop_purposes(ctx, tours, tour[at], leg[at], k)
     zone = _stop_zones(ctx, tours, tour, leg, purpose, row_of_mode, rows)
+    tours.allow_stops(len(purpose))
     for code in range(len(STOP_NAMES)):
         for k, (purposes, zones) in enumerate(tours.stops(code)):
             purposes[:] = -1
             zones[:] = -1
-            if k >= len(purpose):
-                continue
             chosen = (leg == code) & (zone[k] >= 0)  # a stop without any available zone is dropped, and those after it
             purposes[tour[chosen]] = purpose[k][chosen]
             zones[tour[chosen]] = zone[k][chosen]
@@ -275,10 +274,53 @@ def _stop_zones(
             return np.where(boardings[origin, destination] > 0, total, 0)
         return np.nan_to_num(skims._active[_ACTIVE_FIELD[impedance]][origin, destination], posinf=0.0)
 
+    # The walk and bike rows, with their distances and range: a leg with several stops is within it as a whole
+    ranges = {}
+    if len(purpose) > 1:
+        transposed = {f: np.ascontiguousarray(skims._active[f].T) for f in _ACTIVE_FIELD.values()}
+        for (impedance, max_km), r in impedance_rows.items():
+            if impedance in _ACTIVE_FIELD:
+                f = _ACTIVE_FIELD[impedance]
+                ranges[r] = skims._active[f], transposed[f], float(np.float32(max_km))
+    travelled = np.zeros(len(tour) if ranges else 0)  # km of each walk or bike leg up to the stop before
+
+    zone = np.full(purpose.shape, -1, np.int32)
+
+    # Choose the zone of stop k of the legs `legs`, in period p, each from its `origin`; `bound` is the range of their
+    # row where it holds for the whole leg
+    def place(legs: np.ndarray, k: int, p: int, origin: np.ndarray, bound: tuple | None) -> None:
+        def within(of: np.ndarray) -> tuple | None:
+            return None if bound is None else (bound[0], bound[1], bound[2] - travelled[of])
+
+        chooser = _keys(ctx, tours, tour[legs], keys.STOP_LOCATION, leg[legs] + 2 * k)
+        linear = ~formed[row[legs]]
+        of = legs[linear]
+        zone[k, of] = _detour.choose_stops(
+            chooser[linear], origin[of], end[of], row[of], purpose[k][of], factors, factors_t, size, alt, within(of)
+        )
+        for r in np.flatnonzero(formed):
+            mine = row[legs] == r
+            of = legs[mine]
+            zone[k, of] = _detour.choose_form_stops(
+                chooser[mine],
+                origin[of],
+                end[of],
+                direct(int(r), p, origin[of], end[of]).astype(np.float64),
+                purpose[k][of],
+                factors[r],
+                factors_t[r],
+                walked[r],
+                size,
+                alt,
+                _forms.FORMS.index(term[r]["form"]),
+                np.hstack([*_forms.key(term[r])[1:], []]),
+                _forms.coefficients(term[r]),
+                within(of),
+            )
+
     # By period, then factor row and origin so that the kernel reads the factor rows in order
     order = np.argsort((period.astype(np.int64) * n_rows + row) * n_zones + start_of_leg)
     bounds = np.searchsorted(period[order], np.arange(len(settings.periods) + 1))
-    zone = np.full(purpose.shape, -1, np.int32)
     for p, (start, stop) in enumerate(pairwise(bounds)):
         if start == stop:
             continue
@@ -303,33 +345,22 @@ def _stop_zones(
         for k in range(len(purpose)):
             found = purpose[k][now] >= 0  # not on a leg without stop purposes
             if k:
+                placed = now[zone[k - 1][now] >= 0]
+                for r, (km, _, _) in ranges.items():
+                    of = placed[row[placed] == r]
+                    travelled[of] += km[origin[of], zone[k - 1][of]]
                 origin = zone[k - 1]
                 found &= origin[now] >= 0
             drawn = now[found]
             if k:
                 drawn = drawn[np.argsort(row[drawn].astype(np.int64) * n_zones + origin[drawn])]
-            chooser = _keys(ctx, tours, tour[drawn], keys.STOP_LOCATION, leg[drawn] + 2 * k)
-            linear = ~formed[row[drawn]]
-            of = drawn[linear]
-            zone[k, of] = _detour.choose_stops(
-                chooser[linear], origin[of], end[of], row[of], purpose[k][of], factors, factors_t, size, alt
-            )
-            for r in np.flatnonzero(formed):
-                mine = row[drawn] == r
-                of = drawn[mine]
-                zone[k, of] = _detour.choose_form_stops(
-                    chooser[mine],
-                    origin[of],
-                    end[of],
-                    direct(int(r), p, origin[of], end[of]).astype(np.float64),
-                    purpose[k][of],
-                    factors[r],
-                    factors_t[r],
-                    walked[r],
-                    size,
-                    alt,
-                    _forms.FORMS.index(term[r]["form"]),
-                    np.hstack([*_forms.key(term[r])[1:], []]),
-                    _forms.coefficients(term[r]),
-                )
+            # The walk and bike legs with several stops apart, by row: each of their stops has what is left of the range
+            bounded = np.isin(row[drawn], list(ranges))
+            if ranges:
+                bounded &= purpose[1][drawn] >= 0
+            place(drawn[~bounded], k, p, origin, None)
+            for r, bound in ranges.items():
+                place(drawn[bounded & (row[drawn] == r)], k, p, origin, bound)
+            if not k and ranges:  # without a zone within the range, a leg has the one stop that it would have alone
+                place(drawn[bounded & (zone[0][drawn] < 0)], k, p, origin, None)
     return zone

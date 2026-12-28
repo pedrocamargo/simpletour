@@ -151,6 +151,25 @@ def test_the_stops_per_leg_are_calibrated_with_the_stop_rates(region, tmp_path):
         model.calibrate(path)
 
 
+def test_number_lists_longer_than_max_per_leg_are_read_and_kept(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region", ignore=shutil.ignore_patterns("output"))
+    edit(folder / "coefficients" / "stops.yml", ["max_per_leg"], 2)
+    edit(folder / "coefficients" / "stops.yml", ["number"], {"all": {"constant": [0.0, -1.0, -9.0]}})
+    model = DemandModel(folder / region.name)
+    ctx = model._context
+    assert ctx.coefficients.stops["number"]["work"]["constant"] == [0.0, -1.0]
+    ctx.coefficients.stops["number"]["work"]["constant"][1] = -0.5
+    model.write_coefficients(tmp_path / "coefficients")
+    assert model.coefficients["stops"]["number"]["work"]["constant"] == [0.0, -0.5, -9.0]
+
+    edit(folder / "coefficients" / "stops.yml", ["max_per_leg"], 1)
+    set_skims(model := DemandModel(folder / region.name), SyntheticSupply(folder))
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"stops_per_leg": {"work": {1: 0.3}}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown number of stops 1"):
+        model.calibrate(path)
+
+
 def test_mode_and_hour_shares_are_expected_values(demand_model, tmp_path):
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump(MODES_AND_HOURS | {"return_hours": {"work": {17: 0.5}}}), encoding="utf-8")
@@ -403,9 +422,10 @@ def test_trips_are_counted_by_the_purpose_of_their_destination():
     np.testing.assert_array_equal(primary, [[3, 0, 0], [0, 1, 0], [0, 0, 0]])
     np.testing.assert_array_equal(stops, [[0, 2, 1], [0, 1, 2], [0, 0, 0]])
     # every stop of a leg counts, and the trip home of the first tour leaves its third stop on the way back
-    tours.stop_out2_purpose[:] = shopping, -1, -1
-    tours.stop_ret2_purpose[:] = work, -1, -1
-    tours.stop_ret3_purpose[:] = escort, -1, -1
+    tours.allow_stops(3)
+    tours.stops(0)[1][0][:] = shopping, -1, -1
+    tours.stops(1)[1][0][:] = work, -1, -1
+    tours.stops(1)[2][0][:] = escort, -1, -1
     primary, stops = _calibration._dest_purpose_trips(ctx, "place_left")
     np.testing.assert_array_equal(primary, [[3, 0, 0], [0, 1, 0], [0, 0, 0]])
     np.testing.assert_array_equal(stops, [[1, 2, 3], [0, 1, 2], [0, 0, 0]])

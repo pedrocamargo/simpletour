@@ -309,6 +309,9 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[s
             node[key] = node = dict(node.get(key) or {})
         if (file, path[0]) == ("stops.yml", "purpose"):
             value = _with_left_out_weights(settings, value, node[path[-1]])
+        elif (file, path[0]) == ("stops.yml", "number"):  # keep the entries beyond max_per_leg
+            given = node.get(path[-1]) or (files["stops"]["number"].get("all") or {}).get(path[-1], [])
+            value = value + given[len(value) :]
         node[path[-1]] = value
     changed, tables = {file.removesuffix(".yml") for file, _, _ in changes}, {}
 
@@ -437,9 +440,16 @@ def _place(file: str, measure: str, purpose: str) -> str:
     return f"{file}: {measure}" if measure in NOT_BY_PURPOSE else f"{file}: {measure}.{purpose}"
 
 
-# Refuse targets of destination purposes that no stop purpose weight moves, or that fight each other
+# Refuse targets of destination purposes that no stop purpose weight moves, or that fight each other, and of the stops
+# per leg of legs that can't have stops
 def _check_dest_purposes(ctx: ModelContext, rows: list[tuple], file: str) -> None:
     table = ctx.coefficients.stops["purpose"]
+    for purpose in {purpose for measure, purpose, _, _ in rows if measure == "stops_per_leg"}:
+        tours = ctx.settings.purposes if purpose == "all" else [purpose]
+        if not any(w for tour in tours for weights in table[tour].values() for w in weights.values()):
+            of = "any tour" if purpose == "all" else f"{purpose} tours"
+            where = f"{file}: stops_per_leg.{purpose}"
+            raise ValueError(f"{where}: stops.yml gives stops of {of} no weight, so nothing moves it")
     own = [(purpose, category) for measure, purpose, category, _ in rows if measure == DEST_PURPOSES]
     for purpose, category in own:
         where = f"{file}: {DEST_PURPOSES}.{purpose}.{category}"
@@ -536,7 +546,8 @@ def _entries(ctx: ModelContext, measure: str, value: object, where: str) -> dict
     elif measure == "car_ownership":
         allowed, what = range(N_CARS), "number of cars"
     elif measure == "stops_per_leg":
-        allowed, what = range(ctx.coefficients.stops["max_per_leg"] + 1), "number of stops"
+        most = ctx.coefficients.stops["max_per_leg"]  # at 1, a leg with stops has one, so only 0 can be moved
+        allowed, what = range(most + 1 if most > 1 else 1), "number of stops"
     entries = check_mapping(value, where)
     for key in entries:
         if key not in allowed:
@@ -739,9 +750,9 @@ def _arrivals(ctx: ModelContext, zone: int, purposes: list[str], mode: int | Non
     return int(np.count_nonzero(found))
 
 
-# The expected tours of a table of ModelContext.expected_departure times their trips: a leg is one trip, or two with a
-# stop (through a lot or station too, as surveys count it), and the trips of a purpose and mode or hour are those of the
-# tours simulated in it
+# The expected tours of a table of ModelContext.expected_departure times their trips: a leg is one trip, and one more
+# for each of its stops (through a lot or station too, as surveys count it), and the trips of a purpose and mode or hour
+# are those of the tours simulated in it
 def _expected_trips(ctx: ModelContext, name: str, table: np.ndarray, rows: np.ndarray | slice) -> np.ndarray:
     tours = ctx.tours
     out, ret = tours.stop_count(0)[rows], tours.stop_count(1)[rows]
@@ -789,6 +800,8 @@ def _measure(
     if DEST_PURPOSES in set(targets["measure"]):
         dest_trips = _dest_purpose_trips(ctx, home_trips).sum(axis=0)
     tables = {}  # of the expected measures, by purpose, of every chooser and of groups
+    if "stops_per_leg" in set(targets["measure"]):
+        stop_counts = np.stack([tours.stop_count(0), tours.stop_count(1)])  # (leg, tour)
     # The purposes whose stops per leg are shares of all legs, those with a target of none; else of the legs with stops
     of_all_legs = set(targets["purpose"][(targets["measure"] == "stops_per_leg") & (targets["category"] == 0)])
     values = []
@@ -854,7 +867,7 @@ def _measure(
             continue
         if measure == "stops_per_leg":
             rows = slice(None) if purpose == "all" else tours.purpose == settings.purposes.index(purpose)
-            number = np.concatenate([tours.stop_count(0)[rows], tours.stop_count(1)[rows]])
+            number = stop_counts[:, rows]
             legs = int(number.size if purpose in of_all_legs else np.count_nonzero(number))
             values.append(np.count_nonzero(number == category) / max(legs, 1))
             continue

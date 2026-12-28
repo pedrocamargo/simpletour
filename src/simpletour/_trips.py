@@ -19,7 +19,7 @@ _CAR_DRIVER, _KISS_AND_RIDE = terms.KINDS.index("car_driver"), terms.KINDS.index
 
 
 def _mode_classes(table: ModeTable) -> np.ndarray:
-    """int8 (modes, 4): the assignment class of the up to four trips of a tour of each mode of the table
+    """int8 (modes, 4): the assignment classes of the four kinds of trip of a tour of each mode of the table
 
     The two parts of each leg, out and back: with t the mode's class and a its access class, (t, t, t, t) for the kinds
     without station access, (a, t, t, a) for those that park and (0, t, t, 0) for kiss-and-ride, whose trips between
@@ -47,12 +47,11 @@ def build(ctx: ModelContext) -> Trips:
     station_centroid = np.append(ctx.stations.index, np.int32(-1))  # by station index; -1 for none
     classes = _mode_classes(ctx.settings._mode_table)
     threads = _rng.get_num_threads()
-    most = ctx.coefficients.stops["max_per_leg"]
     # Over chunks of tours, as numpy releases the GIL: several times faster than all at once on one core
     edges = np.linspace(0, len(tours), 4 * threads + 1, dtype=np.int64)
     with ThreadPoolExecutor(threads) as pool:
         parts = pool.map(
-            lambda i, j: _of_tours(tours.take(slice(i, j)), i, station_centroid, classes, most), edges[:-1], edges[1:]
+            lambda i, j: _of_tours(tours.take(slice(i, j)), i, station_centroid, classes), edges[:-1], edges[1:]
         )
         chunks = list(parts)
         columns = pool.map(lambda f: np.concatenate([getattr(chunk, f.name) for chunk in chunks]), fields(Trips))
@@ -60,12 +59,13 @@ def build(ctx: ModelContext) -> Trips:
     return ctx.trips
 
 
-# Trips of consecutive tours, the first of which is tour `first_tour`, with up to `most` stops on a leg
-def _of_tours(tours: Tours, first_tour: int, station_centroid: np.ndarray, classes: np.ndarray, most: int) -> Trips:
+# Trips of consecutive tours, the first of which is tour `first_tour`
+def _of_tours(tours: Tours, first_tour: int, station_centroid: np.ndarray, classes: np.ndarray) -> Trips:
+    most = len(tours.stops(0))  # the stops that the tours may have on a leg
     n, parts = len(tours), most + 1  # the possible trips of a leg
     purposes, out, ret = [], [], []
     for leg, (between, station) in enumerate(((out, tours.out_station), (ret, tours.ret_station))):
-        stops = tours.stops(leg)[:most]
+        stops = tours.stops(leg)
         purposes.append([purpose for purpose, _ in stops])
         between += [zone for _, zone in stops]
         # The centroid after the start of the leg, its station or its first stop; -1 if it is direct

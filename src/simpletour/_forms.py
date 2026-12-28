@@ -37,8 +37,9 @@ _SCALARS = {"linear": ("value",), "log": ("value",), "box_cox": ("value",), "lin
 class Term:
     """The spec of a term in `settings._fill`: a number or a form of `forms`; missing, a zero term of `default`.
 
-    `width` None: each coefficient is a number; n: a list of n, one per alternative. `by`: of each name of `BY` that
-    a `by` of the term may be, the data code of each of its codes; a population column is one too. None: no `by`.
+    `width` None: each coefficient is a number; n: a list of n, one per alternative, or with `longer` of n or more, of
+    which the first n are read. `by`: of each name of `BY` that a `by` of the term may be, the data code of each of its
+    codes; a population column is one too. None: no `by`.
     """
 
     def __init__(
@@ -47,8 +48,9 @@ class Term:
         forms: tuple[str, ...] = FORMS,
         default: str = "linear",
         by: dict[str, dict] | None = None,
+        longer: bool = False,
     ):
-        self.width, self.forms, self.default, self.by = width, forms, default, by
+        self.width, self.forms, self.default, self.by, self.longer = width, forms, default, by, longer
 
     def parse(self, value: Any, where: str) -> dict:
         """The term as a mapping with its `form`, its fixed parameters and its coefficients; checked"""
@@ -124,7 +126,7 @@ class Term:
             own = own["term"]
         elif set(own) == {"value"}:
             own = own["value"]
-        inner = Term(self.width, self.forms, self.default)
+        inner = Term(self.width, self.forms, self.default, longer=self.longer)
         return {
             "form": "by",
             "by": by,
@@ -137,9 +139,10 @@ class Term:
         if self.width is None:
             return 0.0 if value is None else _number(value, where)
         values = [0.0] * self.width if value is None else value
-        if not isinstance(values, list) or len(values) != self.width:
-            raise ValueError(f"{where}: expected a list of {self.width} numbers, one per alternative")
-        return [_number(v, where) for v in values]
+        if not isinstance(values, list) or len(values) < self.width or (len(values) > self.width and not self.longer):
+            least = "at least " if self.longer else ""
+            raise ValueError(f"{where}: expected a list of {least}{self.width} numbers, one per alternative")
+        return [_number(v, where) for v in values][: self.width]
 
 
 def _number(value: Any, where: str) -> float:

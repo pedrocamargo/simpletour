@@ -119,7 +119,7 @@ assigned has 0. The trips of a tour go to the classes of its mode:
 
 | Kind | The trips of a leg, out or back |
 | --- | --- |
-| `car_driver`, `car_passenger`, `transit`, `walk`, `bike` | one trip, or two through a stop, in `assignment` |
+| `car_driver`, `car_passenger`, `transit`, `walk`, `bike` | one trip, and one more for each [stop](stops.qmd), in `assignment` |
 | `park_and_ride`, `bike_and_ride` | between home and the station in `access_assignment`, and between the station and the destination in `assignment` |
 | `kiss_and_ride` | between home and the station unassigned, being the passenger's ride, and between the station and the destination in `assignment`; with an `access_assignment`, the driver's two trips, from home to the station and back, in its matrices |
 

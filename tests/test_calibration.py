@@ -280,6 +280,29 @@ def test_calibration_to_the_hours_of_a_mode(region, tmp_path, given):
     assert (ctx.coefficients.departure_mode.out_hour_mode[0, 0] != 0).sum() == 2  # the two targeted hours of the car
 
 
+def test_hours_of_a_mode_take_their_level_from_those_of_the_purpose(demand_model, tmp_path):
+    out, ret = {6: 0.1, 7: 0.25, 8: 0.4, 9: 0.15}, {15: 0.1, 16: 0.35, 17: 0.3, 18: 0.15}
+    targets = {
+        "departure_hours": {"work": out},
+        "return_hours": {"work": ret},
+        "mode_departure_hours": {"work": {"car_driver": out}},  # most of the tours
+        "mode_return_hours": {"work": {"car_driver": ret}},
+    }
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = demand_model.calibrate(path)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+
+
+def test_the_hours_of_a_purpose_are_met_over_those_of_every_mode(demand_model, tmp_path):
+    modes = dict.fromkeys(demand_model.settings._mode_table.names, {7: 0.36})
+    targets = {"departure_hours": {"work": {7: 0.3}}, "mode_departure_hours": {"work": modes}}
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = demand_model.calibrate(path)
+    assert report["final"].iloc[0] == pytest.approx(0.3, rel=0.01), report
+
+
 def test_a_mode_under_all_and_under_a_purpose_is_an_error(demand_model, tmp_path):
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"mode_shares": {"all": {"bike": 0.1}, "work": {"bike": 0.2}}}), encoding="utf-8")

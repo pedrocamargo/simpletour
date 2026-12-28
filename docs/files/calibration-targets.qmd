@@ -213,8 +213,12 @@ mode_return_hours:
     bus: {12: 0.2, 13: 0.18}
 ```
 
-`departure_hours` can be given for the same purpose: it moves the terms that every mode shares, and the mode targets
-the differences from them. Don't target an hour for every mode as well as for the purpose, which sets it twice.
+`departure_hours` and `return_hours`, or `trip_departure_hours`, can be given for the same purpose. They move the terms
+that every mode shares, and so set the level of their hours: a mode's shift moves by its own step less what the
+purpose's targets move that hour against the mode's hours without a target, and so keeps the mode's difference from the
+others. Where every mode with tours of the purpose has a target for an hour that the purpose has one for too, those modes
+move by their steps less their mean step, weighted by their tours. If the two don't agree, the purpose's is met and the
+modes' are off.
 `write_coefficients` writes the shifts to the CSV file of `mode_departure` in `departure_mode.yml`, or else to
 `mode_departure.csv`, which it then names there.
 
@@ -365,8 +369,8 @@ district](#groups) by the same steps:
   up to 2 while it stays on one side.
 
 No target's step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
-overshoots; a code's term, which moves by its step less the level, can move by more. A mode or hour share of exactly
-zero, which no tour can take, is left alone.
+overshoots; a code's term, or a mode's hour shift, which moves by its step less the level, can move by more. A mode or
+hour share of exactly zero, which no tour can take, is left alone.
 
 The rest stays as estimated or transferred:
 

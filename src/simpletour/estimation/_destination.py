@@ -345,16 +345,22 @@ def _utility(
         "logkm": od[1][o, zones].astype(np.float64),
         "intra": (zones == o).astype(np.float64),
     }
-    by_term = (
+    by_term = [
         coefficients["logsum"],
         coefficients["distance"]["linear"],
         coefficients["distance"]["log"],
         coefficients["intrazonal"],
-    )
+    ]
+    if ctx.settings.districts:
+        terms["same"] = destination.district_basis(ctx)[0][o, zones].astype(np.float64)
+        by_term.append(coefficients["same_district"])
     v = base[kind[:, None], zones]
     with np.errstate(invalid="ignore"):  # an unreachable zone's logsum is -inf
         for coefficient, values in zip(by_term, terms.values(), strict=True):
             v += coefficient * values
+    if coefficients["district_pairs"]:  # fixed: no beta, so the likelihood has them in its offset
+        terms["pairs"] = destination.district_basis(ctx, coefficients["district_pairs"])[0][o, zones].astype(np.float64)
+        v += terms["pairs"]
     v[~np.isfinite(v)] = -np.inf
     return v, terms
 
@@ -479,12 +485,14 @@ def _data(
         # One constant is held for identification, as are those of the districts that nobody chose
         free = [d for d in np.flatnonzero(picked) if d != np.argmax(picked)]
         terms["district"] = district[zones]
-    terms["offset"] = constants[kind[:, None], zones] + correction
+    terms["offset"] = constants[kind[:, None], zones] + correction + terms.pop("pairs", 0.0)
     terms["open"] = is_open.astype(np.float64)
     table = keys | {"choice": choice.astype(np.int64), "weight": weight / weight.mean(), "kind": kind}
     table |= {f"{key}.{a}": values[:, a] for a in range(width) for key, values in terms.items()}
 
     values = _places(section, coefficients, sizes, zone_columns)
+    if ctx.settings.districts:
+        values[f"{section}.same_district"] = coefficients["same_district"]
 
     def loglike(spec: Spec) -> Any:
         from biogeme.expressions import Elem, Variable, log
@@ -496,6 +504,8 @@ def _data(
             "logkm": spec._at(f"{section}.distance.log"),
             "intra": spec._at(f"{section}.intrazonal"),
         }
+        if ctx.settings.districts:
+            shared["same"] = spec._at(f"{section}.same_district")
         shared |= {f"zone.{column}": spec._at(f"{section}.zone_columns.{column}") for column in zone_columns}
         by_kind = [[(column, spec._at(f"{place}.{column}")) for column in size] for place, size in sizes.items()]
         utilities, available = {}, {}

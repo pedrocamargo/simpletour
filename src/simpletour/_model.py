@@ -717,13 +717,14 @@ class DemandModel:
     def calibrate(self, targets_path: str | Path, *, max_iterations: int = 10, tolerance: float = 0.01) -> pd.DataFrame:
         """Adjust the coefficients until the model reproduces the targets on the current skims
 
-        Each iteration makes every choice, then moves the constants, the hour and duration terms and the scale of the
-        distance terms of each target towards it, by the change of its log-odds or log ratio, no step longer than 2 in
-        logs. The rule of each target, and what calibration leaves alone, are on the page Calibration targets of the
-        documentation (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).
+        Each iteration makes every choice, then moves the constants, the hour, duration and same-district terms and
+        the scale of the distance terms of each target towards it, by the change of its log-odds or log ratio, no step
+        longer than 2 in logs. The rule of each target, and what calibration leaves alone, are on the page Calibration
+        targets of the documentation (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).
 
         Long-term decisions that were loaded stay as they are, and each iteration makes the short-term choices only.
-        Targets of car ownership, of work from home and of the distances to work and school raise a ValueError then.
+        Targets of car ownership, of work from home and of the distances and same-district shares of work and school
+        raise a ValueError then.
 
         The model keeps the calibrated coefficients, which `write_coefficients` writes, and the choices of the last
         iteration, whose trips it builds.

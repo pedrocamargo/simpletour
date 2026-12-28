@@ -28,7 +28,7 @@ code("coefficients/tour_destination.yml")
 For a tour of a purpose from home zone $o$, zone $j$ has
 
 $$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj})
-+ \kappa\,[j = o] + \alpha_j$$
++ \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j} + \alpha_j$$
 
 | Key | Symbol | Meaning |
 | --- | --- | --- |
@@ -36,8 +36,10 @@ $$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) +
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the purpose, for the person's logsum segment (car sufficiency, and whether under the driving age) |
 | `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
 | `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
-| `segments` | | optional: [other distance and time terms](#segments) by income band, person type or car sufficiency |
+| `segments` | | optional: [other distance, time and same-district terms](#segments) by income band, person type or car sufficiency |
 | `intrazonal` | $\kappa$ | added for the home zone |
+| `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](#districts) |
+| `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, added from a home [district](#districts) to a destination district |
 | `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
 | `zone_constants.<zone id>` | $\alpha_j$ | constant of one zone, also added in stop location for stops of the purpose |
 
@@ -54,10 +56,10 @@ all:
 
 ## Segments
 
-`segments` gives some choosers distance and time terms of their own: `by` is `income_band` (from 1, by
+`segments` gives some choosers distance, time and same-district terms of their own: `by` is `income_band` (from 1, by
 [`population.income_bands`](settings.qmd#population)), `person_type` (the name of a [person
 type](settings.qmd#person-types)) or `car_sufficiency` (0 no car, 1 fewer cars than adults, 2 at least one car per
-adult), and `values` maps a segment to its `distance`, its `time` or both.
+adult), and `values` maps a segment to any of `distance`, `time` and `same_district`.
 
 ```{.yaml filename="coefficients/tour_destination.yml (format only)"}
 shopping:
@@ -77,6 +79,33 @@ doesn't give is the entry's, as are both for the choosers of the segments not li
 The purpose's accessibility takes them too: tour frequency reads that of each person's segment, and car ownership that
 of the household's car sufficiency and income band. A household has no one person type, so car ownership reads the
 entry's own terms where `by` is `person_type`.
+
+## District terms {#districts}
+
+Distance alone does not hold trips within a town, a suburb or a council area: people stay on their side of a river or in
+their own centre more often than the distances say. Two terms do, over the district ids of the land-use column that
+[`districts`](settings.qmd) names, which both need.
+
+```{.yaml filename="coefficients/tour_destination.yml (format only)"}
+all:
+  same_district: 0.4 # a zone in the home zone's district
+social:
+  same_district: 0.6
+  district_pairs: # from the home district to the destination district, one direction each
+    - {from: 3, to: 1, value: 0.25}
+    - {from: 1, to: 3, value: -0.5}
+```
+
+`same_district` is the term to try first, when the survey's share of tours staying in the home district is above the
+model's: [calibrate it](calibration-targets.qmd#same-district) to that share. `district_pairs` are for the few flows
+between districts that stay wrong, such as across a harbour or a range. Calibration does not move them: set them by hand,
+and check the flows of a run. A pair from a district to itself adds to `same_district` there, and pairs given twice add
+up. Every id must be in the column.
+
+Both are [merged](index.qmd#merging-purpose-entries) like any key, so a purpose's `district_pairs` replaces the list of
+`all`, and both are also keys of the `commute` entry of [work location](work-location.qmd) and of each level of [school
+location](school-location.qmd). [Estimation](../concepts/estimation.qmd#destinations-and-usual-locations) estimates
+`same_district` and holds `district_pairs` at the file's values.
 
 ## By purpose
 

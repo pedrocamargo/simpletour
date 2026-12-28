@@ -288,6 +288,9 @@ def _digests(ctx: ModelContext) -> dict[str, str]:
         else:
             terms_of_zones = [entry["distance"], entry["time"], entry["segments"], entry["intrazonal"]]
             digest.update(json.dumps(terms_of_zones, sort_keys=True).encode())
+        if entry["district_pairs"] or any(values.get("same_district") for values in own):
+            digest.update(destination.zone_districts(ctx))
+            digest.update(json.dumps([entry["same_district"], entry["district_pairs"]]).encode())
         utilities[name] = digest.hexdigest()
     return {"long_term_decisions": decisions.hexdigest(), "destination_utilities": json.dumps(utilities)}
 

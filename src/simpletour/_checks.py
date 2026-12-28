@@ -26,6 +26,7 @@ MAX_CONSTANT = 10.0  # a constant of 10 multiplies the odds of a mode by 22,000
 MAX_SHIFT = 4.0  # a shift of 4 multiplies or divides the odds of a tour by 55
 MAX_DISTANCE_KM = 50.0  # beyond nearly all tours of a small or medium city
 MAX_TIME_MINUTES = 90.0  # of road travel, likewise
+MAX_SAME_DISTRICT = 3.0  # it multiplies the odds of the home district's zones by 20
 MAX_LOGSUM = 1.0  # above it, a destination choice is not consistent with utility maximisation
 MIN_SCALE = 0.1  # below it, the single precision of the destination logsums loses accuracy
 
@@ -232,6 +233,9 @@ def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
         for name, checked in IMPEDANCES.items():
             if name in own and (message := _farther_preferred(own[name], *checked)):
                 yield file, f"{path}.{name}", _forms.plain(own[name]), message
+        if abs(value := own.get("same_district", 0.0)) > MAX_SAME_DISTRICT:
+            message = f"multiplies the odds of the zones of the home district by {math.exp(value):.3g}"
+            yield file, f"{path}.same_district", value, message
 
 
 # What a term implies when its utility rises somewhere from 0 to `most`

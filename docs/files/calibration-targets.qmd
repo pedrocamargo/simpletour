@@ -27,6 +27,7 @@ section, purpose, mode, person type, zone or period is an error.
 | `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day | tour frequency constants or person-type terms |
 | `mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's tours; under `all`, of [all tours](#mode-shares-of-all-tours) | mode constants of the purpose; under `all`, of every purpose |
 | `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance and time terms, [with those of their segments](#distance-terms); for work and education, those of the usual location |
+| `same_district_shares` | yes | a number below 1 | share of the purpose's tours that stay in the home [district](#same-district) | `same_district` of the destination choice; for work and education, of the usual location |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour | outbound hour terms |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour | return hour terms |
 | `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure | duration terms |
@@ -40,7 +41,8 @@ of cars or ways of working not listed share what the listed ones leave. Where no
 every mode of the model, the listed shares are rescaled to add up to 1.
 
 With [fixed long-term decisions](settings.qmd#long-term-decisions), calibration makes the short-term choices only, and
-targets of `car_ownership` and `work_from_home`, and of `tour_distances` for work and education, are errors.
+targets of `car_ownership` and `work_from_home`, and of `tour_distances` and `same_district_shares` for work and
+education, are errors.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 tour_rates:
@@ -63,6 +65,21 @@ every purpose by it. A mode can't have a target under `all` and under a purpose.
 mode_shares:
   all: {rail: 0.03, bike: 0.011}
   work: {car_driver: 0.78}
+```
+
+## Same-district shares {#same-district}
+
+A `same_district_shares` target is the share of a purpose's tours whose primary destination, for work and education the
+usual location, is in the district of the home zone, as a survey or the Census journey-to-work flows give it. The
+districts are those of [`districts`](settings.qmd) in the settings, which the target needs. Calibration moves the
+purpose's [`same_district`](tour-destination.qmd#districts), from 0 where the file has none, and those of its segments
+by the same amount, by the change of the log-odds of the share; `district_pairs` stay. Use it where the model sends too
+many, or too few, tours out of their district while their mean distance is about right: both can have a target.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+same_district_shares:
+  work: 0.45
+  social: 0.36
 ```
 
 ## Work from home
@@ -145,6 +162,7 @@ Each iteration makes every choice, then adjusts the coefficients of every target
 - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day, and
   for `worked_at_home` all of them alike, by the change of the log-odds of the share of workers at home on the day;
 - stop frequency constants of a leg by the change of the log-odds of a stop on it;
+- the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share;
 - the zone constants of a zone target's purposes by ln(target / model);
 - destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
   distance responds weakly to them: the mode logsum also deters distance. In large regions it responds more strongly and

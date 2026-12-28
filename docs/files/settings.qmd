@@ -14,8 +14,8 @@ settings = load()
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
 `demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder. Every
-top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions` and
-`logsum_memory`, and unknown keys are errors. [](`~simpletour.DemandModel`) reads it. The settings of assignment and of
+top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions`,
+`logsum_memory` and `districts`, and unknown keys are errors. [](`~simpletour.DemandModel`) reads it. The settings of assignment and of
 the feedback loop are in the [run module's](../setup.qmd#example-run-module) `assignment.yml`.
 
 ## The example's settings
@@ -35,6 +35,11 @@ code("settings.yml")
 | `coefficients` | path | folder of the coefficient files |
 | `day_start` | hour, 0 to 23 | first hour of the model day; hourly coefficients count from it |
 | `logsum_memory` | GiB, 0 or more; 2 if omitted | memory of the [destination logsums](../concepts/destination-choice.qmd#destination-logsums) held at once: those of as many purposes as fit are computed together, of one purpose at least ([memory](../concepts/skims-memory.qmd)). Results don't depend on it |
+| `districts` | land-use column, optional | ids of the districts that the zones are in, such as statistical areas or councils; the [district terms](tour-destination.qmd#districts) of the location choices and the [same-district shares](calibration-targets.qmd#same-district) of calibration need it |
+
+```{.yaml filename="settings.yml (format only)"}
+districts: sa2_code # a numeric column of the land use, one id per zone
+```
 
 ### `inputs` {#inputs}
 

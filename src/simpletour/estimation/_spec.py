@@ -89,7 +89,8 @@ def _purpose_key(file: str, place: str) -> int | None:
     """The position of the purpose among the keys of a place, None for a place that is not by purpose"""
     if file in ("tour_frequency", "tour_destination"):
         return 0
-    return 1 if file == "departure_mode" and not place.startswith(("person_columns.", "zone_columns.")) else None
+    of_modes = ("person_columns.", "zone_columns.", "distance.")  # by mode, not by purpose
+    return 1 if file == "departure_mode" and not place.startswith(of_modes) else None
 
 
 def _with_purpose(file: str, place: str, purpose: str) -> str | None:
@@ -521,7 +522,8 @@ def _term_root(coefficients: Coefficients, file: str) -> Any:
     """The loaded coefficients of a file that the places of its terms start from"""
     if file == "departure_mode":
         departure = coefficients.departure_mode
-        return {"person_columns": departure.person_columns, "zone_columns": departure.zone_columns}
+        of_modes = {"person_columns": departure.person_columns, "zone_columns": departure.zone_columns}
+        return of_modes | {"distance": departure.distance}
     return getattr(coefficients, file)
 
 
@@ -556,7 +558,7 @@ def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: st
     if found := _form_coefficient(_term_root(coefficients, file), place):
         term, k = found
         return _forms.coefficients(_loaded(coefficients, settings, file, term))[k]
-    if file != "departure_mode" or keys[0] in ("person_columns", "zone_columns"):
+    if file != "departure_mode" or keys[0] in ("person_columns", "zone_columns", "distance"):
         node: Any = _term_root(coefficients, file)
         for key in keys:
             node = node[key] if key in node else node[_key(key)]

@@ -842,6 +842,7 @@ class DemandModel:
         ctx = self._context
         logsums.reset(ctx)
         ctx.od_terms.clear()
+        ctx.mode_distance.clear()
         ctx.measures.clear()
         ctx.skims_version = skims.version
 

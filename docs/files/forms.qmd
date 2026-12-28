@@ -154,8 +154,9 @@ time:
 | the `terms` other than `constant`, `household_columns` and `zone_columns` of [car ownership](car-ownership.qmd) | `income_band` or a household column |
 
 The other terms take no `by`, among them the level of service of departure time and mode (`utility`, such as
-`walk_time`), the `zone_columns` of the location choices and the detour of the stop locations. A purpose's term with
-`by`, or over one with `by`, replaces the `all` entry's as a whole.
+`walk_time`) and its [`distance`](departure-mode.qmd#distance) terms, the `zone_columns` of the location choices and
+the detour of the stop locations. A purpose's term with `by`, or over one with `by`, replaces the `all` entry's as a
+whole.
 
 Each coefficient has a key of its own for [estimation](../concepts/estimation.qmd): that of the own term as without
 `by`, but `<term>.value` for a number, and `<term>.by.<code>` for the number of a code, followed by the coefficient's
@@ -183,6 +184,8 @@ coefficients of a term. [`distance_decay`](`~simpletour.distance_decay`) draws t
 | `person_columns`, `household_columns` and `zone_columns` of stop frequency and number | all | the column, `zone_columns` of the home zone |
 | `location.impedance.<mode>` of [stop location](stops.qmd#location) | all but `categories` | the detour of a zone on a leg |
 | `person_columns` and `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | all | the column, `zone_columns` of the primary destination |
+| `distance.<mode>` of [departure time and mode](departure-mode.qmd#distance) | all but `categories` | road distance of the leg in the reference period, km |
 | a `zone_columns.<column>` above that names a logsum [measure](settings.qmd#accessibility) | `linear`, `spline`, `bands` | the measure, at the home zone |
 
-Pairs of zones without a road path are 10,000 km and 10,000 minutes apart.
+Pairs of zones without a road path are 10,000 km and 10,000 minutes apart, but in the `distance` terms of departure
+time and mode, where they take no term.

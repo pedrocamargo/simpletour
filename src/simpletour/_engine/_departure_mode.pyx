@@ -17,7 +17,7 @@ destination's parking, its hourly charge and the lot's daily cost; those paid on
 home to the destination in the reference period. Between zones without a road path, the damping is 1.
 """
 
-from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t
+from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t, uintptr_t
 
 import numpy as np
 
@@ -92,6 +92,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const double* free_share
         const double* zone_terms
         const double* zone_segment_terms
+        const float* const* distance_terms
         int32_t ref_period
 
     cdef struct Tours:
@@ -230,6 +231,7 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.hour_period = <const int8_t*>_data(keep, settings._hour_period, np.int8)
     m.parking_cost = <const double*>_data(keep, parking_cost, np.float64)
     m.parking_rate = m.parking_cap = m.free_share = m.zone_terms = m.zone_segment_terms = NULL
+    m.distance_terms = NULL
     if parking is not None:  # the hourly rate and the cap of every zone
         m.parking_rate = <const double*>_data(keep, parking[0], np.float64)
         m.parking_cap = <const double*>_data(keep, parking[1], np.float64)
@@ -284,7 +286,7 @@ cdef Tours _tours(list keep, person_id, purpose, instance, origin, destination, 
 
 def destination_logsums(skims, coefficients, stations, candidates, settings, parking_cost, float[:, :, :, ::1] out,
                         zone_fares=None, parking=None, free_share=None, band_scale=None, zone_terms=None,
-                        zone_segment_terms=None):
+                        zone_segment_terms=None, distance_terms=None):
     """
     Departure time and mode logsum for every origin, purpose, logsum segment and destination.
 
@@ -332,6 +334,8 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
     zone_segment_terms : numpy.ndarray, optional
         float64 (VoT bands, car sufficiencies, modes of the table, Z): what the travellers of each VoT band and car
         sufficiency add to `zone_terms`; none without.
+    distance_terms : dict, optional
+        By the row of a mode in the table, float32 (Z, Z): utility added to it by origin and destination.
 
     Returns
     -------
@@ -347,6 +351,11 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
         model.zone_terms = <const double*>_data(keep, zone_terms, np.float64)
     if zone_segment_terms is not None:
         model.zone_segment_terms = <const double*>_data(keep, zone_segment_terms, np.float64)
+    if distance_terms:
+        addresses = np.zeros(model.modes.n, np.uintp)
+        for m, values in distance_terms.items():
+            addresses[m] = <uintptr_t>_data(keep, values, np.float32)
+        model.distance_terms = <const float* const*>_data(keep, addresses, np.uintp)
     with nogil:
         destination_logsums_kernel(model, &out[0, 0, 0, 0])
 

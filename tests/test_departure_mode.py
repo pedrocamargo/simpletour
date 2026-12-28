@@ -164,6 +164,7 @@ def make_case(folder, n_zones=5, n_stations=3, seed=7, periods=PERIODS):
         free_share=None,  # (purposes, zones), who parks free
         band_scale=None,  # (purposes, VoT bands), the income factors of the logsums
         zone_terms=None,  # (purposes, modes, zones), the utility of each mode by destination in the logsums
+        distance_terms=None,  # {mode's row: (zones, zones)}, its utility by origin and destination in the logsums
     )
 
 
@@ -485,6 +486,10 @@ def reference_logsum(case, r, o, d):
             leg = legs(case, r, o, d, fare_class, band, factor)
             for segment, can_drive in SEGMENTS:
                 extra = None if case.zone_terms is None else case.zone_terms[r, :, d]
+                if case.distance_terms:
+                    extra = np.zeros(len(kinds(case))) if extra is None else extra.copy()
+                    for m, added in case.distance_terms.items():
+                        extra[m] += added[o, d]
                 arguments = (case, r, leg, D, d, segment, can_drive, extra)
                 value = nested(case, r, leaves(*arguments, band=band, D_car=D_car, o=o, factor=factor)[0])[0]
                 if share > 0:
@@ -511,6 +516,7 @@ def kernel_logsums(case):
         case.free_share,
         case.band_scale,
         case.zone_terms,
+        distance_terms=case.distance_terms,
     )
     return out
 
@@ -1160,6 +1166,14 @@ def test_logsums_with_zone_terms_match_the_nested_logit(tree_case):
     case = with_parking(with_bands(tree_case))
     shape = (len(case.coefficients.time_scale), len(kinds(case)), case.skims._road.shape[-1])
     case.zone_terms = np.random.default_rng(3).normal(0.0, 1.0, shape)
+    assert_matches_enumeration(case)
+
+
+def test_logsums_with_distance_terms_match_the_nested_logit(tree_case):
+    case = copy.copy(tree_case)
+    zones = case.skims._road.shape[-1]
+    rng = np.random.default_rng(5)
+    case.distance_terms = {m: rng.normal(0.0, 1.0, (zones, zones)).astype(np.float32) for m in (1, 7)}
     assert_matches_enumeration(case)
 
 

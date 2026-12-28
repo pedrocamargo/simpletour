@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import itertools
 import logging
@@ -15,7 +16,13 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
-from simpletour._steps.common import income_factor, term_codes, update_shadow_prices
+from simpletour._steps.common import (
+    UNREACHABLE_KM,
+    income_factor,
+    road_matrix,
+    term_codes,
+    update_shadow_prices,
+)
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -258,12 +265,27 @@ def zone_terms_by_segment(ctx: ModelContext) -> np.ndarray | None:
     return utility
 
 
-# float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file, and
-# its `zone_terms` at the tour's destination, add to each mode; None when it names no column
+def distance_terms(ctx: ModelContext) -> dict[int, np.ndarray]:
+    """By the row of each mode with a `distance` term: float32 [Z, Z], what it adds to a tour from zone to zone, the
+    term at the road km of the leg there plus that of the leg back, 0 for a leg without a road path"""
+    modes, out = ctx.settings._mode_table.names, {}
+    for mode, term in ctx.coefficients.departure_mode.distance.items():
+        held = ctx.mode_distance.get(mode)
+        if held is None or held[0] != term:
+            km = road_matrix(ctx, "distance")
+            leg = _forms.evaluate(term, km).astype(np.float32, copy=False)
+            leg[km >= UNREACHABLE_KM] = 0.0
+            held = ctx.mode_distance[mode] = (copy.deepcopy(term), leg + leg.T)
+        out[modes.index(mode)] = held[1]
+    return out
+
+
+# float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file, its
+# `zone_terms` at the tour's destination and its `distance_terms` add to each mode; None when it has none of them
 def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
     population, modes, coefficients = ctx.population, ctx.settings._mode_table.names, ctx.coefficients.departure_mode
-    zonal = zone_terms(ctx)
-    if zonal is None and not any(coefficients.person_columns.values()):
+    zonal, distance = zone_terms(ctx), distance_terms(ctx)
+    if zonal is None and not distance and not any(coefficients.person_columns.values()):
         return None
     utility = np.zeros((len(tours), len(modes)))
     for mode, columns in coefficients.person_columns.items():
@@ -280,6 +302,8 @@ def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
                 x = ctx.landuse.column(name)[tours.destination]
                 codes = term_codes(ctx, term, tours.person_index)
                 utility[:, m] += _forms.evaluate(term, x, codes) - _forms.evaluate(term["term"], x)
+    for m, values in distance.items():
+        utility[:, m] += values[tours.origin, tours.destination]
     return utility
 
 

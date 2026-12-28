@@ -6,8 +6,9 @@ A term of a coefficient file is a number, its coefficient times the variable x, 
     log         value * ln(x + shift); shift 1 if left out
     linear_log  linear * x + log * ln(1 + x); the distance terms of the location choices, also written without `form`
     box_cox     value * ((x + shift) ** power - 1) / power, and value * ln(x + shift) at power 0; shift 1 if left out
-    spline      piecewise linear and continuous, 0 at x = 0: values[i] is the slope between knots[i - 1] and knots[i],
-                values[0] below knots[0] and the last value beyond the last knot
+    spline      piecewise linear and continuous: values[i] is the slope between knots[i - 1] and knots[i], values[0]
+                below knots[0] and the last value beyond the last knot; values[0] * x up to knots[0], so 0 at x = 0
+                unless a knot is negative
     bands       a constant per band: values[i] for edges[i - 1] <= x < edges[i], values[0] below edges[0]
     categories  values[c] where x equals c; 0 for the values of x not listed
 
@@ -51,6 +52,8 @@ class Term:
         if unknown := set(value) - allowed:
             raise ValueError(f"{where}: unknown key {sorted(unknown, key=str)[0]!r} of form {form}")
         term: dict[str, Any] = {"form": form}
+        if form in ("log", "box_cox"):
+            term["where"] = where  # for `check_domain`
         if "shift" in allowed:
             term["shift"] = _number(value.get("shift", 1.0), f"{where}.shift")
         if form == "box_cox":
@@ -149,9 +152,22 @@ def key(term: dict) -> tuple:
     return (term["form"], *fixed)
 
 
-def basis(term: dict, x: np.ndarray) -> list[np.ndarray]:
-    """The term's basis functions at x, of x's shape and dtype, in the order of `coefficients`"""
+def check_domain(term: dict, x: np.ndarray | float) -> None:
+    """Raise where a log or box_cox term has x + shift <= 0; a box_cox of a positive power is also defined at 0"""
+    if term["form"] not in ("log", "box_cox"):
+        return
+    closed = term["form"] == "box_cox" and term["power"] > 0
+    low = -term["shift"]
+    if np.any(x < low if closed else x <= low):
+        raise ValueError(f"{term['where']}: x + shift must be positive, but x goes down to {np.nanmin(x):g}")
+
+
+def basis(term: dict, x: np.ndarray, check: bool = True) -> list[np.ndarray]:
+    """The term's basis functions at x, of x's shape and dtype, in the order of `coefficients`; unless `check` is
+    False, `check_domain` of x"""
     form = term["form"]
+    if check:
+        check_domain(term, x)
     if form == "linear":
         return [x]
     if form == "linear_log":
@@ -172,11 +188,11 @@ def basis(term: dict, x: np.ndarray) -> list[np.ndarray]:
     return [(x == c).astype(x.dtype) for c in term["values"]]
 
 
-def evaluate(term: dict, x: np.ndarray) -> np.ndarray:
+def evaluate(term: dict, x: np.ndarray, check: bool = True) -> np.ndarray:
     """The term's utility at x: x's shape, with a last axis of one per alternative where the coefficients are lists"""
     parts = [
         values[..., None] * np.asarray(coefficient) if isinstance(coefficient, list) else coefficient * values
-        for coefficient, values in zip(coefficients(term), basis(term, x), strict=True)
+        for coefficient, values in zip(coefficients(term), basis(term, x, check), strict=True)
     ]
     total = parts[0]
     for part in parts[1:]:
@@ -191,6 +207,7 @@ def plain(term: dict) -> Any:
     if term["form"] == "linear_log":
         return {"linear": term["linear"], "log": term["log"]}
     out = dict(term)
+    out.pop("where", None)
     if out["form"] == "categories":
         out["values"] = {(int(c) if float(c).is_integer() else c): v for c, v in out["values"].items()}
     return out

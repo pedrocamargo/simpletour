@@ -112,3 +112,25 @@ def test_forms_of_the_terms(model):
     access = ctx.accessibility[ctx.settings._accessibility_purpose][population.home_zone, segment]
     expected[:, 2] += 0.2 * np.minimum(access, 0) + 0.4 * np.maximum(access, 0)
     np.testing.assert_allclose(difference, expected, atol=1e-12)
+
+
+def test_work_accessibility_of_each_commuter(model):
+    ctx, _ = model
+    logsums.keep_usual(ctx, "work")
+    term = ctx.coefficients.car_ownership["terms"]
+    term["work_accessibility"] = Term(4).parse(None, "work")
+    base = cars.utility(ctx)
+    bands = {"form": "bands", "edges": [0], "values": [[0.0] * 4, [0.0, 0.4, 0.6, 0.6]]}
+    term["work_accessibility"] = Term(4).parse(bands, "work")
+    difference = cars.utility(ctx) - base
+
+    commuters = np.bincount(ctx.population.household_index[ctx.work_zone >= 0], minlength=len(base))
+    assert (difference[commuters == 0] == 0).all()
+    steps = difference[:, 1] / 0.4  # the commuters with a logsum of 0 or more
+    np.testing.assert_allclose(steps, np.round(steps), atol=1e-12)
+    assert (steps <= commuters + 1e-12).all() and steps.max() > 1
+
+    # A negative linear coefficient closes the alternatives without a reachable destination too
+    np.testing.assert_array_equal(
+        cars.logsum_utility(Term().parse(-0.5, "work"), np.array([-np.inf, 2.0])), [-np.inf, -1.0]
+    )

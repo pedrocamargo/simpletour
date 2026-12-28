@@ -23,7 +23,7 @@ code("coefficients/car_ownership.yml")
 
 Alternative $c$ of household $h$ with home zone $o$ has
 
-$$V_c = \text{constant}_c + \sum_k f_{kc}(x_{kh}) + f^{work}_c\Big(\sum_{w \in h} LS_{w}(c)\Big) + f^{shop}_c(A_o(c))$$
+$$V_c = \text{constant}_c + \sum_k f_{kc}(x_{kh}) + \sum_{w \in h} f^{work}_c(LS_{w}(c)) + f^{shop}_c(A_o(c))$$
 
 Each $f$ is a term. A list of four coefficients $\beta_c$ is a linear term, $f_c(x) = \beta_c x$. Every term but
 `constant` also takes another [functional form](forms.qmd), whose coefficients are lists of four.
@@ -36,7 +36,7 @@ Each $f$ is a term. A list of four coefficients $\beta_c$ is a linear term, $f_c
 | `terms.children` | persons under 18 |
 | `terms.log_income` | $\ln(\max(\text{income}, 1000) / 10{,}000)$ |
 | `terms.income` | household income, floored at 0 |
-| `terms.work_accessibility` | sum over the household's commuters, hybrid tiers included, of the work logsum from home to their usual work zone, $LS_w(c)$ |
+| `terms.work_accessibility` | the work logsum from home to the usual work zone, $LS_w(c)$, of each of the household's commuters, hybrid tiers included; the term is summed over them, and is 0 without one |
 | `terms.shopping_accessibility` | the shopping destination logsum of the home zone, $A_o(c)$, over all zones |
 | `household_columns.<column>` | a column of the households |
 | `zone_columns.<column>` | a column of the land use, at the home zone |

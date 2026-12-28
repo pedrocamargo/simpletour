@@ -15,14 +15,15 @@ terms that take them; every other term is a number.
 | `log` | $\beta \ln(x + s)$ | `shift` $s$, 1 if left out | `value` |
 | `linear_log` | $\beta_1 x + \beta_2 \ln(1 + x)$ | | `linear`, `log` |
 | `box_cox` | $\beta\,((x + s)^\lambda - 1) / \lambda$, and $\beta \ln(x + s)$ at $\lambda = 0$ | `power` $\lambda$; `shift` $s$, 1 if left out | `value` |
-| `spline` | piecewise linear and continuous, 0 at $x = 0$ | `knots` | `values`: slopes, one more than the knots |
+| `spline` | piecewise linear and continuous, 0 at $x = 0$ unless a knot is negative | `knots` | `values`: slopes, one more than the knots |
 | `bands` | a constant for each band of $x$ | `edges` | `values`: constants, one more than the edges |
 | `categories` | the constant of the category that $x$ equals; 0 for a value not listed | | `values`: a mapping of category to constant |
 
 Knots and edges are lists of one or more numbers in increasing order. A coefficient that is left out of a `linear`,
 `log`, `linear_log` or `box_cox` term is 0, as is every coefficient of a `spline` or `bands` term without `values`.
-`shift` must keep $x + s$ positive. Where the alternatives of a choice have coefficients of their own, each coefficient
-is a list of one per alternative.
+`shift` must keep $x + s$ positive over the data, and the model raises an error where it doesn't; a `box_cox` of a
+positive power also takes $x + s = 0$. Where the alternatives of a choice have coefficients of their own, each
+coefficient is a list of one per alternative.
 
 ### `linear`
 
@@ -58,7 +59,8 @@ distance: {form: box_cox, power: 0.5, value: -0.6}
 ### `spline`
 
 `values[0]` is the slope below the first knot, `values[i]` that between `knots[i - 1]` and `knots[i]`, and the last
-value the slope beyond the last knot. A last value of 0 caps the term.
+value the slope beyond the last knot. A last value of 0 caps the term. Up to the first knot the term is `values[0]`
+times $x$, so it is not 0 at $x = 0$ where a knot is negative.
 
 ```{.yaml filename="format only"}
 distance: {form: spline, knots: [2, 8], values: [-0.5, -0.2, -0.05]}

@@ -73,7 +73,7 @@ class GroupedChoice:
         self.group[self.order] = np.repeat(np.arange(types.size, dtype=np.int32), np.diff(self.offsets))
         held = np.array([ctx.logsum_purposes.index(purpose) for purpose in purpose_of_kind])[types // self.n_rows]
 
-        od, od_coef = _od_terms(ctx, coefficients, n_terms)
+        od, district, district_terms, od_coef = _od_terms(ctx, coefficients, n_terms)
 
         def per_type(values: list) -> np.ndarray:
             return np.repeat(np.array(values, np.float64), self.n_rows, axis=0)
@@ -85,6 +85,8 @@ class GroupedChoice:
             "logsums": ctx.logsums.reshape(-1, ctx.logsums.shape[-1]),
             "ls_coef": per_type([c["logsum"] for c in coefficients]),
             "od_terms": od,
+            "district": district,
+            "district_terms": district_terms,
             "od_coef": np.repeat(od_coef, n_segments, axis=0),
             "intrazonal": per_type([c["intrazonal"] for c in coefficients]),
             "alt_keys": _rng.alt_keys(ctx.landuse.zone_ids),
@@ -127,9 +129,12 @@ class GroupedChoice:
         return out
 
 
-def _od_terms(ctx: ModelContext, coefficients: list[dict], n_terms: int) -> tuple[np.ndarray, np.ndarray]:
-    """The kernel's od terms of the location entries `coefficients`, float32 [K, Z, Z], and their coefficients, float64
-    [kinds * n_terms, K]: a row for the entry's own terms, then one for those of each of its segments
+def _od_terms(
+    ctx: ModelContext, coefficients: list[dict], n_terms: int
+) -> tuple[list[np.ndarray], np.ndarray | None, list[np.ndarray], np.ndarray]:
+    """The kernel's terms of the location entries `coefficients`: K od terms, float32 [Z, Z]; the district index of
+    every zone, int32 [Z]; M district terms, float32 [D, D]; and their coefficients, float64 [kinds * n_terms, K + M], a
+    row for the entry's own terms, then one for those of each of its segments
     """
     term_sets = []
     for entry in coefficients:
@@ -144,7 +149,7 @@ def _od_terms(ctx: ModelContext, coefficients: list[dict], n_terms: int) -> tupl
                 used.setdefault((field, _forms.key(term)), term)
     used = dict(sorted(used.items(), key=lambda item: item[0] != ("distance", ("linear_log",))))
 
-    arrays = [od_basis(ctx, field, term) for (field, _), term in used.items()]
+    od = [matrix for (field, _), term in used.items() for matrix in od_basis(ctx, field, term)]
     od_coef, same = [], []
     for sets in term_sets:
         for k in range(n_terms):
@@ -156,23 +161,24 @@ def _od_terms(ctx: ModelContext, coefficients: list[dict], n_terms: int) -> tupl
             od_coef.append(row)
             same.append(terms["same_district"])
     od_coef = np.array(od_coef, np.float64)
+    district, tables = None, []
     if any(same):
-        arrays.append(district_basis(ctx))
+        district, table = district_basis(ctx)
+        tables.append(table)
         od_coef = np.column_stack([od_coef, same])
     pairs_of_kind = [entry["district_pairs"] for entry in coefficients]
-    for pairs in dict.fromkeys(filter(None, pairs_of_kind)):  # kinds with equal pairs share a matrix
-        arrays.append(district_basis(ctx, pairs))
+    for pairs in dict.fromkeys(filter(None, pairs_of_kind)):  # kinds with equal pairs share a table
+        district, table = district_basis(ctx, pairs)
+        tables.append(table)
         od_coef = np.column_stack([od_coef, np.repeat([own == pairs for own in pairs_of_kind], n_terms)])
-    n_zones = len(ctx.landuse.zone_ids)
-    od = arrays[0] if len(arrays) == 1 else np.concatenate([np.empty((0, n_zones, n_zones), np.float32), *arrays])
-    return od, od_coef
+    return od, district, tables, od_coef
 
 
-def od_basis(ctx: ModelContext, field: str, term: dict) -> np.ndarray:
-    """The basis functions of a term over the road `field` of the current skims, float32 [basis, Z, Z], computed once"""
+def od_basis(ctx: ModelContext, field: str, term: dict) -> list[np.ndarray]:
+    """The basis functions of a term over the road `field` of the current skims, each float32 [Z, Z], computed once"""
     key = (field, _forms.key(term))
     if key not in ctx.od_terms:
-        ctx.od_terms[key] = np.stack(_forms.basis(term, road_matrix(ctx, field)))
+        ctx.od_terms[key] = _forms.basis(term, road_matrix(ctx, field))
     return ctx.od_terms[key]
 
 
@@ -181,26 +187,20 @@ def zone_districts(ctx: ModelContext) -> np.ndarray:
     return ctx.landuse.column(cast("str", ctx.settings.districts))
 
 
-def district_basis(ctx: ModelContext, pairs: tuple[tuple[int, int, float], ...] | str = "same") -> np.ndarray:
-    """float32 [1, Z, Z], computed once: 1 between zones of one district, or for `pairs` of (from, to, value) the sum of
-    the values of those from the origin's district to the destination's
+def district_basis(
+    ctx: ModelContext, pairs: tuple[tuple[int, int, float], ...] | str = "same"
+) -> tuple[np.ndarray, np.ndarray]:
+    """The district index of every zone, int32 [Z], and a table by the origin's district and the destination's, float32
+    [D, D]: 1 on the same district, or for `pairs` of (from, to, value) the sum of the values of those between the two
     """
-    key = ("districts", pairs)
-    if key not in ctx.od_terms:
-        district = zone_districts(ctx)
-        if isinstance(pairs, str):
-            matrix = (district[:, None] == district).astype(np.float32)
-        else:
-            matrix = np.zeros((district.size, district.size), np.float32)
-            for a, b, value in pairs:
-                matrix[np.ix_(district == a, district == b)] += value
-        ctx.od_terms[key] = matrix[None]
-    return ctx.od_terms[key]
-
-
-def distance_terms(ctx: ModelContext) -> np.ndarray:
-    """The distance in km and ln(1 + distance) of every zone pair, float32 [2, Z, Z]: the basis of linear_log"""
-    return od_basis(ctx, "distance", {"form": "linear_log"})
+    ids, district = np.unique(zone_districts(ctx), return_inverse=True)
+    if isinstance(pairs, str):
+        table = (ids[:, None] == ids).astype(np.float32)
+    else:
+        table = np.zeros((ids.size, ids.size), np.float32)
+        for a, b, value in pairs:
+            table[np.ix_(ids == a, ids == b)] += value
+    return district.astype(np.int32), table
 
 
 def term_segment(

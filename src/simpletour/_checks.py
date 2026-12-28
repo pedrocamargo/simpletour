@@ -271,7 +271,7 @@ def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
 def _farther_preferred(term: dict, most: float, variable: str, unit: str) -> str | None:
     x = np.linspace(0, most, round(10 * most) + 1)
     with np.errstate(divide="ignore"):  # a log of 0, with a shift of 0
-        rises = np.diff(_forms.evaluate(term, x)) > 1e-12
+        rises = np.diff(_forms.evaluate(term, x, check=False)) > 1e-12
     ends = x[np.flatnonzero(np.diff(np.concatenate([[False], rises, [False]])))].tolist()
     ranges = []
     for low, high in zip(ends[::2], ends[1::2], strict=True):

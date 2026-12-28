@@ -300,8 +300,9 @@ class _Column(NamedTuple):
     name: str  # its place under the section, such as `distance.linear` or `segments.1.time`
     term: tuple[Any, str, int]  # its segment (None: the entry's), the term's key, and its coefficient's position
     coefficient: float
-    basis: np.ndarray  # float32 [Z, Z]
+    basis: np.ndarray  # float32 [Z, Z]; [D, D] where `district` is given
     codes: list[int]  # of `destination.term_segment`: the choosers whom it enters
+    district: np.ndarray | None = None  # int32 [Z]: the district index of each zone, by which `basis` is
 
 
 def _columns(ctx: ModelContext, coefficients: dict) -> list[_Column]:
@@ -322,7 +323,8 @@ def _columns(ctx: ModelContext, coefficients: dict) -> list[_Column]:
     for segment, field, term, codes in held:
         stem = field if segment is None else f"segments.{segment}.{field}"
         if field == "same_district":  # a number
-            columns.append(_Column(stem, (segment, field, 0), term, destination.district_basis(ctx)[0], codes))
+            district, same = destination.district_basis(ctx)
+            columns.append(_Column(stem, (segment, field, 0), term, same, codes, district))
             continue
         basis_of_zones = destination.od_basis(ctx, field, term)
         parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
@@ -423,7 +425,8 @@ def _utility(
     terms = {"logsum": ctx.logsums[o, position, segment[:, None], zones].astype(np.float64)}
     for column in columns:
         enters = np.isin(group, column.codes)[:, None]
-        terms[column.name] = np.where(enters, column.basis[o, zones], 0).astype(np.float64)
+        at = (o, zones) if column.district is None else (column.district[o], column.district[zones])
+        terms[column.name] = np.where(enters, column.basis[at], 0).astype(np.float64)
     terms["intra"] = (zones == o).astype(np.float64)
     by_term = (coefficients["logsum"], *(column.coefficient for column in columns), coefficients["intrazonal"])
     v = base[kind[:, None], zones]
@@ -431,7 +434,8 @@ def _utility(
         for coefficient, values in zip(by_term, terms.values(), strict=True):
             v += coefficient * values
     if coefficients["district_pairs"]:  # fixed: no beta, so the likelihood has them in its offset
-        terms["pairs"] = destination.district_basis(ctx, coefficients["district_pairs"])[0][o, zones].astype(np.float64)
+        district, table = destination.district_basis(ctx, coefficients["district_pairs"])
+        terms["pairs"] = table[district[o], district[zones]].astype(np.float64)
         v += terms["pairs"]
     v[~np.isfinite(v)] = -np.inf
     return v, terms

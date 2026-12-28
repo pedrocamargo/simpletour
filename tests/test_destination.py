@@ -138,3 +138,17 @@ def test_a_better_zone_only_gains_choosers():
     after = _destination.destination_choice(**case)[0]
     moved = before != after
     assert moved.any() and (after[moved] == 17).all()
+
+
+def test_district_terms_are_as_their_od_terms():
+    case = random_case(3000, 40)
+    district = np.random.default_rng(1).integers(0, 3, 40).astype(np.int32)
+    tables = np.random.default_rng(2).uniform(-1, 1, (2, 3, 3)).astype(np.float32)
+    coefficients = np.random.default_rng(3).uniform(0, 2, (4, 2))
+    coefficients[1, 0] = 0.0
+    od = np.concatenate([case["od_terms"], tables[:, district][:, :, district]])
+    od_coef = np.column_stack([case["od_coef"], coefficients])
+    dense = _destination.destination_choice(**case | {"od_terms": od, "od_coef": od_coef})
+    looked_up = _destination.destination_choice(**case | {"od_coef": od_coef}, district=district, district_terms=tables)
+    for a, b in zip(dense[:2], looked_up[:2], strict=True):
+        assert a.tobytes() == b.tobytes()

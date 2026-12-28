@@ -51,8 +51,8 @@ class ModelContext:
     term_accessibility: dict[int, np.ndarray] = field(default_factory=dict)
     skims_version: int = -1  # the `SkimStore.version` that the above and `od_terms` are of; -1: none yet
     # Basis functions of the location choices' distance and time terms over the current skims, by road field and form,
-    # float32 (basis functions, zones, zones): _steps.destination.od_basis
-    od_terms: dict[tuple, np.ndarray] = field(default_factory=dict)
+    # by road field and form, the basis functions, float32 (zones, zones): _steps.destination.od_basis
+    od_terms: dict[tuple, list[np.ndarray]] = field(default_factory=dict)
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
     work_zone: np.ndarray = _empty()
     school_zone: np.ndarray = _empty()

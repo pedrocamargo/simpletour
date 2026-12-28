@@ -22,6 +22,10 @@ Just open the folder of your model, or the Mount Isa example, to see the map of 
 the charts and values of each step's parameters, and what an example traveller would choose with them. You can also drop
 the folder on the page.
 
+A term with a [functional form](../files/forms.qmd) is listed with a row for each of its coefficients, which says what
+it is the coefficient of, such as the slope of a spline between two knots. The example travellers evaluate the forms,
+those of cost included.
+
 ```{mermaid}
 flowchart LR
   folder[("Your model folder")] --> python["simpletour's Python,<br/>in your browser"]

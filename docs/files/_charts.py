@@ -153,7 +153,8 @@ def decay_plot(decay: pd.DataFrame) -> Figure:
     for i, (name, values) in enumerate(decay.items()):
         style = ("-", "--", "-", "-")[i % 4]
         ax.plot(decay.index, values, color=SERIES[i % len(SERIES)], linestyle=style, label=name)
-    ax.set(xlabel="road distance (km)", ylabel="factor on a zone's odds", xlim=(0, decay.index[-1]), ylim=(0, 1.02))
+    top = 1.02 * max(1.0, np.nanmax(decay.where(np.isfinite(decay)).to_numpy()))  # above 1 where a form rises
+    ax.set(xlabel="road distance (km)", ylabel="factor on a zone's odds", xlim=(0, decay.index[-1]), ylim=(0, top))
     if decay.shape[1] > 1:
         ax.legend()
     return fig
@@ -287,7 +288,10 @@ def time_values(settings_path: str | Path) -> pd.DataFrame:
     values = values.T
     units = ["minutes" if term.endswith("minutes") else "per hour" for term in values.index]
     return pd.DataFrame(
-        {p: [f"{v:.1f} {unit}" for v, unit in zip(column, units, strict=True)] for p, column in values.items()},
+        {  # no value where the cost has no linear term
+            p: [f"{v:.1f} {unit}" if np.isfinite(v) else "–" for v, unit in zip(column, units, strict=True)]
+            for p, column in values.items()
+        },
         index=values.index,
     )
 

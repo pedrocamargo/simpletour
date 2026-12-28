@@ -101,6 +101,7 @@ table.coefficients { border-collapse: separate; border-spacing: 1px; font-size: 
 .coefficients thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-sunken); text-align: right; vertical-align: bottom; }
 .coefficients thead th:first-child, .coefficients th.uses { text-align: left; }
 .coefficients tbody th { position: sticky; left: 0; background: var(--surface); font-weight: 500; font-family: var(--font-mono); font-size: 0.75rem; white-space: nowrap; }
+.coefficients tbody th small { margin-left: 8px; font-family: var(--font-sans); font-weight: 400; color: var(--ink-muted); }
 .coefficients td.uses { text-align: left; white-space: normal; }
 .coefficients td.uses a { display: inline-block; margin-right: var(--space-4); }
 .coefficients td.warned { outline: 2px solid #f47230; outline-offset: -2px; }

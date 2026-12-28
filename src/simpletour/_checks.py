@@ -248,10 +248,10 @@ def _frequency(coefficients: Coefficients) -> Iterator[Row]:
             if abs(shift) >= MAX_SHIFT:
                 message = f"multiplies the odds of a tour by {math.exp(shift):.3g}"
                 yield file, f"{purpose}.person_type.{person_type}", shift, message
-        if (value := section["tours_so_far"]) > 0:
+        if (term := section["tours_so_far"])["form"] == "linear" and (value := term["value"]) > 0:
             message = f"each tour of an earlier purpose multiplies the odds of a tour by {math.exp(value):.3g}"
             yield file, f"{purpose}.tours_so_far", value, message
-        if (value := section["accessibility"]) < 0:
+        if (term := section["accessibility"])["form"] == "linear" and (value := term["value"]) < 0:
             yield file, f"{purpose}.accessibility", value, "the more accessible the home zone, the fewer the tours"
 
 

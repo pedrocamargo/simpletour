@@ -2,15 +2,37 @@
 
 from __future__ import annotations
 
+import copy
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 
+from simpletour import _forms
 from simpletour.estimation._spec import EstimationData, Spec, _element, _loaded
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from simpletour._model import DemandModel
+
+
+def zeroed(term: dict) -> dict:
+    """A copy of a term with every coefficient 0"""
+    out = copy.deepcopy(term)
+    _forms.scale(out, 0.0)
+    return out
+
+
+def probes(place: str, term: dict, one: float | list[float]) -> Iterator[tuple[str, dict]]:
+    """The place of each coefficient of the term at `place`, and the zero term with that coefficient at `one`
+
+    The place of a linear term is that of its coefficient.
+    """
+    for k, key in enumerate(_forms.names(term)):
+        probe = zeroed(term)
+        _forms.set_coefficient(probe, k, one)
+        yield place if term["form"] == "linear" else f"{place}.{key}", probe
 
 
 def linear(

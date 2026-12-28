@@ -34,14 +34,15 @@ def test_car_ownership_recovers_the_generating_coefficients(survey):
     term = survey.model._context.coefficients.car_ownership["terms"]
     generating = {}
     for name, betas in FREE.items():  # perturb what is to be recovered
-        generating |= dict(zip(betas, term[name][1:], strict=True))
-        term[name] = [0.0] + [value + PERTURBATION[name] for value in term[name][1:]]
+        values = term[name] if name == "constant" else term[name]["value"]
+        generating |= dict(zip(betas, values[1:], strict=True))
+        values[1:] = [value + PERTURBATION[name] for value in values[1:]]
 
     data = estimation.car_ownership(survey)
     assert estimation.check_likelihood(data) < 1e-4
     spec = estimation.Spec(data)
     for name, betas in FREE.items():
-        start = dict(zip(betas, term[name][1:], strict=True))
+        start = dict(zip(betas, (term[name] if name == "constant" else term[name]["value"])[1:], strict=True))
         free = {beta: spec.beta(beta, value) for beta, value in start.items()}
         spec.set(f"terms.{name}", [0.0] + [free[beta] for beta in betas])
     result = estimation.estimate(data, spec)

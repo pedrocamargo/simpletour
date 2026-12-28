@@ -114,7 +114,8 @@ def test_linear_round_trip(demand_model, tmp_path):
     columns = [np.zeros((n, 4)), np.zeros((n, 4))]
     columns[0][:, 1] = 1.0
     columns[1][:, 1] = rng.integers(1, 4, n)
-    utility = sum(coefficients["terms"][t][1] * x for t, x in zip(("constant", "adults"), columns, strict=True))
+    values = coefficients["terms"]["constant"], coefficients["terms"]["adults"]["value"]
+    utility = sum(value[1] * x for value, x in zip(values, columns, strict=True))
     log_p = utility - np.log(np.exp(utility).sum(axis=1, keepdims=True))
     choice = rng.integers(0, 4, n)
     data = linear(
@@ -138,5 +139,5 @@ def test_linear_round_trip(demand_model, tmp_path):
     demand_model.load_coefficients(tmp_path)
     loaded = demand_model._context.coefficients.car_ownership["terms"]
     assert loaded["constant"][1] == float(f"{result.values[places[0]]:.6g}")
-    assert loaded["adults"][1] == float(f"{result.values[places[1]]:.6g}")
-    assert loaded["adults"][2] == coefficients["terms"]["adults"][2]
+    assert loaded["adults"]["value"][1] == float(f"{result.values[places[1]]:.6g}")
+    assert loaded["adults"]["value"][2] == coefficients["terms"]["adults"]["value"][2]

@@ -38,6 +38,8 @@ def test_tour_frequency_recovers_the_generating_coefficients(survey):
             holder = section[name]
         else:
             key = name
+        if isinstance(holder[key], dict):  # a linear term
+            holder, key = holder[key], "value"
         generating.append(holder[key])
         holder[key] = 0.05 if place == "accessibility" else holder[key] + 0.3
     frequency["shopping"] = section

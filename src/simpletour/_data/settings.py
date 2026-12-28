@@ -46,6 +46,7 @@ CAR_TERMS = (
     "workers",
     "children",
     "log_income",
+    "income",
     "work_accessibility",
     "shopping_accessibility",
 )
@@ -887,10 +888,12 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for level in settings.school_levels:
         _check_size(school["levels"].get(level, {}).get("size"), f"school_location.yml: levels.{level}.size")
 
+    by_cars, logsum_forms = Term(width=4), ("linear", "spline", "bands")  # a logsum may be negative
+    accessibility = dict.fromkeys(("work_accessibility", "shopping_accessibility"), Term(4, forms=logsum_forms))
     car_spec = {
-        "terms": dict.fromkeys(CAR_TERMS, 4),
-        "household_columns": (None, 4, "column"),
-        "zone_columns": (tuple(landuse.columns), 4, "numeric land-use column"),
+        "terms": dict.fromkeys(CAR_TERMS, by_cars) | {"constant": 4} | accessibility,
+        "household_columns": (None, by_cars, "column"),
+        "zone_columns": (tuple(landuse.columns), by_cars, "numeric land-use column"),
     }
     car = _fill(_read_yaml(folder / "car_ownership.yml"), car_spec, "car_ownership.yml")
 
@@ -898,12 +901,13 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     frequency_spec = {
         "constant": 0,
         "person_type": dict.fromkeys(_named(settings.person_types, terms.PERSON_TYPES), float),
-        "accessibility": float,
-        "tours_so_far": float,
+        "accessibility": Term(forms=logsum_forms),
+        "tours_so_far": Term(),
         "log_income": float,
-        "person_columns": named,
-        "household_columns": named,
-        "zone_columns": columns,
+        "income": Term(),
+        "person_columns": (None, Term(), "column"),
+        "household_columns": (None, Term(), "column"),
+        "zone_columns": (tuple(landuse.columns), Term(), "numeric land-use column"),
     }
     file = "tour_frequency.yml"
     frequency = _by_purpose(_read_yaml(folder / file), frequency_spec, settings.purposes, file, purposes)

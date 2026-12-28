@@ -168,6 +168,7 @@ export function carOwnership(data, v) {
   const { terms, household_columns, zone_columns } = data.car;
   const values = { constant: 1, adults: v.adults, workers: v.workers, children: v.children };
   values.log_income = logIncome(v.income);
+  values.income = Math.max(v.income, 0);
   values.work_accessibility = v.work_accessibility;
   values.shopping_accessibility = v.shopping_accessibility;
   const u = [0, 1, 2, 3].map((cars) => {
@@ -196,6 +197,7 @@ export function tourFrequency(data, purpose, v) {
   const f = data.frequency[purpose];
   let value = f.person_type[data.personTypes[v.type]] + f.tours_so_far * v.tours_so_far;
   value += f.log_income * logIncome(v.income) + f.accessibility * v.accessibility;
+  value += f.income * Math.max(v.income, 0);
   for (const [name, beta] of Object.entries(f.person_columns)) value += beta * (v.columns[name] ?? 0);
   for (const [name, beta] of Object.entries(f.household_columns)) value += beta * (v.columns[name] ?? 0);
   for (const [name, beta] of Object.entries(f.zone_columns)) value += beta * (v.zone[name] ?? 0);

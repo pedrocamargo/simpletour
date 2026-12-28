@@ -22,7 +22,7 @@ import numpy as np
 import pandas.compat
 import yaml
 
-from simpletour import _checks, _views
+from simpletour import _checks, _forms, _views
 from simpletour import _terms as terms
 from simpletour._data import settings as model_settings
 from simpletour._data.centroids import read_centroids
@@ -278,6 +278,29 @@ def _flat(node, prefix: str = ""):
         yield prefix[:-1], node.item() if isinstance(node, np.generic) else node
 
 
+def _written(node):
+    """Loaded coefficients with a linear term as its number or list, as the files write it, and any other as its
+    coefficients by name"""
+    if not isinstance(node, dict):
+        return node
+    if isinstance(node.get("form"), str):
+        return (
+            node["value"]
+            if node["form"] == "linear"
+            else dict(zip(_forms.names(node), _forms.coefficients(node), strict=True))
+        )
+    return {key: _written(value) for key, value in node.items()}
+
+
+def _rows(terms_: dict):
+    """A row per linear term and one per coefficient of the others, from `_written` terms"""
+    for name, value in terms_.items():
+        if isinstance(value, dict):
+            yield from ((f"{name}.{key}", coefficient) for key, coefficient in value.items())
+        else:
+            yield name, value
+
+
 def _table(title: str, columns: Mapping[str, tuple[str, object]], kind: str = "utility", plain=(), **extra) -> dict:
     """One row per value and one column per nested mapping, each given as (the prefix of its keys, the mapping)"""
     flat = {name: dict(_flat(mapping)) for name, (_, mapping) in columns.items()}
@@ -314,7 +337,7 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     work = coefficients.work_location
     commute = work["commute"]
     school = coefficients.school_location
-    car = coefficients.car_ownership
+    car = _written(coefficients.car_ownership)
     destination = coefficients.tour_destination
     stops = coefficients.stops
     wfh = wfh_tiers(work["work_from_home"])
@@ -343,11 +366,11 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     car_rows = [
         {"name": name, "values": values, "keys": [f"{section}.{name}.{cars}" for cars in range(4)]}
         for section in ("terms", "household_columns", "zone_columns")
-        for name, values in car[section].items()
+        for name, values in _rows(car[section])
     ]
     cars = ["0 cars", "1 car", "2 cars", "3+ cars"]
     tables["car_ownership"] = [{"title": "Terms", "kind": "utility", "columns": cars, "rows": car_rows}]
-    frequency = coefficients.tour_frequency
+    frequency = _written(coefficients.tour_frequency)
     tables["tour_frequency"] = [_table("By purpose", {p: (f"{p}.", frequency[p]) for p in purposes})]
     tables["tour_destination"] = [
         _table(
@@ -539,8 +562,8 @@ def _simulator(settings, landuse, coefficients) -> dict:
     """What the simulators of engine.js read"""
     table = settings._mode_table
     d = coefficients.departure_mode
-    car = coefficients.car_ownership
-    frequency = coefficients.tour_frequency
+    car = _written(coefficients.car_ownership)
+    frequency = _written(coefficients.tour_frequency)
     zone_columns = list(car["zone_columns"])
     zone_columns += [c for entry in frequency.values() for c in entry["zone_columns"]]
     zone_columns = list(dict.fromkeys(zone_columns))

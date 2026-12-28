@@ -264,8 +264,8 @@ per trip with `party_id`, `purpose` (that of its destination, `lodging`, or `gat
 `destination_id`, `mode` and `hour`. A tour that ends at a gateway counts as one from the lodging. A survey with a table
 of parties and a diary of geocoded trips maps onto these: the zones of both trip ends; the party size, purpose of the
 visit, lodging, nights and income to the parties; the transport used to `car`; and the airport-to-lodging mode to
-[`gateway_trips`](#calibration) shares of that region. The OahuMPO 2024 Visitor Survey has such tables, as described by
-OahuMPO's visitor model documentation ([OahuTDFM](https://github.com/OahuMPO/OahuTDFM)). What else parties differ by,
+[`gateway_trips`](#calibration) shares of that region. The 2024 Oahu Visitor Survey has such tables, a main survey of parties and a travel
+diary of trips ([final report](https://oahumpo.org/?wpfb_dl=3444)). What else parties differ by,
 such as the market they come from, goes into the segments.
 
 ```python

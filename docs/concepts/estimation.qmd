@@ -177,6 +177,7 @@ A parameter is a **key** of a coefficient file, dotted, such as `utility.all.wal
 | `spec.set(key, value)` | A number, an expression of betas, or a list of them |
 | `spec[key]` | What the key holds now |
 | `spec.hours(purpose, out_hour, ret_hour, duration)` | The 72 hour terms of a purpose on three bases |
+| `spec.mode_hours(purpose, mode, out_hour, ret_hour, duration)` | The 72 [shifts of a mode](../files/departure-mode.qmd#mode-departure) on three bases |
 
 A key under `all` sets every purpose, and a later call for one purpose overrides it, as in the
 [files](../files/index.qmd#merging-purpose-entries). The keys are those of the data: a purpose that it doesn't hold raises a
@@ -226,11 +227,15 @@ $$I_m = c_m + \tau \ln \sum_{pq} \exp \frac{D_{pq} + g_{mpq}}{\tau}$$
 The two parts are estimated in turn: a joint likelihood is too slow in Biogeme.
 
 **`departure_time(survey, purpose)`** is the hours given the mode, one purpose at a time, over the 300 hour pairs, with
-the legs as data. It estimates the purpose's hour terms. `time_scale` is not estimated here.
+the legs as data. It estimates the purpose's hour terms, and the [shifts by
+mode](../files/departure-mode.qmd#mode-departure) of those terms: `spec.mode_hours(purpose, mode, ...)` puts a mode's
+on bases, and `write` puts them in the CSV of `mode_departure`. Leave one mode or more without shifts, as the purpose's
+terms would not be identified otherwise. `time_scale` is not estimated here.
 
 **`mode_choice(survey)`** is the mode, all purposes together, with the departure terms $D_{pq} / \tau$ as data. Since
 those are held in units of $\tau$, a result that moves a purpose's `time_scale` also writes that purpose's hour terms,
-multiplied by the new scale over the old one. The shifts of `person_type_departure` don't move with it, so
+multiplied by the new scale over the old one. The shifts of `person_type_departure` and `mode_departure` don't move
+with it, so
 [`estimate`](`~simpletour.estimation.estimate`) raises, before Biogeme runs, where a specification doesn't keep the
 `time_scale` of a purpose with shifts at the file's value.
 
@@ -248,6 +253,7 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 | `nesting.<purpose>.lot_scale` | Fixed |
 | `departure.<purpose>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | $X_{h_1 h_2}$, in `departure_time` |
 | `person_type_departure` | Fixed: data |
+| `mode_departure.<purpose>.<mode>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | Added to the mode's $X_{h_1 h_2}$, in `departure_time`; of the CSV table |
 
 The scales must satisfy the [order that the model checks](../files/checks.qmd). Biogeme only bounds each one,
 so where a result breaks the order, `write` fails: tie or fix a scale. `spec.free` also bounds a `time_scale` below by

@@ -87,6 +87,30 @@ trip_distances:
   shopping: 4.1
 ```
 
+## Departure and return hours by mode {#mode-hours}
+
+`mode_departure_hours` and `mode_return_hours` give, by purpose and mode, the share of that mode's tours of the purpose
+with the outbound, or return, departure in each clock hour. Calibration moves the mode's [shifts by
+mode](departure-mode.qmd#mode-departure) of the outbound or return hour terms, by the same step as `departure_hours`
+moves the purpose's; the other modes keep their terms. The shares of each purpose and mode add up to at most 1, and
+there is no `all` purpose. In the report, `purpose` is the purpose and mode, such as `work.car_driver`. A shift also
+changes what the mode is worth, so give it a `mode_shares` target too where its share should stay.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+mode_departure_hours:
+  work:
+    car_driver: {7: 0.2, 8: 0.25}
+    bus: {7: 0.3}
+mode_return_hours:
+  shopping:
+    bus: {12: 0.2, 13: 0.18}
+```
+
+`departure_hours` can be given for the same purpose: it moves the terms that every mode shares, and the mode targets
+the differences from them. Don't target an hour for every mode as well as for the purpose, which sets it twice.
+`write_coefficients` writes the shifts to the CSV file of `mode_departure` in `departure_mode.yml`, or else to
+`mode_departure.csv`, which it then names there.
+
 ## Tour rates by district {#district-rates}
 
 A purpose's `tour_rates` can also give rates by home district, such as councils: `column` is a numeric

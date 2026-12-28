@@ -48,7 +48,8 @@ def mode_choice(survey: Survey) -> EstimationData:
 
     # float64 (n, pairs): the engine's departure term over time_scale, which holds the hour terms in its units
     departure = observed["departure"][keep] / coefficients.time_scale[sample.purpose, None]
-    offset = observed["offset"][keep]  # (n, modes, pairs)
+    # (n, modes, pairs), with what a mode's shifts of the hour terms add to its departure term
+    offset = observed["offset"][keep] + observed["shift_pairs"][keep]
     open_pairs = np.isfinite(offset) & np.isfinite(departure)[:, None, :]
     offset = np.where(open_pairs, offset, 0.0)
     x = np.where(open_pairs[..., None], observed["terms"][keep], 0.0)  # (n, modes, pairs, terms)
@@ -159,12 +160,16 @@ def mode_choice(survey: Survey) -> EstimationData:
                     columns[f"basis.{key}"] = column
                     values[key], of_column[m][key] = coefficient, f"basis.{key}"
 
-    # X is (hours + shift) / time_scale, and the shifts of a person type's table stay as they are: the purposes with
-    # shifts keep their scale. Also those without a tour, which a scale under `all` moves
+    # X is (hours + shift) / time_scale, and the shifts of a person type's or mode's table stay as they are: the
+    # purposes with shifts keep their scale. Also those without a tour, which a scale under `all` moves
     shifted = [
         r
         for r in range(len(settings.purposes))
-        if any((getattr(coefficients, f"{t}_pt")[r] != getattr(coefficients, t)[r]).any() for t in DEPARTURE_TERMS)
+        if any(
+            (getattr(coefficients, f"{t}_pt")[r] != getattr(coefficients, t)[r]).any()
+            or getattr(coefficients, f"{t}_mode")[r].any()
+            for t in DEPARTURE_TERMS
+        )
     ]
     for r in shifted:
         values[f"nesting.{settings.purposes[r]}.time_scale"] = float(coefficients.time_scale[r])
@@ -178,7 +183,8 @@ def mode_choice(survey: Survey) -> EstimationData:
             held = spec._at(place)
             if not (isinstance(held, (int, float)) and held == coefficients.time_scale[r]):
                 raise ValueError(
-                    f"mode_choice: person_type_departure shifts don't move with {place}: keep it at the file's value"
+                    f"mode_choice: departure shifts by person type or mode don't move with {place}: keep it at the "
+                    "file's value"
                 )
 
         # The value of the row's purpose, car sufficiency or purpose and band: the commonest value, and what the keys

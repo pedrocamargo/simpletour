@@ -758,7 +758,8 @@ class DemandModel:
         """Write the coefficient files with the model's current values
 
         Values that differ from the files of the settings become entries of their purpose; files with such values lose
-        their comments.
+        their comments. Changed shifts of the hour terms by mode go to the CSV of `mode_departure` in
+        departure_mode.yml, `mode_departure.csv` where it names none.
 
         Parameters
         ----------

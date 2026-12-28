@@ -93,6 +93,7 @@ One per step, in the folder that `coefficients` of the settings names, with thes
 | [`departure_mode.yml`](departure-mode.qmd) | 5 and 6, departure time and mode; also every destination logsum |
 | [`stops.yml`](stops.qmd) | 7, stops |
 | [CSV shifts by person type](departure-mode.qmd#person-type-departure), optional | 5 and 6, named by `departure_mode.yml` |
+| [CSV shifts by mode](departure-mode.qmd#mode-departure), optional | 5 and 6 and the destination logsums, named by `departure_mode.yml` |
 
 The [calibration targets](calibration-targets.qmd) are read by calibration only. What a model gives and a run writes is
 on the page [Outputs](outputs.qmd).

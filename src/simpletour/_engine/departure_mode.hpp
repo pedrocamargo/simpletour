@@ -14,6 +14,8 @@
 // An hourly parking charge is a term of every hour pair of a car driver, by the hours between the two departures: a
 // duration term that depends on the destination. A car driver's exp(D[p, q] / time_scale) then does too.
 //
+// A mode may shift the purpose's hour terms. Its D, and the hour pairs that it draws, are then its own.
+//
 // simulate_tours: every leaf of one tour's tree, its draws and, where a lot can be used or on request, its
 // probabilities.
 //
@@ -115,11 +117,21 @@ struct Model {
     const double *out_hour, *ret_hour, *duration;           // NP, 24
     const double *out_hour_type, *ret_hour_type, *duration_type;  // NP, n_person_types, 24
     int32_t n_person_types;
+    const double *mode_out_hour, *mode_ret_hour, *mode_duration;  // NP, M, 24: the modes' shifts; null without any
     const double* parking_rate;  // Z: per hour; null without an hourly charge
     const double* parking_cap;   // Z: the most a tour pays of it; inf without a cap
     const double* free_share;    // NP, Z: the share of car drivers who pay no parking, in the logsums; null without
     int32_t ref_period;          // whose road distance damps the costs that are paid once a tour
 
+    // Whether mode m has shifts of the hour terms of purpose r
+    bool shifted(int r, int m) const {
+        if (!mode_out_hour) return false;
+        const int64_t at = (static_cast<int64_t>(r) * modes.n + m) * HOURS;
+        for (int64_t i = at; i < at + HOURS; ++i) {
+            if (mode_out_hour[i] != 0.0 || mode_ret_hour[i] != 0.0 || mode_duration[i] != 0.0) return true;
+        }
+        return false;
+    }
     int32_t n_fare_rows() const { return n_fares * skims.n_transit; }
     int32_t n_segments() const { return n_bands * n_fares * N_LOGSUM_SEGMENTS; }  // logsum segments
     // The utility terms of purpose r with the cost of VoT band b
@@ -285,6 +297,44 @@ struct HourPairs {
     }
 };
 
+// The hour pairs of purpose r on the hour terms out, ret and duration, 24 each, with the shifts of mode m; -1: without
+inline void set_hours(const Model& model, int r, int m, const double* out, const double* ret, const double* duration,
+                      HourPairs& hours) {
+    if (m < 0) {
+        hours.set(out, ret, duration, model.time_scale[r]);
+        return;
+    }
+    const int64_t at = (static_cast<int64_t>(r) * model.modes.n + m) * HOURS;
+    double o[HOURS], back[HOURS], away[HOURS];
+    for (int h = 0; h < HOURS; ++h) {
+        o[h] = out[h] + model.mode_out_hour[at + h];
+        back[h] = ret[h] + model.mode_ret_hour[at + h];
+        away[h] = duration[h] + model.mode_duration[at + h];
+    }
+    hours.set(o, back, away, model.time_scale[r]);
+}
+
+// The hour terms that the modes take: timing r < NP is that of purpose r, for its modes without shifts, and each mode
+// with shifts has one of its own after them
+struct Timings {
+    std::vector<int32_t> of;             // NP, M: the timing of each purpose's mode
+    std::vector<int32_t> purpose, mode;  // of each timing; mode -1 for a purpose's
+
+    explicit Timings(const Model& model) : of(model.n_purposes * model.modes.n), mode(model.n_purposes, -1) {
+        for (int r = 0; r < model.n_purposes; ++r) purpose.push_back(r);
+        for (int r = 0; r < model.n_purposes; ++r) {
+            for (int m = 0; m < model.modes.n; ++m) {
+                int32_t& t = of[r * model.modes.n + m] = r;
+                if (!model.shifted(r, m)) continue;
+                t = size();
+                purpose.push_back(r);
+                mode.push_back(m);
+            }
+        }
+    }
+    int size() const { return static_cast<int>(purpose.size()); }
+};
+
 // sums[p * P + q] = sum of E over the free hour pairs of period pair (p, q). weight, if given: a factor on each pair by
 // the hours between the two, that of an hourly parking charge
 inline void departure_sums(const HourPairs& hours, const Window& window, const int8_t* hour_period, int P, double* sums,
@@ -429,25 +479,85 @@ inline void exp_rows(float* u, int rows, int n, float* m) {
 
 // ---- Destination logsums ----
 
-struct PurposeLogsum {
-    std::vector<TransitCoef> transit;  // bands, fare rows: band * fare rows + fare row
-    std::vector<LegCoef> legs;         // bands, M
-    std::vector<float> parking;        // bands: cost * parking_share, the utility of a unit of a zone's parking cost
+// The departure terms of a purpose's logsums on one timing
+struct Departure {
     std::vector<float> W;  // P, P: exp((D[p, q] - max D) / time_scale), 0 when q < p
     // bands, P * P, Z: W of a car driver to each destination, with its hourly charge; empty without one
     std::vector<float> W_parking;
-    bool formed;               // the cost is a Money, and the next four are used
-    std::vector<Money> money;  // bands
     // Where there is an hourly charge, whose utility depends on the origin: P * P, 24, the sum of E of the period
     // pair's hour pairs by the hours between the two, and the factor from such sums to W
     std::vector<double> by_hours;
     double to_W;
-    float max_D, ln_sum;   // ln_sum: time_scale * ln sum exp(D / time_scale), the pair sum of a flat mode
+    float max_D, ln_sum;  // ln_sum: time_scale * ln sum exp(D / time_scale), the pair sum of a flat mode
+};
+
+struct PurposeLogsum {
+    std::vector<TransitCoef> transit;  // bands, fare rows: band * fare rows + fare row
+    std::vector<LegCoef> legs;         // bands, M
+    std::vector<float> parking;        // bands: cost * parking_share, the utility of a unit of a zone's parking cost
+    bool formed;               // the cost is a Money, and money is used
+    std::vector<Money> money;  // bands
+    std::vector<Departure> departures;    // the purpose's, then those of its modes with shifts
+    std::vector<int32_t> departure_of;    // M: of each mode
     float time_scale, lot_scale;
     std::vector<float> inv;     // M: 1 / the scale of each mode's parent
     std::vector<float> factor;  // n_nests, then 1 for the root: each nest's scale over its parent's
     std::vector<float> asc;     // N_LOGSUM_SEGMENTS, M: asc / the scale of the mode's parent; -inf if the segment can't
 };
+
+// The departure terms of purpose r with the shifts of mode m, -1 without; formed: whether its cost is a Money
+inline Departure departure_logsum(const Model& model, int r, int m, bool formed) {
+    const int P = model.skims.P;
+    Departure u;
+    HourPairs hours;
+    set_hours(model, r, m, model.out_hour + r * HOURS, model.ret_hour + r * HOURS, model.duration + r * HOURS, hours);
+    std::vector<double> D(P * P);
+    departure_terms(hours, Window(), model.hour_period, P, D.data());
+    const double max_D = *std::max_element(D.begin(), D.end());
+    double sum = 0.0;
+    u.W.resize(P * P);
+    for (int i = 0; i < P * P; ++i) {
+        const double w = std::exp((D[i] - max_D) / model.time_scale[r]);
+        u.W[i] = static_cast<float>(w);
+        sum += w;
+    }
+    u.max_D = static_cast<float>(max_D);
+    u.ln_sum = static_cast<float>(model.time_scale[r] * std::log(sum) + max_D);
+    if (!model.parking_rate) return u;
+    const int64_t Z = model.skims.Z;
+    const double time_scale = model.time_scale[r];
+    const double to_W = std::exp(hours.top - max_D / time_scale);  // from a sum of E
+    if (formed) {
+        u.to_W = to_W;
+        u.by_hours.assign(P * P * HOURS, 0.0);
+        for (int h1 = 0; h1 < HOURS; ++h1) {
+            for (int h2 = h1; h2 < HOURS; ++h2) {
+                const int pq = model.hour_period[h1] * P + model.hour_period[h2];
+                u.by_hours[pq * HOURS + h2 - h1] += hours.E[h1 * HOURS + h2];
+            }
+        }
+        return u;
+    }
+    u.W_parking.resize(model.n_bands * P * P * Z);
+    std::vector<double> sums(P * P);
+    for (int b = 0; b < model.n_bands; ++b) {
+        const double* c = model.terms(r, b);
+        const double k = c[COST] * c[PARKING_SHARE] / time_scale;
+        for (int64_t j = 0; j < Z; ++j) {
+            float* to = u.W_parking.data() + b * P * P * Z + j;
+            if (model.parking_rate[j] <= 0.0) {
+                for (int i = 0; i < P * P; ++i) to[i * Z] = u.W[i];
+                continue;
+            }
+            double weight[HOURS];
+            parking_charges(model, j, k, weight);
+            for (double& w : weight) w = std::exp(w);
+            departure_sums(hours, Window(), model.hour_period, P, sums.data(), weight);
+            for (int i = 0; i < P * P; ++i) to[i * Z] = static_cast<float>(sums[i] * to_W);
+        }
+    }
+    return u;
+}
 
 inline PurposeLogsum purpose_logsum(const Model& model, int r, const std::vector<float>& zone_fares) {
     const int P = model.skims.P;
@@ -480,52 +590,12 @@ inline PurposeLogsum purpose_logsum(const Model& model, int r, const std::vector
             u.asc.push_back(ok ? static_cast<float>(asc / model.scale_of(r, modes.nest[m])) : -INF);
         }
     }
-    HourPairs hours;
-    hours.set(model.out_hour + r * HOURS, model.ret_hour + r * HOURS, model.duration + r * HOURS, model.time_scale[r]);
-    std::vector<double> D(P * P);
-    departure_terms(hours, Window(), model.hour_period, P, D.data());
-    const double max_D = *std::max_element(D.begin(), D.end());
-    double sum = 0.0;
-    u.W.resize(P * P);
-    for (int i = 0; i < P * P; ++i) {
-        const double w = std::exp((D[i] - max_D) / model.time_scale[r]);
-        u.W[i] = static_cast<float>(w);
-        sum += w;
-    }
-    u.max_D = static_cast<float>(max_D);
-    u.ln_sum = static_cast<float>(model.time_scale[r] * std::log(sum) + max_D);
-    if (!model.parking_rate) return u;
-    const int64_t Z = model.skims.Z;
-    const double time_scale = model.time_scale[r];
-    const double to_W = std::exp(hours.top - max_D / time_scale);  // from a sum of E
-    if (u.formed) {
-        u.to_W = to_W;
-        u.by_hours.assign(P * P * HOURS, 0.0);
-        for (int h1 = 0; h1 < HOURS; ++h1) {
-            for (int h2 = h1; h2 < HOURS; ++h2) {
-                const int pq = model.hour_period[h1] * P + model.hour_period[h2];
-                u.by_hours[pq * HOURS + h2 - h1] += hours.E[h1 * HOURS + h2];
-            }
-        }
-        return u;
-    }
-    u.W_parking.resize(model.n_bands * P * P * Z);
-    std::vector<double> sums(P * P);
-    for (int b = 0; b < model.n_bands; ++b) {
-        const double* c = model.terms(r, b);
-        const double k = c[COST] * c[PARKING_SHARE] / time_scale;
-        for (int64_t j = 0; j < Z; ++j) {
-            float* to = u.W_parking.data() + b * P * P * Z + j;
-            if (model.parking_rate[j] <= 0.0) {
-                for (int i = 0; i < P * P; ++i) to[i * Z] = u.W[i];
-                continue;
-            }
-            double weight[HOURS];
-            parking_charges(model, j, k, weight);
-            for (double& w : weight) w = std::exp(w);
-            departure_sums(hours, Window(), model.hour_period, P, sums.data(), weight);
-            for (int i = 0; i < P * P; ++i) to[i * Z] = static_cast<float>(sums[i] * to_W);
-        }
+    u.departures.push_back(departure_logsum(model, r, -1, u.formed));
+    for (int m = 0; m < M; ++m) {
+        u.departure_of.push_back(0);
+        if (!model.shifted(r, m)) continue;
+        u.departure_of[m] = static_cast<int32_t>(u.departures.size());
+        u.departures.push_back(departure_logsum(model, r, m, u.formed));
     }
     return u;
 }
@@ -699,6 +769,7 @@ private:
     const int P_, M_;
     int64_t o0_ = 0, o_ = 0, jb_ = 0, je_ = 0;  // the gathered tile from o0_ and strip jb_ .. je_ - 1
     int t_ = 0, r_ = 0, b_ = 0, f_ = 0;  // b_: VoT band of the car and transit legs; f_: fare class of the transit legs
+    const Departure* departure_ = nullptr;  // of the mode that is being computed
     std::vector<float> ret_road_, ret_transit_, ret_active_;  // (matrix, origin of the tile) rows of W_
     std::vector<float> xo_, xr_, lo_, lr_;  // rows of BLOCK: period, (station, period)
     std::vector<float> value_;  // M rows of BLOCK: the inclusive value of each mode, over its parent's scale
@@ -711,6 +782,10 @@ private:
     // band and fare row, W_: the flat fares between the origin's fare zone and that of each destination of the strip
     std::vector<float> flat_out_, flat_ret_;
 
+    void timing(int m) {
+        const PurposeLogsum& u = setup_.purposes[r_];
+        departure_ = &u.departures[u.departure_of[m]];
+    }
     const float* ret_transit(int g) const { return ret_transit_.data() + g * model_.skims.PT * N_TRANSIT * TILE * W_; }
     float* row(int m) { return value_.data() + m * BLOCK; }
     float* free_row(int m) { return free_.data() + m * BLOCK; }
@@ -739,15 +814,16 @@ private:
         const double share = model_.terms(r_, b_)[PARKING_SHARE], time_scale = model_.time_scale[r_];
         for (int i = 0; i < n; ++i) {
             if (model_.parking_rate[j0 + i] <= 0.0) {
-                for (int pq = 0; pq < P_ * P_; ++pq) W_block_[pq * BLOCK + i] = u.W[pq];
+                for (int pq = 0; pq < P_ * P_; ++pq) W_block_[pq * BLOCK + i] = departure_->W[pq];
                 continue;
             }
             double weight[HOURS];
             parking_charges(model_, j0 + i, share, weight);
             for (double& w : weight) w = std::exp(damp_once()[i] * money.utility(w) / time_scale);
             for (int pq = 0; pq < P_ * P_; ++pq) {
-                const double sum = std::inner_product(weight, weight + HOURS, u.by_hours.data() + pq * HOURS, 0.0);
-                W_block_[pq * BLOCK + i] = static_cast<float>(sum * u.to_W);
+                const double* by_hours = departure_->by_hours.data() + pq * HOURS;
+                const double sum = std::inner_product(weight, weight + HOURS, by_hours, 0.0);
+                W_block_[pq * BLOCK + i] = static_cast<float>(sum * departure_->to_W);
             }
         }
     }
@@ -814,7 +890,7 @@ private:
 
     // sum = sum over p <= q of W[p, q] xo[p] xr[q]
     void pair_sum(float* __restrict sum, int n) {
-        const float* W = setup_.purposes[r_].W.data();
+        const float* W = departure_->W.data();
         float acc[BLOCK];
         std::fill_n(sum, n, 0.f);
         for (int p = 0; p < P_; ++p) {
@@ -838,7 +914,7 @@ private:
     // Mode inclusive value from the pair sum and the maxima (mo, mr) taken out of the leg exponentials at `scale`
     void inclusive(float* __restrict value, float* __restrict sum, const float* __restrict mo,
                    const float* __restrict mr, float scale, int n) {
-        const float time_scale = setup_.purposes[r_].time_scale, max_D = setup_.purposes[r_].max_D;
+        const float time_scale = setup_.purposes[r_].time_scale, max_D = departure_->max_D;
         log_block(sum, n);
         for (int i = 0; i < n; ++i) value[i] = time_scale * sum[i] + scale * (mo[i] + mr[i]) + max_D;
     }
@@ -944,7 +1020,7 @@ private:
     void active(float* __restrict value, int field, int64_t j0, int n, float k_km, float max_km) {
         const float* __restrict out = model_.skims.active + (field * Z_ + o_) * Z_ + j0;
         const float* __restrict ret = ret_active_.data() + (field * TILE + t_) * W_ + (j0 - jb_);
-        const float flat = setup_.purposes[r_].ln_sum;
+        const float flat = departure_->ln_sum;
         for (int i = 0; i < n; ++i) value[i] = active_leg(out[i], k_km, max_km) + active_leg(ret[i], k_km, max_km) + flat;
     }
 
@@ -1062,7 +1138,7 @@ private:
                     add_product(acc, lo_.data() + (l * P_ + p) * BLOCK, lr_.data() + (l * P_ + q) * BLOCK, n);
                 }
                 pow_block(acc, theta, n);
-                axpy(sum, u.W[p * P_ + q], acc, n);
+                axpy(sum, departure_->W[p * P_ + q], acc, n);
             }
         }
         inclusive(value, sum, mo, mr, u.lot_scale, n);
@@ -1075,6 +1151,7 @@ private:
         if (u.formed) damping(j0, n);
         // The walk and bike modes, which the bands and fare classes share
         for (int m : groups.active) {
+            timing(m);
             active(row(m), modes.field(m), j0, n, u.legs[m].km_active, u.legs[m].max_km);
             over_parent_scale(row(m), m, n);
         }
@@ -1090,8 +1167,11 @@ private:
                 float* free = driver && share ? free_row(m) : nullptr;
                 const float* by_destination = nullptr;
                 int64_t stride = Z_;
-                if (driver && !u.W_parking.empty()) by_destination = u.W_parking.data() + b_ * P_ * P_ * Z_ + j0;
-                if (driver && !u.by_hours.empty()) {
+                timing(m);
+                if (driver && !departure_->W_parking.empty()) {
+                    by_destination = departure_->W_parking.data() + b_ * P_ * P_ * Z_ + j0;
+                }
+                if (driver && !departure_->by_hours.empty()) {
                     hourly(j0, n);
                     by_destination = W_block_.data();
                     stride = BLOCK;
@@ -1113,6 +1193,7 @@ private:
             // The fare classes differ in the transit legs only
             for (f_ = 0; f_ < model_.n_fares; ++f_) {
                 for (int m : groups.transit) {
+                    timing(m);
                     walk_transit(row(m), m, j0, n);
                     over_parent_scale(row(m), m, n);
                 }
@@ -1121,6 +1202,7 @@ private:
                         std::fill_n(row(m), n, -INF);
                         continue;
                     }
+                    timing(m);
                     if (modes.parks(m)) {
                         park_and_ride(row(m), m, j0, n);
                     } else {
@@ -1250,6 +1332,7 @@ struct Observed {
     double* log_probability;  // n, 2: of the mode, and of the hours given the mode
     double* parking_hours;    // n, 24: the utility of the hourly charge of a car driver by the hours away; come with 0
     double* parking_pairs;    // n, pairs: what that charge adds to the departure term of a car driver; come with 0
+    double* shift_pairs;      // n, Modes::n, pairs: what a mode's shifts add to its departure term; come with 0
 };
 
 struct DrawKeys {
@@ -1292,6 +1375,8 @@ struct TourSetup {
     std::vector<float> zone_fares;  // of zone_fare_utilities, which the transit coefficients point into
     ModeGroups groups;
     Children children;
+    const Timings timings;
+    const bool by_mode;  // whether the expected sums hold those of each mode by outbound and return hour
     std::vector<int> pair_p, pair_q;
     std::vector<int32_t> leaf_mode;            // n_leaves
     int32_t station_leaves[2] = {0, 0};        // the leaves from the first station-access mode's to the last one's
@@ -1300,13 +1385,14 @@ struct TourSetup {
     std::vector<double> lambda;                // NP, n_nodes
     std::vector<int32_t> parent;               // n_leaves + n_nodes
     std::vector<uint64_t> leaf_key, node_key;  // n_leaves, n_nodes
-    std::vector<HourPairs> hours;              // NP, person types
-    std::vector<double> free_D;                // NP, person types, P, P
+    std::vector<HourPairs> hours;              // timings, person types
+    std::vector<double> free_D;                // timings, person types, P, P
 
-    TourSetup(const Model& model, const DrawKeys& keys)
+    TourSetup(const Model& model, const DrawKeys& keys, bool by_mode = false)
         : P(model.skims.P), M(model.modes.n), N(model.modes.n_nests), n_pairs(P * (P + 1) / 2),
-          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(M + n_pairs + 3 * HOURS),
-          zone_fares(zone_fare_utilities(model)), groups(model.modes), children(model.modes) {
+          n_leaves(M * n_pairs), n_nodes(N + M), n_sums(M + n_pairs + (3 + (by_mode ? 2 * M : 0)) * HOURS),
+          zone_fares(zone_fare_utilities(model)), groups(model.modes), children(model.modes), timings(model),
+          by_mode(by_mode) {
         const Modes& modes = model.modes;
         for (int p = 0; p < P; ++p) {
             for (int q = p; q < P; ++q) {
@@ -1333,8 +1419,8 @@ struct TourSetup {
         for (int n = 0; n < N; ++n) node_key.push_back(alt_key(keys.node_base + 100 + modes.nest_code[n]));
         for (int m = 0; m < M; ++m) node_key.push_back(alt_key(keys.node_base + modes.code[m]));
         const int types = model.n_person_types, G = model.skims.n_transit;
-        hours.resize(model.n_purposes * types);
-        free_D.resize(model.n_purposes * types * P * P);
+        hours.resize(timings.size() * types);
+        free_D.resize(timings.size() * types * P * P);
         for (int r = 0; r < model.n_purposes; ++r) {
             lambda.insert(lambda.end(), model.nest_scale + r * N, model.nest_scale + (r + 1) * N);
             lambda.insert(lambda.end(), M, model.time_scale[r]);
@@ -1347,11 +1433,14 @@ struct TourSetup {
                     }
                 }
             }
+        }
+        for (int i = 0; i < timings.size(); ++i) {
+            const int r = timings.purpose[i];
             for (int t = 0; t < types; ++t) {
-                const int i = r * types + t;
-                hours[i].set(model.out_hour_type + i * HOURS, model.ret_hour_type + i * HOURS,
-                             model.duration_type + i * HOURS, model.time_scale[r]);
-                departure_terms(hours[i], Window(), model.hour_period, P, free_D.data() + i * P * P);
+                const int at = i * types + t, row = (r * types + t) * HOURS;
+                set_hours(model, r, timings.mode[i], model.out_hour_type + row, model.ret_hour_type + row,
+                          model.duration_type + row, hours[at]);
+                departure_terms(hours[at], Window(), model.hour_period, P, free_D.data() + at * P * P);
             }
         }
     }
@@ -1367,7 +1456,12 @@ public:
           share_(setup.n_leaves + SPARE), per_E_(P_ * P_ + SPARE), cum_(setup.n_nodes + SPARE),
           pairs_(M_ + SPARE), p_mode_(M_ + SPARE), value_(M_ + setup.N + SPARE), scaled_item_(M_ + setup.N + SPARE),
           sum_(setup.N + 1 + SPARE), lp_(setup.N + 1 + SPARE), stations_(setup.groups.stations.size()),
-          g_(HOURS + SPARE), weight_(HOURS + SPARE), D_parking_(P_ * P_ + SPARE), per_parking_(P_ * P_ + SPARE) {
+          g_(HOURS + SPARE), weight_(HOURS + SPARE), D_parking_(P_ * P_ + SPARE), per_parking_(P_ * P_ + SPARE),
+          timed_(M_ + SPARE), D_free_(M_ + SPARE), D_mode_(M_ + SPARE) {
+        if (setup.timings.size() > model.n_purposes) {
+            busy_D_.resize(M_ * P_ * P_ + SPARE);
+            charged_D_.resize(M_ * P_ * P_ + SPARE);
+        }
         // The threads' workers are allocated together and write to these for every tour: without the spare room two
         // of them would write to one cache line, and wait for each other
         int most = 0;
@@ -1409,6 +1503,12 @@ public:
             const double* D = D_.data();
             if (placed) {
                 D = utilities(i, window, busy);
+                for (int m = 0; m < M_; ++m) {
+                    for (int k = 0; D_free_[m] != D && k < n_pairs; ++k) {
+                        const int pq = setup_.pair_p[k] * P_ + setup_.pair_q[k];
+                        if (D[pq] > NEG_INF) seen.shift_pairs[(i * M_ + m) * n_pairs + k] = D_free_[m][pq] - D[pq];
+                    }
+                }
             } else {
                 departure_terms(hours, window, model_.hour_period, P_, D_.data());
             }
@@ -1422,14 +1522,18 @@ public:
             const bool timed = h1 >= 0 && h2 >= 0;
             const double* D_parking = placed && pays_hourly(i) ? D_parking_.data() : nullptr;
             if (placed) {
-                split_legs(i, probe, window, D, seen.terms + i * M_ * n_pairs * N_ESTIMATED,
+                split_legs(i, probe, window, seen.terms + i * M_ * n_pairs * N_ESTIMATED,
                            seen.offset + i * M_ * n_pairs);
             }
             if (D_parking) {
                 for (int n = 0; n < HOURS; ++n) seen.parking_hours[i * HOURS + n] = g_[n] * model_.time_scale[r];
+                // on the hour terms of the observed car driver mode, which may have shifts
+                const bool driver = m >= 0 && model_.modes.kind[m] == CAR_DRIVER;
+                const double* with = driver ? D_mode_[m] : D_parking;
+                const double* without = driver ? D_free_[m] : D;
                 for (int k = 0; k < n_pairs; ++k) {
                     const int pq = setup_.pair_p[k] * P_ + setup_.pair_q[k];
-                    if (D[pq] > NEG_INF) seen.parking_pairs[i * n_pairs + k] = D_parking[pq] - D[pq];
+                    if (without[pq] > NEG_INF) seen.parking_pairs[i * n_pairs + k] = with[pq] - without[pq];
                 }
             }
             if (placed && m >= 0) {
@@ -1439,13 +1543,9 @@ public:
                 if (timed && window.has(h1, h2)) {
                     const int p = model_.hour_period[h1], q = model_.hour_period[h2];
                     const int k = p * (2 * P_ - p - 1) / 2 + q;  // of the pair (p, q)
-                    double x = hours.X[h1 * HOURS + h2];
-                    const double* departure = D;
-                    if (D_parking && model_.modes.kind[m] == CAR_DRIVER) {
-                        x += g_[h2 - h1];
-                        departure = D_parking;
-                    }
-                    lp[1] = std::log(share_[m * n_pairs + k]) + x - departure[p * P_ + q] / model_.time_scale[r];
+                    double x = timed_[m]->X[h1 * HOURS + h2];
+                    if (D_parking && model_.modes.kind[m] == CAR_DRIVER) x += g_[h2 - h1];
+                    lp[1] = std::log(share_[m * n_pairs + k]) + x - D_mode_[m][p * P_ + q] / model_.time_scale[r];
                 } else if (timed) {
                     lp[1] = NEG_INF;
                 }
@@ -1482,6 +1582,12 @@ private:
     // Of a car driver who pays an hourly charge: its utility over time_scale by the hours between the two departures,
     // the exponential of that, the departure terms with it, and per_E_ for those who pay (probabilities)
     std::vector<double> g_, weight_, D_parking_, per_parking_;
+    // Of each mode of the tour that utilities took last: its hour pairs, its departure terms without the hourly charge
+    // and those that its utilities take. Where a mode has shifts, the departure terms of a busy person, and of one who
+    // pays by the hour, M, P * P
+    std::vector<const HourPairs*> timed_;
+    std::vector<const double*> D_free_, D_mode_;
+    std::vector<double> busy_D_, charged_D_;
     // The cost of the tour that set_cost took last: whether it is a Money, its coefficients times the tour's factor,
     // and the damping of what is paid once a tour
     bool formed_ = false;
@@ -1652,6 +1758,34 @@ private:
             departure_terms(hours, window, model_.hour_period, P_, D_parking_.data(), weight_.data());
         }
 
+        for (int m = 0; m < M_; ++m) {
+            const int t = setup_.timings.of[r * M_ + m];
+            const HourPairs* own = &hours;
+            const double* without = D;
+            if (t != r) {  // the mode's shifts
+                const int at = t * model_.n_person_types + type;
+                own = &setup_.hours[at];
+                without = setup_.free_D.data() + at * P_ * P_;
+                if (busy) {
+                    double* to = busy_D_.data() + m * P_ * P_;
+                    departure_terms(*own, window, model_.hour_period, P_, to);
+                    without = to;
+                }
+            }
+            const double* with = without;
+            if (hourly && modes.kind[m] == CAR_DRIVER) {
+                with = D_parking_.data();
+                if (t != r) {
+                    double* to = charged_D_.data() + m * P_ * P_;
+                    departure_terms(*own, window, model_.hour_period, P_, to, weight_.data());
+                    with = to;
+                }
+            }
+            timed_[m] = own;
+            D_free_[m] = without;
+            D_mode_[m] = with;
+        }
+
         for (size_t s = 0; s < stations_.size(); ++s) {
             const int m = setup_.groups.stations[s];
             candidates(model_.candidates + modes.at[m], modes.k[m], o, stations_[s].at);
@@ -1680,7 +1814,7 @@ private:
             Station* lots = slot >= 0 && modes.parks(m) ? &stations_[slot] : nullptr;
             const int n_lots = lots ? static_cast<int>(lots->at.size()) : 0;
             const double constant = constant_[m];
-            const double* departure = hourly && modes.kind[m] == CAR_DRIVER ? D_parking_.data() : D;
+            const double* departure = D_mode_[m];
             for (int k = 0; k < n_pairs; ++k) {
                 const int p = setup_.pair_p[k], q = setup_.pair_q[k];
                 double legs_pq;
@@ -1740,7 +1874,7 @@ private:
             Station& station = stations_[slot];
             const int k = j - m * n_pairs, p = setup_.pair_p[k], q = setup_.pair_q[k];
             const int n = static_cast<int>(station.at.size());
-            const double base = constant_[m] + D[p * P_ + q];
+            const double base = constant_[m] + D_mode_[m][p * P_ + q];
             int count = n;
             if (modes.parks(m)) {
                 for (int l = 0; l < n; ++l) {
@@ -1793,7 +1927,7 @@ private:
                 if (model_.hour_period[h1] != p) continue;
                 for (int h2 = h1; h2 < HOURS; ++h2) {
                     if (model_.hour_period[h2] != q || !window.has(h1, h2)) continue;
-                    double v = hours.X[h1 * HOURS + h2] + gumbel(key, alt_key(h1 * HOURS + h2));
+                    double v = timed_[m]->X[h1 * HOURS + h2] + gumbel(key, alt_key(h1 * HOURS + h2));
                     if (g) v += g[h2 - h1];
                     if (v > best) {
                         best = v;
@@ -1820,8 +1954,7 @@ private:
     // theorem gives the slope of its log-sum, and the rest of the log-sum goes to the offset. A car driver's hourly
     // charge is split in the same way: cost and log_cost take their mean over the pair's free hour pairs under the car
     // driver's own probabilities, and the offset the rest of what the charge adds to the departure term D
-    void split_legs(int64_t i, TourWorker& probe, const Window& window, const double* D, double* terms,
-                    double* offset) {
+    void split_legs(int64_t i, TourWorker& probe, const Window& window, double* terms, double* offset) {
         const Modes& modes = model_.modes;
         const int r = tours_.purpose[i], type = tours_.person_type[i], n_pairs = setup_.n_pairs, K = N_ESTIMATED;
         const int band = tours_.band ? tours_.band[i] : 0;
@@ -1860,22 +1993,24 @@ private:
             }
         }
         const bool free = free_parker(i), hourly = pays_hourly(i);
-        const HourPairs& hours = setup_.hours[r * model_.n_person_types + type];
         double charge[HOURS] = {};
         std::vector<double> sum(P_ * P_);
-        if (hourly) {
-            parking_charges(model_, d, 1.0, charge);
-            departure_sums(hours, window, model_.hour_period, P_, sum.data(), weight_.data());
-        }
-        // The mean of a value by the hours away over each period pair's free hour pairs, into mean, P * P
+        if (hourly) parking_charges(model_, d, 1.0, charge);
+        // The mean of a value by the hours away over each period pair's free hour pairs of each car driver mode, into
+        // mean, M, P * P
         auto mean_by_pair = [&](const double* value, std::vector<double>& mean) {
-            double weighted[HOURS];
-            for (int n = 0; n < HOURS; ++n) weighted[n] = weight_[n] * value[n];
-            departure_sums(hours, window, model_.hour_period, P_, mean.data(), weighted);
-            for (int pq = 0; pq < P_ * P_; ++pq) mean[pq] = sum[pq] > 0.0 ? mean[pq] / sum[pq] : 0.0;
+            for (int m = 0; m < M_; ++m) {
+                if (modes.kind[m] != CAR_DRIVER) continue;
+                double weighted[HOURS];
+                for (int n = 0; n < HOURS; ++n) weighted[n] = weight_[n] * value[n];
+                double* to = mean.data() + m * P_ * P_;
+                departure_sums(*timed_[m], window, model_.hour_period, P_, sum.data(), weight_.data());
+                departure_sums(*timed_[m], window, model_.hour_period, P_, to, weighted);
+                for (int pq = 0; pq < P_ * P_; ++pq) to[pq] = sum[pq] > 0.0 ? to[pq] / sum[pq] : 0.0;
+            }
         };
-        std::vector<double> mean_charge(P_ * P_, 0.0);  // of the period pairs, in currency
-        std::vector<double> mean_money(P_ * P_);        // the same of a probe's utility of the charge
+        std::vector<double> mean_charge(M_ * P_ * P_, 0.0);  // of the period pairs, in currency
+        std::vector<double> mean_money(M_ * P_ * P_);        // the same of a probe's utility of the charge
         if (hourly) mean_by_pair(charge, mean_charge);
         for (int t = 0; t < K; ++t) {
             const int term = estimated_term(t);
@@ -1913,10 +2048,11 @@ private:
                         }
                     }
                     if ((term == COST || term == LOG_COST) && modes.kind[m] == CAR_DRIVER && !free) {
+                        const int64_t at = (m * P_ + p) * P_ + q;
                         if (probe.formed_) {
-                            x += probe.once(share * model_.parking_cost[d]) + mean_money[p * P_ + q];
+                            x += probe.once(share * model_.parking_cost[d]) + mean_money[at];
                         } else {
-                            x += share * (model_.parking_cost[d] + mean_charge[p * P_ + q]);
+                            x += share * (model_.parking_cost[d] + mean_charge[at]);
                         }
                     }
                     terms[(m * n_pairs + k) * K + t] = x;
@@ -1936,10 +2072,11 @@ private:
                 if (setup_.groups.slot[m] < 0) {
                     rest = 0.0;  // the probes are the legs themselves
                     const int pq = setup_.pair_p[k] * P_ + setup_.pair_q[k];
-                    if (hourly && modes.kind[m] == CAR_DRIVER && D[pq] > NEG_INF) {
+                    if (hourly && modes.kind[m] == CAR_DRIVER && D_free_[m][pq] > NEG_INF) {
+                        const int64_t at = static_cast<int64_t>(m) * P_ * P_ + pq;
                         const double mean =
-                            formed_ ? mean_money[pq] : beta[COST] * beta[PARKING_SHARE] * mean_charge[pq];
-                        rest = D_parking_[pq] - D[pq] - mean;
+                            formed_ ? mean_money[at] : beta[COST] * beta[PARKING_SHARE] * mean_charge[at];
+                        rest = D_mode_[m][pq] - D_free_[m][pq] - mean;
                     }
                     continue;
                 }
@@ -2002,6 +2139,7 @@ private:
         if (!sums) return;
 
         double* pair_sums = sums + M_;
+        const bool shifts = std::any_of(timed_.begin(), timed_.begin() + M_, [&](auto* own) { return own != &hours; });
         for (int m = 0; m < M_; ++m) sums[m] += p_mode_[m];
         for (int k = 0; k < n_pairs; ++k) {
             double p_pair = 0.0;
@@ -2009,12 +2147,18 @@ private:
             pair_sums[k] += p_pair;
             // the pair's probability per unit of E of its free hour pairs
             const int pq = setup_.pair_p[k] * P_ + setup_.pair_q[k];
-            if (D_parking) {  // the car drivers' share of it has hours of its own, per unit of E * weight_
+            // the car drivers' share of it has hours of its own where they pay by the hour, per unit of E * weight_,
+            // and the modes with shifts are added below
+            if (D_parking || shifts) {
                 double parking = 0.0, others = 0.0;
                 for (int m = 0; m < M_; ++m) {
-                    (modes.kind[m] == CAR_DRIVER ? parking : others) += p_mode_[m] * share_[m * n_pairs + k];
+                    if (timed_[m] != &hours) continue;
+                    (D_parking && modes.kind[m] == CAR_DRIVER ? parking : others) +=
+                        p_mode_[m] * share_[m * n_pairs + k];
                 }
-                per_parking_[pq] = parking > 0.0 ? parking * std::exp(hours.top - D_parking[pq] / time_scale) : 0.0;
+                if (D_parking) {
+                    per_parking_[pq] = parking > 0.0 ? parking * std::exp(hours.top - D_parking[pq] / time_scale) : 0.0;
+                }
                 p_pair = others;
             }
             per_E_[pq] = p_pair > 0.0 ? p_pair * std::exp(hours.top - D[pq] / time_scale) : 0.0;
@@ -2033,15 +2177,45 @@ private:
                 duration_sums[h2 - h1] += p_hours;
             }
         }
+        // by mode: M rows of 24 by outbound hour, then M by return hour
+        double* mode_sums = setup_.by_mode ? duration_sums + HOURS : nullptr;
+        if (!shifts && !mode_sums) return;
+        for (int m = 0; m < M_; ++m) {
+            const bool own = timed_[m] != &hours;
+            if ((!own && !mode_sums) || p_mode_[m] == 0.0) continue;
+            const HourPairs& of = *timed_[m];
+            const bool charged = D_parking && modes.kind[m] == CAR_DRIVER;
+            for (int k = 0; k < n_pairs; ++k) {
+                const int pq = setup_.pair_p[k] * P_ + setup_.pair_q[k];
+                const double p = p_mode_[m] * share_[m * n_pairs + k];
+                per_E_[pq] = p > 0.0 ? p * std::exp(of.top - D_mode_[m][pq] / time_scale) : 0.0;
+            }
+            for (int h1 = 0; h1 < HOURS; ++h1) {
+                for (int h2 = h1; h2 < HOURS; ++h2) {
+                    if (!window.has(h1, h2)) continue;
+                    double p = per_E_[model_.hour_period[h1] * P_ + model_.hour_period[h2]] * of.E[h1 * HOURS + h2];
+                    if (charged) p *= weight_[h2 - h1];
+                    if (own) {
+                        out_sums[h1] += p;
+                        ret_sums[h2] += p;
+                        duration_sums[h2 - h1] += p;
+                    }
+                    if (mode_sums) {
+                        mode_sums[m * HOURS + h1] += p;
+                        mode_sums[(M_ + m) * HOURS + h2] += p;
+                    }
+                }
+            }
+        }
     }
 };
 
 // lot_use: parked modes, S: the sums of the tours' probabilities of parking at each station, by each parked mode
-// expected: NP rows of Modes::n mode sums, the period pair sums, then 24 sums each by outbound hour, return hour and
-// hours between the two; or null
+// expected: NP rows of Modes::n mode sums, the period pair sums, 24 sums each by outbound hour, return hour and hours
+// between the two, then with by_mode 24 by outbound hour and 24 by return hour of each mode; or null
 inline void simulate_tours(const Model& model, const Tours& tours, const DrawKeys& keys, const Choices& choices,
-                           double* lot_use, double* expected) {
-    const TourSetup setup(model, keys);
+                           double* lot_use, double* expected, bool by_mode) {
+    const TourSetup setup(model, keys, by_mode);
     std::vector<int64_t> first;
     for (int64_t i = 0; i < tours.n; ++i) {
         if (i == 0 || tours.person_id[i] != tours.person_id[i - 1]) first.push_back(i);

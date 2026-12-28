@@ -289,6 +289,21 @@ def test_departure_mode_arrays(folder):
     shift = dm.out_hour_pt - dm.out_hour[:, None, :]
     assert shift[work, retired, 4] == pytest.approx(1.5) and np.count_nonzero(shift) == 1
     np.testing.assert_array_equal(dm.ret_hour_pt, np.repeat(dm.ret_hour[:, None, :], 8, axis=1))
+    assert not dm.out_hour_mode.any() and dm.out_hour_mode.shape == (6, 7, 24)
+
+
+def test_shifts_by_mode(folder):
+    edit(folder / "coefficients" / "departure_mode.yml", ["mode_departure"], "modes.csv")
+    path = folder / "coefficients" / "modes.csv"
+    rows = "purpose,mode,term,hour,value\nwork,bike,duration,4,1.5\n"
+    path.write_text(rows)
+    settings, coefficients = load(folder)
+    shift = coefficients.departure_mode.duration_mode
+    assert shift[settings.purposes.index("work"), BIKE, 4] == 1.5 and np.count_nonzero(shift) == 1
+    assert not coefficients.departure_mode.out_hour_mode.any()
+    path.write_text(rows.replace("bike", "tram"))
+    with pytest.raises(ValueError, match="modes.csv: unknown mode 'tram'"):
+        load(folder)
 
 
 def test_sections_merge_one_level_deep(folder):

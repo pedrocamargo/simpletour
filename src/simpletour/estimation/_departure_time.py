@@ -20,9 +20,11 @@ if TYPE_CHECKING:
 def departure_time(survey: Survey, purpose: str) -> EstimationData:
     """The choice among the 300 hour pairs of the purpose's tours with an observed mode and hours
 
-    The hour terms of `departure_mode.yml` are its places, `departure.<purpose>.out_hour`, `.ret_hour` and `.duration`;
-    `Spec.hours` puts them on bases. The hourly parking charge of a tour with an observed car driver mode goes with its
-    hour pairs, so the hour terms are estimated net of it.
+    The hour terms of `departure_mode.yml` are its places, `departure.<purpose>.out_hour`, `.ret_hour` and `.duration`,
+    and so are the shifts of each mode of the tours, `mode_departure.<purpose>.<mode>.out_hour` and so on, which
+    `Result.write` puts in the CSV of `mode_departure`. `Spec.hours` and `Spec.mode_hours` put them on bases. The hourly
+    parking charge of a tour with an observed car driver mode goes with its hour pairs, so the hour terms are estimated
+    net of it.
     """
     ctx, tours = survey._context(), survey._tours
     coefficients, settings = ctx.coefficients.departure_mode, ctx.settings
@@ -92,6 +94,9 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
         | {f"open{j}": open_pairs[:, j].astype(np.int8) for j in range(len(h1))}
         | {f"offset{j}": data[:, j] for j in range(len(h1))}
     )
+    # Dummies of the observed mode, which pick its shifts
+    modes = {int(m): settings._mode_table.names[m] for m in np.unique(mode)}
+    table = table.assign(**{f"is.{name}": (mode == m).astype(np.int8) for m, name in modes.items()})
 
     places = [f"departure.{purpose}.{term}" for term in DEPARTURE_TERMS]
     scale_place = f"nesting.{purpose}.time_scale"
@@ -99,6 +104,12 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
         place: getattr(coefficients, term)[r].tolist() for place, term in zip(places, DEPARTURE_TERMS, strict=True)
     }
     values[scale_place] = float(coefficients.time_scale[r])
+    shift_places = {
+        name: [f"mode_departure.{purpose}.{name}.{term}" for term in DEPARTURE_TERMS] for name in modes.values()
+    }
+    for m, name in modes.items():
+        for place, term in zip(shift_places[name], DEPARTURE_TERMS, strict=True):
+            values[place] = getattr(coefficients, f"{term}_mode")[r, m].tolist()
 
     def loglike(spec: Spec) -> Any:
         from biogeme import models
@@ -113,6 +124,14 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
             j: out[a] + ret[b] + duration[b - a] + Variable(f"offset{j}")
             for j, (a, b) in enumerate(zip(h1.tolist(), h2.tolist(), strict=True))
         }
+        for name, by_term in shift_places.items():
+            shifts = [spec._at(place) for place in by_term]
+            if all(isinstance(value, (int, float)) and value == 0 for values in shifts for value in values):
+                continue
+            own_out, own_ret, own_duration = ([value / scale for value in values] for values in shifts)
+            is_mode = Variable(f"is.{name}")
+            for j, (a, b) in enumerate(zip(h1.tolist(), h2.tolist(), strict=True)):
+                utility[j] = utility[j] + is_mode * (own_out[a] + own_ret[b] + own_duration[b - a])
         available: dict[int, Any] = {j: Variable(f"open{j}") for j in utility}
         return models.loglogit(utility, available, Variable("choice"))
 

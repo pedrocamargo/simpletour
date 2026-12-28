@@ -199,7 +199,15 @@ def make_tree_case(folder, n_zones=6, seed=11):
     n_purposes, n_modes = len(case.settings.purposes), len(table.names)
     asc = rng.uniform(-1.0, 1.0, (n_purposes, terms.N_SEGMENTS, n_modes))
     nest_scale = np.tile([0.8, 0.85, 0.7, 0.6, 0.8], (n_purposes, 1))  # car, transit, rail_based, rail_access, active
-    case.coefficients = dataclasses.replace(case.coefficients, asc=asc, nest_scale=nest_scale)
+    shifts = np.zeros((n_purposes, n_modes, 24))  # none
+    case.coefficients = dataclasses.replace(
+        case.coefficients,
+        asc=asc,
+        nest_scale=nest_scale,
+        out_hour_mode=shifts,
+        ret_hour_mode=shifts,
+        duration_mode=shifts,
+    )
     case.skims = empty_skims(case.settings, n_zones, 5, GROUPS, bike=True)
     fill_skims(case.skims, rng)
     # The lots of the parked modes in table order: park_and_ride, bus_park, bike_and_ride, with a closed bike park, and
@@ -294,6 +302,24 @@ def departure_terms(case, r, out, ret, duration, busy=()):
                 X[h1, h2] = (out[h1] + ret[h2] + duration[h2 - h1]) / time_scale
                 D[hours[h1], hours[h2]] = np.logaddexp(D[hours[h1], hours[h2]], X[h1, h2])
     return time_scale * D, X
+
+
+def by_mode_terms(case, r, out, ret, duration, busy=()):
+    """departure_terms of each mode of the table, with its shifts of the hour terms: D (M, P, P), X (M, 24, 24)"""
+    c = case.coefficients
+    each = [
+        departure_terms(
+            case,
+            r,
+            out + c.out_hour_mode[r, m],
+            ret + c.ret_hour_mode[r, m],
+            duration + c.duration_mode[r, m],
+            busy,
+        )
+        for m in range(c.out_hour_mode.shape[1])
+    ]
+    D, X = (np.stack(values) for values in zip(*each, strict=True))
+    return D, X
 
 
 def kinds(case):
@@ -395,9 +421,9 @@ def legs(case, r, o, d, fare_class, band=0, factor=1.0):
 def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0, D_car=None, free=False, o=None, factor=1.0):
     """The utility of every (mode, period pair) leaf, (M, pairs), and below the leaves of a station-access mode, by
     mode, the utilities of its alternatives, (alternatives, pairs): each lot of a parked mode, each (outbound, return)
-    station pair of a kiss-and-ride mode. extra: utility by mode, from person terms. D_car: the departure terms of a
-    car driver with an hourly charge. free: the car driver pays no parking. o and factor: the origin, ORIGIN without,
-    and the income factor of the tour or band"""
+    station pair of a kiss-and-ride mode. extra: utility by mode, from person terms. D and D_car, the departure terms of
+    a car driver with an hourly charge: by mode. free: the car driver pays no parking. o and factor: the origin, ORIGIN
+    without, and the income factor of the tour or band"""
     coefficients = case.coefficients
     lot_scale = coefficients.lot_scale[r]
     c = utility_terms(coefficients, r, band)
@@ -411,7 +437,7 @@ def leaves(case, r, leg, D, d, segment, can_drive=True, extra=None, band=0, D_ca
     p, q = case.settings._pairs.T
     V, below = np.empty((len(kind), len(p))), {}
     for m in range(len(kind)):
-        base = constant[m] + (D_car if kind[m] == "car_driver" and D_car is not None else D)[p, q]
+        base = constant[m] + (D_car if kind[m] == "car_driver" and D_car is not None else D)[m][p, q]
         if kind[m] in PARKED:
             below[m] = base + leg[m].out[:, p] + leg[m].ret[:, q]
         elif kind[m] == "kiss_and_ride":
@@ -446,13 +472,13 @@ def reference_logsum(case, r, o, d):
     """Destination logsum for the three car sufficiencies, then 1 and 2 for persons who can't drive, by VoT band and
     fare class"""
     c = case.coefficients
-    D, _ = departure_terms(case, r, c.out_hour[r], c.ret_hour[r], c.duration[r])
+    D, _ = by_mode_terms(case, r, c.out_hour[r], c.ret_hour[r], c.duration[r])
     share = 0.0 if case.free_share is None else case.free_share[r, d]
     values = []
     for band in range(c.cost_by_band.shape[1]):
         factor = 1.0 if case.band_scale is None else case.band_scale[r, band]
         charge = parking_charge(case, r, o, d, band, factor)
-        D_car, _ = departure_terms(case, r, c.out_hour[r], c.ret_hour[r], c.duration[r] + charge)
+        D_car, _ = by_mode_terms(case, r, c.out_hour[r], c.ret_hour[r], c.duration[r] + charge)
         for fare_class in range(len(case.settings._fares)):
             leg = legs(case, r, o, d, fare_class, band, factor)
             for segment, can_drive in SEGMENTS:
@@ -628,13 +654,16 @@ def analytic(case, r, segment=2, busy=(), extra=None, band=0, factor=1.0):
     utilities of its leaves and of the stations below them, and its hour pairs' utilities / time_scale, those of a car
     driver in X_car"""
     c, t = case.coefficients, PERSON_TYPE
-    D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
+    D, X = by_mode_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
     duration = c.duration_pt[r, t] + parking_charge(case, r, ORIGIN, DESTINATION, band, factor)
-    D_car, X_car = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], duration, busy)
+    D_car, X_car = by_mode_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], duration, busy)
     leg = legs(case, r, ORIGIN, DESTINATION, case.settings._fare_class[t], band, factor)
     arguments = {"extra": extra, "band": band, "D_car": D_car, "factor": factor}
     V, below = leaves(case, r, leg, D, DESTINATION, segment, **arguments)
-    return SimpleNamespace(probabilities=nested(case, r, V)[1], leg=leg, V=V, below=below, X=X, X_car=X_car)
+    # X and X_car of the first mode, which has the purpose's hour terms in the cases without shifts
+    return SimpleNamespace(
+        probabilities=nested(case, r, V)[1], leg=leg, V=V, below=below, X=X[0], X_car=X_car[0], by_mode=(X, X_car)
+    )
 
 
 def pair_of(case, result, rows=slice(None)):
@@ -1109,6 +1138,64 @@ def test_tours_with_forms_of_cost_match_the_nested_logit(tree_tours):
     assert_station_draws(case, result, tour)
 
 
+# ---- Shifts of the hour terms by mode ----
+
+
+def with_shifts(case):
+    """The case with shifts of the hour terms of every other mode, the car driver among them"""
+    rng = np.random.default_rng(13)
+    shape = case.coefficients.out_hour_mode.shape
+    shifts = {name: np.zeros(shape) for name in ("out_hour_mode", "ret_hour_mode", "duration_mode")}
+    for values in shifts.values():
+        values[:, ::2] = rng.uniform(-0.7, 0.7, values[:, ::2].shape)
+    return SimpleNamespace(**vars(case) | {"coefficients": dataclasses.replace(case.coefficients, **shifts)})
+
+
+@pytest.mark.parametrize("forms", [False, True])
+def test_logsums_with_mode_shifts_match_the_nested_logit(tree_case, forms):
+    case = with_shifts(with_parking(with_bands(with_zone_fares(tree_case))))
+    if forms:
+        case = with_forms(case)
+    out = assert_matches_enumeration(case)
+    names = ("out_hour_mode", "ret_hour_mode", "duration_mode")
+    none = dataclasses.replace(case.coefficients, **{name: 0 * getattr(case.coefficients, name) for name in names})
+    unshifted = SimpleNamespace(**vars(case) | {"coefficients": none})
+    assert np.abs(kernel_logsums(unshifted) - out).max() > 0.01
+
+
+def test_tours_with_mode_shifts_match_the_nested_logit(tree_tours):
+    case = with_shifts(with_parking(tree_tours))
+    result = simulate(case, (0,), N, expected=True, by_mode=True)
+    tour = analytic(case, 0)
+    assert np.all(tour.probabilities.sum(axis=1) > 0.005)
+    assert_shares(leaf_counts(case, result), tour.probabilities)
+    assert_expected(case, result, tour, N)
+    assert_station_draws(case, result, tour)
+
+    # The hours of each mode follow its own hour pairs, those of the car drivers with their charge
+    hours, driver = case.settings._hour_period, np.array(kinds(case)) == "car_driver"
+    h1, h2, p, q = (result[name] for name in ("out_hour", "ret_hour", "out_period", "ret_period"))
+    by_mode = np.zeros((len(driver), 24, 24))
+    for m in range(len(driver)):
+        X = tour.by_mode[int(driver[m])][m]
+        rows = result["mode"] == m
+        counts, expected = np.zeros((24, 24)), np.zeros((24, 24))
+        np.add.at(counts, (h1[rows], h2[rows]), 1)
+        for k, (i, j) in enumerate(case.settings._pairs):
+            cell = np.where(np.outer(hours == i, hours == j), X, -np.inf)
+            within = np.exp(cell - lse(cell.ravel()))
+            expected += ((p[rows] == i) & (q[rows] == j)).sum() * within
+            by_mode[m] += tour.probabilities[m, k] * within
+        assert_shares(counts, expected / rows.sum())
+    np.testing.assert_allclose(result["expected_out_hour_mode"][0] / N, by_mode.sum(axis=2), rtol=1e-6)
+    np.testing.assert_allclose(result["expected_ret_hour_mode"][0] / N, by_mode.sum(axis=1), rtol=1e-6)
+    every = by_mode.sum(axis=0)
+    np.testing.assert_allclose(result["expected_out_hour"][0] / N, every.sum(axis=1), rtol=1e-6)
+    np.testing.assert_allclose(result["expected_ret_hour"][0] / N, every.sum(axis=0), rtol=1e-6)
+    duration = [np.trace(every, offset=n) for n in range(24)]
+    np.testing.assert_allclose(result["expected_duration"][0] / N, duration, rtol=1e-6)
+
+
 # ---- Observed tours ----
 
 
@@ -1166,11 +1253,21 @@ def utility_of_legs(case, tours, data):
 # Every tour of a run fed back as observed: the constant, the departure term, the coefficients times the terms and the
 # offset give the utility of every leaf, and the probabilities of the observed mode and hours follow
 @pytest.mark.parametrize(
-    ("zone_fares", "priced", "forms"),
-    [(False, False, False), (True, False, False), (True, True, False), (True, False, True), (True, True, True)],
+    ("zone_fares", "priced", "forms", "shifts"),
+    [
+        (False, False, False, False),
+        (True, False, False, False),
+        (True, True, False, False),
+        (True, False, True, False),
+        (True, True, True, False),
+        (True, True, False, True),
+        (True, True, True, True),
+    ],
 )
-def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares, priced, forms):
+def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares, priced, forms, shifts):
     case = with_bands(with_zone_fares(tree_tours) if zone_fares else tree_tours)
+    if shifts:
+        case = with_shifts(case)
     if forms:
         case = with_forms(case)
     tours = some_tours(np.random.default_rng(5), 100, (0, 3, 3), case)
@@ -1207,27 +1304,39 @@ def test_observed_tours_split_the_leaf_utilities(tree_tours, zone_fares, priced,
         r, t, segment = tours["purpose"][i], tours["person_type"][i], tours["segment"][i]
         earlier = range(i - i % 3, i)  # of the person
         busy = [(h1[j], h2[j]) for j in earlier if h1[j] >= 0]
-        D, X = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t], busy)
+        terms_pt = c.out_hour_pt[r, t], c.ret_hour_pt[r, t], c.duration_pt[r, t]
+        D, _ = departure_terms(case, r, *terms_pt, busy)  # on the hour terms without the modes' shifts
+        D_mode, X = by_mode_terms(case, r, *terms_pt, busy)
         o, d, band = tours["origin"][i], tours["destination"][i], tours["band"][i]
         leg = legs(case, r, o, d, case.settings._fare_class[t], band, scale[i])
         extra = tours["person_terms"][i]
         arguments = (segment, tours["can_drive"][i], extra, band)
         charge = parking_charge(case, r, o, d, band, scale[i]) * ~free[i]
         duration = c.duration_pt[r, t] + charge
-        D_car, X_car = departure_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], duration, busy)
-        V = leaves(case, r, leg, D, d, *arguments, D_car=D_car, free=free[i], o=o, factor=scale[i])[0]
+        D_car, X_car = by_mode_terms(case, r, c.out_hour_pt[r, t], c.ret_hour_pt[r, t], duration, busy)
+        V = leaves(case, r, leg, D_mode, d, *arguments, D_car=D_car, free=free[i], o=o, factor=scale[i])[0]
         constant = c.asc[r, segment] + extra
         constant[drives & (segment == 0 or not tours["can_drive"][i])] = -np.inf
 
         p, q = pairs.T
         np.testing.assert_allclose(data["departure"][i], D[p, q], rtol=0, atol=1e-10)
-        np.testing.assert_allclose(constant[:, None] + data["departure"][i] + split[i], V, rtol=0, atol=1e-5)
-        np.testing.assert_array_equal(data["window"][i], np.isfinite(X))
+        given = np.isfinite(D[p, q])
+        added = np.where(given, D_mode[:, p, q], 0) - np.where(given, D[p, q], 0)
+        np.testing.assert_allclose(data["shift_pairs"][i], added, rtol=0, atol=1e-10)
+        utility = constant[:, None] + data["departure"][i] + data["shift_pairs"][i] + split[i]
+        np.testing.assert_allclose(utility, V, rtol=0, atol=1e-5)
+        np.testing.assert_array_equal(data["window"][i], np.isfinite(X[0]))
         np.testing.assert_allclose(data["parking_hours"][i], charge, rtol=0, atol=1e-10)
-        added = np.where(np.isfinite(D[p, q]), D_car[p, q], 0) - np.where(np.isfinite(D[p, q]), D[p, q], 0)
+        # of the observed car driver mode, else on the hour terms without shifts
+        if mode[i] >= 0 and driver[mode[i]]:
+            with_charge, without = D_car[mode[i]], D_mode[mode[i]]
+        else:
+            with_charge, without = departure_terms(case, r, *terms_pt[:2], duration, busy)[0], D
+        added = np.where(given, with_charge[p, q], 0) - np.where(given, without[p, q], 0)
         np.testing.assert_allclose(data["parking_pairs"][i], added, rtol=0, atol=1e-10)
         if mode[i] >= 0:
-            departure, hour = (D_car, X_car) if driver[mode[i]] else (D, X)
+            departure, hour = (D_car, X_car) if driver[mode[i]] else (D_mode, X)
+            departure, hour = departure[mode[i]], hour[mode[i]]
             probabilities = nested(case, r, V)[1][mode[i]]
             np.testing.assert_allclose(data["log_probability"][i, 0], np.log(probabilities.sum()), atol=2e-5)
             k = np.flatnonzero((p == drawn["out_period"][i]) & (q == drawn["ret_period"][i]))[0]

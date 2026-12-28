@@ -6,6 +6,10 @@ simpletour makes the demand, AequilibraE 2.0 the skims and the assignment, and t
 feedback loop. It is not estimated, calibrated or validated for Mount Isa: the behaviour is transferred from the
 Toowoomba model, and its results are illustrations.
 
+It shows two ways to write a destination's distance term, in `demand_model/coefficients/tour_destination.yml`
+([functional forms](https://pedrocamargo.github.io/simpletour/files/forms.html)): escort, personal business and social
+tours have a piecewise-linear spline, the other purposes linear and log terms.
+
 ## Running it
 
 With simpletour, AequilibraE 2.0 and PopulationSim installed (from GitHub: the 0.10.0 release on PyPI needs numpy

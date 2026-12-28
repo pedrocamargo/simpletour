@@ -42,7 +42,7 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `trip_mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's [trips](#trips); under `all`, of all trips | as `mode_shares` |
 | `trip_distances` | yes | a number | mean road km of the purpose's [trips](#trips), in the reference period | as `tour_distances` |
 | `trip_departure_hours` | yes | clock hours 0 to 23 | share of the purpose's [trips](#trips) departing in the hour | outbound and return hour terms |
-| `trip_dest_purpose_shares` | yes, or `all` | the model's purposes, by name, and `home_trips` | share of the trips of the purpose's tours, or of all trips, [by the purpose of their destination](#destination-purposes) | stop purpose weights |
+| `trip_dest_purpose_shares` | yes, or `all`; the section also takes [`home_trips`](#destination-purposes) | the model's purposes, by name | share of the trips of the purpose's tours, or of all trips, [by the purpose of their destination](#destination-purposes) | stop purpose weights |
 | `mode_trip_distances` | no | the model's [modes](modes.qmd), by name | mean road km of the mode's [trips](#trips), in the reference period, see [by mode](#mode-distances) | the mode's [`distance`](departure-mode.qmd#distance) term and constants |
 
 Shares of mode, hour, duration, stops per leg, destination purpose, car ownership and work from home targets add up to
@@ -143,10 +143,12 @@ Count the survey's trips the same way:
 Calibration moves the weights in [`purpose`](stops.qmd#purpose) of `stops.yml`, on both legs of the tour purpose, or of
 every tour purpose for a target under `all`, so a destination purpose can't have a target under `all` and under a tour
 purpose. It changes what stops are for, not their number, which `stop_rates`, `stops_per_leg` and the number of tours
-set. Trips to the primary destinations, and home from them, stay as the [tour rates](#sections) make them: a share below
-theirs can't be reached, and calibration then drives the purpose's weight towards 0. A purpose that stops of those tours
-can't have, as `stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share may not
-reach the tolerance.
+set, except that a stop whose purpose has no available zone is dropped, as can happen on walk and bike legs. Trips to the
+primary destinations, and home from them, stay as the [tour rates](#sections) make them: a share below theirs can't be
+reached, and calibration then drives the purpose's weight towards 0. Nor can a share above what those trips and every
+stop make together, and calibration then drives the weights of the other purposes towards 0. A purpose that stops of
+those tours can't have, as `stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share
+may not reach the tolerance.
 
 In the report, `purpose` is the tour purpose or `all`, and `category` the destination purpose.
 
@@ -286,8 +288,10 @@ modes' are off.
 `mode_trip_distances` gives the mean road km of the [trips](#trips) of each mode, of every purpose together, such as
 walks that the survey finds shorter and bus trips that it finds longer than the model's. Destination choice has no terms
 by mode, so calibration moves the mode's [`distance`](departure-mode.qmd#distance) term, and adds a linear one where the
-mode has none. It can be given with `tour_distances` or `trip_distances`, which set how far the tours of a purpose go by
-any mode. Give the mode a `mode_shares` target too, which sets its level.
+mode has none. `tour_distances` and `trip_distances` set how far the tours of a purpose go by any mode. Don't give every
+mode a target as well as a purpose one of those, which sets the trips' km twice: the terms of the modes would take over
+the distance terms of destination choice, so it is an error. Give a mode with a target a `mode_shares` target too, which
+sets its level.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 mode_shares:
@@ -450,11 +454,12 @@ district](#groups) by the same steps:
   up to 2 while it stays on one side;
 - the [`distance`](departure-mode.qmd#distance) term of a mode with a `mode_trip_distances` target gets a slope per km of
   ln(target / model) × scale × $\bar d$ / (2 var($d$)), with $d$ the road km from home to the destination of the mode's
-  tours, $\bar d$ their mean and scale that of the mode's nest: added to `value` of a number or linear term, to `linear`
-  of `linear_log`, to every value of a spline, and to each value of bands at the middle of its band. The mode's constants
-  of each purpose take off what the slope adds at the purpose's mean, so that its share stays about as it was. The step
-  is at most 2 in utility at $\bar d$, halved when the mean distance crosses the target and doubled back up to the full
-  step.
+  tours, $\bar d$ their mean and scale that of the mode's nest, the mean over the purposes of those tours: added to
+  `value` of a number or linear term, to `linear` of `linear_log`, to every value of a spline, and to each value of bands
+  at the middle of its band, the last one taken to be as wide as the one before it. The mode's constants of each purpose
+  take off what the slope adds at the purpose's mean, so that its share stays about as it was. The step is at most 2 in
+  utility at $\bar d$ on each leg, so up to 4 for a tour, halved when the mean distance crosses the target and doubled
+  back up to the full step.
 
 No target's step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
 overshoots; a code's term, or a mode's hour shift, which moves by its step less the level, can move by more. A mode or

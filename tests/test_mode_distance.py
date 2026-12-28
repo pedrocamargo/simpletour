@@ -128,3 +128,13 @@ def test_calibration_refuses_a_term_that_takes_no_slope(region, tmp_path):
     path.write_text(yaml.safe_dump({"mode_trip_distances": {"walk": 1.1}}), encoding="utf-8")
     with pytest.raises(ValueError, match="needs linear, linear_log, spline or bands"):
         model.calibrate(path)
+
+
+@pytest.mark.parametrize("measure", ["tour_distances", "trip_distances"])
+def test_trip_lengths_of_every_mode_and_of_a_purpose_are_refused(demand_model, tmp_path, measure):
+    modes = demand_model.settings._mode_table.names
+    targets = {"mode_trip_distances": dict.fromkeys(modes, 3.0), measure: {"work": 3.0}}
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match=f"of every mode and {measure}: .* would fight each other"):
+        demand_model.calibrate(path)

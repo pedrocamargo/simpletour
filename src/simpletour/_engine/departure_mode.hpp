@@ -125,6 +125,7 @@ struct Model {
     const double* zone_terms;    // NP, M, Z: utility of each mode by destination, in the logsums; null without
     // n_bands, N_SEGMENTS, M, Z: what the travellers of a band and car sufficiency add to zone_terms; null without
     const double* zone_segment_terms;
+    const float* const* distance_terms;  // M: each Z, Z, what the mode's distance term adds, in the logsums; null without
     int32_t ref_period;          // whose road distance damps the costs that are paid once a tour
 
     // Whether mode m has shifts of the hour terms of purpose r
@@ -1219,8 +1220,12 @@ private:
         }
     }
 
-    // A mode's value of the block's destinations: with their zone terms, over its parent's scale
+    // A mode's value of the block's destinations: with their zone and distance terms, over its parent's scale
     void over_parent_scale(float* value, int m, int64_t j0, int n) {
+        if (model_.distance_terms && model_.distance_terms[m]) {
+            const float* added = model_.distance_terms[m] + o_ * Z_ + j0;
+            for (int i = 0; i < n; ++i) value[i] += added[i];
+        }
         if (model_.zone_terms) {
             const double* zone = model_.zone_terms + (r_ * M_ + m) * Z_ + j0;
             for (int i = 0; i < n; ++i) value[i] += static_cast<float>(zone[i]);

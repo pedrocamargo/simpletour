@@ -107,6 +107,7 @@ TARGET_NODES = {
     "trip_mode_shares": "departure_mode",
     "trip_distances": "tour_destination",
     "trip_departure_hours": "departure_mode",
+    "mode_trip_distances": "departure_mode",
 }
 
 
@@ -579,6 +580,10 @@ def _departure_tables(path: Path, settings, d) -> list[dict]:
 
     columns = of_columns("person_columns", d.person_columns)
     zone_columns = of_columns("zone_columns", d.zone_columns)
+    distance = [
+        (f"{mode}{end}", f"distance.{mode}{end}", [value] * len(purposes), note)
+        for mode, end, note, value in _terms_of(d.distance, unused=(), units=dict.fromkeys(d.distance, " km"))
+    ]
     clock = [f"{(settings.day_start + h) % 24:02d}:00" for h in range(terms.HOURS)]
     by_hour = (
         ("Departure terms by hour of leaving", "out_hour", clock, "leaving {}"),
@@ -610,6 +615,7 @@ def _departure_tables(path: Path, settings, d) -> list[dict]:
         rows("Mode constants", constants),
         *([rows("Person and household columns", columns)] if columns else []),
         *([rows("Land-use columns of the destination", zone_columns)] if zone_columns else []),
+        *([rows("Distance terms of each leg", distance)] if distance else []),
         rows("Nesting", nesting, "plain"),
         {"title": values_title, "kind": "plain", "columns": list(values.columns), "rows": vot},
         *hourly,
@@ -790,6 +796,7 @@ def _simulator(settings, landuse, coefficients) -> dict:
             "durationAll": d.duration.tolist(),
             "columns": d.person_columns,
             "zoneColumns": d.zone_columns,
+            "distance": d.distance,
         },
         "car": car,
         "measures": list(settings.accessibility),  # zone columns computed from the skims, which the page doesn't read

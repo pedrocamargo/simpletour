@@ -129,8 +129,9 @@ tables have the column, that of the persons is used.
 | `income_100k` of [work from home](work-location.qmd#work_from_home), in every tier | all | household income / 100,000 |
 | `commute_logsum` of work from home | `linear`, `spline`, `bands` | the logsum of the commute destination choice |
 | `person_columns.<column>` of work from home | all | the column |
-| `terms` of [car ownership](car-ownership.qmd) but `constant` and the two below | all | as its page defines them |
+| `terms` of [car ownership](car-ownership.qmd) but `constant` and the three below | all | as its page defines them |
 | `terms.work_accessibility` and `terms.shopping_accessibility` of car ownership | `linear`, `spline`, `bands` | the accessibility logsums |
+| `terms.log_income` of car ownership | `linear`, `spline`, `bands` | the log of household income over 10,000, negative below it |
 | `household_columns.<column>` and `zone_columns.<column>` of car ownership | all | the column, of the household or of its home zone |
 | `accessibility` of [tour frequency](tour-frequency.qmd) | `linear`, `spline`, `bands` | the logsum $A$ |
 | `tours_so_far` and `income` of tour frequency | all | the person's tours so far; household income, floored at 0 |

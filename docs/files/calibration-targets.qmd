@@ -20,7 +20,8 @@ module](../setup.qmd#example-run-module) and the [intrazonal ratio](skims.qmd#in
 ## Sections
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive; an unknown
-section, purpose, mode, person type, zone or period is an error.
+section, purpose, mode, person type, zone or period, or a segment or code that the model doesn't have, is an error.
+Rates, shares, distances and hours can also be [by segment, column or district](#groups).
 
 | Section | By purpose | Entries | Value | Adjusts |
 | --- | --- | --- | --- | --- |
@@ -87,6 +88,101 @@ trip_departure_hours:
 trip_distances:
   shopping: 4.1
 ```
+
+## Targets by segment, column or district {#groups}
+
+An entry can give targets for some of its choosers only: `values` gives the target of each code of what `by` names,
+written as the entry's own, and `all` the target of every chooser, if there is one.
+
+| Section | `by` |
+| --- | --- |
+| `tour_distances`, `trip_distances`, `same_district_shares` | `income_band`, `person_type`, `car_sufficiency` or a column, see [by segment](#segments) |
+| `departure_hours`, `return_hours`, `trip_departure_hours`, `tour_durations` | that of [`segment_departure`](#departure-segments) |
+| `tour_rates` | `income_band`, `car_sufficiency` or a column, see [by column](#columns) |
+| `mode_shares`, `trip_mode_shares` | `car_sufficiency`; under the purpose `all`, also `income_band` or a column |
+| `car_ownership` | `income_band` or a column of the households |
+| `work_from_home` | `income_band` or a column |
+
+`income_band` counts from 1, by [`population.income_bands`](settings.qmd#population); `person_type` takes the names of
+the [person types](persons.qmd#person-types); `car_sufficiency` is 0 no car, 1 fewer cars than adults, 2 at least one
+car per adult. A column is one of the [persons](persons.qmd) table, or else of the [households](households.qmd), that
+holds integers, or one of `hh_size`, `adults`, `children` and `workers`. An entry has one `by`.
+
+`all` sets the level, as it does for [district rates](#district-rates): a code moves by its own step less what `all`
+moves, and where the codes with targets hold every chooser, by its step less their mean step, so that `all` sets the
+level and the codes the differences between them. If the two don't agree, `all` is met and the codes are off. In the
+report, the code of a tour rate, distance or same-district share is its category, such as `income_band=1`; that of
+other targets is in their purpose, such as `work.car_sufficiency=0`, or is their purpose for car ownership and work from
+home.
+
+### Distances and same-district shares by segment {#segments}
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_distances:
+  work: {by: person_type, values: {part_time_worker: 3.8}}
+  shopping: {all: 3.6, by: income_band, values: {1: 3.0, 3: 4.3}}
+trip_distances:
+  social: {by: car_sufficiency, values: {0: 2.5}}
+same_district_shares:
+  shopping: {all: 0.5, by: income_band, values: {1: 0.65}}
+```
+
+Calibration moves the `distance` and `time` terms, or `same_district`, that the choosers of the code alone have, in
+the [`segments`](tour-destination.qmd#segments) of the location entry. A segment without terms of its own gets those
+of the entry, and calibration moves them from there. Where the entry's segments are by something else, or its
+`distance` or `time` differ by the target's `by` already, the code's [`by` terms](forms.qmd#by) move instead, and are
+added where missing. So the distances and same-district shares of a purpose take the same `by`, and a
+same-district share can't be by another `by` than the entry's `segments`.
+
+### Hours by departure segment {#departure-segments}
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+departure_hours:
+  work:
+    all: {7: 0.2, 8: 0.25}
+    by: income_band
+    values:
+      1: {7: 0.3}
+      3: {8: 0.35}
+return_hours:
+  work: {by: income_band, values: {1: {16: 0.25}}}
+```
+
+The targets move the shifts of the segment in the CSV file of
+[`segment_departure`](departure-mode.qmd#segment-departure), which the model must have, with the same `by`; `all`
+moves the purpose's terms. `write_coefficients` writes the file.
+
+### Rates and shares by column {#columns}
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_rates:
+  shopping: {all: 0.27, by: car_sufficiency, values: {0: 0.2, 2: 0.3}}
+mode_shares:
+  work: {all: {car_driver: 0.7}, by: car_sufficiency, values: {0: {bus: 0.3}}}
+  all: {by: income_band, values: {1: {walk: 0.15}, 3: {walk: 0.08}}}
+car_ownership:
+  all: {0: 0.06}
+  by: hh_size
+  values: {1: {0: 0.15}}
+  districts: {column: council, shares: {1: {0: 0.04}, 2: {0: 0.1}}}
+work_from_home:
+  all: {home: 0.06}
+  by: income_band
+  values: {3: {home: 0.1}}
+```
+
+`car_ownership` and `work_from_home` can also be by home district, as [tour rates](#district-rates) are, with `shares`
+in place of `rates`. Calibration moves a [`categories`](forms.qmd) term on the column, or on the land-use column of the
+districts, and adds it where there is none; other forms on that column are an error. For `income_band` it is a `bands`
+term on the household `income`, with the edges of `population.income_bands`.
+
+| Targets | Term |
+| --- | --- |
+| `tour_rates` | `person_columns` or `household_columns` of the purpose in [tour frequency](tour-frequency.qmd); `household_columns.car_sufficiency` for car sufficiency |
+| `mode_shares` by car sufficiency | the mode's [constants](departure-mode.qmd#constants) of that car sufficiency |
+| other `mode_shares` | [`person_columns`](departure-mode.qmd#person-columns) of the mode, for every purpose, so given under `all` |
+| `car_ownership` | `household_columns`, or `zone_columns` for districts, of [car ownership](car-ownership.qmd) |
+| `work_from_home` | `person_columns`, or `zone_columns` for districts, of each way of [work from home](work-location.qmd) with a target |
 
 ## Departure and return hours by mode {#mode-hours}
 
@@ -229,9 +325,17 @@ code("development/calibration_targets.yml", example())
 Toowoomba's targets come from its travel survey, with car
 ownership from the Census. Hours and modes with few surveyed tours have no target.
 
+## What takes no target
+
+Some settings are not calibrated: the [capacity cap](work-location.qmd#shadow_pricing) of the usual locations is a
+hard limit; `size_scale` and `size_form`, the [accessibility measures](settings.qmd#accessibility), the
+[forms of cost](departure-mode.qmd#cost-forms) and the values of time are
+[estimated](../concepts/estimation.qmd) or set, not calibrated.
+
 ## What calibration adjusts {#adjusts}
 
-Each iteration makes every choice, then adjusts the coefficients of every target:
+Each iteration makes every choice, then adjusts the coefficients of every target; those of a [segment, column or
+district](#groups) by the same steps:
 
 - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
 - mode constants by the scale of the mode's nest (1 under the root) times ln(target / model), less the same for the
@@ -263,7 +367,8 @@ The rest stays as estimated or transferred:
 ## Distance and time terms {#distance-terms}
 
 A `tour_distances` or `trip_distances` target of a purpose multiplies every coefficient of its `distance` and `time`
-terms by the same factor, and those of the terms in its `segments`. For work that is the `commute` entry, and for
+terms by the same factor, and those of the terms in its `segments`; a target [by segment](#segments) multiplies the
+segment's by one more. For work that is the `commute` entry, and for
 education every school level. This holds for every [form](forms.qmd): each value of a spline or of bands is scaled, and its knots, edges,
 shift and power stay. So the ratios between distance and time, between lengths of trips and between segments are those
 of the estimated or transferred terms. At a factor of 1.2, for example,

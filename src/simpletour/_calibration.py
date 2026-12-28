@@ -1,5 +1,7 @@
 """Calibration of a base year on fixed skims, behind `DemandModel.calibrate` and `DemandModel.write_coefficients`.
 
+A target of a `by` or `districts` entry is of a `Group` of choosers, and moves what they alone have.
+
 Shares of mode, departure hour, return hour and tour duration are expected values, from the tours' probabilities; those
 of trips by mode and departure hour are the expected tours times the mean trips of the simulated ones. The other
 measures are simulated; the keyed errors make them deterministic, so they serve as their own expectations.
@@ -7,10 +9,12 @@ measures are simulated; the keyed errors make them deterministic, so they serve 
 
 from __future__ import annotations
 
+import copy
 import logging
 import math
 import shutil
 from pathlib import Path
+from typing import Any, NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -61,6 +65,13 @@ SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "c
 SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS)
 MODE_SHARES = ("mode_shares", "trip_mode_shares")
 DISTANCES = ("tour_distances", "trip_distances")
+# Of one number a purpose or group, whose group the report names in its category, not in its purpose
+SINGLE = ("tour_rates", *DISTANCES, "same_district_shares")
+# Those by the segments of `segment_departure`, which move its shifts
+SEGMENTED = ("departure_hours", "return_hours", "tour_durations", "trip_departure_hours")
+DISTRICTS = ("tour_rates", "car_ownership", "work_from_home")  # those that may be by home district
+# Those whose entries may be by the codes of a `by`
+GROUPED = (*SINGLE, *SEGMENTED, *MODE_SHARES, "car_ownership", "work_from_home")
 # The measures of trips, and those of tours of the same quantity, of which a purpose can't have targets too
 OF_TOURS = {
     "trip_mode_shares": ("mode_shares",),
@@ -92,25 +103,37 @@ MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
 logger = logging.getLogger(__name__)
 
 
+class Group(NamedTuple):
+    """The choosers of a target of a `by` or `districts` entry"""
+
+    purpose: str  # "all" for car ownership and work from home
+    by: str  # income_band, person_type, car_sufficiency, a population column, or the land-use column of districts
+    label: int | str  # their code as the targets give it: income bands from 1, person types by name
+    district: bool = False  # by home district
+
+
 def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, tolerance: float) -> pd.DataFrame:
     """`DemandModel.calibrate` on a context with skims and station candidates, whose coefficients it changes"""
-    targets, zones = _read_targets(Path(targets_path), ctx)
+    targets, zones, groups = _read_targets(Path(targets_path), ctx)
+    # The groups whose expected values are summed on their own, by `by` and code
+    summed = {(g.by, g.label): g for i, g in groups.items() if targets["measure"][i] in EXPECTED}
     if ctx.fixed_long_term and (names := _long_term_targets(targets, ctx.settings)):
         where = f"{Path(targets_path).name}: {', '.join(names)}"
         raise ValueError(f"{where}: the long-term decisions are fixed, so these targets can't be calibrated")
     simulated = not ctx.fixed_long_term
     _rng.set_num_threads(ctx.settings.threads)
     history = []  # model values with the coefficients of each iteration
-    homes: dict = {}  # of each person, the values at the home zone of the columns of district targets
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
     while True:
         # The logsums of each iteration are of its coefficients: tours.run drops them, and these compute them anew
         if simulated:
             long_term.run(ctx)
         tours.run(ctx)
-        departure_mode.run(ctx, expected=True, by_mode=bool(set(targets["measure"]) & set(MODE_HOURS)))
+        persons = [_codes(ctx, group) == group.label for group in summed.values()]
+        by_mode = bool(set(targets["measure"]) & set(MODE_HOURS))
+        sums = departure_mode.run(ctx, expected=True, by_mode=by_mode, persons=persons)
         stops.run(ctx)
-        history.append(_measure(ctx, targets, zones, homes))
+        history.append(_measure(ctx, targets, zones, groups, dict(zip(summed, sums, strict=True))))
         goal = _goals(targets, history[-1])
         errors = np.abs(history[-1] / goal - 1)
         error, median = errors.max(), np.median(errors)
@@ -125,7 +148,7 @@ def calibrate(ctx: ModelContext, targets_path: str | Path, max_iterations: int, 
             return report
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
-        _adjust(ctx, targets, zones, goal, history[-1], exponent, homes)
+        _adjust(ctx, targets, zones, goal, history[-1], exponent, groups)
 
 
 # The targets that the long-term decisions make: of car ownership, work from home and where work and school are
@@ -147,15 +170,15 @@ def coefficient_files(ctx: ModelContext) -> dict[str, dict]:
 
 def write_coefficients(ctx: ModelContext, folder: str | Path) -> None:
     """`DemandModel.write_coefficients` of a context"""
-    files, changed, shifts = _current_files(ctx)
+    files, changed, tables = _current_files(ctx)
     folder = Path(folder)
     if not folder.exists() or not folder.samefile(ctx.settings.coefficients_folder):
         shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
     for name in changed:
         text = yaml.safe_dump(files[name], sort_keys=False, default_flow_style=None, width=120)
         (folder / f"{name}.yml").write_text(text, encoding="utf-8")
-    if shifts is not None:
-        shifts.to_csv(folder / files["departure_mode"]["mode_departure"].replace("\\", "/"), index=False)
+    for name, table in tables.items():
+        table.to_csv(folder / name.replace("\\", "/"), index=False)
 
 
 def mode_shift_table(settings: Settings, shifts: DepartureModeCoefficients, name: str | None) -> pd.DataFrame:
@@ -167,16 +190,33 @@ def mode_shift_table(settings: Settings, shifts: DepartureModeCoefficients, name
         for r, m, h in zip(*np.nonzero(values), strict=True):
             purpose, mode = settings.purposes[r], settings._mode_table.names[m]
             rows.append((purpose, mode, term, int(h), float(values[r, m, h])))
-    table = pd.DataFrame(rows, columns=["purpose", "mode", "term", "hour", "value"])
+    return _with_left_out(settings, pd.DataFrame(rows, columns=["purpose", "mode", "term", "hour", "value"]), name)
+
+
+# The table of the shifts of `segment_departure`, with a row for every segment of the model, and the rows of the file
+# `name` of purposes that the settings leave out
+def _segment_shift_table(settings: Settings, shifts: DepartureModeCoefficients, name: str) -> pd.DataFrame:
+    rows = []
+    for term in DEPARTURE_TERMS:
+        values = getattr(shifts, f"{term}_seg")[:, 1:]  # the first row is of the choosers without a segment
+        for r, s, h in zip(*np.nonzero(values), strict=True):
+            rows.append((settings.purposes[r], shifts.segment_values[s], term, int(h), float(values[r, s, h])))
+    # the segments of a population column are those of the table
+    found = {row[1] for row in rows}
+    rows += [(settings.purposes[0], s, "out_hour", 0, 0.0) for s in shifts.segment_values if s not in found]
+    return _with_left_out(settings, pd.DataFrame(rows, columns=["purpose", "segment", "term", "hour", "value"]), name)
+
+
+def _with_left_out(settings: Settings, table: pd.DataFrame, name: str | None) -> pd.DataFrame:
     if name:
         given = pd.read_csv(settings.coefficients_folder / name.replace("\\", "/"))
         table = pd.concat([table, given[~given["purpose"].isin(settings.purposes)]])
     return table
 
 
-def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], pd.DataFrame | None]:
-    """The coefficient files by name as YAML data with the current values, the names of the changed ones, and the
-    table of `mode_departure` where its shifts have changed"""
+def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[str, pd.DataFrame]]:
+    """The coefficient files by name as YAML data with the current values, the names of the changed ones, and the CSV
+    tables of the hour shifts that have changed, by file name"""
     settings, new = ctx.settings, ctx.coefficients
     old = load_coefficients(settings, ctx.landuse, population=False)  # checked when the model loaded
     changes = []  # (file, keys down to the value, value)
@@ -192,15 +232,18 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], pd.Dat
         # As a whole, since a purpose's `segments` replaces the values of the `all` entry's
         compare(file, (*keys, "segments"), _plain_segments(entry["segments"]), _plain_segments(before["segments"]))
 
+    def compare_columns(file: str, keys: tuple, columns: dict, before: dict) -> None:
+        for name, term in columns.items():
+            loaded = before.get(name)
+            compare(file, (*keys, name), _forms.plain(term), loaded and _forms.plain(loaded))
+
     for r, purpose in enumerate(settings.purposes):
         section, before = new.tour_frequency[purpose], old.tour_frequency[purpose]
         compare("tour_frequency.yml", (purpose, "constant"), section["constant"], before["constant"])
         for name, value in section["person_type"].items():
             compare("tour_frequency.yml", (purpose, "person_type", name), value, before["person_type"][name])
-        for name, term in section["zone_columns"].items():
-            loaded = before["zone_columns"].get(name)
-            keys = (purpose, "zone_columns", name)
-            compare("tour_frequency.yml", keys, _forms.plain(term), loaded and _forms.plain(loaded))
+        for key in ("person_columns", "household_columns", "zone_columns"):
+            compare_columns("tour_frequency.yml", (purpose, key), section[key], before[key])
         if purpose in new.tour_destination:
             entry, loaded = new.tour_destination[purpose], old.tour_destination[purpose]
             compare_impedances("tour_destination.yml", (purpose,), entry, loaded)
@@ -219,11 +262,19 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], pd.Dat
     section, before = new.work_location["work_from_home"], old.work_location["work_from_home"]
     for name, tier in wfh_tiers(section).items():
         prefix = ("work_from_home",) if name == "home" else ("work_from_home", "hybrid", name)
-        compare("work_location.yml", (*prefix, "constant"), tier["constant"], wfh_tiers(before)[name]["constant"])
+        loaded = wfh_tiers(before)[name]
+        compare("work_location.yml", (*prefix, "constant"), tier["constant"], loaded["constant"])
+        for key in ("person_columns", "zone_columns"):
+            compare_columns("work_location.yml", (*prefix, key), tier[key], loaded[key])
     for level, values in new.school_location["levels"].items():
         compare_impedances("school_location.yml", ("levels", level), values, old.school_location["levels"][level])
     constant, before = new.car_ownership["terms"]["constant"], old.car_ownership["terms"]["constant"]
     compare("car_ownership.yml", ("terms", "constant"), constant, before)
+    for key in ("household_columns", "zone_columns"):
+        compare_columns("car_ownership.yml", (key,), new.car_ownership[key], old.car_ownership[key])
+    for mode, columns in new.departure_mode.person_columns.items():
+        loaded = old.departure_mode.person_columns.get(mode, {})
+        compare_columns("departure_mode.yml", ("person_columns", mode), columns, loaded)
 
     files = {
         path.stem: yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -236,15 +287,23 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], pd.Dat
         for key in path[:-1]:
             node[key] = node = dict(node.get(key) or {})
         node[path[-1]] = value
-    changed, shifts = {file.removesuffix(".yml") for file, _, _ in changes}, None
-    terms_of_modes = [f"{term}_mode" for term in DEPARTURE_TERMS]
-    if any((getattr(new.departure_mode, t) != getattr(old.departure_mode, t)).any() for t in terms_of_modes):
+    changed, tables = {file.removesuffix(".yml") for file, _, _ in changes}, {}
+
+    def moved(suffix: str) -> bool:
+        names = [f"{term}_{suffix}" for term in DEPARTURE_TERMS]
+        return any((getattr(new.departure_mode, t) != getattr(old.departure_mode, t)).any() for t in names)
+
+    if moved("mode"):
         name = files["departure_mode"].get("mode_departure")
-        shifts = mode_shift_table(settings, new.departure_mode, name)
+        table = mode_shift_table(settings, new.departure_mode, name)
         if not name:
-            files["departure_mode"]["mode_departure"] = "mode_departure.csv"
+            files["departure_mode"]["mode_departure"] = name = "mode_departure.csv"
             changed.add("departure_mode")
-    return files, changed, shifts
+        tables[name] = table
+    if moved("seg"):
+        name = files["departure_mode"]["segment_departure"]["file"]
+        tables[name] = _segment_shift_table(settings, new.departure_mode, name)
+    return files, changed, tables
 
 
 # The `segments` of a location entry as a coefficient file writes them
@@ -256,11 +315,12 @@ def _plain_segments(segments: dict) -> dict:
     return {"by": segments["by"], "values": values}
 
 
-# The targets, and by zone id the purposes, mode column and period index (None: any) that each zone target counts
-def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple]]:
+# The targets, by zone id the purposes, mode column and period index (None: any) that each zone target counts, and by
+# row of the targets the group of choosers of each target that has one
+def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple], dict[int, Group]]:
     settings, file = ctx.settings, path.name
     raw = check_mapping(_read_yaml(path), file, MEASURES, what="section")
-    rows, zones = [], {}
+    rows, zones, groups = [], {}, {}
     for measure, section in raw.items():
         if not section:
             raise ValueError(f"{file}: {measure}: no targets")
@@ -287,49 +347,18 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             section = check_mapping(section, f"{file}: {measure}", allowed, what="purpose")
         for purpose, value in section.items():
             where = f"{file}: {measure}.{purpose}"
-            if measure == "tour_rates":
-                value = dict(value) if isinstance(value, dict) else {"all": value}
-                districts = value.pop("districts", None)
-                entries = check_mapping(value, where, ("all", *settings.person_types), what="person type")
-                entries = dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
-                if districts is not None:
-                    entries |= _read_districts(districts, f"{where}.districts", purpose, ctx)
-            elif measure in MODE_SHARES:
-                entries = check_mapping(value, where, settings._mode_table.names, what="mode")
-            elif measure in (*DISTANCES, "same_district_shares"):
-                entries = {"all": value}
-            elif measure == "work_from_home":
-                tiers = (*wfh_tiers(ctx.coefficients.work_location["work_from_home"]), "worked_at_home")
-                entries = check_mapping(value, where, tiers, what="tier")
-                if "worked_at_home" in entries and len(entries) > 1:
-                    raise ValueError(f"{where}: worked_at_home is of every tier, so no tier can have a target too")
-            elif measure == "stop_rates":
-                entries = check_mapping(value, where, tuple(STOP_ALTERNATIVES), what="leg")
-            else:  # by clock hour, hours of duration or number of cars
-                allowed, what = range(terms.HOURS), "clock hour"
-                if measure == "tour_durations":
-                    what = "number of hours"
-                elif measure == "car_ownership":
-                    allowed, what = range(N_CARS), "number of cars"
-                entries = check_mapping(value, where)
-                for key in entries:
-                    if key not in allowed:
-                        raise ValueError(f"{where}: unknown {what} {key!r}; expected 0..{allowed[-1]}")
-            entries = {category: check_number(entry, f"{where}.{category}") for category, entry in entries.items()}
-            if not entries:
-                raise ValueError(f"{where}: no targets")
-            if not all(target > 0 for target in entries.values()):
-                raise ValueError(f"{where}: targets must be positive")
-            if measure in SHARES and sum(entries.values()) > 1.001:
-                raise ValueError(f"{where}: the shares add up to more than 1")
-            if measure == "stop_rates" and any(target >= 1 for target in entries.values()):
-                raise ValueError(f"{where}: a leg has at most one stop, so its rate is below 1")
-            if measure == "same_district_shares":
-                if settings.districts is None:
-                    raise ValueError(f"{where}: needs districts in {settings.file}")
-                if entries["all"] >= 1:
-                    raise ValueError(f"{where}: a share is below 1")
-            rows += [(measure, purpose, category, target) for category, target in entries.items()]
+            for group, entries, at in _purpose_targets(ctx, measure, purpose, value, where):
+                for category, target in entries.items():
+                    label = purpose
+                    if group:
+                        name = f"{group.by}={group.label}"
+                        _check_group(ctx, measure, group, category, at)
+                        if measure in SINGLE:
+                            category = name
+                        else:
+                            label = name if measure in ("car_ownership", "work_from_home") else f"{purpose}.{name}"
+                        groups[len(rows)] = group
+                    rows.append((measure, label, category, target))
     if not rows:
         raise ValueError(f"{file}: no targets")
     for of_trips, others in OF_TOURS.items():
@@ -337,44 +366,233 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             if both := [purpose for purpose in raw.get(of_trips, {}) if purpose in raw.get(measure, {})]:
                 where = f"{file}: {of_trips}.{both[0]} and {measure}.{both[0]}"
                 raise ValueError(f"{where}: of the same quantity, by trips and by tours, which would fight each other")
-    shares = [(p, mode) for name in MODE_SHARES for p, entries in raw.get(name, {}).items() for mode in entries]
-    by_purpose = {mode for purpose, mode in shares if purpose != "all"}
-    if both := [mode for purpose, mode in shares if purpose == "all" and mode in by_purpose]:
+    shares = [
+        (groups[i].purpose, groups[i].by, category) if i in groups else (purpose, None, category)
+        for i, (measure, purpose, category, _) in enumerate(rows)
+        if measure in MODE_SHARES
+    ]
+    by_purpose = {(by, mode) for purpose, by, mode in shares if purpose != "all"}
+    if both := [mode for purpose, by, mode in shares if purpose == "all" and (by, mode) in by_purpose]:
         where = f"{file}: mode shares: {', '.join(both)}"
         raise ValueError(f"{where}: under `all` and under a purpose, which would fight each other")
-    return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones
+    segmented: dict[str, set] = {}  # by purpose, the `by` of its targets that move its location entries
+    for i, group in groups.items():
+        if rows[i][0] in (*DISTANCES, "same_district_shares"):
+            segmented.setdefault(group.purpose, set()).add(group.by)
+    for purpose, by in segmented.items():
+        if len(by) > 1:
+            where = f"{file}: {purpose}: targets of distances and same-district shares by {' and '.join(sorted(by))}"
+            raise ValueError(f"{where}: a location entry has one `by` of segments")
+    return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones, groups
 
 
-# The targets of a tour rate by home district, by the report's category `column=district`
-def _read_districts(value: object, where: str, purpose: str, ctx: ModelContext) -> dict:
-    value = check_mapping(value, where, ("column", "rates"), ("column", "rates"))
+# Of the entry of a purpose of a measure, the targets by category of every chooser (group None) and of each group that
+# it names, with their place in the file
+def _purpose_targets(
+    ctx: ModelContext, measure: str, purpose: str, value: object, where: str
+) -> list[tuple[Group | None, dict, str]]:
+    plain, grouped = value, []  # grouped: (group, its value, place)
+    if measure in GROUPED and isinstance(value, dict):
+        plain = dict(value)
+        districts = plain.pop("districts", None) if measure in DISTRICTS else None
+        by, values = plain.pop("by", None), plain.pop("values", None)
+        if (by is None) != (values is None):
+            raise ValueError(f"{where}: by and values go together")
+        if measure == "tour_rates":
+            plain = plain or None
+        elif by is not None or districts is not None or "all" in plain:
+            plain = check_mapping(plain, where, ("all",)).get("all")
+        if districts is not None:
+            grouped += _read_districts(districts, f"{where}.districts", measure, purpose, ctx)
+        if by is not None:
+            for label, own in check_mapping(values, f"{where}.values").items():
+                group = _read_group(ctx, measure, purpose, by, label, where)
+                grouped.append((group, own, f"{where}.values.{label}"))
+    found = [] if plain is None else [(None, _entries(ctx, measure, plain, where), where)]
+    for group, own, at in grouped:
+        found.append((group, {"all": own} if measure in SINGLE else _entries(ctx, measure, own, at), at))
+    if not found:
+        raise ValueError(f"{where}: no targets")
+    return [(group, _checked(ctx.settings, measure, entries, at), at) for group, entries, at in found]
+
+
+# The targets by category of one entry of a measure
+def _entries(ctx: ModelContext, measure: str, value: object, where: str) -> dict:
+    settings = ctx.settings
+    if measure == "tour_rates":
+        value = value if isinstance(value, dict) else {"all": value}
+        entries = check_mapping(value, where, ("all", *settings.person_types), what="person type")
+        return dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
+    if measure in MODE_SHARES:
+        return check_mapping(value, where, settings._mode_table.names, what="mode")
+    if measure in (*DISTANCES, "same_district_shares"):
+        return {"all": value}
+    if measure == "work_from_home":
+        tiers = (*wfh_tiers(ctx.coefficients.work_location["work_from_home"]), "worked_at_home")
+        entries = check_mapping(value, where, tiers, what="tier")
+        if "worked_at_home" in entries and len(entries) > 1:
+            raise ValueError(f"{where}: worked_at_home is of every tier, so no tier can have a target too")
+        return entries
+    if measure == "stop_rates":
+        return check_mapping(value, where, tuple(STOP_ALTERNATIVES), what="leg")
+    # by clock hour, hours of duration or number of cars
+    allowed, what = range(terms.HOURS), "clock hour"
+    if measure == "tour_durations":
+        what = "number of hours"
+    elif measure == "car_ownership":
+        allowed, what = range(N_CARS), "number of cars"
+    entries = check_mapping(value, where)
+    for key in entries:
+        if key not in allowed:
+            raise ValueError(f"{where}: unknown {what} {key!r}; expected 0..{allowed[-1]}")
+    return entries
+
+
+def _checked(settings: Settings, measure: str, entries: dict, where: str) -> dict:
+    entries = {category: check_number(entry, f"{where}.{category}") for category, entry in entries.items()}
+    if not entries:
+        raise ValueError(f"{where}: no targets")
+    if not all(target > 0 for target in entries.values()):
+        raise ValueError(f"{where}: targets must be positive")
+    if measure in SHARES and sum(entries.values()) > 1.001:
+        raise ValueError(f"{where}: the shares add up to more than 1")
+    if measure == "stop_rates" and any(target >= 1 for target in entries.values()):
+        raise ValueError(f"{where}: a leg has at most one stop, so its rate is below 1")
+    if measure == "same_district_shares":
+        if settings.districts is None:
+            raise ValueError(f"{where}: needs districts in {settings.file}")
+        if entries["all"] >= 1:
+            raise ValueError(f"{where}: a share is below 1")
+    return entries
+
+
+# The group of a code of a `by` entry, which the model must have
+def _read_group(ctx: ModelContext, measure: str, purpose: str, by: object, label: Any, where: str) -> Group:
+    settings, population = ctx.settings, ctx.population
+    at = f"{where}.by"
+    if not isinstance(by, str):
+        raise ValueError(f"{at}: expected a name, got {by!r}")  # noqa: TRY004 (bad input, not a bug)
+    if measure in SEGMENTED:
+        departure = ctx.coefficients.departure_mode
+        if by != departure.segment_by:
+            given = f"by {departure.segment_by}" if departure.segment_by else "not given"
+            raise ValueError(f"{at}: hour targets move the shifts of segment_departure in departure_mode.yml, {given}")
+        codes = departure.segment_values
+    elif by == "person_type":
+        if measure not in (*DISTANCES, "same_district_shares"):
+            raise ValueError(f"{at}: person_type is for distances and same-district shares")
+        codes = settings.person_types
+    elif by == "car_sufficiency":
+        if measure in ("car_ownership", "work_from_home"):
+            raise ValueError(f"{at}: cars are not chosen before {measure}")
+        codes = range(terms.N_SEGMENTS)
+    elif measure in MODE_SHARES and purpose != "all":
+        raise ValueError(f"{at}: the person_columns of departure_mode.yml are of every purpose: give {by} under all")
+    elif by == "income_band":
+        if not settings.income_bands:
+            raise ValueError(f"{at}: {settings.file} has no population.income_bands")
+        if measure in (*MODE_SHARES, "work_from_home") and "income" in population.person_columns:
+            raise ValueError(f"{at}: the persons have an income column, which person_columns read")
+        codes = range(1, len(settings.income_bands) + 2)
+    else:
+        tables = [population.hh_columns]
+        if measure != "car_ownership":
+            tables.insert(0, population.person_columns)
+        column = next((table[by] for table in tables if by in table), None)
+        if column is None or (column % 1).any():
+            of = "households" if measure == "car_ownership" else "persons or households"
+            raise ValueError(f"{at}: no integer column {by!r} of the {of}")
+        codes = np.unique(column)
+    if label not in codes:
+        raise ValueError(f"{where}.values: the model has no {by} {label!r}")
+    return Group(purpose, by, label if by == "person_type" else int(label))
+
+
+# The targets of home districts: (group, value, place)
+def _read_districts(value: object, where: str, measure: str, purpose: str, ctx: ModelContext) -> list[tuple]:
+    key = "rates" if measure == "tour_rates" else "shares"
+    value = check_mapping(value, where, ("column", key), ("column", key))
     column = value["column"]
     if column not in ctx.landuse.columns:
         raise ValueError(f"{where}.column: land use has no numeric column {column!r}")
-    term = ctx.coefficients.tour_frequency[purpose]["zone_columns"].get(column)
-    if term and term["form"] != "categories":
-        here = f"tour_frequency.yml: {purpose}.zone_columns.{column}"
-        raise ValueError(f"{where}.column: {here} has the form {term['form']}; district rates need categories")
     homes = ctx.landuse.column(column)[ctx.population.home_zone]
-    rates = check_mapping(value["rates"], f"{where}.rates")
-    for district in rates:
+    own = check_mapping(value[key], f"{where}.{key}")
+    for district in own:
         if district not in homes:
-            raise ValueError(f"{where}.rates: no household lives in a zone with {column} {district!r}")
-    return {f"{column}={district}": rate for district, rate in rates.items()}
+            raise ValueError(f"{where}.{key}: no household lives in a zone with {column} {district!r}")
+    return [(Group(purpose, column, district, True), v, f"{where}.{key}.{district}") for district, v in own.items()]
 
 
-# The persons of a `tour_rates` category: all, those of a person type, or those living in a district, `column=district`,
-# whose column of each person `homes` keeps
-def _persons(ctx: ModelContext, category: str, homes: dict) -> np.ndarray:
-    settings, population = ctx.settings, ctx.population
+# Refuse a target of a group whose terms calibration can't move
+def _check_group(ctx: ModelContext, measure: str, group: Group, category: Any, where: str) -> None:
+    settings, by = ctx.settings, group.by
+    if measure in (*DISTANCES, "same_district_shares"):
+        usual = settings.usual_location[settings.purposes.index(group.purpose)]
+        for entry in _location_entries(ctx.coefficients, usual, group.purpose):
+            segments = entry["segments"]
+            if measure == "same_district_shares":
+                if segments["by"] not in (None, by):
+                    raise ValueError(f"{where}: the segments of {group.purpose} are by {segments['by']}, not {by}")
+            elif not _moves_segments(entry, by):
+                for own in (entry, *segments["values"].values()):
+                    for name in IMPEDANCES:
+                        other = own.get(name, {}).get("by", by)
+                        if other != by:
+                            here = f"{name} of {group.purpose} differs by {other}"
+                            raise ValueError(f"{where}: {here}, so it can't have terms by {by} too")
+    elif measure in DISTRICTS or (measure in MODE_SHARES and by != "car_sufficiency"):
+        column, form = ("income", "bands") if by == "income_band" else (by, "categories")
+        for columns, here in _columns(ctx, measure, group, category):
+            term = columns.get(column)
+            if term and (term["form"] != form or (form == "bands" and term["edges"] != list(settings.income_bands))):
+                of = " of population.income_bands" if form == "bands" else ""
+                found = f"{here}.{column} has the form {term['form']}"
+                raise ValueError(f"{where}: {found}; targets by {by} need {form}{of}")
+
+
+# The mappings of terms by column, of the coefficient files, that the targets of a group move, each with its place
+def _columns(ctx: ModelContext, measure: str, group: Group, category: Any) -> list[tuple[dict, str]]:
+    coefficients, population = ctx.coefficients, ctx.population
+    if measure == "tour_rates":
+        of_person = group.by not in ("income_band", "car_sufficiency") and group.by in population.person_columns
+        key = "zone_columns" if group.district else "person_columns" if of_person else "household_columns"
+        return [(coefficients.tour_frequency[group.purpose][key], f"tour_frequency.yml: {group.purpose}.{key}")]
+    if measure in MODE_SHARES:
+        columns = coefficients.departure_mode.person_columns.setdefault(category, {})
+        return [(columns, f"departure_mode.yml: person_columns.{category}")]
+    if measure == "car_ownership":
+        key = "zone_columns" if group.district else "household_columns"
+        return [(coefficients.car_ownership[key], f"car_ownership.yml: {key}")]
+    key = "zone_columns" if group.district else "person_columns"
+    tiers = wfh_tiers(coefficients.work_location["work_from_home"])
+    names = tiers if category == "worked_at_home" else [category]
+    return [(tiers[name][key], f"work_location.yml: {name}.{key}") for name in names]
+
+
+# Of each person, or household, the code of `group.by`, as the targets give it
+def _codes(ctx: ModelContext, group: Group, households: bool = False) -> np.ndarray:
+    population = ctx.population
+    household = slice(None) if households else population.household_index
+    if group.district:
+        return ctx.landuse.column(group.by)[population.home_zone[household]]
+    if group.by == "income_band":
+        return population.income_band[household] + 1
+    if group.by == "car_sufficiency":
+        return ctx.segment[household]
+    if group.by == "person_type":
+        return np.array(ctx.settings.person_types)[population.person_type]
+    if households:
+        return population.hh_columns[group.by]
+    return population.column(group.by, np.arange(len(population.person_id)))
+
+
+# The persons of a `tour_rates` target: of its group, or else all or those of a person type
+def _persons(ctx: ModelContext, category: str, group: Group | None) -> np.ndarray:
+    if group:
+        return _codes(ctx, group) == group.label
     if category == "all":
-        return np.ones(len(population.person_id), bool)
-    if category in settings.person_types:
-        return population.person_type == settings.person_types.index(category)
-    column, _, district = category.rpartition("=")
-    if column not in homes:
-        homes[column] = ctx.landuse.column(column)[population.home_zone[population.household_index]]
-    return homes[column] == float(district)
+        return np.ones(len(ctx.population.person_id), bool)
+    return ctx.population.person_type == ctx.settings.person_types.index(category)
 
 
 # A zone target: the report's purpose, the trips per day, and the (purposes, mode, period) of the trips counted
@@ -423,16 +641,16 @@ def _arrivals(ctx: ModelContext, zone: int, purposes: list[str], mode: int | Non
 # The expected tours of a table of ModelContext.expected_departure times their trips: a leg is one trip, or two with a
 # stop (through a lot or station too, as surveys count it), and the trips of a purpose and mode or hour are those of the
 # tours simulated in it
-def _expected_trips(ctx: ModelContext, name: str) -> np.ndarray:
-    tours, table = ctx.tours, ctx.expected_departure[name]
-    out, ret = tours.stop_out_zone >= 0, tours.stop_ret_zone >= 0
+def _expected_trips(ctx: ModelContext, name: str, table: np.ndarray, rows: np.ndarray | slice) -> np.ndarray:
+    tours = ctx.tours
+    out, ret = tours.stop_out_zone[rows] >= 0, tours.stop_ret_zone[rows] >= 0
     if name == "mode":
         column, legs, stops_made = tours.mode, 2, out.astype(np.int8) + ret
     elif name == "out_hour":
         column, legs, stops_made = tours.out_hour, 1, out
     else:
         column, legs, stops_made = tours.ret_hour, 1, ret
-    cell = tours.purpose.astype(np.intp) * table.shape[1] + column
+    cell = tours.purpose[rows].astype(np.intp) * table.shape[1] + column[rows]
     mean = np.bincount(cell, stops_made, table.size) / np.maximum(np.bincount(cell, minlength=table.size), 1)
     return table * (legs + mean.reshape(table.shape))
 
@@ -450,7 +668,13 @@ def _trip_km(ctx: ModelContext, road_km: np.ndarray) -> tuple[np.ndarray, np.nda
     return km, count
 
 
-def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple], homes: dict) -> np.ndarray:
+def _measure(
+    ctx: ModelContext,
+    targets: pd.DataFrame,
+    zones: dict[int, tuple],
+    groups: dict[int, Group],
+    expected: dict[tuple, dict],
+) -> np.ndarray:
     if zones:
         trips.build(ctx)
     settings, population, tours, cars = ctx.settings, ctx.population, ctx.tours, ctx.cars
@@ -458,18 +682,25 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple], 
     distance = road_km[tours.origin, tours.destination]
     if "trip_distances" in set(targets["measure"]):
         km, n_trips = _trip_km(ctx, road_km)
-    tables = {}  # of the expected measures, by purpose
+    tables = {}  # of the expected measures, by purpose, of every chooser and of groups
     values = []
-    for measure, purpose, category, _ in targets.itertuples(index=False):
+    for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
+        group = groups.get(i)
+        if group:
+            purpose = group.purpose
         if measure == "zone_arrivals":
             values.append(_arrivals(ctx, category, *zones[category]))
             continue
         if measure == "car_ownership":
-            values.append(np.count_nonzero(cars == category) / len(cars))
+            of = cars if group is None else cars[_codes(ctx, group, households=True) == group.label]
+            values.append(np.count_nonzero(of == category) / len(of))
             continue
         if measure == "work_from_home":
             tiers = wfh_tiers(ctx.coefficients.work_location["work_from_home"])
-            tier = ctx.wfh_tier[population.worker > 0]
+            workers = population.worker > 0
+            if group:
+                workers &= _codes(ctx, group) == group.label
+            tier = ctx.wfh_tier[workers]
             found = 0.0
             for code, (name, section) in enumerate(tiers.items(), 1):
                 if category == name:
@@ -486,11 +717,16 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple], 
             values.append(sums[hour] / sums.sum() if sums.any() else 0.0)
             continue
         if measure in EXPECTED:
-            if measure not in tables:
-                of_trips = measure in OF_TOURS
-                parts = [_expected_trips(ctx, n) if of_trips else ctx.expected_departure[n] for n in EXPECTED[measure]]
-                tables[measure] = sum(parts[1:], parts[0])
-            table = tables[measure]
+            slot = (measure, group and (group.by, group.label))
+            if slot not in tables:
+                sums = ctx.expected_departure if group is None else expected[group.by, group.label]
+                if measure in OF_TOURS:
+                    rows = slice(None) if group is None else (_codes(ctx, group) == group.label)[tours.person_index]
+                    parts = [_expected_trips(ctx, n, sums[n], rows) for n in EXPECTED[measure]]
+                else:
+                    parts = [sums[n] for n in EXPECTED[measure]]
+                tables[slot] = sum(parts[1:], parts[0])
+            table = tables[slot]
             sums = table.sum(axis=0) if purpose == "all" else table[settings.purposes.index(purpose)]
             if measure in MODE_SHARES:
                 column = settings._mode_table.names.index(category)
@@ -502,8 +738,10 @@ def _measure(ctx: ModelContext, targets: pd.DataFrame, zones: dict[int, tuple], 
             continue
         r = settings.purposes.index(purpose)
         of_purpose = tours.purpose == r
+        if group and measure != "tour_rates":
+            of_purpose &= (_codes(ctx, group) == group.label)[tours.person_index]
         if measure == "tour_rates":
-            persons = _persons(ctx, category, homes)
+            persons = _persons(ctx, category, group)
             made = np.count_nonzero(of_purpose & persons[tours.person_index])
             values.append(made / max(int(persons.sum()), 1))
             continue
@@ -546,20 +784,26 @@ def _adjust(
     goal: np.ndarray,
     model: np.ndarray,
     exponent: np.ndarray,
-    homes: dict,
+    groups: dict[int, Group],
 ) -> None:
     settings, coefficients = ctx.settings, ctx.coefficients
     departure, table = coefficients.departure_mode, settings._mode_table
     # Share of each group's tours or households in the alternatives without a target
-    groups = [targets["measure"], targets["purpose"]]
-    rest_goal = 1 - pd.Series(goal).groupby(groups).transform("sum").to_numpy()
-    rest_model = 1 - pd.Series(model).groupby(groups).transform("sum").to_numpy()
+    exclusive = [targets["measure"], targets["purpose"]]
+    rest_goal = 1 - pd.Series(goal).groupby(exclusive).transform("sum").to_numpy()
+    rest_model = 1 - pd.Series(model).groupby(exclusive).transform("sum").to_numpy()
     everyone = {}  # shift of each purpose's frequency constants, which its person types get too
     car_shift = np.zeros(N_CARS)
-    district_shifts: dict[tuple, dict] = {}  # by purpose and column, the shift of each district
+    car_targets = set()  # the numbers of cars that targets of every household name
+    moved: dict[tuple, float] = {}  # by quantity, purpose and category, the shift of the targets of every chooser
+    # The shifts of the groups, by (measure, purpose, by, district), category (None: of one number) and code
+    of_groups: dict[tuple, dict] = {}
     rated: dict[str, set] = {}  # by purpose, the tour rate targets of all persons ("all") and of person types
     for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
         value, target = float(model[i]), float(goal[i])
+        group = groups.get(i)
+        if group:
+            purpose = group.purpose
         # An expected share of zero: no tour can take the alternative. A distance of zero: no tours
         if value <= 0 and (measure in EXPECTED or measure in DISTANCES):
             continue
@@ -570,14 +814,23 @@ def _adjust(
             shift -= math.log(max(rest_goal[i], MIN_REST) / max(rest_model[i], MIN_REST))
         elif measure == "tour_rates":
             # A Newton step: near saturation the rate barely responds to ln(target / model)
-            shift /= max(_sensitivity(ctx, purpose, category, homes), MIN_SENSITIVITY)
+            shift /= max(_sensitivity(ctx, purpose, _persons(ctx, category, group)), MIN_SENSITIVITY)
         elif measure in ("stop_rates", "same_district_shares"):
             shift -= math.log((1 - target) / max(1 - value, MIN_REST))  # the change of the log-odds
         shift = min(max(shift, -MAX_STEP), MAX_STEP)
+        if measure in DISTANCES:
+            shift = -float(exponent[i]) * shift  # the log of the factor, (model / target) ** exponent
+        if group:
+            key = (measure, purpose, group.by, group.district)
+            of_category = of_groups.setdefault(key, {}).setdefault(None if measure in SINGLE else category, {})
+            of_category[group.label] = shift
+            continue
         if measure == "car_ownership":
             car_shift[category] = shift
+            car_targets.add(category)
             continue
         if measure == "work_from_home":
+            moved["work_from_home", purpose, category] = shift
             tiers = wfh_tiers(coefficients.work_location["work_from_home"])
             # The same shift keeps the odds of the tiers against each other, which worked_at_home can't tell apart
             for name in tiers if category == "worked_at_home" else [category]:
@@ -593,6 +846,7 @@ def _adjust(
             m = table.names.index(category)
             if shift > 0 and _lots_full(ctx, m):
                 continue  # its lots hold its tours: a higher constant would only lower their prices by as much
+            moved["mode", purpose, category] = shift
             nest = table.nest[m]
             for r, name in enumerate(settings.purposes):
                 if purpose in ("all", name):
@@ -607,18 +861,16 @@ def _adjust(
             continue
         r = settings.purposes.index(purpose)
         if measure == "same_district_shares":
+            moved["same_district", purpose, None] = shift
             for values in _location_values(coefficients, settings.usual_location[r], purpose):
                 if "same_district" in values:
                     values["same_district"] += shift
         elif measure in DISTANCES:
+            moved["distance", purpose, None] = shift
             for term in _distance_terms(coefficients, settings.usual_location[r], purpose):
-                _forms.scale(term, math.exp(-exponent[i] * shift))  # (model / target) ** exponent
+                _forms.scale(term, math.exp(shift))
         elif measure == "tour_rates":
             section = coefficients.tour_frequency[purpose]
-            if category != "all" and category not in settings.person_types:
-                column, _, district = category.rpartition("=")
-                district_shifts.setdefault((purpose, column), {})[float(district)] = shift
-                continue
             rated.setdefault(purpose, set()).add(category)
             if category == "all":
                 everyone[purpose] = shift
@@ -630,36 +882,145 @@ def _adjust(
             for alternative in STOP_ALTERNATIVES[category]:
                 constant[alternative] += shift
         else:
+            moved.update({(name, purpose, category): shift for name in EXPECTED[measure]})
             # Hour terms enter as term / time_scale, so time_scale * ln(target / model) is the Newton step
             shift *= departure.time_scale[r]
             h = category if measure == "tour_durations" else (category - settings.day_start) % terms.HOURS
             for name in EXPECTED[measure]:  # both legs for the hours of trips
                 getattr(departure, name)[r, h] += shift
                 getattr(departure, f"{name}_pt")[r, :, h] += shift
-    _adjust_districts(ctx, district_shifts, rated, everyone, homes)
+    # same_district first: it gives the entries their `segments`, which distances of the same `by` then share
+    for key, categories in sorted(of_groups.items(), key=lambda item: item[0][0] != "same_district_shares"):
+        _adjust_group(ctx, *key, categories, moved, car_shift, car_targets, rated, everyone)
     # Relative to the base alternative, no car
     constant = coefficients.car_ownership["terms"]["constant"]
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()
 
 
-# Move the district constants of each purpose. A district's rate is moved by its own shift, so less what the
-# constant has moved. But where every person lives in a district with a target, and `all` or every person type has one
-# too, which sets the level, the districts move by their shifts less the mean one over persons.
-def _adjust_districts(
-    ctx: ModelContext, shifts: dict[tuple, dict], rated: dict[str, set], everyone: dict, homes: dict
+# Move what the groups of a measure, purpose and `by` alone have, towards their shifts by category. A group moves by its
+# own shift less the level: what the targets of every chooser have moved. But where the groups with targets hold every
+# chooser and such a target is of the same quantity, which sets the level, they move by their shifts less the mean one
+# over the choosers.
+def _adjust_group(
+    ctx: ModelContext,
+    measure: str,
+    purpose: str,
+    by: str,
+    district: bool,
+    categories: dict,
+    moved: dict[tuple, float],
+    car_shift: np.ndarray,
+    car_targets: set,
+    rated: dict[str, set],
+    everyone: dict,
 ) -> None:
-    for (purpose, column), own in shifts.items():
-        persons = {d: int(np.count_nonzero(_persons(ctx, f"{column}={d}", homes))) for d in own}
-        kinds = rated.get(purpose, set())
-        levelled = "all" in kinds or kinds >= set(ctx.settings.person_types)
-        if levelled and sum(persons.values()) == len(ctx.population.person_id):
-            level = sum(persons[d] * shift for d, shift in own.items()) / sum(persons.values())
-        else:
-            level = everyone.get(purpose, 0.0)
-        columns = ctx.coefficients.tour_frequency[purpose]["zone_columns"]
-        values = columns.setdefault(column, {"form": "categories", "values": {}})["values"]
-        for district, shift in own.items():
-            values[district] = values.get(district, 0.0) + shift - level
+    settings, coefficients = ctx.settings, ctx.coefficients
+    departure, table = coefficients.departure_mode, settings._mode_table
+    if measure == "car_ownership":  # the alternatives at once, relative to no car
+        labels = dict.fromkeys(label for shifts in categories.values() for label in shifts)
+        own = {k: np.array([categories.get(n, {}).get(k, 0.0) for n in range(N_CARS)]) for k in labels}
+        categories = {None: {label: shifts - shifts[0] for label, shifts in own.items()}}
+    # the quantities of `moved` that each measure moves: both legs for the hours of trips
+    quantities = {**EXPECTED, "same_district_shares": ("same_district",)} | dict.fromkeys(DISTANCES, ("distance",))
+    for category, shifts in categories.items():
+        sizes = {label: _choosers(ctx, measure, purpose, Group(purpose, by, label, district)) for label in shifts}
+        covering = sum(sizes.values()) == _choosers(ctx, measure, purpose)
+        mean = sum(sizes[label] * shift for label, shift in shifts.items()) / max(sum(sizes.values()), 1)
+        for quantity in quantities.get(measure, (measure,)):
+            if measure == "car_ownership":
+                level = car_shift - car_shift[0]
+                if covering:  # the alternatives whose level the targets of every household set
+                    level = np.where([n in car_targets or 0 in car_targets for n in range(N_CARS)], mean, level)
+            elif measure == "tour_rates":
+                kinds = rated.get(purpose, set())
+                levelled = "all" in kinds or kinds >= set(settings.person_types)
+                level = mean if covering and levelled else everyone.get(purpose, 0.0)
+            else:
+                # Those under `all` move every purpose, and worked_at_home every tier
+                found = moved.get((quantity, "all", category), moved.get((quantity, purpose, category)))
+                if found is None and measure == "work_from_home":
+                    found = moved.get((quantity, purpose, "worked_at_home"))
+                level = 0.0 if found is None else mean if covering else found
+            for label, shift in shifts.items():
+                if not sizes[label]:  # a group without choosers has nothing to move towards
+                    continue
+                group = Group(purpose, by, label, district)
+                if measure in (*DISTANCES, "same_district_shares"):
+                    usual = settings.usual_location[settings.purposes.index(purpose)]
+                    for entry in _location_entries(coefficients, usual, purpose):
+                        if measure == "same_district_shares":
+                            entry["segments"]["by"] = by
+                            values = entry["segments"]["values"].setdefault(label, {})
+                            values["same_district"] = values.get("same_district", entry["same_district"])
+                            values["same_district"] += shift - level
+                        else:
+                            for term in _segment_terms(settings, entry, by, label):
+                                _forms.scale(term, math.exp(shift - level))
+                elif measure in SEGMENTED:
+                    r = settings.purposes.index(purpose)
+                    h = category if quantity == "duration" else (category - settings.day_start) % terms.HOURS
+                    s = 1 + departure.segment_values.index(label)
+                    getattr(departure, f"{quantity}_seg")[r, s, h] += (shift - level) * departure.time_scale[r]
+                elif measure in MODE_SHARES:
+                    m = table.names.index(category)
+                    if shift > 0 and _lots_full(ctx, m):
+                        continue
+                    nest = table.nest[m]
+                    scale = departure.nest_scale[:, nest] if nest >= 0 else np.ones(len(settings.purposes))
+                    if by == "car_sufficiency":  # that of the constants
+                        for r, name in enumerate(settings.purposes):
+                            if purpose in ("all", name):
+                                departure.asc[r, label, m] += (shift - level) * scale[r]
+                    else:  # one term for every purpose: the scale of the mean tour
+                        scale = float(scale[ctx.tours.purpose].mean())
+                        for columns, _ in _columns(ctx, measure, group, category):
+                            _add_code(settings, columns, by, label, shift * scale, level * scale)
+                else:
+                    step, less = shift, level
+                    if measure == "car_ownership":
+                        step, less = np.asarray(shift).tolist(), np.asarray(level).tolist()
+                    for columns, _ in _columns(ctx, measure, group, category):
+                        _add_code(settings, columns, by, label, step, less)
+
+
+# The choosers of a measure, those of a group or all: persons, households, workers, or tours of the purpose
+def _choosers(ctx: ModelContext, measure: str, purpose: str, group: Group | None = None) -> int:
+    if measure == "car_ownership":
+        of = np.ones(len(ctx.population.household_id), bool)
+        if group:
+            of &= _codes(ctx, group, households=True) == group.label
+        return int(np.count_nonzero(of))
+    of = ctx.population.worker > 0 if measure == "work_from_home" else np.ones(len(ctx.population.person_id), bool)
+    if group:
+        of &= _codes(ctx, group) == group.label
+    if measure in ("tour_rates", "work_from_home"):
+        return int(np.count_nonzero(of))
+    tours = ctx.tours
+    of = of[tours.person_index]
+    if purpose != "all":
+        of &= tours.purpose == ctx.settings.purposes.index(purpose)
+    return int(np.count_nonzero(of))
+
+
+# Add shift - level, numbers or lists of one per alternative, to the term of a code on the column of `by`, or on that of
+# the income for an income band, which is created where the mapping has none
+def _add_code(settings: Settings, columns: dict, by: str, label: int, shift, level) -> None:
+    def zero() -> float | list[float]:
+        return [0.0] * len(shift) if isinstance(shift, list) else 0.0
+
+    def plus(value):
+        if isinstance(shift, list):
+            return [v + s - t for v, s, t in zip(value, shift, level, strict=True)]
+        return value + shift - level
+
+    if by == "income_band":
+        bands = settings.income_bands
+        new = {"form": "bands", "edges": list(bands), "values": [zero() for _ in range(len(bands) + 1)]}
+        values = columns.setdefault("income", new)["values"]
+        values[label - 1] = plus(values[label - 1])
+    else:
+        values = columns.setdefault(by, {"form": "categories", "values": {}})["values"]
+        values[float(label)] = plus(values.get(float(label), zero()))
 
 
 # Whether a mode parks at lots with a capacity, every open one of which that some zone has as a candidate has a price
@@ -673,15 +1034,58 @@ def _lots_full(ctx: ModelContext, m: int) -> bool:
     return bool((price[(capacity > 0) & used] < 0).all())
 
 
-# A purpose's location entries, those of its usual location if it has one, each with the values of its segments
-def _location_values(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
+# A purpose's location entries, those of its usual location if it has one
+def _location_entries(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
     if usual == "work":
-        entries = [coefficients.work_location["commute"]]
-    elif usual == "school":
-        entries = list(coefficients.school_location["levels"].values())
-    else:
-        entries = [coefficients.tour_destination[purpose]]
+        return [coefficients.work_location["commute"]]
+    if usual == "school":
+        return list(coefficients.school_location["levels"].values())
+    return [coefficients.tour_destination[purpose]]
+
+
+# Those, each with the values of its segments
+def _location_values(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
+    entries = _location_entries(coefficients, usual, purpose)
     return [values for entry in entries for values in (entry, *entry["segments"]["values"].values())]
+
+
+# Whether the distance and time terms of a code of `by` go into the `segments` of a location entry, not into `by` terms:
+# where its segments are by it, or it has none and no `by` term of it either
+def _moves_segments(entry: dict, by: str) -> bool:
+    segments = entry["segments"]["by"]
+    return segments == by if segments else not any(entry[name].get("by") == by for name in IMPEDANCES)
+
+
+# The distance and time terms of the choosers of a code of `by` alone in a location entry, which are created from those
+# that they have where there are none: in its `segments`, or else in every term as that of the code of a `by`
+def _segment_terms(settings: Settings, entry: dict, by: str, label: Any) -> list[dict]:
+    code = settings.person_types.index(label) if by == "person_type" else label - (by == "income_band")
+    segments, found = entry["segments"], []
+    if _moves_segments(entry, by):
+        segments["by"] = by
+        own = segments["values"].setdefault(label, {})
+        for name in IMPEDANCES:
+            if name not in own:
+                term = entry[name]
+                if term.get("by") == by:
+                    term = dict(_forms.parts(term)).get(code, term["term"])
+                if _forms.is_zero(term):
+                    continue
+                own[name] = copy.deepcopy(term)
+            found.append(own[name])
+        return found
+    for own in (entry, *segments["values"].values()):
+        for name in IMPEDANCES:
+            if name not in own or _forms.is_zero(term := own[name]):
+                continue
+            if term["form"] != "by":
+                new: dict[str, Any] = {"form": "by", "by": by, "codes": [], "term": term, "values": {}}
+                term = own[name] = new
+            if code not in term["codes"]:
+                term["codes"].append(code)
+                term["values"][label] = copy.deepcopy(term["term"])
+            found.append(dict(_forms.parts(term))[code])
+    return found
 
 
 # The distance and time terms that move a purpose's mean tour distance
@@ -690,15 +1094,14 @@ def _distance_terms(coefficients: Coefficients, usual: str | None, purpose: str)
     return [values[name] for values in own for name in IMPEDANCES if name in values]
 
 
-# d ln(tour rate) / d constant of a purpose's chain of binary logits (of the persons of a category), from the
-# share q of persons taking each link: the mean over the tours of the sum of 1 - q up to the tour's instance. The
-# category is that of a `tour_rates` target
-def _sensitivity(ctx: ModelContext, purpose: str, category: str, homes: dict) -> float:
+# d ln(tour rate) / d constant of a purpose's chain of binary logits (of the persons `of`), from the share q of persons
+# taking each link: the mean over the tours of the sum of 1 - q up to the tour's instance
+def _sensitivity(ctx: ModelContext, purpose: str, of: np.ndarray) -> float:
     settings, population, tours = ctx.settings, ctx.population, ctx.tours
     r = settings.purposes.index(purpose)
     usual = settings.usual_location[r]
     eligible = frequency.usual_zone(ctx, usual) >= 0 if usual else np.ones(len(population.person_id), bool)
-    eligible &= _persons(ctx, category, homes)
+    eligible &= of
     of_purpose = (tours.purpose == r) & eligible[tours.person_index]
     counts = np.bincount(tours.instance[of_purpose])[1:]  # tours of each instance
     taking = counts / np.maximum(np.concatenate([[np.count_nonzero(eligible)], counts[:-1]]), 1)

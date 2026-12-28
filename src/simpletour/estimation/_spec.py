@@ -323,9 +323,8 @@ class Result:
         the two differ in what `calibrate` moves.
         """
         ctx, name, folder = self.data.model._context, self.data.file, Path(folder)
-        _, changed, shifts = _calibration._current_files(ctx)
-        if shifts is not None:
-            changed.add("mode_departure")
+        _, changed, tables = _calibration._current_files(ctx)
+        changed |= {Path(table).stem for table in tables}
         if changed:
             raise ValueError(
                 f"calibrated coefficients differ between the model and its files in {', '.join(sorted(changed))}: "

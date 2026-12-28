@@ -1152,7 +1152,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     named += [("car_ownership.yml", household, name) for name in car["household_columns"]]
     for entry in frequency.values():
         named += [("tour_frequency.yml", person, name) for name in entry["person_columns"]]
-        named += [("tour_frequency.yml", household, name) for name in entry["household_columns"]]
+        own = [name for name in entry["household_columns"] if name != "car_sufficiency"]  # which frequency derives
+        named += [("tour_frequency.yml", household, name) for name in own]
     for columns_of_mode in departure.person_columns.values():
         named += [("departure_mode.yml", either, name) for name in columns_of_mode]
     for entry in stops["frequency"].values():

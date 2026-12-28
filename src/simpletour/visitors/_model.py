@@ -371,15 +371,16 @@ class VisitorModel(DemandModel):
         `visitor_totals` by segment or day visitors, `visitor_counts` by zone or district and `gateway_trips` by
         gateway and direction, as the page Visitors of the documentation describes
         (https://pedrocamargo.github.io/simpletour/files/visitors.html). A `gateway_trips` target on car_driver moves
-        who has a car in the `gateway_car` segments, through the `gateway_car` column of car_ownership.yml.
+        who has a car in the `gateway_car` segments, through the `gateway_car` column of car_ownership.yml. The choices
+        and the gateway trips are calibrated in turn until neither moves, up to `max_iterations` times.
 
         Returns
         -------
         pandas.DataFrame
             One row per target: `measure`, `purpose` (the segment of `visitor_totals`, the gateway of `gateway_trips`),
             `category`, `target`, and the `initial` and `final` model values. With `gateway_trips`, rows of measure
-            `car_share`, without a target, give the share of the parties of each segment that have a car. Its
-            `attrs["history"]` holds the values of every iteration of the choices, in their rows.
+            `car_share`, without a target, give the share of the parties of each segment and entry of day visitors that
+            have a car. Its `attrs["history"]` holds the values of every iteration of the choices, in their rows.
         """
         return _calibration.calibrate(self, targets_path, max_iterations, tolerance)
 

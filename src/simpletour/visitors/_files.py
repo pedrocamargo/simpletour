@@ -161,7 +161,9 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
     empty = np.zeros(len(modes))
     given = check_mapping(raw.get("empty_running"), f"{FILE}: empty_running", assigned, what="assigned car mode")
     for mode, value in given.items():
-        empty[modes.index(mode)] = number(value, f"empty_running.{mode}")
+        empty[modes.index(mode)] = share = number(value, f"empty_running.{mode}")
+        if share > 1:
+            raise ValueError(f"{FILE}: empty_running.{mode}: a share, so at most 1, got {value!r}")
 
     purpose = raw.get("gateway_purpose", settings.purposes[0])
     if purpose not in settings.purposes:

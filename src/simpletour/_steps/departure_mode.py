@@ -107,7 +107,9 @@ def run(
     return of_persons
 
 
-def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None)) -> dict[str, np.ndarray]:
+def observed(
+    ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None), must_drive: bool = True
+) -> dict[str, np.ndarray]:
     """The estimation data of observed tours, as `_departure_mode.observed_tours` returns it.
 
     Parameters
@@ -118,10 +120,12 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
         `ret_hour`, each -1 where unknown.
     rows : numpy.ndarray or slice, optional
         The tours to return, whole persons: a person's earlier tours take hours from the later ones.
+    must_drive : bool, optional
+        Close the other modes to the tours that must be by car driver, as `run` does.
     """
     tours = tours.take(rows)
     coefficients = _by_segment(ctx.coefficients.departure_mode)
-    candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
+    candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours, must_drive)
     return _departure_mode.observed_tours(
         ctx.skims,
         coefficients,
@@ -184,7 +188,7 @@ def band_income_factors(ctx: ModelContext, mode_terms: np.ndarray) -> np.ndarray
 # person_id to person_terms, the zones' hourly parking, the tours that pay no parking and the income factor of each
 # tour's cost coefficients
 def _kernel_inputs(
-    ctx: ModelContext, tours: Tours
+    ctx: ModelContext, tours: Tours, must_drive: bool = True
 ) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None, np.ndarray | None]:
     settings, population = ctx.settings, ctx.population
     person = tours.person_index
@@ -202,7 +206,7 @@ def _kernel_inputs(
         ctx.segment[tours.household_index],
         population.age[person] >= settings.driving_age,
         ctx.band(tours.household_index),
-        _person_terms(ctx, tours),
+        _person_terms(ctx, tours, must_drive),
     )
     parking_cost = ctx.landuse.column(settings.parking_cost_column)
     candidates = station_candidates(ctx.stations, settings._mode_table)
@@ -291,10 +295,10 @@ def distance_terms(ctx: ModelContext) -> dict[int, np.ndarray]:
 # float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file, its
 # `zone_terms` at the tour's destination and its `distance_terms` add to each mode, -inf for the other modes of a tour
 # that must be by car driver; None when there is none of them
-def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
+def _person_terms(ctx: ModelContext, tours: Tours, must_drive: bool) -> np.ndarray | None:
     population, modes, coefficients = ctx.population, ctx.settings._mode_table.names, ctx.coefficients.departure_mode
     zonal, distance = zone_terms(ctx), distance_terms(ctx)
-    driving = population.must_drive(tours.person_index) & (ctx.segment[tours.household_index] > 0)
+    driving = must_drive & population.must_drive(tours.person_index) & (ctx.segment[tours.household_index] > 0)
     if zonal is None and not distance and not driving.any() and not any(coefficients.person_columns.values()):
         return None
     utility = np.zeros((len(tours), len(modes)))

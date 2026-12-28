@@ -93,7 +93,7 @@ gateways:
     zone: 310
     arrivals: 0.95           # share of the arriving parties that come through it
     departures: 0.95
-    modes: {car_driver: 0.0, taxi: -0.5, shuttle: -1.0}   # constant of each mode it has
+    modes: {car_driver: 0.0, taxi: -0.5, drop_off: -0.5, shuttle: -1.0}   # constant of each mode it has
     arrival_hours: {8: 1, 12: 2, 18: 2}                   # optional: weights by clock hour
     departure_hours: {6: 2, 11: 1, 17: 2}
 ```
@@ -114,10 +114,11 @@ from the hosts. It sets the [mode at the gateway](#gateways).
 ### Empty running {#empty-running}
 
 `empty_running` gives, by mode, the share of each of its vehicle trips that a vehicle runs back empty, from the trip's
-destination to its origin, in the same period and assignment class. Only car modes with an assignment class can have
-it. A taxi dropped off at an airport that leaves without a fare runs empty; so does the driver who drops someone off
-(a `drop_off` mode, say, of kind `car_passenger` with an assignment class) and drives home, a share of 1. The empty
-trips are in the [matrices](#weighting) and the `empty_vehicle_km` of the summary, not in the trips table.
+destination to its origin, in the same period and assignment class. Only car modes with an assignment class can have it.
+A taxi dropped off at an airport that leaves without a fare runs empty; so does the driver who drops someone off (a
+`drop_off` mode, say, of kind `car_passenger` with an assignment class) and drives home, a share of 1, the most that a
+mode can have. The empty trips are in the [matrices](#weighting) and the `empty_vehicle_km` of the summary, not in the
+trips table.
 
 The value is yours to set, from local data where you have it. It is of the loaded vehicle trips, while studies often
 give the empty share of all the distance: a share `f` of it is `empty_running` of `f / (1 - f)`, where the empty trips
@@ -156,7 +157,9 @@ name these household columns: `party_size`, `adults`, `children`, `has_children`
 with `gateway_car: true`), `arriving` and `departing` (1 for a staying party on the day of its arrival or departure),
 `party_type` and `lodging` (codes from 0, in the order of visitors.yml; -1 for day visitors' lodging). A party with a car
 has car sufficiency 2, one without 0, and only the former can be car drivers. Where a party of day visitors has a car,
-each of its tours is by car driver: it drives from the gateway and back.
+each of its tours is by car driver: it drives from the gateway and back. As a simplification, only the mode choice of
+its tours holds it to that: their number and destinations are chosen with the logsums of every mode, so some are so near
+that others would walk there.
 The household column `nights` is the party's own stay, not `nights` of visitors.yml: in a synthesised party it is the
 `stay_nights` of its segment, so its terms can't be told apart from those of the segments.
 
@@ -171,7 +174,8 @@ count persons. The [summary](../concepts/scenarios.qmd#summary-of-a-run) counts 
 
 With [`empty_running`](#empty-running), the matrices also hold that share of the vehicles of each trip from its
 destination to its origin. The summary gives the km of those in `empty_vehicle_km`, and those of the loaded vehicles in
-`vehicle_km`.
+`vehicle_km`. [`compare`](`~simpletour.compare`) and
+[`elasticities`](`~simpletour.VisitorModel.elasticities`) include both.
 
 ## Arrivals and departures {#gateways}
 
@@ -183,7 +187,13 @@ travel, through the gateways in their order. [Day visitors](#day-visitors) have 
 Each such party makes one trip between the gateway and its lodging. A party of a `gateway_car` segment with a car
 takes it: its mode is car driver (a logit among them, where the gateway has several modes of kind `car_driver`). No
 other party can be a car driver at a gateway: not one without a car, nor one of a segment with `gateway_car: false`,
-whose driver is someone else. Where a gateway has no car driver mode, every party chooses among its modes.
+whose driver is someone else. Where a gateway has no car driver mode, every party chooses among its modes. So does every
+party where all the modes of a gateway are car driver, such as a road: a party with a car drives there whatever its
+`gateway_car`, and one without a car makes no trip.
+
+The hire car is chosen by segment and party, whatever the gateway: a party that arrives through a gateway without a car
+driver mode, a station say, has one as often as the other parties of its segment, the term that
+[calibration](#car-targets) moves included.
 
 The mode is a logit of the utility of `gateway_purpose` in departure_mode.yml, on the gateway's modes and constants and
 without parking costs. **That is the utility of a round tour** from the lodging to the gateway and back, of which the
@@ -241,9 +251,10 @@ parties. Gateway trips are not part of it.
 
 [`calibrate`](`~simpletour.VisitorModel.calibrate`) reads a targets file of the
 [sections](calibration-targets.qmd#sections) of the residents, where every measure counts persons (`tour_rates` are
-tours per person, by segment where given as person types, `mode_shares` shares of the persons' tours, and `car_ownership: {1: 0.4}` the share of persons whose
-party has a car, day visitors included). The trip measures, such as `trip_mode_shares` and `trip_departure_hours`,
-count the trips of tours, not gateway trips. Visitors also have these sections:
+tours per person, by segment where given as person types, `mode_shares` shares of the persons' tours, and
+`car_ownership: {1: 0.4}` the share of persons whose party has a car, day visitors included, which can't be given beside
+[car driver targets](#car-targets)). The trip measures, such as `trip_mode_shares` and `trip_departure_hours`, count the
+trips of tours, not gateway trips. Visitors also have these sections:
 
 | Section | Entries | Value | Adjusts |
 | --- | --- | --- | --- |
@@ -285,14 +296,26 @@ coefficient files.
 ### Car driver targets of gateways {#car-targets}
 
 The car driver trips of a gateway are those of the parties that hired a car there, so a `gateway_trips` target on car
-driver moves no constant of the gateway: it moves the car choice of the `gateway_car` segments, through the column
-`gateway_car` of car_ownership.yml, which calibration adds. Every gateway and direction with such a target share that
-one term. The car choice is that of each party as simulated, so these targets are met to within a few parties. The
-report gives the share of the parties of each segment with a car, in rows of measure `car_share`.
+driver moves the car choice of the `gateway_car` segments, through the column `gateway_car` of car_ownership.yml, which
+calibration adds. Every gateway and direction with such a target share that one term. A constant of the only car driver
+mode of a gateway does nothing, as no party chooses between it and the other modes. Where a gateway has several car
+driver modes, the car choice moves towards the sum of their targets, and their gateway constants towards the split
+between them.
 
-A `car_ownership` target of every party would move the same choice, so the two together are an error. Give it for the
-others alone, such as those visiting friends and relatives (day visitors among them):
+The hire cars of the parties that arrive are those that they choose as arriving parties, and likewise for those that
+leave, so effects of `arriving` and `departing` in car_ownership.yml count. As other gateway trips, these targets are
+met in expectation: the trips of a run differ from them by the chance of which parties travel on the day, some percent
+where a gateway has a few hundred parties.
+
+A `car_ownership` target of parties of `gateway_car` segments would move the same choice, so the two together are an
+error. Give it for the others alone, such as those visiting friends and relatives (day visitors among them):
 `car_ownership: {by: gateway_car, values: {0: {1: 0.7}}}`.
+
+The report gives the share of the parties of each segment and entry of day visitors with a car, in rows of measure
+`car_share`. It counts parties, while `car_ownership` targets count persons.
+
+The choices and the gateway trips are calibrated in turn until neither moves, up to `max_iterations` times, as who has a
+car moves both, and who arrives and leaves moves who has a car.
 
 ## Estimating from another region {#estimation}
 
@@ -327,18 +350,24 @@ survey = estimation.visitor_survey(model, parties, estimation.visitor_tours(mode
 data = estimation.tour_frequency(survey, "leisure")
 ```
 
+In the model, the tours of a day visitor with a car are all by car driver, so
+[`mode_choice`](`~simpletour.estimation.mode_choice`) drops those that the survey has by another mode, which its
+`dropped` counts as `a day visitor with a car not as its driver`.
+[`departure_time`](`~simpletour.estimation.departure_time`) takes the observed mode of every tour, and keeps them.
+
 ### What to transfer {#transfer}
 
 | Keep from the estimate | Reset for the region |
 | --- | --- |
-| effects of party composition, segment and arrival or departure on the hire car and tour frequency | every constant, `gateway_car` included |
+| effects of party composition, segment and arrival or departure on the hire car and tour frequency | every constant |
 | departure time terms | size terms |
 | | distance and time decay of destination choice |
 | | cost coefficients, from a local value of time |
 
-Set the gateway shares, constants and hours from local data. Reset constants with `car_ownership`, `tour_rates`,
-`mode_shares`, `stop_rates` and the departure hours, and the distance decay with `tour_distances`. Stops are not
-estimated: write `stops.yml` and calibrate it.
+Take a `gateway_car` term out of car_ownership.yml rather than reset it: calibration adds it, with the categories that a
+`car_ownership` target by `gateway_car` needs. Set the gateway shares, constants and hours from local data. Reset
+constants with `car_ownership`, `tour_rates`, `mode_shares`, `stop_rates` and the departure hours, and the distance
+decay with `tour_distances`. Stops are not estimated: write `stops.yml` and calibrate it.
 
 **Time, cost, land use and logsum terms transfer least reliably.** In tests of activity-based models transferred
 between regions, transferability was supported overall, best from a similar region (in the same state, or of similar

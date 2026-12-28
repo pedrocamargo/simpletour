@@ -39,8 +39,12 @@ def mode_choice(survey: Survey) -> EstimationData:
     reasons = {
         "no mode": tours.mode < 0,
         "no destination": tours.destination < 0,
-        "a mode that the model doesn't offer": np.isneginf(log_probability),
     }
+    forced = population.must_drive(tours.person_index) & (ctx.segment[tours.household_index] > 0)
+    if forced.any():  # day visitors with a car, who are its drivers
+        other = modes.kind[tours.mode] != terms.KINDS.index("car_driver")
+        reasons["a day visitor with a car not as its driver"] = forced & other
+    reasons["a mode that the model doesn't offer"] = np.isneginf(log_probability)
     keep, dropped = np.ones(len(tours), bool), {}
     for reason, out in reasons.items():
         dropped[reason] = int((keep & out).sum())

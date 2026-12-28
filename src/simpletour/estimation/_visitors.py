@@ -90,7 +90,9 @@ def visitor_survey(model: VisitorModel, parties: pd.DataFrame | str | Path, tour
     -------
     Survey
         Whose households and persons are both the parties. Day visitors without `car` have no weight in
-        `car_ownership`, and those with `purposes` are not in the data of `tour_frequency`.
+        `car_ownership`, and those with `purposes` are not in the data of `tour_frequency`. The tours of day visitors
+        with a car are by car driver in the model, so `mode_choice` drops those by another mode; `departure_time` takes
+        the mode as observed.
     """
     table = read_table(
         parties if isinstance(parties, pd.DataFrame) else Path(parties), ("party_id", "home_zone_id"), "parties"

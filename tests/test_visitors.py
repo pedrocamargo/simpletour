@@ -7,7 +7,7 @@ import pytest
 import yaml
 from region import FILES, SyntheticSupply, set_skims
 
-from simpletour import DemandModel, VisitorModel, check_model, consumer_surplus, estimation
+from simpletour import DemandModel, VisitorModel, check_model, compare, consumer_surplus, estimation
 
 SEATS = {"car_driver": 5, "taxi": 4, "car_passenger": 4}
 
@@ -27,12 +27,22 @@ def visitor_files(region, tmp_path) -> Path:
     return path
 
 
-@pytest.fixture
-def visitors(region, visitor_files) -> VisitorModel:
-    model = VisitorModel(visitor_files)
+def run_visitors(region: Path, path: Path) -> VisitorModel:
+    model = VisitorModel(path)
     set_skims(model, SyntheticSupply(region.parent))
     model.run()
     return model
+
+
+def edit(path: Path, change) -> None:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    change(raw)
+    path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+
+
+@pytest.fixture
+def visitors(region, visitor_files) -> VisitorModel:
+    return run_visitors(region, visitor_files)
 
 
 def test_parties_match_totals_and_composition(visitors, visitor_files):
@@ -119,13 +129,90 @@ def test_car_driver_targets_of_a_gateway_move_the_hire_cars(visitors, tmp_path):
     assert shares.final[["business", "air_day"]].tolist() == pytest.approx(
         shares.initial[["business", "air_day"]].tolist(), abs=0.01
     )
-    with pytest.raises(ValueError, match="fight each other"):
-        path.write_text(yaml.safe_dump(targets | {"car_ownership": {1: 0.4}}), encoding="utf-8")
-        visitors.calibrate(path)
+    # Of every party, of those of gateway_car segments and of a group that holds some of them
+    for cars in (
+        {1: 0.4},
+        {"by": "gateway_car", "values": {1: {1: 0.4}}},
+        {"by": "party_type", "values": {0: {1: 0.4}}},
+    ):
+        path.write_text(yaml.safe_dump(targets | {"car_ownership": cars}), encoding="utf-8")
+        with pytest.raises(ValueError, match="fight each other"):
+            visitors.calibrate(path)
     trips = visitors.trips
     made = trips[(trips.purpose == "departure") & (trips.gateway == "airport") & (trips["mode"] == "car_driver")]
     day = trips[(trips.segment == "air_day") & (trips["mode"] == "car_driver")].groupby("tour_id").last()
     assert made.party_size.sum() + day.party_size.sum() == pytest.approx(report.target[0], rel=0.06)
+
+
+def test_car_targets_count_the_cars_of_those_who_travel(region, visitor_files, tmp_path):
+    file = visitor_files.parent / "coefficients" / "car_ownership.yml"
+    edit(file, lambda raw: raw["household_columns"].update(arriving=[0.0, 1.5, 0.0, 0.0]))
+    model = run_visitors(region, visitor_files)
+    path = tmp_path / "targets.yml"
+    targets = {"gateway_trips": {"airport": {"arrival": {"persons": {"car_driver": 1000.0}}}}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    found = model.calibrate(path, max_iterations=0).initial[0]
+    targets["gateway_trips"]["airport"]["arrival"]["persons"]["car_driver"] = float(0.75 * found)
+    # Who else has a car moves the trips of day visitors at the gateway, so the cars of the others, and so the shares
+    targets["car_ownership"] = {"by": "gateway_car", "values": {0: {1: 0.9}}}
+    targets["mode_shares"] = {"leisure": {"car_driver": 0.25}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20)
+    trips = model.trips
+    made = trips[(trips.purpose == "arrival") & (trips.gateway == "airport") & (trips["mode"] == "car_driver")]
+    day = trips[(trips.segment == "air_day") & (trips["mode"] == "car_driver")].groupby("tour_id").first()
+    goal = targets["gateway_trips"]["airport"]["arrival"]["persons"]["car_driver"]
+    assert made.party_size.sum() + day.party_size.sum() == pytest.approx(goal, rel=0.06)
+    # Neither the choices nor the gateways are left to move
+    again = model.calibrate(path, max_iterations=0)
+    again = again[again.measure != "car_share"]
+    np.testing.assert_allclose(again.initial, again.target, rtol=0.01)
+    history = report.attrs["history"]  # of every calibration of the choices
+    np.testing.assert_allclose(history.iloc[:, -1], report.final[history.index], rtol=0.01)
+
+
+def test_car_only_gateway_takes_every_party_with_a_car(region, visitor_files):
+    file = visitor_files.parent / "coefficients" / "visitors.yml"
+    road = {"zone": 30, "arrivals": 0.3, "modes": {"car_driver": 0.0}}
+    edit(file, lambda raw: raw["gateways"].update(road=road))
+    model = run_visitors(region, visitor_files)
+    parties, trips = model.parties, model.trips
+    at = parties[parties.arrival_gateway == "road"]
+    assert set(at.cars[at.segment == "business"]) == {0, 1}  # of gateway_car false
+    made = trips[(trips.purpose == "arrival") & (trips.gateway == "road")]
+    assert set(made.party_id) == set(at.party_id[at.cars == 1]) and (made["mode"] == "car_driver").all()
+
+
+def test_car_driver_modes_of_a_gateway_split_by_their_constants(region, visitor_files, tmp_path):
+    folder = visitor_files.parent / "coefficients"
+    rental = {"kind": "car_driver", "code": 11, "nest": "car", "assignment": "car"}
+    edit(visitor_files, lambda raw: raw["modes"].update(rental=rental))
+    edit(folder / "departure_mode.yml", lambda raw: raw["constants"]["all"].update(rental=[-40.0, -1.0, -1.0]))
+    edit(folder / "visitors.yml", lambda raw: raw["gateways"]["airport"]["modes"].update(rental=0.0))
+    model = run_visitors(region, visitor_files)
+    arrivals = model.trips[(model.trips.purpose == "arrival") & (model.trips.gateway == "airport")]
+    persons = arrivals.groupby("mode", observed=False).party_size.sum()
+    wanted = {"car_driver": float(0.6 * persons["car_driver"]), "rental": float(1.4 * persons["rental"])}
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"gateway_trips": {"airport": {"arrival": {"persons": wanted}}}}), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20)
+    np.testing.assert_allclose(report.final[:2], report.target[:2], rtol=0.02)
+
+
+def test_car_targets_need_categories_of_gateway_car(region, visitor_files, tmp_path):
+    file = visitor_files.parent / "coefficients" / "car_ownership.yml"
+    edit(file, lambda raw: raw["household_columns"].update(gateway_car=[0.0, 0.0, 0.0, 0.0]))
+    model = run_visitors(region, visitor_files)
+    path = tmp_path / "targets.yml"
+    targets = {
+        "gateway_trips": {"airport": {"departure": {"persons": 500}}},
+        "car_ownership": {"by": "gateway_car", "values": {0: {1: 0.4}}},
+    }
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    shares = model._visitors.gateways["airport"]["departures"]
+    with pytest.raises(ValueError, match="need categories"):
+        model.calibrate(path)
+    assert model._visitors.gateways["airport"]["departures"] == shares  # nothing has moved
 
 
 def test_empty_running_adds_the_reverse_trips(region, visitor_files, visitors):
@@ -148,6 +235,9 @@ def test_empty_running_adds_the_reverse_trips(region, visitor_files, visitors):
     assert (summary.empty_vehicle_km[summary["mode"] != "taxi"] == 0).all()
     by_taxi = summary[summary["mode"] == "taxi"]
     assert by_taxi.empty_vehicle_km.sum() == pytest.approx(0.4 * by_taxi.vehicle_km.sum(), rel=0.05)
+    change = compare(visitors, other, by=()).empty_vehicle_km_change[0]
+    assert change == pytest.approx(summary.empty_vehicle_km.sum())
+    assert "empty_vehicle_km" in set(other.elasticities(["car_cost"]).measure)
 
 
 def test_day_visitors_come_and_go_at_their_gateway(visitors):
@@ -348,6 +438,14 @@ def test_estimation_recovers_the_generating_coefficients(visitors):
     survey = estimation.visitor_survey(visitors, parties, visitors.tours)
     assert estimation.check_likelihood(estimation.tour_frequency(survey, "leisure")) < 1e-4
     assert estimation.check_likelihood(estimation.mode_choice(survey)) < 1e-4
+
+    # Day visitors with a car are its drivers in the model: a tour by another mode tells the hours, not the mode
+    tours = visitors.tours
+    air = tours.party_id.isin(parties.party_id[(parties.segment == "air_day") & (parties.car == 1)])
+    other = tours.assign(mode=tours["mode"].where(~air, "taxi"))
+    other = estimation.visitor_survey(visitors, parties, other)
+    assert estimation.mode_choice(other).dropped["a day visitor with a car not as its driver"] == air.sum()
+    assert estimation.departure_time(other, "business").dropped["a mode that the model doesn't offer"] == 0
 
     coefficients = visitors._context.coefficients.car_ownership
     constant = coefficients["terms"]["constant"]

@@ -43,10 +43,10 @@ def calibrate(model: VisitorModel, targets_path: str | Path, max_iterations: int
         model._new_parties()
         reports.append(pd.DataFrame(synthesis, columns=COLUMNS))
 
-    def gateways() -> pd.DataFrame:
-        rows = _gateway_trips(model, raw["gateway_trips"], path.name, max_iterations, tolerance)
+    def gateways() -> tuple[pd.DataFrame, bool]:
+        rows, moved = _gateway_trips(model, raw["gateway_trips"], path.name, max_iterations, tolerance)
         model._new_parties()  # who arrives and leaves follows the shares
-        return pd.DataFrame(rows, columns=COLUMNS)
+        return pd.DataFrame(rows, columns=COLUMNS), moved
 
     def choose(targets: Path, iterations: int) -> pd.DataFrame:
         model._ready()
@@ -54,27 +54,32 @@ def calibrate(model: VisitorModel, targets_path: str | Path, max_iterations: int
         return _calibration.calibrate(ctx, targets, iterations, tolerance, ctx.population.hh_size)
 
     # Before the choices, which may follow who arrives and leaves, and after them, as who has a car moves the modes
-    first = gateways() if "gateway_trips" in raw else None
+    first = gateways()[0] if "gateway_trips" in raw else None
+    histories = []  # of each calibration of the choices
     rest = {name: section for name, section in raw.items() if name not in MEASURES}
     with tempfile.TemporaryDirectory() as folder:
         own = Path(folder) / path.name  # the other sections, as the calibration of the choices reads them
         own.write_text(yaml.safe_dump(rest, sort_keys=False), encoding="utf-8")
         if rest:
             choices = choose(own, max_iterations)
+            histories.append(choices.attrs["history"])
             reports.append(choices)
         if first is not None:
-            last = gateways()
+            last, moved = gateways()
             if choices is not None:
-                car = last.measure == "car_share"
-                if (last.initial[car] != last.final[car]).any():  # car_driver targets moved who has a car, again
-                    choose(own, max_iterations)
-                    last = gateways()
+                for _ in range(max_iterations):  # the choices and the gateways in turn, until neither moves
+                    if not moved:
+                        break
+                    histories.append(choose(own, max_iterations).attrs["history"])
+                    if histories[-1].shape[1] == 1:
+                        break
+                    last, moved = gateways()
                 choices["final"] = choose(own, 0)["final"]  # the new shares change who arrives and leaves
             reports.append(last.assign(initial=first.initial))
     model.run()
     report = pd.concat(reports, ignore_index=True)
     if choices is not None:
-        history = choices.attrs["history"]
+        history = pd.concat(histories, axis=1, ignore_index=True).rename_axis(columns="iteration")
         report.attrs["history"] = history.set_axis(history.index + len(synthesis))
     return report
 
@@ -199,14 +204,26 @@ def _gateway_targets(model: VisitorModel, section: object, file: str) -> list[tu
 
 
 def _check_car_targets(model: VisitorModel, raw: dict, file: str) -> None:
-    """Refuse a car_ownership target of every party beside car_driver targets of gateways, as both move who hires"""
-    cars = raw.get("car_ownership") or {}
-    if "gateway_trips" not in raw or not set(cars) - {"by", "values", "districts"}:
+    """Refuse a car_ownership target by a column whose term has another form, and, beside car_driver targets of
+    gateways, one of parties that hire their car at a gateway, as both move their choice"""
+    if not (section := raw.get("car_ownership")):
         return
-    table = model._context.settings._mode_table
-    for *_, mode, _ in _gateway_targets(model, raw["gateway_trips"], file):
-        if mode and table.kind[table.names.index(mode)] == _terms.KINDS.index("car_driver"):
-            where = f"{file}: car_ownership and gateway_trips to {mode}"
+    ctx = model._context
+    found = _calibration._purpose_targets(ctx, "car_ownership", "all", section, f"{file}: car_ownership")
+    for group, _, at in found:
+        if group:
+            _calibration._check_group(ctx, "car_ownership", group, None, at)
+    if "gateway_trips" not in raw:
+        return
+    table = ctx.settings._mode_table
+    drivers = [name for name, k in zip(table.names, table.kind, strict=True) if k == _terms.KINDS.index("car_driver")]
+    targets = _gateway_targets(model, raw["gateway_trips"], file)
+    if not (mode := next((mode for *_, mode, _ in targets if mode in drivers), None)):
+        return
+    hired = ctx.population.hh_columns["gateway_car"] != 0
+    for group, _, at in found:
+        if (hired & _calibration._members(ctx, group, households=True) if group else hired).any():
+            where = f"{at} and gateway_trips to {mode}"
             raise ValueError(f"{where}: would fight each other; give car_ownership by gateway_car, values of 0 alone")
 
 
@@ -233,10 +250,13 @@ def _car_shares(model: VisitorModel) -> pd.Series:
 
 def _gateway_trips(
     model: VisitorModel, section: object, file: str, max_iterations: int, tolerance: float
-) -> list[tuple]:
+) -> tuple[list[tuple], bool]:
     """Move the shares of parties of each gateway and direction to its totals, the constants of its modes to its targets
-    by mode and, to its car_driver targets, the car choice of the gateway_car segments, and return the rows of the
-    report, with the share of parties with a car by segment; the trips of day visitors count and stay as they are"""
+    by mode and, to its car_driver targets, the car choice of the gateway_car segments, whose several car_driver modes
+    split them by their constants; the trips of day visitors count and stay as they are
+
+    Returns the rows of the report, with the share of parties with a car by segment, and whether anything moved.
+    """
     model.run()  # the mode choice follows who has a car, and the trips of day visitors are those of their tours
     ctx, visitors = model._context, model._visitors
     targets = _gateway_targets(model, section, file)
@@ -261,16 +281,17 @@ def _gateway_trips(
     legs = sorted({(name, leg) for name, leg, *_ in targets})
     shortest = min(entry["stay_nights"] for entry in segments)
 
-    def trips() -> dict[tuple, dict[str, np.ndarray]]:  # the expected trips by mode of each gateway and direction
-        out = {}
+    # The expected trips by mode of each gateway and direction, and by leg the parties as those who travel
+    def trips() -> tuple[dict[tuple, dict[str, np.ndarray]], dict]:
+        out, travellers = {}, {leg: _gateways.travelling(ctx, leg) for _, leg in legs}
         for name, leg in legs:
             g = list(visitors.gateways).index(name)
             share = [gateway[f"{LEGS[leg]}s"] for gateway in visitors.gateways.values()]
             upto = np.minimum(np.cumsum(share) / stay[:, None], 1)  # as synthesis draws the gateway
-            parties = _gateways.expected(ctx, visitors, g, leg, groups)
+            parties = _gateways.expected(travellers[leg], visitors, g, leg, groups)
             parties = parties * np.diff(upto, axis=1, prepend=0)[:, g, None]
             out[name, leg] = {what: (parties * weight).sum(axis=0) for what, weight in weights.items()}
-        return out
+        return out, travellers
 
     def measure(found: dict) -> np.ndarray:
         values = [
@@ -288,7 +309,7 @@ def _gateway_trips(
             raise ValueError(f"{where}: day visitors alone make {made:.0f}; lower their persons")
     staying = [(*target[:4], left) for target, left in zip(targets, rest.tolist(), strict=True)]
     for iteration in range(max_iterations + 1):
-        found = trips()
+        found, travellers = trips()
         moved = measure(found)
         values = day + moved
         if iteration == 0:
@@ -316,12 +337,14 @@ def _gateway_trips(
                 m = [modes.index(mode) for mode, _ in own]
                 wanted = np.array([target for _, target in own])
                 every = {modes.index(mode) for mode in gateway["modes"] if by_mode[modes.index(mode)] > 0} <= set(m)
-                drive = drivers[m]  # whose trips follow who has a car, and no constant
+                drive = drivers[m]  # whose trips follow who has a car, and their constants only split them
                 chosen = np.array(m)[~drive]
                 ratio = wanted / by_mode[m]
+                to_share = 1.0  # of a ratio of trips
                 if every:  # the targets set the total and the split
                     ratios.append(wanted.sum() / by_mode.sum())
-                    ratio = wanted / wanted.sum() / (by_mode[m] / by_mode[m].sum())
+                    to_share = by_mode[m].sum() / wanted.sum()
+                    ratio *= to_share
                     others = wanted[~drive] / wanted[~drive].sum()
                     shift = np.log(others) - np.log(by_mode[chosen] / by_mode[chosen].sum())
                 else:  # a logit step of each against the others
@@ -329,8 +352,12 @@ def _gateway_trips(
                     share_of = persons[chosen] / persons[~drivers].sum()
                     shift = np.log(ratio[~drive]) / np.maximum(1 - share_of, 0.05)
                 if drive.any():
-                    has_car = np.average(ctx.segment[hired] > 0, weights=population.hh_size[hired])
-                    car_steps += (np.log(ratio[drive]) / max(1 - has_car, 0.05)).tolist()
+                    goals, made = wanted[drive], by_mode[m][drive]
+                    having = population.hh_size[hired & (travellers[leg].segment > 0)].sum()
+                    has_car = having / max(population.hh_size[hired].sum(), 1)
+                    car_steps.append(np.log(goals.sum() / made.sum() * to_share) / max(1 - has_car, 0.05))
+                    split = np.log(goals / goals.sum()) - np.log(made / made.sum())  # 0 for one mode
+                    chosen, shift = np.append(chosen, np.array(m)[drive]), np.append(shift, split)
                 for i, step in zip(chosen.tolist(), shift.tolist(), strict=True):
                     shifts.setdefault((name, modes[i]), []).append(step)
             if ratios:  # one step of the share for persons and vehicles
@@ -360,4 +387,4 @@ def _gateway_trips(
     report += [
         ("car_share", name, "parties", np.nan, float(share), float(after[name])) for name, share in shares.items()
     ]
-    return report
+    return report, iteration > 0

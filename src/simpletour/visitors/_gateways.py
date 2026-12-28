@@ -6,7 +6,7 @@ of `gateway_purpose`, the constants and modes of the gateway and no parking; the
 the level of service then.
 
 A party of a `gateway_car` segment with a car picked it up at its gateway, and returns it there: it takes a car_driver
-mode where the gateway has one. The others can't be car drivers there.
+mode where the gateway has one. The others can't be car drivers there, unless the gateway has no other mode.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import numpy as np
 from simpletour import _terms as terms
 from simpletour import _trips
 from simpletour._data.containers import Tours, Trips
-from simpletour._steps import departure_mode
+from simpletour._steps import cars, departure_mode, logsums
 from simpletour.visitors._files import LEGS
 
 if TYPE_CHECKING:
@@ -50,7 +50,8 @@ def _context(
     for mode, constant in gateway["modes"].items():
         asc[r, :, settings._mode_table.names.index(mode)] = constant
     drivers = settings._mode_table.kind == terms.KINDS.index("car_driver")
-    if drivers[[settings._mode_table.names.index(mode) for mode in gateway["modes"]]].any():
+    found = drivers[[settings._mode_table.names.index(mode) for mode in gateway["modes"]]]
+    if found.any() and (drive or not found.all()):  # where all are car driver, every party chooses among them
         asc[r][:, drivers != drive] = -np.inf
     mode_terms[r, terms.MODE_TERMS.index("parking_share")] = 0.0
 
@@ -120,6 +121,18 @@ def choose(ctx: ModelContext, visitors: Visitors, parties: pd.DataFrame) -> Trip
                 )
     out = Trips(*(np.concatenate([getattr(c, f.name) for c in chunks]) for f in dataclasses.fields(Trips)))
     return out.take(np.argsort(out.trip_id, kind="stable"))
+
+
+def travelling(ctx: ModelContext, leg: int) -> ModelContext:
+    """`ctx` as if every party arrived (leg 0) or left (1) on the day, with the cars that each then has"""
+    if (purpose := ctx.settings._accessibility_purpose) >= 0:  # which car ownership reads, whoever travels
+        logsums.accessibility(ctx, purpose)
+    population, name = ctx.population, ("arriving", "departing")[leg]
+    columns = population.hh_columns | {name: np.ones(len(population.household_id))}
+    out = copy.copy(ctx)
+    out.population = dataclasses.replace(population, hh_columns=columns)
+    cars.run(out)
+    return out
 
 
 def expected(ctx: ModelContext, visitors: Visitors, g: int, leg: int, groups: Sequence[np.ndarray]) -> np.ndarray:

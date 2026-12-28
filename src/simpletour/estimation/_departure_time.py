@@ -32,7 +32,7 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     of_purpose = tours.purpose == r
     # Every tour of those persons: the earlier ones take hours from the later ones
     rows = np.flatnonzero(np.isin(tours.person_index, tours.person_index[of_purpose]))
-    observed = departure_mode.observed(ctx, tours, rows)
+    observed = departure_mode.observed(ctx, tours, rows, must_drive=False)  # the observed mode is given
 
     own = np.flatnonzero(of_purpose[rows])  # the purpose's tours among the rows of `observed`
     sample = tours.take(rows[own])

@@ -116,8 +116,8 @@ EXPECTED: dict[str, tuple[str, ...]] = {
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 IMPEDANCES = ("distance", "time")  # the terms of the location choices in what their zones are away
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
-# Share that the targets of out-of-home hours and modes leave to them, unless they start with less, as the constants
-# of targets that leave them nothing would all rise
+# Share that the targets of out-of-home hours and modes leave to the unlisted ones, unless those start with less, as
+# the constants of targets that leave them nothing would all rise
 REST_FLOOR = 0.025
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 # Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
@@ -1211,12 +1211,16 @@ def _reachable(
                 found = f"only {share:.4f} of the out-of-home tours can {of}"
                 logger.warning("%s: the target of %g is skipped, as %s", where, target, found)
         floor[rows[skipped]] = np.nan
-        rows, wanted, columns = rows[~skipped], wanted[~skipped], columns[~skipped]
+        rows, wanted, columns, most = rows[~skipped], wanted[~skipped], columns[~skipped], most[~skipped]
         if not rows.size:
             continue
         least = np.mean(~opened[:, columns].any(axis=1))
-        rest = max(1 - wanted.sum(), least + min(REST_FLOOR, max(1 - least - start[rows].sum(), 0)))
-        rest = min(rest, np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
+        others = np.delete(opened, columns, axis=1).any(axis=1)
+        # nor more than the room left by the listed ones that the tours able to take an unlisted one can also take
+        shared = opened[others][:, columns].any(axis=0)
+        room = (most - wanted)[shared].min() if shared.any() else REST_FLOOR
+        hold = min(REST_FLOOR, max(1 - least - start[rows].sum(), 0), room)
+        rest = min(max(1 - wanted.sum(), least + hold), np.mean(others))
         goal[rows] = wanted * ((1 - rest) / wanted.sum())
         floor[rows] = least
     return goal, floor

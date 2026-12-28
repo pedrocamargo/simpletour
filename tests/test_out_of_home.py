@@ -221,14 +221,18 @@ def test_a_rare_listed_hour_keeps_the_listed_total(region, tmp_path):
 
 
 def test_a_rarely_allowed_unlisted_mode_moves_no_other_constant(region, tmp_path):
-    # about 1% of the tours can go by walk_transit, and no more can be left to it
+    # about 1% of the tours can go by walk_transit, which starts with about 0.75%: holding it there moves no other
     allowed = {
         "car_driver": ["car_driver", "walk"],
         "bike": ["bike", "walk"],
         "walk_transit": ["walk_transit", "walk", "car_passenger"],
         "other": ["walk", "car_passenger"],
     }
-    model = model_with(region, tmp_path, ["mode", "allowed"], allowed)
+    folder = shutil.copytree(region.parent, tmp_path / "model", ignore=shutil.ignore_patterns("output"))
+    edit(folder / "coefficients" / "out_of_home.yml", ["mode", "allowed"], allowed)
+    edit(folder / "coefficients" / "out_of_home.yml", ["mode", "constant", "walk_transit"], 4.0)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
     modes = {"car_driver": 0.57, "car_passenger": 0.21, "walk": 0.16, "bike": 0.06}
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump({"out_of_home_mode_shares": {"all": modes}}), encoding="utf-8")

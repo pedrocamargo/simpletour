@@ -17,6 +17,7 @@ from simpletour import _terms as terms
 from simpletour._data.centroids import Stations, read_centroids
 from simpletour._data.landuse import LandUse
 from simpletour._data.settings import Coefficients, Settings, load_zone_fares, wfh_tiers
+from simpletour._steps.common import size_utility
 from simpletour._views import _read
 
 WAIT_WALK_RATIOS = (1.0, 4.0)  # a minute waiting or walking is valued above a minute riding, but not many times over
@@ -243,8 +244,14 @@ def _destinations(settings: Settings, landuse: LandUse, coefficients: Coefficien
             else:
                 message = "the travel times and costs of the modes don't affect the destination"
             yield file, f"{key}.logsum", logsum, message
+        if (scale := entry["size_scale"]) > 1:
+            message = "above 1, the choice is not consistent with utility maximisation"
+            yield file, f"{key}.size_scale", scale, message
         for size_key, (weights, column) in sizes.items():
-            sized = landuse.size(weights) > 0
+            sized = np.isfinite(size_utility(landuse, entry, weights))
+            for name, value in weights.items():
+                if value < 0:  # size_form separate
+                    yield file, f"{size_key}.{name}", value, f"zones with more {name} are less attractive"
             if not sized.any():
                 yield file, size_key, weights, "no zone can be chosen: its land-use columns total 0"
             elif column and not sized[landuse.column(column) > 0].any():

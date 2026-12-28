@@ -147,6 +147,34 @@ def test_zone_column_form_recovery(survey, tmp_path):
     assert loaded == bands | {"values": [0.0, six(result.values[next(iter(truth))])]}
 
 
+@pytest.mark.parametrize(
+    ("terms", "truth"),
+    [
+        ({"size_scale": 0.6}, {"shopping.size_scale": 0.6}),
+        (
+            {"size_form": "separate", "size": {"emp_retail": 0.7, "emp_service": 0.3}},
+            {"shopping.size.emp_retail": 0.7, "shopping.size.emp_service": 0.3},
+        ),
+    ],
+)
+def test_size_form_recovery(survey, tmp_path, terms, truth):
+    data = set_shopping(survey, **terms)
+    assert estimation.check_likelihood(data) < 1e-4
+    spec = estimation.Spec(data)
+    spec.free(*truth, start=1.0)
+    spec.free("shopping.logsum", "shopping.intrazonal")
+    result = assert_recovers(data, spec, truth)
+
+    result.write(tmp_path / "estimated")
+    loaded = survey.model._context.coefficients.tour_destination["shopping"]
+    for place, value in result.values.items():
+        if place in truth:
+            entry, key = loaded, place.split(".")[1:]
+            for part in key:
+                entry = entry[part]
+            assert entry == six(value)
+
+
 def test_forms_and_segments_are_the_engines(survey):
     """The utility of a linear_log term with no log, as a spline and as segments by car sufficiency"""
     commute = survey.model._context.coefficients.work_location["commute"]

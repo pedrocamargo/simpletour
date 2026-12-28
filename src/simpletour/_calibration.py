@@ -34,6 +34,7 @@ from simpletour._data.settings import (
 from simpletour._engine import _rng
 from simpletour._steps import departure_mode, destination, frequency, long_term, stops, tours
 from simpletour._steps.cars import N_CARS
+from simpletour._steps.common import size_utility
 
 MEASURES = (
     "tour_rates",
@@ -389,7 +390,8 @@ def _read_zone(zone: object, value: object, where: str, ctx: ModelContext) -> tu
     if period is not None and period not in periods:
         raise ValueError(f"{where}.period: expected one of {', '.join(periods)}")
     index = landuse.index(np.array([zone]))[0]
-    if not any(landuse.size(ctx.coefficients.tour_destination[name]["size"])[index] for name in purposes):
+    entries = [ctx.coefficients.tour_destination[name] for name in purposes]
+    if not any(np.isfinite(size_utility(landuse, entry, entry["size"])[index]) for entry in entries):
         raise ValueError(f"{where}: the zone's size is 0 for {', '.join(purposes)}, so no constant brings tours there")
     counted = (
         purposes,

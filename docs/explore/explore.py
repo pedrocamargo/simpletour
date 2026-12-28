@@ -410,7 +410,7 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     }
     tables["work_location"] = [
         _table("Work from home: full time, and each hybrid tier", tiers, plain=("commute_probability",)),
-        _table("Commute", {"value": ("commute.", _without(commute, "sector_size"))}),
+        _table("Commute", {"value": ("commute.", _without(commute, "sector_size", "size_form", "size_scale"))}),
         _sizes(
             "Size terms by sector",
             {s: (f"commute.sector_size.{s}.", commute["sector_size"][s]) for s in settings.sectors},
@@ -420,7 +420,10 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     ]
     levels = {level: school["levels"][level] for level in settings.school_levels}
     tables["school_location"] = [
-        _table("By level", {name: (f"levels.{name}.", _without(e, "size")) for name, e in levels.items()}),
+        _table(
+            "By level",
+            {name: (f"levels.{name}.", _without(e, "size", "size_form", "size_scale")) for name, e in levels.items()},
+        ),
         _sizes("Size terms by level", {n: (f"levels.{n}.size.", e["size"]) for n, e in levels.items()}, landuse),
         _table("Shadow pricing", {"value": ("shadow_pricing.", school["shadow_pricing"])}, "plain"),
     ]
@@ -433,7 +436,10 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     tables["tour_destination"] = [
         _table(
             "By purpose",
-            {p: (f"{p}.", _without(e, "size", "zone_constants")) for p, e in destination.items()},
+            {
+                p: (f"{p}.", _without(e, "size", "size_form", "size_scale", "zone_constants"))
+                for p, e in destination.items()
+            },
         ),
         _sizes("Size terms", {p: (f"{p}.size.", e["size"]) for p, e in destination.items()}, landuse),
     ]

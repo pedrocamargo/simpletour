@@ -77,7 +77,8 @@ A single source can be written without the list, as `landuse: ../inputs/landuse.
 - **Size terms.** The zone's utility has $\ln \sum_c \gamma_c x_{cj}$ over the columns $x_c$ that the size term names,
   with non-negative weights $\gamma_c$; a zone of size 0 is unavailable ([destination
   choice](../concepts/destination-choice.qmd#utility)). Work, school, tour destination and stop location have size
-  terms.
+  terms. All but stop location can also scale the log, or give [each column a term of its
+  own](tour-destination.qmd#size).
 - **Capacities.** [Shadow prices](../concepts/destination-choice.qmd#shadow-pricing) make the workers of each sector
   match `emp_<sector>` and the students of each level `enrol_<level>`, scaled to the number of choosers. A zone with no
   jobs of a sector is closed to its workers, and likewise for schools.

@@ -31,9 +31,11 @@ logger = logging.getLogger(__name__)
 def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None = None) -> EstimationData:
     """The destinations of the purpose's tours, with the places of `tour_destination.yml`
 
-    The distance and time terms have a place per coefficient, such as `<purpose>.distance.linear`,
-    `<purpose>.time` (linear), `<purpose>.distance.values.0` of a spline and, for those of a segment,
-    `<purpose>.segments.<segment>.distance.linear`; their knots and other fixed parameters are not estimated.
+    The size term has `<purpose>.size.<column>`, weights or, with `size_form: separate`, coefficients, and, with
+    `size_form: log_sum`, `<purpose>.size_scale`. The distance and time terms have a place per coefficient, such as
+    `<purpose>.distance.linear`, `<purpose>.time` (linear), `<purpose>.distance.values.0` of a spline and, for those
+    of a segment, `<purpose>.segments.<segment>.distance.linear`; their knots and other fixed parameters are not
+    estimated.
 
     Parameters
     ----------
@@ -170,7 +172,7 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
     run. The prices are solved more tightly than the model's settings ask, so that the likelihood is smooth.
 
     The shadow prices match every zone's capacity, so they take up whatever depends on the zone alone: the size
-    weights and zone columns can't be estimated here and keep the file's values, and district constants have no place.
+    terms and zone columns can't be estimated here and keep the file's values, and district constants have no place.
     The robust standard errors are from the observations' scores, by central differences, so they count the response
     of the prices.
 
@@ -205,7 +207,8 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
         return _work_inputs(survey, observed) if work else _school_inputs(survey, observed, usual)
 
     betas = {beta.name: beta for place in spec._places for beta in _betas(spec._at(place))}
-    if zonal := [p for p in spec._places if ("size." in p or ".zone_columns." in p) and any(_betas(spec._at(p)))]:
+    of_zones = ("size.", ".size_scale", ".zone_columns.")
+    if zonal := [p for p in spec._places if any(part in p for part in of_zones) and any(_betas(spec._at(p)))]:
         raise ValueError(
             f"{name}: {', '.join(zonal)} depend on the zone alone, which the shadow prices take up: they can't be "
             "estimated with them"
@@ -369,6 +372,8 @@ def _places(
     values = {f"{section}.logsum": coefficients["logsum"]}
     values |= {f"{section}.{column.name}": column.coefficient for column in columns}
     values[f"{section}.intrazonal"] = coefficients["intrazonal"]
+    if coefficients["size_form"] == "log_sum":
+        values[f"{section}.size_scale"] = coefficients["size_scale"]
     values |= {f"{section}.zone_columns.{column.name}": column.coefficient for column in zone_columns}
     return values | {f"{place}.{column}": value for place, size in sizes.items() for column, value in size.items()}
 
@@ -549,7 +554,9 @@ def _data(
     log_probability = v[np.arange(n), choice] - _log_sum(v)
 
     terms["logsum"] = np.where(np.isfinite(terms["logsum"]), terms["logsum"], 0.0)
-    of_zones = {f"size.{column}": ctx.landuse.column(column) for size in sizes.values() for column in size}
+    separate = coefficients["size_form"] == "separate"
+    enters = np.log1p if separate else np.asarray  # how a size column enters
+    of_zones = {f"size.{column}": enters(ctx.landuse.column(column)) for size in sizes.values() for column in size}
     zone_columns = _zone_columns(ctx, coefficients)
     of_zones |= {f"zone.{column.name}": column.basis for column in zone_columns}
     terms |= {key: values[zones] for key, values in of_zones.items()}
@@ -591,8 +598,11 @@ def _data(
             size = [sum(c * Variable(f"size.{column}.{a}") for column, c in weights) for weights in by_kind]
             if len(size) > 1:
                 size = [sum((Variable("kind") == k) * of_kind for k, of_kind in enumerate(size))]
-            # A closed zone may have no size: 1 keeps the log, and its gradient, finite
-            utility_a = log(size[0] + (1 - available[a])) + Variable(f"offset.{a}")
+            if separate:  # each column's ln(1 + column) with its coefficient
+                utility_a = size[0] + Variable(f"offset.{a}")
+            else:  # A closed zone may have no size: 1 keeps the log, and its gradient, finite
+                scale = spec._at(f"{section}.size_scale")
+                utility_a = scale * log(size[0] + (1 - available[a])) + Variable(f"offset.{a}")
             utilities[a] = utility_a + sum(c * Variable(f"{key}.{a}") for key, c in shared.items())
             if districts is not None:
                 utilities[a] += Elem(by_district, Variable(f"district.{a}"))
@@ -607,6 +617,7 @@ def _data(
         dropped={reason: count for reason, count in dropped.items() if count},
         values=values,
         loglike=loglike,
+        floors={} if separate else {f"{section}.size_scale": 1e-6},  # the loader takes values above 0
         _terms=term_places,
     )
 

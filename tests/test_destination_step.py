@@ -54,6 +54,30 @@ def test_tour_destinations(model):
     assert destination.run(model, none, none, none).size == 0  # the purposes waiting made no tours
 
 
+@pytest.mark.parametrize(("form", "scale"), [("log_sum", 0.5), ("separate", 1.0)])
+def test_size_forms(model, form, scale):
+    """A size scale, and each land-use column with a term and coefficient of its own"""
+    entry = model.coefficients.tour_destination["shopping"]
+    entry |= {"size_form": form, "size_scale": scale, "size": {"emp_retail": 0.7, "enrol_secondary": 0.3}}
+    retail, school = (model.landuse.column(name).astype(float) for name in entry["size"])
+    with np.errstate(divide="ignore"):
+        if form == "separate":
+            size = np.where((retail > 0) | (school > 0), 0.7 * np.log1p(retail) + 0.3 * np.log1p(school), -np.inf)
+        else:
+            size = scale * np.log(0.7 * retail + 0.3 * school)
+    population, shopping = model.population, model.settings.purposes.index("shopping")
+    n = len(population.person_id)
+    chosen = destination.run(model, np.arange(n), np.full(n, shopping, np.int8), np.ones(n, np.int8))
+    origin = population.home_zone[population.household_index]
+    with np.errstate(divide="ignore"):
+        v = utility(model, shopping, origin, model.person_segment(model.segment))
+        v += np.where(np.isfinite(size), size - np.log(model.landuse.size(entry["size"])), -np.inf)
+    code = np.full(n, model.settings._purpose_codes[shopping])
+    chooser_keys = _rng.chooser_keys(model.settings.seed, keys.TOUR_DESTINATION, population.person_id, code, np.ones(n))
+    errors = _rng.gumbels(chooser_keys, _rng.alt_keys(model.landuse.zone_ids))
+    np.testing.assert_array_equal(chosen, (v + errors).argmax(axis=1))
+
+
 def test_accessibility(model):
     model.logsums = np.abs(model.logsums)
     shopping = model.settings.purposes.index("shopping")

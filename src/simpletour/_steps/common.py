@@ -27,10 +27,18 @@ def road_matrix(ctx: ModelContext, field: str) -> np.ndarray:
     return road
 
 
-def ln_size(landuse: LandUse, weights: dict[str, float]) -> np.ndarray:
-    """Log of the size term of each zone, float64; -inf where the size is 0."""
+def size_utility(landuse: LandUse, entry: dict, weights: dict[str, float]) -> np.ndarray:
+    """The size term of each zone for the columns of `weights`, by the `size_form` of a location entry, float64:
+    `size_scale` * ln of their weighted sum, -inf where that is 0; or, `separate`, the sum of coefficient *
+    ln(1 + column), -inf where every column is 0
+    """
+    if entry["size_form"] == "separate":
+        total = np.zeros(len(landuse.zone_ids))
+        for column, coefficient in weights.items():
+            total += coefficient * np.log1p(landuse.column(column))
+        return np.where(np.any([landuse.column(column) > 0 for column in weights], axis=0), total, -np.inf)
     size = landuse.size(weights)
-    return np.log(size, out=np.full(size.shape, -np.inf), where=size > 0)
+    return entry["size_scale"] * np.log(size, out=np.full(size.shape, -np.inf), where=size > 0)
 
 
 def zone_constants(landuse: LandUse, section: dict | None) -> np.ndarray:

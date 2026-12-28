@@ -72,7 +72,9 @@ table(["tour purpose", "term", "none", "outbound", "return", "both"], rows, labe
 
 `<tour purpose>: {outbound: {<stop purpose>: weight}, return: {...}}`: the weights of the stop's purpose by tour purpose
 and leg. They are non-negative and are normalised to shares; stop purposes that the settings leave out are dropped, and
-a leg left without a positive weight has no stops. Every tour purpose needs both legs. The example's shares:
+a leg left without a positive weight has no stops. Every tour purpose needs both legs. Calibration moves the weights to
+[shares of trips by destination purpose](calibration-targets.qmd#destination-purposes), and writes them as shares. The
+example's shares:
 
 ```{python}
 names = purposes()

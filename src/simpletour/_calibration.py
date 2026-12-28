@@ -57,12 +57,17 @@ MEASURES = (
     "same_district_shares",
     "mode_departure_hours",
     "mode_return_hours",
+    "trip_dest_purpose_shares",
 )
+# The measure of trips by the purpose of their destination, and what a trip home can have: that of the place left, or
+# none, as it is left out
+DEST_PURPOSES = "trip_dest_purpose_shares"
+HOME_TRIPS = ("place_left", "left_out")
 # Those of the hours of a purpose's tours of one mode, which move that mode's shifts
 MODE_HOURS = ("mode_departure_hours", "mode_return_hours")
 # Of alternatives that exclude each other
 SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "car_ownership", "work_from_home")
-SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS)
+SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS, DEST_PURPOSES)
 MODE_SHARES = ("mode_shares", "trip_mode_shares")
 DISTANCES = ("tour_distances", "trip_distances")
 # Of one number a purpose or group, whose group the report names in its category, not in its purpose
@@ -259,6 +264,8 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[s
             )
         stops, before = new.stops["frequency"][purpose], old.stops["frequency"][purpose]
         compare("stops.yml", ("frequency", purpose, "constant"), stops["constant"], before["constant"])
+        for leg, weights in new.stops["purpose"][purpose].items():
+            compare("stops.yml", ("purpose", purpose, leg), weights, old.stops["purpose"][purpose][leg])
         for m, mode in enumerate(settings._mode_table.names):
             asc, before = new.departure_mode.asc[r, :, m], old.departure_mode.asc[r, :, m]
             compare("departure_mode.yml", ("constants", purpose, mode), asc.tolist(), before.tolist())
@@ -327,7 +334,7 @@ def _plain_segments(segments: dict) -> dict:
 def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int, tuple], dict[int, Group]]:
     settings, file = ctx.settings, path.name
     raw = check_mapping(_read_yaml(path), file, MEASURES, what="section")
-    rows, zones, groups = [], {}, {}
+    rows, zones, groups, home_trips = [], {}, {}, None
     for measure, section in raw.items():
         if not section:
             raise ValueError(f"{file}: {measure}: no targets")
@@ -349,8 +356,16 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 by_mode |= {f"{purpose}.{mode}": hours for mode, hours in modes.items()}
             section = by_mode
         else:
-            # Mode shares also of the tours or trips of every purpose together, under `all`
-            allowed = (*settings.purposes, "all") if measure in MODE_SHARES else settings.purposes
+            if measure == DEST_PURPOSES:
+                section = dict(check_mapping(section, f"{file}: {measure}"))
+                home_trips = section.pop("home_trips", HOME_TRIPS[0])
+                if home_trips not in HOME_TRIPS:
+                    raise ValueError(f"{file}: {measure}.home_trips: expected one of {', '.join(HOME_TRIPS)}")
+                if not section:
+                    raise ValueError(f"{file}: {measure}: no targets")
+            # Shares of mode and destination purpose also of the tours or trips of every purpose together, under `all`
+            of_all = (*MODE_SHARES, DEST_PURPOSES)
+            allowed = (*settings.purposes, "all") if measure in of_all else settings.purposes
             section = check_mapping(section, f"{file}: {measure}", allowed, what="purpose")
         for purpose, value in section.items():
             where = f"{file}: {measure}.{purpose}"
@@ -384,6 +399,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
     if both := [mode for purpose, by, mode in shares if purpose == "all" and (by, mode) in by_purpose]:
         where = f"{file}: mode shares: {', '.join(both)}"
         raise ValueError(f"{where}: under `all` and under a purpose, which would fight each other")
+    _check_dest_purposes(ctx, rows, file)
     segmented: dict[str, set] = {}  # by purpose, the `by` of its targets that move its location entries
     for i, group in groups.items():
         if rows[i][0] in (*DISTANCES, "same_district_shares"):
@@ -392,7 +408,24 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
         if len(by) > 1:
             where = f"{file}: {purpose}: targets of distances and same-district shares by {' and '.join(sorted(by))}"
             raise ValueError(f"{where}: a location entry has one `by` of segments")
-    return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones, groups
+    targets = pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"])
+    if home_trips:
+        targets.attrs["home_trips"] = home_trips
+    return targets, zones, groups
+
+
+# Refuse targets of destination purposes that no stop purpose weight moves, or that fight each other
+def _check_dest_purposes(ctx: ModelContext, rows: list[tuple], file: str) -> None:
+    table = ctx.coefficients.stops["purpose"]
+    own = [(purpose, category) for measure, purpose, category, _ in rows if measure == DEST_PURPOSES]
+    for purpose, category in own:
+        where = f"{file}: {DEST_PURPOSES}.{purpose}.{category}"
+        tours = ctx.settings.purposes if purpose == "all" else [purpose]
+        if not any(weights.get(category) for tour in tours for weights in table[tour].values()):
+            of = "any tour" if purpose == "all" else f"{purpose} tours"
+            raise ValueError(f"{where}: stops.yml gives stops of {of} no {category} weight, so nothing moves it")
+        if purpose == "all" and any(other != "all" and name == category for other, name in own):
+            raise ValueError(f"{where}: also under a tour purpose, which would fight each other")
 
 
 # Of the entry of a purpose of a measure, the targets by category of every chooser (group None) and of each group that
@@ -442,6 +475,8 @@ def _entries(ctx: ModelContext, measure: str, value: object, where: str) -> dict
         return dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
     if measure in MODE_SHARES:
         return check_mapping(value, where, settings._mode_table.names, what="mode")
+    if measure == DEST_PURPOSES:
+        return check_mapping(value, where, settings.purposes, what="purpose")
     if measure in (*DISTANCES, "same_district_shares"):
         return {"all": value}
     if measure == "work_from_home":
@@ -704,6 +739,8 @@ def _measure(
     distance = road_km[tours.origin, tours.destination]
     if "trip_distances" in set(targets["measure"]):
         km, n_trips = _trip_km(ctx, road_km)
+    if DEST_PURPOSES in set(targets["measure"]):
+        dest_trips = _dest_purpose_trips(ctx, targets.attrs["home_trips"]).sum(axis=0)
     tables = {}  # of the expected measures, by purpose, of every chooser and of groups
     values = []
     for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
@@ -731,6 +768,10 @@ def _measure(
                     # A hybrid tier's workers are at home on the days they don't commute, full-time ones on every day
                     found += np.count_nonzero(tier == code) * (1 - section.get("commute_probability", 0.0))
             values.append(found / max(tier.size, 1))
+            continue
+        if measure == DEST_PURPOSES:
+            of = dest_trips.sum(axis=0) if purpose == "all" else dest_trips[settings.purposes.index(purpose)]
+            values.append(of[settings.purposes.index(category)] / max(of.sum(), 1))
             continue
         if measure in MODE_HOURS:
             r, m = _purpose_and_mode(settings, purpose)
@@ -782,6 +823,25 @@ def _measure(
     return np.array(values, np.float64)
 
 
+# The trips of every tour by tour purpose and the purpose of their destination, (2, purposes, purposes): those that
+# stop purposes don't change, of a primary destination, and those that they do, of a stop. A trip home is left out, or
+# has the purpose of the place left, the stop of the return leg or else the primary destination
+def _dest_purpose_trips(ctx: ModelContext, home_trips: str) -> np.ndarray:
+    tours, n = ctx.tours, len(ctx.settings.purposes)
+    purpose = tours.purpose.astype(np.intp)
+    out, ret = tours.stop_out_purpose >= 0, tours.stop_ret_purpose >= 0
+
+    def count(rows: np.ndarray | slice, dest: np.ndarray) -> np.ndarray:
+        return np.bincount(purpose[rows] * n + dest[rows], minlength=n * n).reshape(n, n)
+
+    primary = count(slice(None), tours.purpose)
+    stops = count(out, tours.stop_out_purpose) + count(ret, tours.stop_ret_purpose)
+    if home_trips == "place_left":
+        primary += count(~ret, tours.purpose)
+        stops += count(ret, tours.stop_ret_purpose)
+    return np.stack([primary, stops])
+
+
 # The positions of a `purpose.mode` of the targets of MODE_HOURS
 def _purpose_and_mode(settings: Settings, name: str) -> tuple[int, int]:
     purpose, _, mode = name.rpartition(".")
@@ -827,7 +887,7 @@ def _adjust(
         if group:
             purpose = group.purpose
         # An expected share of zero: no tour can take the alternative. A distance of zero: no tours
-        if value <= 0 and (measure in EXPECTED or measure in DISTANCES):
+        if measure == DEST_PURPOSES or (value <= 0 and (measure in EXPECTED or measure in DISTANCES)):
             continue
         value = max(value, MIN_VALUE)
         shift = math.log(target / value)
@@ -911,6 +971,8 @@ def _adjust(
             for name in EXPECTED[measure]:  # both legs for the hours of trips
                 getattr(departure, name)[r, h] += shift
                 getattr(departure, f"{name}_pt")[r, :, h] += shift
+    if DEST_PURPOSES in set(targets["measure"]):
+        _adjust_stop_purposes(ctx, targets, goal, exponent / 2)
     # same_district first: it gives the entries their `segments`, which distances of the same `by` then share
     for key, categories in sorted(of_groups.items(), key=lambda item: item[0][0] != "same_district_shares"):
         measure, purpose, by, district = key
@@ -921,6 +983,42 @@ def _adjust(
     # Relative to the base alternative, no car
     constant = coefficients.car_ownership["terms"]["constant"]
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()
+
+
+# Move the stop purpose weights of each tour purpose with targets of destination purposes, or of all of them, by the
+# logit update of the stops of each purpose: from those made to those that its share of the trips needs beyond the trips
+# of primary destinations, against the stops of the purposes without a target. Each target's step is shortened by
+# `step`, which halves when its share crosses the target, as that of a distance does
+def _adjust_stop_purposes(ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, step: np.ndarray) -> None:
+    names = ctx.settings.purposes
+    table = ctx.coefficients.stops["purpose"]
+    primary, stops = _dest_purpose_trips(ctx, targets.attrs["home_trips"])
+    own = targets["measure"] == DEST_PURPOSES
+    for purpose, found in targets[own].groupby("purpose"):
+        tours = slice(None) if purpose == "all" else [names.index(purpose)]
+        made, fixed = stops[tours].sum(axis=0), primary[tours].sum(axis=0)
+        total = made.sum() + fixed.sum()
+        columns = [names.index(category) for category in found["category"]]
+        wanted = np.maximum(goal[found.index] * total - fixed[columns], MIN_VALUE)
+        shift = np.log(wanted / np.maximum(made[columns], MIN_VALUE))
+        others = made.sum() - made[columns].sum()
+        if others:
+            rest = max((made.sum() - wanted.sum()) / made.sum(), MIN_REST)
+            shift -= math.log(rest / max(others / made.sum(), MIN_REST))
+        shift = step[found.index] * np.clip(shift, -MAX_STEP, MAX_STEP)
+        factors = dict(zip(found["category"], np.exp(shift).tolist(), strict=True))
+        for tour in names if purpose == "all" else [purpose]:
+            for leg, weights in table[tour].items():
+                table[tour][leg] = _normalised({p: w * factors.get(p, 1.0) for p, w in weights.items()})
+
+
+# Weights that add up to exactly 1, so that the loader, which divides them by their sum, reads them back as they are
+def _normalised(weights: dict) -> dict:
+    total = sum(weights.values()) or 1.0  # 0: the leg has no stops
+    weights = {p: w / total for p, w in weights.items()}
+    while any(weights.values()) and (off := 1.0 - sum(weights.values())):
+        weights[max(weights, key=lambda p: weights[p])] += off
+    return weights
 
 
 # Move what the codes of car ownership alone have, towards their shifts by number of cars and code. A code moves the

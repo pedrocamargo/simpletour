@@ -1,5 +1,7 @@
 import shutil
 from dataclasses import fields, replace
+from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -322,6 +324,72 @@ def test_calibration_to_trips(demand_model, tmp_path):
     social = (ctx.trips.purpose == names.index("social")) & direct[ctx.trips.tour_index]
     km = road_km[ctx.trips.origin[social], ctx.trips.destination[social]]
     assert km.mean() == pytest.approx(values["trip_distances", "social", "all"], rel=0.02)
+
+
+def test_trips_are_counted_by_the_purpose_of_their_destination():
+    work, shopping, escort = range(3)
+    tours = SimpleNamespace(
+        purpose=np.array([work, work, shopping], np.int8),
+        stop_out_purpose=np.array([escort, -1, shopping], np.int8),
+        stop_ret_purpose=np.array([shopping, -1, escort], np.int8),
+    )
+    ctx: Any = SimpleNamespace(tours=tours, settings=SimpleNamespace(purposes=("work", "shopping", "escort")))
+    # by tour purpose, the trips to work, shopping and escort: at a primary destination, and at a stop
+    primary, stops = _calibration._dest_purpose_trips(ctx, "left_out")
+    np.testing.assert_array_equal(primary, [[2, 0, 0], [0, 1, 0], [0, 0, 0]])
+    np.testing.assert_array_equal(stops, [[0, 1, 1], [0, 1, 1], [0, 0, 0]])
+    # and with the trips home, of the stop of the return leg or else the primary destination
+    primary, stops = _calibration._dest_purpose_trips(ctx, "place_left")
+    np.testing.assert_array_equal(primary, [[3, 0, 0], [0, 1, 0], [0, 0, 0]])
+    np.testing.assert_array_equal(stops, [[0, 2, 1], [0, 1, 2], [0, 0, 0]])
+
+
+@pytest.mark.parametrize("home_trips", ["place_left", "left_out"])
+def test_calibration_to_the_purposes_of_trip_destinations(demand_model, tmp_path, home_trips):
+    shares = {"all": {"social": 0.15}, "work": {"escort": 0.1, "shopping": 0.06}, "social": {"shopping": 0.1}}
+    if home_trips == "left_out":
+        shares["home_trips"] = home_trips  # place_left is the default
+    path = tmp_path / "targets.yml"
+    targets = {"trip_dest_purpose_shares": shares, "stop_rates": {"work": {"outbound": 0.22}}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = demand_model.calibrate(path, max_iterations=20)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.01, report
+
+    trips = demand_model.trips.sort_values(["tour_id", "trip_id"])
+    # a leg through a station is one trip
+    trips = trips[trips["destination_id"].isin(demand_model._context.landuse.zone_ids)]
+    purpose = trips["dest_purpose"].astype(str)
+    if home_trips == "place_left":
+        purpose = purpose.where(purpose != "home", purpose.groupby(trips["tour_id"]).shift())
+    else:
+        trips, purpose = trips[purpose != "home"], purpose[purpose != "home"]
+    values = report.set_index(["measure", "purpose", "category"])["final"]
+    assert (purpose == "social").mean() == pytest.approx(values["trip_dest_purpose_shares", "all", "social"])
+    work = purpose[trips["purpose"] == "work"]
+    assert (work == "escort").mean() == pytest.approx(values["trip_dest_purpose_shares", "work", "escort"])
+
+    demand_model.write_coefficients(tmp_path / "coefficients")
+    ctx = demand_model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    assert written.stops == ctx.coefficients.stops
+
+
+@pytest.mark.parametrize(
+    ("shares", "message"),
+    [
+        ({"all": {"holiday": 0.1}}, "unknown purpose 'holiday'"),
+        ({"holiday": {"social": 0.1}}, "unknown purpose 'holiday'"),
+        ({"all": {"work": 0.1}}, "stops of any tour no work weight"),
+        ({"all": {"social": 0.1}, "work": {"social": 0.1}}, "all.social: also under a tour purpose"),
+        ({"home_trips": "home", "all": {"social": 0.1}}, "home_trips: expected one of place_left, left_out"),
+        ({"home_trips": "left_out"}, "trip_dest_purpose_shares: no targets"),
+    ],
+)
+def test_destination_purpose_targets_that_are_refused(demand_model, tmp_path, shares, message):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"trip_dest_purpose_shares": shares}), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        demand_model.calibrate(path)
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,14 @@ from simpletour.estimation._destination import (
     work_location,
 )
 from simpletour.estimation._mode_choice import mode_choice
+from simpletour.estimation._out_of_home import (
+    out_of_home_departure,
+    out_of_home_destination,
+    out_of_home_mode,
+    out_of_home_number,
+    out_of_home_purposes,
+    out_of_home_targets,
+)
 from simpletour.estimation._spec import (
     EstimationData,
     HourBasis,
@@ -42,6 +50,12 @@ __all__ = [
     "estimate",
     "estimate_usual_location",
     "mode_choice",
+    "out_of_home_departure",
+    "out_of_home_destination",
+    "out_of_home_mode",
+    "out_of_home_number",
+    "out_of_home_purposes",
+    "out_of_home_targets",
     "piecewise_constant",
     "piecewise_linear",
     "school_location",

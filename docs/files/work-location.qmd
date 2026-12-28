@@ -42,6 +42,20 @@ with terms of their own. The keys of `work_from_home` are those of working from 
 | `person_columns.<column>` | per unit of a column of the persons, or else of the households |
 | `hybrid.<tier>` | optional: a tier of some days a week at home, with the keys above and `commute_probability` |
 
+`income_100k` (of income / 100,000), `commute_logsum` and each of `person_columns` take a number or a [functional
+form](forms.qmd), in every tier; `commute_logsum` only `linear`, `spline` or `bands`, as a logsum can be negative.
+
+```{.yaml filename="work_location.yml (format only)"}
+work_from_home:
+  income_100k: {form: bands, edges: [0.5, 1.5], values: [-0.3, 0.0, 0.4]} # below 50,000, to 150,000, above
+  person_columns:
+    age: {form: spline, knots: [30, 55], values: [0.04, 0.0, -0.02]} # slope per year below 30, to 55, above
+```
+
+[`estimation.work_from_home`](`~simpletour.estimation.work_from_home`) estimates these terms from a survey, whose persons give the observed choice as
+`works_from_home`, or as `wfh_tier` with hybrid tiers. A form has a key per coefficient, such as
+`work_from_home.income_100k.values.2`.
+
 Without `hybrid`, the choice is a binary logit between commuting and working from home full time. A worker who works
 from home full time, as one who reaches no zone with jobs of their sector does, has no work zone and makes no work
 tours.

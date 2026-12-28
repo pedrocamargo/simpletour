@@ -216,7 +216,8 @@ class DepartureModeCoefficients:
     out_hour_pt: np.ndarray
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
-    person_columns: dict[str, dict[str, float]]
+    person_columns: dict[str, dict[str, dict]]  # {mode: {column: term}}
+    zone_columns: dict[str, dict[str, dict]]  # {mode: {land-use column of the destination: term}}
     shadow_pricing: dict[str, float]  # of the park-and-ride lots
 
 
@@ -866,10 +867,11 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     wfh = {
         "constant": float,
         "part_time": float,
-        "income_100k": float,
-        "commute_logsum": float,
+        "income_100k": Term(),
+        # forms defined at negative logsums
+        "commute_logsum": Term(forms=("linear", "spline", "bands")),
         "sector": dict.fromkeys(settings.sectors, float),
-        "person_columns": named,
+        "person_columns": (None, Term(), "column"),
     }
     wfh["hybrid"] = (None, wfh | {"commute_probability": float}, "tier")
     commute = location | {"sector_size": (settings.sectors, columns, "sector"), "zone_columns": columns}
@@ -930,7 +932,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
             if zone not in zone_ids:
                 raise ValueError(f"{file}: {purpose}.zone_constants: unknown zone id {zone!r}")
 
-    departure = _load_departure_mode(settings)
+    departure = _load_departure_mode(settings, landuse)
     stops = _load_stops(settings, columns)
     person, household, either = ("person",), ("household",), ("person", "household")
     named: list[tuple[str, tuple[str, ...], str]] = []  # population columns: file, tables, name
@@ -1006,10 +1008,10 @@ def _load_stops(settings: Settings, columns: tuple) -> dict:
     return {"frequency": frequency, "purpose": purposes, "location": location}
 
 
-def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
+def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
-    sections = ("nesting", "utility", "constants", "person_columns", "departure", "person_type_departure")
-    sections += ("shadow_pricing",)
+    sections = ("nesting", "utility", "constants", "person_columns", "zone_columns", "departure")
+    sections += ("person_type_departure", "shadow_pricing")
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
     table = settings._mode_table
@@ -1025,8 +1027,10 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     # optional: no constants is a meaningful set, and calibration may write them for one purpose only
     constants = by_purpose("constants", dict.fromkeys(modes, terms.N_SEGMENTS), optional=True)
     departure = by_purpose("departure", dict.fromkeys(DEPARTURE_TERMS, terms.HOURS))
-    person_spec = (modes, (None, float, "column"), "mode")
+    person_spec = (modes, (None, Term(), "column"), "mode")
     person_columns = _fill(raw.get("person_columns"), person_spec, f"{file}: person_columns")
+    zone_spec = (modes, (tuple(landuse.columns), Term(), "numeric land-use column"), "mode")
+    zone_columns = _fill(raw.get("zone_columns"), zone_spec, f"{file}: zone_columns")
     where = f"{file}: shadow_pricing"
     pricing = LOT_PRICING | check_mapping(raw.get("shadow_pricing"), where, tuple(LOT_PRICING))
     pricing = {key: check_number(pricing[key], _sub(where, key), type(value)) for key, value in LOT_PRICING.items()}
@@ -1075,6 +1079,7 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
         ret_hour_pt=by_type["ret_hour"],
         duration_pt=by_type["duration"],
         person_columns=person_columns,
+        zone_columns=zone_columns,
         shadow_pricing=pricing,
     )
 

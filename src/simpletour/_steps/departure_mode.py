@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
@@ -147,17 +148,21 @@ def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray 
     return [stations.candidates.get(name) for name in table.names]
 
 
-# float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file add
-# to each mode, None when it names no column
+# float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file, and
+# its land-use columns at the tour's destination, add to each mode; None when it names no column
 def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
     population, modes, coefficients = ctx.population, ctx.settings._mode_table.names, ctx.coefficients.departure_mode
-    if not any(coefficients.person_columns.values()):
+    if not any((*coefficients.person_columns.values(), *coefficients.zone_columns.values())):
         return None
     utility = np.zeros((len(tours), len(modes)))
     for mode, columns in coefficients.person_columns.items():
         m = modes.index(mode)
-        for name, coefficient in columns.items():
-            utility[:, m] += coefficient * population.column(name, tours.person_index)
+        for name, term in columns.items():
+            utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index))
+    for mode, columns in coefficients.zone_columns.items():
+        m = modes.index(mode)
+        for name, term in columns.items():
+            utility[:, m] += _forms.evaluate(term, ctx.landuse.column(name)[tours.destination])
     return utility
 
 

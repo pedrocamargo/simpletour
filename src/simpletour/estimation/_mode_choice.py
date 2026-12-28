@@ -7,9 +7,11 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.settings import DEPARTURE_TERMS
 from simpletour._steps import departure_mode
+from simpletour.estimation._linear import term_columns
 from simpletour.estimation._spec import EstimationData
 
 if TYPE_CHECKING:
@@ -24,8 +26,8 @@ _AWAY = -2  # what a nest's logit chooses in the rows whose chosen mode is not b
 def mode_choice(survey: Survey) -> EstimationData:
     """The nested logit over the mode table's tree of the tours with an observed destination and mode, all purposes
 
-    Its places are the level-of-service terms, constants, person terms and scales of `departure_mode.yml`. Where
-    `time_scale` moves, the hour terms of the purpose move with it.
+    Its places are the level-of-service terms, constants, `person_columns` and `zone_columns` terms and scales of
+    `departure_mode.yml`. Where `time_scale` moves, the hour terms of the purpose move with it.
     """
     ctx, tours = survey._context(), survey._tours
     coefficients, settings, population = ctx.coefficients.departure_mode, ctx.settings, ctx.population
@@ -117,6 +119,13 @@ def mode_choice(survey: Survey) -> EstimationData:
             if np.isfinite(values).all():
                 named.append(name)
                 columns[f"column.{name}"] = values
+    # The land-use columns that zone_columns may name, at the destination
+    zonal = []
+    for name, by_zone in ctx.landuse.columns.items():
+        values = by_zone[sample.destination]
+        if np.isfinite(values).all():
+            zonal.append(name)
+            columns[f"zone.{name}"] = values
 
     purposes = {int(r): settings.purposes[r] for r in np.unique(sample.purpose)}
     values: dict[str, float | list[float]] = {}
@@ -131,10 +140,24 @@ def mode_choice(survey: Survey) -> EstimationData:
         for n in nests:
             values[f"nesting.{purpose}.nest_scale.{modes.nests[n]}"] = float(coefficients.nest_scale[r, n])
         values[f"nesting.{purpose}.time_scale"] = float(coefficients.time_scale[r])
+    of_column: dict[int, dict[str, str]] = {m: {} for m in offered}  # the table's column of each column term's place
+    sections = {
+        "person_columns": (coefficients.person_columns, "column", named),
+        "zone_columns": (coefficients.zone_columns, "zone", zonal),
+    }
     for m in offered:
-        in_file = coefficients.person_columns.get(modes.names[m], {})
-        for name in named:
-            values[f"person_columns.{modes.names[m]}.{name}"] = float(in_file.get(name, 0.0))
+        for section, (by_mode, prefix, names) in sections.items():
+            in_file = by_mode.get(modes.names[m], {})
+            for name in names:
+                term = in_file.get(name, {"form": "linear", "value": 0.0})
+                place = f"{section}.{modes.names[m]}.{name}"
+                if term["form"] == "linear":
+                    values[place], of_column[m][place] = term["value"], f"{prefix}.{name}"
+                    continue
+                basis = term_columns(place, term, columns[f"{prefix}.{name}"])
+                for (key, column), coefficient in zip(basis.items(), _forms.coefficients(term), strict=True):
+                    columns[f"basis.{key}"] = column
+                    values[key], of_column[m][key] = coefficient, f"basis.{key}"
 
     # X is (hours + shift) / time_scale, and the shifts of a person type's table stay as they are: the purposes with
     # shifts keep their scale. Also those without a tour, which a scale under `all` moves
@@ -199,10 +222,10 @@ def mode_choice(survey: Survey) -> EstimationData:
                 "segment",
                 {s: pick("purpose", {r: v[s] for r, v in constants.items()}) for s in range(terms.N_SEGMENTS)},
             )
-            for column in named:
-                coefficient = spec._at(f"person_columns.{name}.{column}")
+            for place, column in of_column[m].items():
+                coefficient = spec._at(place)
                 if not (isinstance(coefficient, (int, float)) and coefficient == 0):
-                    value = value + coefficient * Variable(f"column.{column}")
+                    value = value + coefficient * Variable(column)
             opened: list[Any] = [Variable(f"open.{name}.{k}") for k in range(n_pairs)]
             node_value[m] = value + time_scale * WeightedLogSumExp(pairs, opened)
 

@@ -10,6 +10,7 @@ import yaml
 from region import BIKE, FILES, LANDUSE_COLUMNS, WALK_TRANSIT
 from test_modes import MEDIUM_CITY
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse
@@ -359,7 +360,10 @@ def test_complete_population_columns_load(folder):
     columns = {"walk": {"licence": 1.0, "hh_size": 1.0, "age": 1.0}}
     edit(folder / "coefficients" / "departure_mode.yml", ["person_columns"], columns)
     settings, coefficients = load(folder)
-    assert settings._population_columns == {"age": "AGEP"} and coefficients.departure_mode.person_columns == columns
+    assert settings._population_columns == {"age": "AGEP"} and columns == {
+        mode: {name: _forms.plain(term) for name, term in named.items()}
+        for mode, named in coefficients.departure_mode.person_columns.items()
+    }
 
 
 def medium_city(folder):
@@ -443,6 +447,24 @@ def test_cost_by_income_band(folder):
         ("departure_mode.yml", ["constants", "all", "pnr"], [0.0] * 3, "constants.all: unknown key 'pnr'"),
         ("departure_mode.yml", ["person_columns"], {"pnr": {"sex": 1.0}}, "person_columns: unknown mode 'pnr'"),
         ("departure_mode.yml", ["nesting", "all", "nest_scale", "transit"], 0.65, "nesting.work: needs 0 < lot_scale"),
+        (
+            "departure_mode.yml",
+            ["person_columns"],
+            {"walk": {"age": {"form": "spline", "knots": [30], "values": [1.0]}}},
+            "person_columns.walk.age.values: expected a list of 2",
+        ),
+        (
+            "departure_mode.yml",
+            ["zone_columns"],
+            {"walk": {"nightlife": 1.0}},
+            "zone_columns.walk: unknown numeric land-use column 'nightlife'",
+        ),
+        (
+            "work_location.yml",
+            ["work_from_home", "commute_logsum"],
+            {"form": "log", "value": 1.0},
+            "work_from_home.commute_logsum: unknown form 'log'",
+        ),
         ("departure_mode.yml", ["nesting", "all", "time_scale"], 0.65, "nesting.work: needs 0 < lot_scale"),
         (
             "departure_mode.yml",

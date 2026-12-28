@@ -3,7 +3,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 import pytest
-from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, SyntheticSupply, matrix, set_skims
+from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, WALK_TRANSIT, SyntheticSupply, matrix, set_skims
 from test_model import bike_and_ride_model
 from test_welfare import copy_of
 
@@ -156,15 +156,38 @@ def test_lot_prices_bring_use_to_capacity(model, expected_use):
 
 def test_person_and_household_columns(model):
     coefficients = model.coefficients.departure_mode
-    coefficients.person_columns = {"car_passenger": {"sex": 100.0}}
+    coefficients.person_columns = {"car_passenger": {"sex": {"form": "linear", "value": 100.0}}}
     departure_mode.run(model)
     boosted = model.population.person_columns["sex"][model.tours.person_index] == 1
     passenger = model.tours.mode == CAR_PASSENGER
     assert passenger[boosted].all() and not passenger[~boosted].all()
 
-    coefficients.person_columns = {"car_passenger": {"hh_size": 100.0}}
+    coefficients.person_columns = {"car_passenger": {"hh_size": {"form": "linear", "value": 100.0}}}
     departure_mode.run(model)
     assert (model.tours.mode == CAR_PASSENGER).all()
+
+    bands = {"form": "bands", "edges": [40.0], "values": [0.0, 100.0]}
+    coefficients.person_columns = {"car_passenger": {"age": bands}}
+    departure_mode.run(model)
+    older = model.population.age[model.tours.person_index] >= 40
+    passenger = model.tours.mode == CAR_PASSENGER
+    assert passenger[older].all() and not passenger[~older].all()
+
+
+def test_zone_columns_of_the_destination(model):
+    coefficients = model.coefficients.departure_mode
+    zones = len(model.landuse.zone_ids)
+    model.landuse.columns["centre"] = (np.arange(zones) < zones // 2).astype(np.float64)
+    departure_mode.run(model)
+    before = model.tours.mode == WALK_TRANSIT
+    coefficients.zone_columns = {"walk_transit": {"centre": {"form": "linear", "value": 2.0}}}
+    departure_mode.run(model)
+    after = model.tours.mode == WALK_TRANSIT
+    central = model.landuse.column("centre")[model.tours.destination] == 1
+    assert after[central].sum() > before[central].sum()
+    # Tours elsewhere see the same utilities; but for the later tours of a person, whose hours the earlier ones take
+    first = np.r_[True, model.tours.person_index[1:] != model.tours.person_index[:-1]]
+    np.testing.assert_array_equal(after[first & ~central], before[first & ~central])
 
 
 def test_tours_without_a_mode_are_dropped(model):

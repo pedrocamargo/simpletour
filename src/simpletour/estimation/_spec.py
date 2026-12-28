@@ -80,7 +80,7 @@ def _purpose_key(file: str, place: str) -> int | None:
     """The position of the purpose among the keys of a place, None for a place that is not by purpose"""
     if file in ("tour_frequency", "tour_destination"):
         return 0
-    return 1 if file == "departure_mode" and not place.startswith("person_columns.") else None
+    return 1 if file == "departure_mode" and not place.startswith(("person_columns.", "zone_columns.")) else None
 
 
 def _with_purpose(file: str, place: str, purpose: str) -> str | None:
@@ -312,9 +312,7 @@ class Result:
         for place, value in self.values.items():
             stem, i = _element(place)
             number = _six(value)
-            if name in ("tour_frequency", "car_ownership") and (
-                found := _form_coefficient(getattr(before, name), stem)
-            ):
+            if found := _form_coefficient(_term_root(before, name), stem):
                 term_place, k = found
                 if term_place not in forms:
                     forms[term_place] = copy.deepcopy(_loaded(before, settings, name, term_place))
@@ -358,7 +356,7 @@ class Result:
                     if None in expected:  # one number for a list, such as the cost of every income band
                         expected.update(dict.fromkeys(range(len(loaded)), expected.pop(None)))
                     expected[i] = number
-        for place, term in forms.items():
+        for place, term in forms.items():  # as a whole, with its form
             if name == "tour_frequency" and not raw:
                 raw["all"] = {}
             _put(raw, place.split("."), _forms.plain(term), None, None, 0)
@@ -433,31 +431,38 @@ def _form(node: Any) -> str | None:
     return form if isinstance(form, str) else None
 
 
+def _term_root(coefficients: Coefficients, file: str) -> Any:
+    """The loaded coefficients of a file that the places of its terms start from"""
+    if file == "departure_mode":
+        departure = coefficients.departure_mode
+        return {"person_columns": departure.person_columns, "zone_columns": departure.zone_columns}
+    return getattr(coefficients, file)
+
+
 def _form_coefficient(node: Any, place: str) -> tuple[str, int] | None:
-    """For a coefficient of a functional form, the place of its term and its position among the term's coefficients"""
+    """For a coefficient of a functional form, the place of its term and its position among the term's coefficients;
+    None for other places, among them the linear terms"""
     keys = place.split(".")
     for j, key in enumerate(keys):
-        if _form(node) not in (None, "linear"):
+        if isinstance(node, dict) and _form(node) not in (None, "linear"):
             return ".".join(keys[:j]), _forms.names(node).index(".".join(keys[j:]))
-        node = node[key] if key in node else node[_key(key)]
+        node = node.get(key, node.get(_key(key))) if isinstance(node, dict) else None
     return None
 
 
 def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: str) -> Any:
     """The loaded value of a place that is not under `all`: a number, a list or the term of a functional form"""
     keys = place.split(".")
-    if file != "departure_mode":
-        node: Any = getattr(coefficients, file)
-        if found := _form_coefficient(node, place):
-            term, k = found
-            return _forms.coefficients(_loaded(coefficients, settings, file, term))[k]
+    if found := _form_coefficient(_term_root(coefficients, file), place):
+        term, k = found
+        return _forms.coefficients(_loaded(coefficients, settings, file, term))[k]
+    if file != "departure_mode" or keys[0] in ("person_columns", "zone_columns"):
+        node: Any = _term_root(coefficients, file)
         for key in keys:
             node = node[key] if key in node else node[_key(key)]
         return node["value"] if _form(node) == "linear" else node  # a linear term is at the place of its coefficient
     departure = coefficients.departure_mode
     section, first, *rest = keys
-    if section == "person_columns":
-        return departure.person_columns[first][rest[0]]
     r = settings.purposes.index(first)
     if section == "utility" and rest[0] == "cost":
         return np.broadcast_to(departure.cost_by_band[r], len(settings.income_bands) + 1).tolist()

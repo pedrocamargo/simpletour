@@ -1211,16 +1211,12 @@ def _reachable(
                 found = f"only {share:.4f} of the out-of-home tours can {of}"
                 logger.warning("%s: the target of %g is skipped, as %s", where, target, found)
         floor[rows[skipped]] = np.nan
-        rows, wanted, columns, most = rows[~skipped], wanted[~skipped], columns[~skipped], most[~skipped]
+        rows, wanted, columns = rows[~skipped], wanted[~skipped], columns[~skipped]
         if not rows.size:
             continue
         least = np.mean(~opened[:, columns].any(axis=1))
-        others = np.delete(opened, columns, axis=1).any(axis=1)
-        # nor more than the room left by the listed ones that the tours able to take an unlisted one can also take
-        shared = opened[others][:, columns].any(axis=0)
-        room = (most - wanted)[shared].min() if shared.any() else REST_FLOOR
-        hold = min(REST_FLOOR, max(1 - least - start[rows].sum(), 0), room)
-        rest = min(max(1 - wanted.sum(), least + hold), np.mean(others))
+        hold = min(REST_FLOOR, max(1 - least - start[rows].sum(), 0))
+        rest = min(max(1 - wanted.sum(), least + hold), np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
         goal[rows] = wanted * ((1 - rest) / wanted.sum())
         floor[rows] = least
     return goal, floor

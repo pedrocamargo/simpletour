@@ -27,7 +27,7 @@ from simpletour import _terms as terms
 from simpletour._scenarios import between
 from simpletour._steps import destination, frequency, logsums, parking
 from simpletour._steps.cars import log_income
-from simpletour._steps.common import road_matrix
+from simpletour._steps.common import road_matrix, term_codes
 from simpletour._steps.departure_mode import band_income_factors, money_slope
 
 if TYPE_CHECKING:
@@ -255,8 +255,9 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
             section = ctx.coefficients.tour_frequency[settings.purposes[purpose]]
             value = frequency.utility(ctx, purpose, persons, access, np.zeros(persons.size), income[persons])
             width, term = so_far.shape[1], section["tours_so_far"]
-            effect = _forms.evaluate(term, np.arange(1 if _forms.is_zero(term) else width))
-            steps = np.exp(-(effect - effect[0]))  # exp(-utility) is linear in these, by tours so far
+            so_far_of = np.arange(1 if _forms.is_zero(term) else width)[:, None]  # by 1 or persons, with `by`
+            effect = _forms.evaluate(term, so_far_of, term_codes(ctx, term, persons))
+            steps = np.exp(-(effect - effect[0])).T  # exp(-utility) is linear in these, by tours so far
             constants, most = section["constant"], int(settings._max_tours[purpose])
             after = np.zeros((persons.size, width + most))
             mass, expected = so_far, np.zeros(persons.size)  # mass: tours so far, and at least k tours of the purpose

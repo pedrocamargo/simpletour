@@ -334,7 +334,8 @@ def distance_decay(
     Of a model's current coefficients, or of those of its files, without the population. Each value is
     $\\exp(f(d) - f(0))$ of the choice's `distance` term $f$, of any form, at road distance $d$: 1 at 0 km, and below 1
     the factor by which distance multiplies a zone's odds of being chosen against an equal zone next door. The logsum,
-    size, intrazonal, zone and road time terms of the choices, and their segments, are left out.
+    size, intrazonal, zone and road time terms of the choices, and their segments, are left out; of a term with `by`,
+    the own term is drawn.
 
     Parameters
     ----------

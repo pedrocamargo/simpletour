@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -22,7 +22,7 @@ from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse, Source, _read_database, read_table
 from simpletour._data.modes import ModeTable, load_modes
 from simpletour._data.population import LAYOUT_COLUMNS, check_columns
-from simpletour._forms import FORMS, Term
+from simpletour._forms import BY, FORMS, Term
 
 # The usual location of the tours of a known purpose: the zone that work or school location chooses
 USUAL_LOCATIONS = {"work": "work", "education": "school"}
@@ -323,6 +323,8 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
         allowed, item, what = spec
         value = check_mapping(value, where, allowed, what=what)
         return {k: _fill(v, item, _sub(where, k)) for k, v in value.items()}
+    if (spec is float or isinstance(spec, list)) and isinstance(value, dict) and "by" in value:
+        raise ValueError(f"{where}: takes no `by`: it is a number, the same for every chooser")
     if spec is float or spec is int:
         return spec() if value is None else check_number(value, where, spec)
     if isinstance(spec, list):
@@ -346,7 +348,7 @@ class Segments:
     segment gives.
     """
 
-    BY = ("income_band", "person_type", "car_sufficiency")
+    BY = BY
 
     def __init__(self, terms: dict[str, Term | type], segments: dict[str, tuple]):
         self.terms, self.segments = terms, segments
@@ -391,9 +393,22 @@ def _merge_purpose(section: dict, purpose: str) -> dict:
     entry = dict(section.get("all") or {})
     for key, new in (section.get(purpose) or {}).items():
         old = entry.get(key)
-        mergeable = isinstance(old, dict) and isinstance(new, dict) and "form" not in old and "form" not in new
-        entry[key] = old | new if mergeable else new  # a functional form replaces the term as a whole
+        whole = ("form",) if key == "segments" else ("form", "by")
+        mergeable = isinstance(old, dict) and isinstance(new, dict) and not any(k in old or k in new for k in whole)
+        entry[key] = old | new if mergeable else new  # a functional form or `by` replaces the term as a whole
     return entry
+
+
+def _by_columns(node: Any) -> Iterator[str]:
+    """The population columns that the `by` terms under `node` of the parsed coefficients read"""
+    if not isinstance(node, dict):
+        return
+    if node.get("form") == "by":
+        if node["by"] not in BY:
+            yield node["by"]
+    else:
+        for value in node.values():
+            yield from _by_columns(value)
 
 
 def _named(own: Iterable[str], known: Iterable[str]) -> tuple[str, ...]:
@@ -892,11 +907,20 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     columns = (tuple(landuse.columns), float, "numeric land-use column")
     named = (None, float, "column")
     impedance = tuple(form for form in FORMS if form != "categories")
-    impedances = {"distance": Term(forms=impedance, default="linear_log"), "time": Term(forms=impedance)}
     segments = {
         "income_band": tuple(range(1, len(settings.income_bands) + 2)),
         "person_type": settings.person_types,
         "car_sufficiency": tuple(range(terms.N_SEGMENTS)),
+    }
+    # Of each `by` of BY, the data code of each of its codes
+    by = {
+        "income_band": {band: band - 1 for band in segments["income_band"]},
+        "person_type": {name: i for i, name in enumerate(settings.person_types)},
+        "car_sufficiency": {cars: cars for cars in segments["car_sufficiency"]},
+    }
+    impedances = {
+        "distance": Term(forms=impedance, default="linear_log", by=by),
+        "time": Term(forms=impedance, by=by),
     }
     location = {
         "logsum": float,
@@ -913,14 +937,15 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         check_mapping(raw.get("shadow_pricing"), f"{file}: shadow_pricing", required=shadow)
         return _fill(raw, spec | {"shadow_pricing": shadow}, file)
 
+    before_cars = {name: by[name] for name in ("income_band", "person_type")}  # cars are chosen after
     wfh = {
         "constant": float,
         "part_time": float,
-        "income_100k": Term(),
+        "income_100k": Term(by=before_cars),
         # forms defined at negative logsums
-        "commute_logsum": Term(forms=("linear", "spline", "bands")),
+        "commute_logsum": Term(forms=("linear", "spline", "bands"), by=before_cars),
         "sector": dict.fromkeys(settings.sectors, float),
-        "person_columns": (None, Term(), "column"),
+        "person_columns": (None, Term(by=before_cars), "column"),
     }
     wfh["hybrid"] = (None, wfh | {"commute_probability": float}, "tier")
     zonal = (tuple(landuse.columns), Term(), "numeric land-use column")
@@ -940,8 +965,10 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for level in settings.school_levels:
         _check_size(school["levels"].get(level, {}).get("size"), f"school_location.yml: levels.{level}.size")
 
-    by_cars, logsum_forms = Term(width=4), ("linear", "spline", "bands")  # a logsum may be negative
-    accessibility = dict.fromkeys(("work_accessibility", "shopping_accessibility"), Term(4, forms=logsum_forms))
+    of_household = {"income_band": by["income_band"]}
+    by_cars, logsum_forms = Term(width=4, by=of_household), ("linear", "spline", "bands")  # a logsum may be negative
+    of_cars = Term(4, forms=logsum_forms, by=of_household)
+    accessibility = dict.fromkeys(("work_accessibility", "shopping_accessibility"), of_cars)
     car_spec = {
         "terms": dict.fromkeys(CAR_TERMS, by_cars) | {"constant": 4} | accessibility,
         "household_columns": (None, by_cars, "column"),
@@ -953,13 +980,13 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     frequency_spec = {
         "constant": 0,
         "person_type": dict.fromkeys(_named(settings.person_types, terms.PERSON_TYPES), float),
-        "accessibility": Term(forms=logsum_forms),
-        "tours_so_far": Term(),
+        "accessibility": Term(forms=logsum_forms, by=by),
+        "tours_so_far": Term(by=by),
         "log_income": float,
-        "income": Term(),
-        "person_columns": (None, Term(), "column"),
-        "household_columns": (None, Term(), "column"),
-        "zone_columns": (tuple(landuse.columns), Term(), "numeric land-use column"),
+        "income": Term(by=by),
+        "person_columns": (None, Term(by=by), "column"),
+        "household_columns": (None, Term(by=by), "column"),
+        "zone_columns": (tuple(landuse.columns), Term(by=by), "numeric land-use column"),
     }
     file = "tour_frequency.yml"
     frequency = _by_purpose(_read_yaml(folder / file), frequency_spec, settings.purposes, file, purposes)
@@ -988,8 +1015,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for where, entry in choices:
         _check_districts(settings, landuse, where, entry)
 
-    departure = _load_departure_mode(settings, landuse)
-    stops = _load_stops(settings, columns)
+    departure = _load_departure_mode(settings, landuse, by)
+    stops = _load_stops(settings, columns, by)
     person, household, either = ("person",), ("household",), ("person", "household")
     named: list[tuple[str, tuple[str, ...], str]] = []  # population columns: file, tables, name
     for tier in wfh_tiers(work["work_from_home"]).values():
@@ -1008,6 +1035,17 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         for where, entry in choices
         if (by := entry["segments"]["by"]) and by not in Segments.BY
     ]
+    mode_columns = {"person_columns": departure.person_columns, "zone_columns": departure.zone_columns}
+    for file, tables, node in (
+        ("work_location.yml", either, work),
+        ("school_location.yml", either, school),
+        ("car_ownership.yml", household, car),
+        ("tour_frequency.yml", either, frequency),
+        ("tour_destination.yml", either, destination),
+        ("departure_mode.yml", either, mode_columns),
+        ("stops.yml", either, stops),
+    ):
+        by_column += [(f"{file}: by", tables, name) for name in dict.fromkeys(_by_columns(node))]
     if population:
         paths, renamed = (settings.households_path, settings.persons_path), settings._population_columns
         check_columns(*paths, named, renamed, integers=by_column)
@@ -1023,11 +1061,11 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     )
 
 
-def _load_stops(settings: Settings, columns: tuple) -> dict:
+def _load_stops(settings: Settings, columns: tuple, by: dict) -> dict:
     file = "stops.yml"
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, ("frequency", "purpose", "location"))
     named = _named(settings.purposes, keys.PURPOSES)
-    term = Term(width=4)  # a coefficient per alternative
+    term = Term(width=4, by=by)  # a coefficient per alternative
     frequency_spec = {
         "constant": 4,
         "duration": term,
@@ -1070,7 +1108,7 @@ def _load_stops(settings: Settings, columns: tuple) -> dict:
     return {"frequency": frequency, "purpose": purposes, "location": location}
 
 
-def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeCoefficients:
+def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
     sections = ("nesting", "utility", "constants", "person_columns", "zone_columns", "departure")
     sections += ("person_type_departure", "mode_departure", "shadow_pricing")
@@ -1101,9 +1139,9 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
     # optional: no constants is a meaningful set, and calibration may write them for one purpose only
     constants = by_purpose("constants", dict.fromkeys(modes, terms.N_SEGMENTS), optional=True)
     departure = by_purpose("departure", dict.fromkeys(DEPARTURE_TERMS, terms.HOURS))
-    person_spec = (modes, (None, Term(), "column"), "mode")
+    person_spec = (modes, (None, Term(by=by), "column"), "mode")
     person_columns = _fill(raw.get("person_columns"), person_spec, f"{file}: person_columns")
-    zone_spec = (modes, (tuple(landuse.columns), Term(), "numeric land-use column"), "mode")
+    zone_spec = (modes, (tuple(landuse.columns), Term(by=by), "numeric land-use column"), "mode")
     zone_columns = _fill(raw.get("zone_columns"), zone_spec, f"{file}: zone_columns")
     where = f"{file}: shadow_pricing"
     pricing = LOT_PRICING | check_mapping(raw.get("shadow_pricing"), where, tuple(LOT_PRICING))

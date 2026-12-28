@@ -260,8 +260,10 @@ def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
             message = "no distance term: distance acts only through the logsum"
             yield file, f"{path}.distance", _forms.plain(applied["distance"]), message
         for name, checked in IMPEDANCES.items():
-            if name in own and (message := _farther_preferred(own[name], *checked)):
-                yield file, f"{path}.{name}", _forms.plain(own[name]), message
+            for code, term in _forms.parts(own[name]) if name in own else []:
+                if message := _farther_preferred(term, *checked):
+                    of_code = "" if code is None else f" (of {own[name]['by']} code {code})"
+                    yield file, f"{path}.{name}", _forms.plain(term), message + of_code
         if abs(value := own.get("same_district", 0.0)) > MAX_SAME_DISTRICT:
             message = f"multiplies the odds of the zones of the home district by {math.exp(value):.3g}"
             yield file, f"{path}.same_district", value, message
@@ -290,7 +292,9 @@ def _work_from_home(settings: Settings, coefficients: Coefficients) -> Iterator[
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
         key = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
         term = tier["commute_logsum"]
-        rises = term["form"] != "bands" and max(_forms.coefficients(term)) > 0  # a slope above 0
+        rises = any(  # a slope above 0
+            part["form"] != "bands" and max(_forms.coefficients(part)) > 0 for _, part in _forms.parts(term)
+        )
         if "work" in settings.usual_location and rises:
             message = "the easier the commute, the more workers work from home"
             yield "work_location.yml", f"{key}.commute_logsum", _forms.plain(term), message
@@ -303,11 +307,13 @@ def _frequency(coefficients: Coefficients) -> Iterator[Row]:
             if abs(shift) >= MAX_SHIFT:
                 message = f"multiplies the odds of a tour by {math.exp(shift):.3g}"
                 yield file, f"{purpose}.person_type.{person_type}", shift, message
-        if (term := section["tours_so_far"])["form"] == "linear" and (value := term["value"]) > 0:
-            message = f"each tour of an earlier purpose multiplies the odds of a tour by {math.exp(value):.3g}"
-            yield file, f"{purpose}.tours_so_far", value, message
-        if (term := section["accessibility"])["form"] == "linear" and (value := term["value"]) < 0:
-            yield file, f"{purpose}.accessibility", value, "the more accessible the home zone, the fewer the tours"
+        for _, term in _forms.parts(section["tours_so_far"]):
+            if term["form"] == "linear" and (value := term["value"]) > 0:
+                message = f"each tour of an earlier purpose multiplies the odds of a tour by {math.exp(value):.3g}"
+                yield file, f"{purpose}.tours_so_far", value, message
+        for _, term in _forms.parts(section["accessibility"]):
+            if term["form"] == "linear" and (value := term["value"]) < 0:
+                yield file, f"{purpose}.accessibility", value, "the more accessible the home zone, the fewer the tours"
 
 
 def _stops(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:

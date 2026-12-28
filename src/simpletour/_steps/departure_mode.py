@@ -14,7 +14,7 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
-from simpletour._steps.common import update_shadow_prices
+from simpletour._steps.common import term_codes, update_shadow_prices
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -220,11 +220,13 @@ def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
     for mode, columns in coefficients.person_columns.items():
         m = modes.index(mode)
         for name, term in columns.items():
-            utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index))
+            codes = term_codes(ctx, term, tours.person_index)
+            utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index), codes)
     for mode, columns in coefficients.zone_columns.items():
         m = modes.index(mode)
         for name, term in columns.items():
-            utility[:, m] += _forms.evaluate(term, ctx.landuse.column(name)[tours.destination])
+            codes = term_codes(ctx, term, tours.person_index)
+            utility[:, m] += _forms.evaluate(term, ctx.landuse.column(name)[tours.destination], codes)
     return utility
 
 

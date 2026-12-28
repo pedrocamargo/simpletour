@@ -13,6 +13,11 @@ A term of a coefficient file is a number, its coefficient times the variable x, 
 
 The fixed parameters (shift, power, knots, edges, categories) make the basis functions, one per coefficient. The
 coefficients are numbers, or lists of one per alternative in a choice whose terms differ by alternative (`width`).
+
+A term with `by` differs between choosers: `values` gives the term of each code of an income band, person type, car
+sufficiency or integer population column, and the choosers of other codes have the own term, the rest of the mapping (or
+`term`, for a form with `values` of its own). Parsed, its form is "by": the own `term`, the `values` by code and the data
+`codes` of those.
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ from typing import Any
 import numpy as np
 
 FORMS = ("linear", "log", "linear_log", "box_cox", "spline", "bands", "categories")
+BY = ("income_band", "person_type", "car_sufficiency")  # what `by` reads that is not a population column
 _FIXED = {"log": ("shift",), "box_cox": ("power", "shift"), "spline": ("knots",), "bands": ("edges",)}
 _SCALARS = {"linear": ("value",), "log": ("value",), "box_cox": ("value",), "linear_log": ("linear", "log")}
 
@@ -30,14 +36,23 @@ _SCALARS = {"linear": ("value",), "log": ("value",), "box_cox": ("value",), "lin
 class Term:
     """The spec of a term in `settings._fill`: a number or a form of `forms`; missing, a zero term of `default`.
 
-    `width` None: each coefficient is a number; n: a list of n, one per alternative.
+    `width` None: each coefficient is a number; n: a list of n, one per alternative. `by`: of each name of `BY` that
+    a `by` of the term may be, the data code of each of its codes; a population column is one too. None: no `by`.
     """
 
-    def __init__(self, width: int | None = None, forms: tuple[str, ...] = FORMS, default: str = "linear"):
-        self.width, self.forms, self.default = width, forms, default
+    def __init__(
+        self,
+        width: int | None = None,
+        forms: tuple[str, ...] = FORMS,
+        default: str = "linear",
+        by: dict[str, dict] | None = None,
+    ):
+        self.width, self.forms, self.default, self.by = width, forms, default, by
 
     def parse(self, value: Any, where: str) -> dict:
         """The term as a mapping with its `form`, its fixed parameters and its coefficients; checked"""
+        if isinstance(value, dict) and "by" in value:
+            return self._parse_by(value, where)
         if value is None:
             value = {"form": self.default}
         elif not isinstance(value, dict):
@@ -78,6 +93,41 @@ class Term:
                 term[name] = self._coefficient(value.get(name), f"{where}.{name}")
         return term
 
+    def _parse_by(self, value: dict, where: str) -> dict:
+        if self.by is None:
+            raise ValueError(f"{where}: this term takes no `by`")
+        by, values = value["by"], value.get("values")
+        if not isinstance(by, str) or (by in BY and by not in self.by):
+            raise ValueError(f"{where}.by: expected {', '.join(self.by)} or a population column, got {by!r}")
+        if not isinstance(values, dict) or not values:
+            raise ValueError(f"{where}.values: expected a mapping of codes of {by} to their terms")
+        known, codes = self.by.get(by), []
+        for label in values:
+            if known is None:
+                code = _number(label, f"{where}.values")
+                if not code.is_integer():
+                    raise ValueError(f"{where}.values: expected an integer code of {by}, got {label!r}")
+                codes.append(int(code))
+            elif label in known:
+                codes.append(known[label])
+            else:
+                raise ValueError(f"{where}.values: unknown {by} {label!r}; expected one of {', '.join(map(str, known))}")
+        own = {k: v for k, v in value.items() if k not in ("by", "values")}
+        if "term" in own:
+            if unknown := [k for k in own if k != "term"]:
+                raise ValueError(f"{where}: unknown key {unknown[0]!r} beside term")
+            own = own["term"]
+        elif set(own) == {"value"}:
+            own = own["value"]
+        inner = Term(self.width, self.forms, self.default)
+        return {
+            "form": "by",
+            "by": by,
+            "codes": codes,
+            "term": inner.parse(None if own == {} else own, where),
+            "values": {label: inner.parse(v, f"{where}.values.{label}") for label, v in values.items()},
+        }
+
     def _coefficient(self, value: Any, where: str) -> float | list[float]:
         if self.width is None:
             return 0.0 if value is None else _number(value, where)
@@ -110,8 +160,36 @@ def _label(key: Any) -> str:
     return str(int(key)) if isinstance(key, float) and key.is_integer() else str(key)
 
 
+def parts(term: dict) -> list[tuple[Any, dict]]:
+    """The terms whose coefficients make up those of `term`, in order, each with the data code of the choosers whom it
+    is for: the term itself and None, or of a `by` term its own term and None, then the term of each code"""
+    if term["form"] != "by":
+        return [(None, term)]
+    return [(None, term["term"]), *zip(term["codes"], term["values"].values(), strict=True)]
+
+
+def suffixes(term: dict) -> list[str]:
+    """What the place of each coefficient has after that of the term, in the order of `coefficients`: nothing for a
+    linear term, else `names`; of a `by` term `value` or the names of its own term, then `by.<code>...` of each code's"""
+    if term["form"] == "linear":
+        return [""]
+    if term["form"] != "by":
+        return names(term)
+    out = names(term["term"])
+    for label, part in term["values"].items():
+        out += places(f"by.{_label(label)}", part)
+    return out
+
+
+def places(place: str, term: dict) -> list[str]:
+    """The place of each coefficient of the term at `place`"""
+    return [f"{place}.{suffix}" if suffix else place for suffix in suffixes(term)]
+
+
 def coefficients(term: dict) -> list:
     """The term's coefficients, one per basis function: numbers, or lists of one per alternative"""
+    if term["form"] == "by":
+        return [coefficient for _, part in parts(term) for coefficient in coefficients(part)]
     if term["form"] in _SCALARS:
         return [term[name] for name in _SCALARS[term["form"]]]
     values = term["values"]
@@ -120,7 +198,13 @@ def coefficients(term: dict) -> list:
 
 def set_coefficient(term: dict, k: int, value: float | list[float]) -> None:
     """Set the term's k-th coefficient, in the order of `coefficients`"""
-    if term["form"] in _SCALARS:
+    if term["form"] == "by":
+        for _, part in parts(term):
+            if k < (n := len(coefficients(part))):
+                set_coefficient(part, k, value)
+                return
+            k -= n
+    elif term["form"] in _SCALARS:
         term[_SCALARS[term["form"]][k]] = value
     elif isinstance(term["values"], list):
         term["values"][k] = value
@@ -149,9 +233,21 @@ def key(term: dict) -> tuple:
     return (term["form"], *fixed)
 
 
-def basis(term: dict, x: np.ndarray) -> list[np.ndarray]:
-    """The term's basis functions at x, of x's shape and dtype, in the order of `coefficients`"""
+def basis(term: dict, x: np.ndarray, codes: np.ndarray | None = None) -> list[np.ndarray]:
+    """The term's basis functions at x, of x's shape and dtype, in the order of `coefficients`
+
+    A `by` term reads `codes`, the data code of each chooser, which broadcasts with x: those of the terms that are not
+    the chooser's are 0. None: every chooser has the own term.
+    """
     form = term["form"]
+    if form == "by":
+        applies = [True if codes is None else ~np.isin(codes, term["codes"])]
+        applies += [False if codes is None else codes == code for code in term["codes"]]
+        return [
+            np.where(here, values, 0)
+            for here, (_, part) in zip(applies, parts(term), strict=True)
+            for values in basis(part, x)
+        ]
     if form == "linear":
         return [x]
     if form == "linear_log":
@@ -172,20 +268,28 @@ def basis(term: dict, x: np.ndarray) -> list[np.ndarray]:
     return [(x == c).astype(x.dtype) for c in term["values"]]
 
 
-def evaluate(term: dict, x: np.ndarray) -> np.ndarray:
-    """The term's utility at x: x's shape, with a last axis of one per alternative where the coefficients are lists"""
-    parts = [
+def evaluate(term: dict, x: np.ndarray, codes: np.ndarray | None = None) -> np.ndarray:
+    """The term's utility at x: x's shape, with a last axis of one per alternative where the coefficients are lists;
+    `codes` as in `basis`"""
+    added = [
         values[..., None] * np.asarray(coefficient) if isinstance(coefficient, list) else coefficient * values
-        for coefficient, values in zip(coefficients(term), basis(term, x), strict=True)
+        for coefficient, values in zip(coefficients(term), basis(term, x, codes), strict=True)
     ]
-    total = parts[0]
-    for part in parts[1:]:
+    total = added[0]
+    for part in added[1:]:
         total = total + part
     return total
 
 
 def plain(term: dict) -> Any:
     """The term as a coefficient file writes it: a number (or list) for a linear term, linear and log for linear_log"""
+    if term["form"] == "by":
+        own = plain(term["term"])
+        if term["term"]["form"] == "linear":
+            own = {"value": own}
+        elif "values" in own:
+            own = {"term": own}
+        return own | {"by": term["by"], "values": {label: plain(part) for label, part in term["values"].items()}}
     if term["form"] == "linear":
         return term["value"]
     if term["form"] == "linear_log":

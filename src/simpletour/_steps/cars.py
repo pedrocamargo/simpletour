@@ -12,6 +12,7 @@ from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
 from simpletour._steps import logsums
+from simpletour._steps.common import term_codes
 
 N_CARS = 4
 
@@ -21,12 +22,12 @@ def log_income(income: np.ndarray) -> np.ndarray:
     return np.log(np.maximum(income, 1000.0) / 10_000.0)
 
 
-def logsum_utility(term: dict, logsum: np.ndarray) -> np.ndarray:
+def logsum_utility(term: dict, logsum: np.ndarray, codes: np.ndarray | None = None) -> np.ndarray:
     """A nonzero term at logsums; under any form, -inf where no destination is reachable"""
     if term["form"] == "linear":
         return term["value"] * logsum
     finite = np.isfinite(logsum)
-    value = _forms.evaluate(term, np.where(finite, logsum, 0).astype(np.float64))
+    value = _forms.evaluate(term, np.where(finite, logsum, 0).astype(np.float64), codes)
     return np.where(finite, value, -np.inf)
 
 
@@ -64,7 +65,7 @@ def utility(ctx: ModelContext) -> np.ndarray:
         attributes.append((column_term, ctx.landuse.column(name)[home]))
     utility = np.tile(term["constant"], (n, 1))
     for attribute, values in attributes:
-        utility += _forms.evaluate(attribute, values)
+        utility += _forms.evaluate(attribute, values, term_codes(ctx, attribute, households=np.arange(n)))
 
     # The accessibility terms depend on the car sufficiency that each alternative gives the household
     work = "work" in settings.usual_location
@@ -87,5 +88,5 @@ def utility(ctx: ModelContext) -> np.ndarray:
             for k, coefficient in enumerate(_forms.coefficients(attribute)):
                 _forms.set_coefficient(own, k, coefficient[cars])
             if not _forms.is_zero(own):  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
-                utility[:, cars] += logsum_utility(own, values)
+                utility[:, cars] += logsum_utility(own, values, term_codes(ctx, own, households=households))
     return utility

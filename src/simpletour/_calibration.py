@@ -820,6 +820,7 @@ def _adjust(
     moved: dict[tuple, float] = {}  # by quantity, purpose and category, the shift of the targets of every chooser
     # The shifts of the groups, by (measure, purpose, by, district), category (None: of one number) and code
     of_groups: dict[tuple, dict] = {}
+    of_modes: dict[tuple, dict] = {}  # the shifts of the hours of modes, by (purpose, table), mode and clock hour
     rated: dict[str, set] = {}  # by purpose, the tour rate targets of all persons ("all") and of person types
     for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
         value, target = float(model[i]), float(goal[i])
@@ -877,9 +878,7 @@ def _adjust(
             continue
         if measure in MODE_HOURS:
             r, m = _purpose_and_mode(settings, purpose)
-            h = (category - settings.day_start) % terms.HOURS
-            # as of the purpose's hour terms
-            getattr(departure, EXPECTED[measure][0])[r, m, h] += shift * departure.time_scale[r]
+            of_modes.setdefault((r, EXPECTED[measure][0]), {}).setdefault(m, {})[category] = shift
             continue
         r = settings.purposes.index(purpose)
         if measure == "same_district_shares":
@@ -918,9 +917,42 @@ def _adjust(
             _adjust_car_codes(ctx, by, district, categories, car_shift, car_targets)
         else:
             _adjust_group(ctx, *key, categories, moved, rated, everyone)
+    for (r, name), modes in of_modes.items():
+        _adjust_mode_hours(ctx, r, name, modes, moved)
     # Relative to the base alternative, no car
     constant = coefficients.car_ownership["terms"]["constant"]
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()
+
+
+# Move what the modes of a purpose alone have of the hours of a table, `out_hour_mode` or `ret_hour_mode`, towards their
+# shifts by mode and clock hour. As a code of car ownership, a mode moves the hours that it has targets for against its
+# others: by its shift less the level, what the purpose's targets have moved that hour against those others. But where
+# every mode with tours has a target for an hour and the purpose too, they move by their shifts so netted less the mean
+# one over tours.
+def _adjust_mode_hours(ctx: ModelContext, r: int, name: str, modes: dict[int, dict], moved: dict[tuple, float]) -> None:
+    settings, departure = ctx.settings, ctx.coefficients.departure_mode
+    table = ctx.expected_departure[name][r]  # expected tours by mode and hour from day_start
+    tours = table.sum(axis=1)
+    keys = [
+        (name.removesuffix("_mode"), settings.purposes[r], (settings.day_start + h) % terms.HOURS)
+        for h in range(terms.HOURS)
+    ]
+    of_purpose = np.array([moved.get(key, 0.0) for key in keys])
+    netted: dict[int, dict] = {}  # by hour of the table and mode
+    for m, shifts in modes.items():
+        own = {(hour - settings.day_start) % terms.HOURS: shift for hour, shift in shifts.items()}
+        others = np.array([h not in own for h in range(terms.HOURS)])
+        rest = 0.0  # what the purpose's targets have moved the mode's other hours together
+        if others.any():
+            rest = math.log(np.average(np.exp(of_purpose[others]), weights=table[m, others] + MIN_VALUE))
+        for h, shift in own.items():
+            netted.setdefault(h, {})[m] = shift + rest
+    for h, shifts in netted.items():
+        level = of_purpose[h]
+        if keys[h] in moved and set(np.flatnonzero(tours)) <= shifts.keys():
+            level = np.average(list(shifts.values()), weights=tours[list(shifts)])
+        for m, shift in shifts.items():  # as of the purpose's hour terms
+            getattr(departure, name)[r, m, h] += (shift - level) * departure.time_scale[r]
 
 
 # Move what the codes of car ownership alone have, towards their shifts by number of cars and code. A code moves the

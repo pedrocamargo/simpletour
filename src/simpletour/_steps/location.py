@@ -13,7 +13,7 @@ from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._data.settings import wfh_tiers
 from simpletour._engine import _choice, _rng
-from simpletour._steps.common import ln_size, update_shadow_prices
+from simpletour._steps.common import size_utility, update_shadow_prices
 from simpletour._steps.destination import GroupedChoice, zone_column_utility
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ class UsualChoice(NamedTuple):
 
     persons: np.ndarray  # int (n): the workers or students
     kind: np.ndarray  # int (n): their sector or school level, 0..K-1
-    base: np.ndarray  # float64 (K, Z): ln size and zone terms, without shadow prices; -inf without capacity
+    base: np.ndarray  # float64 (K, Z): size and zone terms, without shadow prices; -inf without capacity
     capacity: np.ndarray  # float64 (K, Z): employment or enrolment
     coefficients: list[dict]  # per kind: the location entry
 
@@ -42,7 +42,7 @@ def work_choice(ctx: ModelContext) -> UsualChoice:
     population, sectors = ctx.population, ctx.settings.sectors
     workers = np.flatnonzero(population.worker)
     commute = ctx.coefficients.work_location["commute"]
-    sizes = np.stack([ln_size(ctx.landuse, commute["sector_size"][sector]) for sector in sectors])
+    sizes = np.stack([size_utility(ctx.landuse, commute, commute["sector_size"][sector]) for sector in sectors])
     base = sizes + zone_column_utility(ctx, commute)
     capacity = np.stack([ctx.landuse.column(f"emp_{sector}") for sector in sectors])
     base = np.where(capacity > 0, base, -np.inf)
@@ -54,7 +54,7 @@ def school_choice(ctx: ModelContext) -> UsualChoice:
     population, levels = ctx.population, ctx.settings.school_levels
     students = np.flatnonzero(population.student)
     by_level = [ctx.coefficients.school_location["levels"][level] for level in levels]
-    base = np.stack([ln_size(ctx.landuse, c["size"]) + zone_column_utility(ctx, c) for c in by_level])
+    base = np.stack([size_utility(ctx.landuse, c, c["size"]) + zone_column_utility(ctx, c) for c in by_level])
     capacity = np.stack([ctx.landuse.column(f"enrol_{level}") for level in levels])
     base = np.where(capacity > 0, base, -np.inf)
     return UsualChoice(students, population.student[students] - 1, base, capacity, by_level)

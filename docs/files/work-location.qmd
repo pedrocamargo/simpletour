@@ -103,7 +103,7 @@ constants to the shares of workers in each tier.
 The destination logit of each commuter of sector $s$ at home zone $o$, over every zone $j$, with the logsums $LS$ of
 the commuter's [logsum segment](../concepts/destination-choice.qmd#destination-logsums):
 
-$$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
+$$V_j = S_{sj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
 + f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j}$$
 
 | Key | Symbol | Meaning |
@@ -115,7 +115,8 @@ $$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
 | `intrazonal` | $\kappa$ | added for the home zone |
 | `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](tour-destination.qmd#districts) |
 | `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a work district |
-| `sector_size.<sector>.<column>` | $\gamma_{sc}$ | weight of land-use column $c$ in the size term of the sector; required for every sector, non-negative, at least one positive |
+| `sector_size.<sector>.<column>` | $\gamma_{sc}$ | land-use column $c$ of the [size term](tour-destination.qmd#size) $S_{sj}$ of the sector: its weight, non-negative, at least one positive, or with `size_form: separate` its coefficient; required for every sector |
+| `size_form`, `size_scale` | $\lambda$ | optional, of every sector: the [form of the size term](tour-destination.qmd#size), `log_sum` (default) with its scale, default 1, or `separate` |
 | `zone_columns.<column>` | $\beta$ | terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
 
 ```{.yaml filename="coefficients/work_location.yml (format only)"}

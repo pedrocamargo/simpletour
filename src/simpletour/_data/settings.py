@@ -314,7 +314,7 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     one for each of n income bands; read as the list), a `Term` (a number or a functional form), a dict of specs (those
     keys only) or a tuple (allowed keys or None, spec of each value, what a key is called).
     """
-    if isinstance(spec, (Term, Segments, DistrictPairs)):
+    if isinstance(spec, (Term, Segments, DistrictPairs, SizeForm, SizeScale)):
         return spec.parse(value, where)
     if isinstance(spec, dict):
         value = check_mapping(value, where, spec)
@@ -334,6 +334,25 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     if not isinstance(values, list) or not values or (spec and len(values) != spec):
         raise ValueError(f"{where}: expected a list of {spec or 'one or more'} numbers")
     return [check_number(v, where) for v in values]
+
+
+class SizeForm:
+    """The spec of a location entry's `size_form`: log_sum (default) or separate"""
+
+    def parse(self, value: Any, where: str) -> str:
+        if value not in (None, "log_sum", "separate"):
+            raise ValueError(f"{where}: expected log_sum or separate, got {value!r}")
+        return value or "log_sum"
+
+
+class SizeScale:
+    """The spec of a location entry's `size_scale`, the coefficient of the log of its size: above 0, by default 1"""
+
+    def parse(self, value: Any, where: str) -> float:
+        scale = 1.0 if value is None else check_number(value, where)
+        if scale <= 0:
+            raise ValueError(f"{where}: must be above 0")
+        return scale
 
 
 class Segments:
@@ -429,8 +448,11 @@ def wfh_tiers(work_from_home: dict) -> dict[str, dict]:
     return {"home": work_from_home, **work_from_home["hybrid"]}
 
 
-def _check_size(size: dict[str, float] | None, where: str) -> None:
-    if not size or min(size.values()) < 0 or max(size.values()) == 0:
+def _check_size(size: dict[str, float] | None, where: str, form: str = "log_sum") -> None:
+    if form == "separate":  # coefficients of either sign
+        if not size:
+            raise ValueError(f"{where}: a size term needs a column")
+    elif not size or min(size.values()) < 0 or max(size.values()) == 0:
         raise ValueError(f"{where}: a size term needs non-negative coefficients, at least one of them positive")
 
 
@@ -899,6 +921,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         "car_sufficiency": tuple(range(terms.N_SEGMENTS)),
     }
     location = {
+        "size_form": SizeForm(),
+        "size_scale": SizeScale(),
         "logsum": float,
         **impedances,
         "intrazonal": float,
@@ -939,12 +963,14 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         if not 0 < tier["commute_probability"] < 1:
             raise ValueError(f"{where}.commute_probability: must be between 0 and 1")
     for sector in settings.sectors:
-        _check_size(work["commute"]["sector_size"].get(sector), f"work_location.yml: commute.sector_size.{sector}")
+        size, where = work["commute"]["sector_size"].get(sector), f"work_location.yml: commute.sector_size.{sector}"
+        _check_size(size, where, work["commute"]["size_form"])
 
     levels = (settings.school_levels, {"size": columns} | location | {"zone_columns": zonal}, "school level")
     school = location_file("school_location.yml", {"levels": levels})
     for level in settings.school_levels:
-        _check_size(school["levels"].get(level, {}).get("size"), f"school_location.yml: levels.{level}.size")
+        entry = school["levels"].get(level, {})
+        _check_size(entry.get("size"), f"school_location.yml: levels.{level}.size", entry.get("size_form"))
 
     by_cars, logsum_forms = Term(width=4), ("linear", "spline", "bands")  # for what may be negative, as logsums
     accessibility = dict.fromkeys(("work_accessibility", "shopping_accessibility"), Term(4, forms=logsum_forms))
@@ -985,7 +1011,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     )
     zone_ids = set(landuse.zone_ids.tolist())
     for purpose, entry in destination.items():
-        _check_size(entry["size"], f"{file}: {purpose}.size")
+        _check_size(entry["size"], f"{file}: {purpose}.size", entry["size_form"])
         for zone in entry["zone_constants"]:
             if zone not in zone_ids:
                 raise ValueError(f"{file}: {purpose}.zone_constants: unknown zone id {zone!r}")
@@ -994,6 +1020,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     choices += [(f"school_location.yml: levels.{level}", entry) for level, entry in school["levels"].items()]
     choices += [(f"{file}: {purpose}", entry) for purpose, entry in destination.items()]
     for where, entry in choices:
+        if entry["size_form"] == "separate" and entry["size_scale"] != 1:
+            raise ValueError(f"{where}.size_scale: size_form separate has no log of a sum to scale")
         _check_districts(settings, landuse, where, entry)
 
     departure = _load_departure_mode(settings, landuse)

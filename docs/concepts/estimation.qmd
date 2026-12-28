@@ -281,14 +281,15 @@ has the right share of free parkers but not the right persons, and attenuates `c
 
 ## Destinations and usual locations
 
-The three functions estimate the [destination choice](destination-choice.qmd) utility: size weights, logsum
+The three functions estimate the [destination choice](destination-choice.qmd) utility: size weights and scale, or the
+coefficients of [separate size columns](../files/tour-destination.qmd#size), logsum
 coefficient, distance, time and intrazonal terms, and terms on land-use columns.
 
 | Function | Observations | Keys |
 | --- | --- | --- |
-| `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.logsum`, [`.distance.*`, `.time.*`](#distance-time), `.intrazonal`, `.zone_columns.<column>` |
-| `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.time.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
-| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal`, `.zone_columns.<column>` |
+| `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.size_scale`, `.logsum`, [`.distance.*`, `.time.*`](#distance-time), `.intrazonal`, `.zone_columns.<column>` |
+| `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.size_scale`, `commute.logsum`, `commute.distance.*`, `commute.time.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
+| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.size_scale`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal`, `.zone_columns.<column>` |
 
 Where the settings give [`districts`](../files/settings.qmd), all three also take `.same_district`, the term for the
 zones of the home district; [`district_pairs`](../files/tour-destination.qmd#districts) enter at the file's values.
@@ -327,7 +328,7 @@ The model keeps its own coefficients, and the zones and shadow prices of the las
 loads it, and call `run_long_term` again before what reads the prices.
 
 **What it can't estimate.** The shadow prices match every zone's capacity, so they take up whatever depends on the zone
-alone: the size weights and zone columns keep the file's values (freeing one raises), and district constants have no
+alone: the size terms and zone columns keep the file's values (freeing one raises), and district constants have no
 place in it. Those terms only matter where shadow pricing is off or hasn't converged. `work_location` and
 `school_location` still take `districts`, for a single estimate at fixed prices.
 

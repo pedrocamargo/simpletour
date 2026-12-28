@@ -22,12 +22,12 @@ utilities serves every chooser who shares an origin and a segment.
 For a chooser of kind $t$ (sector, school level or purpose) and [logsum segment](#destination-logsums) $s$ at home zone
 $o$, zone $j$ has
 
-$$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
+$$V_j = \lambda_t \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
       + \theta_t\, LS_{osj} + f_{tm}(d_{oj}) + g_{tm}(t_{oj}) + \kappa_t\, [j = o]$$
 
 | Term | Meaning |
 | --- | --- |
-| $\ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$; a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985] |
+| $\lambda_t \ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$, with scale $\lambda_t$ (`size_scale`, default 1); a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985]. With `size_form: separate`, [a term of each column](../files/tour-destination.qmd#size) instead, $\sum_c \gamma_{tc} \ln(1 + x_{cj})$ |
 | $\beta_z' z_j$ | Terms on any land-use column (`zone_columns`), a number or a [functional form](../files/forms.qmd) |
 | $\mu_j$ | Shadow price (usual locations only) |
 | $\alpha_{tj}$ | Constant of one zone (`zone_constants`): tour destination; also stops |

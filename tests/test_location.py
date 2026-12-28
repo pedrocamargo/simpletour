@@ -150,6 +150,24 @@ def test_zones_only_where_there_is_size(model):
     assert ((model.school_zone == -1) == (population.student == 0)).all()
 
 
+def test_size_forms_of_the_usual_locations(model):
+    commute = model.coefficients.work_location["commute"]
+    commute |= {"size_form": "separate", "size_scale": 1.0}
+    commute["sector_size"] = {sector: {"households": -0.2, f"emp_{sector}": 0.8} for sector in model.settings.sectors}
+    level = model.coefficients.school_location["levels"]["primary"]
+    level["size_scale"] = 0.5
+
+    landuse, work, school = model.landuse, location.work_choice(model), location.school_choice(model)
+    for k, sector in enumerate(model.settings.sectors):
+        jobs = landuse.column(f"emp_{sector}")
+        value = -0.2 * np.log1p(landuse.column("households")) + 0.8 * np.log1p(jobs)
+        np.testing.assert_allclose(work.base[k], np.where(jobs > 0, value, -np.inf))
+    row = model.settings.school_levels.index("primary")
+    with np.errstate(divide="ignore"):
+        value = 0.5 * np.log(landuse.size(level["size"]))
+    np.testing.assert_allclose(school.base[row], np.where(landuse.column("enrol_primary") > 0, value, -np.inf))
+
+
 def test_zones_without_capacity_are_unavailable(model, caplog):
     for level in model.coefficients.school_location["levels"].values():
         level["size"] = level["size"] | {"households": 0.05}

@@ -27,12 +27,14 @@ code("coefficients/tour_destination.yml")
 
 For a tour of a purpose from home zone $o$, zone $j$ has
 
-$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj})
+$$V_j = S_j + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj})
 + \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j} + \alpha_j$$
 
 | Key | Symbol | Meaning |
 | --- | --- | --- |
-| `size.<column>` | $\gamma_c$ | weight of a land-use column in the size term; required for every purpose, non-negative, at least one positive; a zone of size 0 is unavailable |
+| `size.<column>` | $\gamma_c$ | a land-use column of the [size term](#size) $S_j$: its weight, non-negative, at least one positive, or with `size_form: separate` its coefficient; required for every purpose |
+| `size_form` | | optional: [`log_sum`](#size) (default) or `separate` |
+| `size_scale` | $\lambda$ | optional: the coefficient of the log of the size with `log_sum`, above 0; default 1 |
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the purpose, for the person's logsum segment (car sufficiency, and whether under the driving age) |
 | `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
 | `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
@@ -43,7 +45,7 @@ $$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) +
 | `zone_columns.<column>` | $\beta$ | terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
 | `zone_constants.<zone id>` | $\alpha_j$ | constant of one zone, also added in stop location for stops of the purpose |
 
-There are no shadow prices. A tour that reaches no zone of positive size is dropped.
+There are no shadow prices. A tour that reaches no zone with a size is dropped.
 
 Zone constants are for [special generators](calibration-targets.qmd#special-generators): calibration writes them, by
 purpose, to meet `zone_arrivals` targets. Those of `all` and of a purpose merge by zone id. A constant does not make a
@@ -53,6 +55,34 @@ zone of size 0 available.
 all:
   zone_constants: {52: 1.24} # the mine, for every purpose
 ```
+
+## Size term {#size}
+
+`size_form` says how the columns $x_c$ of `size` enter:
+
+| `size_form` | $S_j$ | `size.<column>` is | A zone is unavailable where |
+| --- | --- | --- | --- |
+| `log_sum` (default) | $\lambda \ln \sum_c \gamma_c\,x_{cj}$ | a weight, not negative | the weighted sum is 0 |
+| `separate` | $\sum_c \gamma_c \ln(1 + x_{cj})$ | a coefficient, of either sign | every column of `size` is 0 |
+
+With `log_sum` and `size_scale` 1, twice the size draws twice the tours, all else equal. A `size_scale` below 1 gives
+large zones less than in proportion to their size [@benakiva1985]. With `separate`, each column has an effect of its own,
+with diminishing returns, instead of adding up to one size; `size_scale` doesn't apply.
+
+```{.yaml filename="coefficients/tour_destination.yml (format only)"}
+shopping:
+  size: {emp_retail: 1.0, emp_service: 0.1}
+  size_scale: 0.8
+social:
+  size_form: separate
+  size: {households: 0.6, emp_service: 0.2, emp_retail: 0.1}
+```
+
+Both keys are [merged](index.qmd#merging-purpose-entries) like any other. So are the columns of `size`, so where
+purposes differ in `size_form`, give their columns in each purpose's entry, not in `all`. The `commute` entry of [work
+location](work-location.qmd) and each level of [school location](school-location.qmd) take `size_form` and `size_scale`
+too. [Estimation](../concepts/estimation.qmd#destinations-and-usual-locations) estimates the size scale and the
+coefficients of the columns.
 
 ## Segments
 

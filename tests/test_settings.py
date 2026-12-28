@@ -525,6 +525,14 @@ def test_forms_of_cost(folder):
             "work_from_home.commute_logsum: unknown form 'log'",
         ),
         ("departure_mode.yml", ["nesting", "all", "time_scale"], 0.65, "nesting.work: needs 0 < lot_scale"),
+        ("tour_destination.yml", ["all", "size_form"], "sum", "all.size_form: expected log_sum or separate"),
+        ("school_location.yml", ["levels", "primary", "size_scale"], 0, "levels.primary.size_scale: must be above 0"),
+        (
+            "school_location.yml",
+            ["levels", "primary"],
+            {"size_form": "separate", "size_scale": 0.5, "size": {"enrol_primary": -1.0}},
+            "levels.primary.size_scale: size_form separate has no log of a sum to scale",
+        ),
         (
             "departure_mode.yml",
             ["nesting", "all", "nest_scale", "rail_access"],

@@ -10,7 +10,7 @@ from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._data.settings import Segments
 from simpletour._engine import _destination, _rng
-from simpletour._steps.common import ln_size, road_matrix, zone_constants
+from simpletour._steps.common import road_matrix, size_utility, zone_constants
 from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
 if TYPE_CHECKING:
@@ -237,8 +237,8 @@ def term_segment(
 
 
 def zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
-    """The zone terms of a tour destination entry, float64 [Z]: ln size, zone columns and constants; -inf for size 0"""
-    utility = ln_size(ctx.landuse, coefficients["size"]) + zone_column_utility(ctx, coefficients)
+    """The zone terms of a tour destination entry, float64 [Z]: size, zone columns and constants; -inf for size 0"""
+    utility = size_utility(ctx.landuse, coefficients, coefficients["size"]) + zone_column_utility(ctx, coefficients)
     return utility + zone_constants(ctx.landuse, coefficients)
 
 

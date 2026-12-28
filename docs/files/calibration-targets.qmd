@@ -93,9 +93,9 @@ out_of_home_hours:
   work: {11: 0.1, 12: 0.35, 13: 0.2}
 ```
 
-The `trip_` measures and `mode_trip_distances` count the two trips of an out-of-home tour with its purpose and mode, but
-move only the values of home-based tours and stops. The `tour_`, `mode_shares`, hour and stop measures leave
-out-of-home tours out.
+The `trip_` measures, unless their section says [`out_of_home: left_out`](#trips), and `mode_trip_distances` count
+the two trips of an out-of-home tour with its purpose and mode, but move only the values of home-based tours and stops.
+The `tour_`, `mode_shares`, hour and stop measures leave out-of-home tours out.
 
 ## Stops per leg {#stops-per-leg}
 
@@ -133,7 +133,17 @@ purpose**, including the trips back home and to stops: the trips of `work` are a
 survey's trips by the purpose of their tour before using them. Only
 [`trip_dest_purpose_shares`](#destination-purposes) counts a trip by the purpose of the place it goes to.
 
-The two trips of an [out-of-home tour](#out-of-home) are trips too, of its own purpose and mode.
+The two trips of an [out-of-home tour](#out-of-home) are trips too, of its own purpose and mode. A section of a `trip_`
+measure takes `out_of_home`: `counted`, the default, or `left_out`, which leaves those trips out of all its targets. Use
+`left_out` for targets from journey-to-work data or other sources of home-based travel only: with them counted, the
+business trips of `work` count against a commuting share, and calibration moves the home-based work tours to make up for
+them.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+trip_mode_shares:
+  out_of_home: left_out
+  work: {car_driver: 0.72, bus: 0.08}
+```
 
 A purpose can't have targets of the same quantity by tours and by trips: `mode_shares` and `trip_mode_shares`,
 `tour_distances` and `trip_distances`, or `departure_hours` or `return_hours` and `trip_departure_hours`. Different
@@ -170,7 +180,8 @@ Count the survey's trips the same way:
 - a trip to a tour's primary destination has the tour's purpose, and a trip to a [stop](stops.qmd) on the way out or
   back has the stop's;
 - a trip to the destination of an [out-of-home tour](#out-of-home) has its purpose, and the trip back that of the anchor
-  tour, both under the out-of-home tour's purpose or `all`;
+  tour, both under the out-of-home tour's purpose or `all`; with [`out_of_home: left_out`](#trips) in the section,
+  neither is counted;
 - a trip home has, with `home_trips: place_left`, the purpose of the place it leaves: the last stop of the return leg,
   or else the primary destination. This is the "primary purpose" of some surveys. With `left_out`, trips home are not
   counted: drop them from a survey that has home as a purpose of its own, and divide each share by what is left;
@@ -428,12 +439,15 @@ give. A `zone_arrivals` target sets the trips per day arriving at such a zone. I
 | `period` | the [demand period](settings.qmd) of the trips | the whole day |
 
 An arrival is a trip to the zone for one of the purposes, at a tour's primary destination or at a stop on the way out or
-back. Trips home, to work and to school are not counted: the [usual locations](work-location.qmd) already match jobs and
-enrolment. So take commuters and students off a count before using it as a target.
+back, or at the destination of an [out-of-home tour](#out-of-home). Trips home, to work and to school are not counted:
+the [usual locations](work-location.qmd) already match jobs and enrolment. So take commuters and students off a count
+before using it as a target. An out-of-home tour has one destination, so in a target from a survey's trips, a chain from
+the anchor with several stops is one arrival, as [estimation](../concepts/estimation.qmd#out-of-home) takes it.
 
 Calibration adds a [zone constant](tour-destination.qmd#keys) for the target's purposes, in tour destination and stop
-location choice. The constant moves trips of every mode and period, so a target by mode or period fixes only its own
-part of them. Tours are drawn to the zone from other destinations; their number changes only through accessibility.
+location choice; out-of-home tours take that of tour destination. The constant moves trips of every mode and period, so a
+target by mode or period fixes only its own part of them. Tours are drawn to the zone from other destinations; their
+number changes only through accessibility.
 
 Each zone has at most one target, and needs a size term above 0 for one of its purposes. Trips are simulated and whole,
 so a small target may not reach the tolerance.

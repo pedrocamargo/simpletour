@@ -198,6 +198,49 @@ def assert_recovers(data, spec, truth):
     return result
 
 
+@pytest.mark.parametrize(
+    "partial",
+    [{"destination": {"work": {"size": SIZE}}}, {"number": {"all": {"constant": [-2.0, -4.0]}}}],
+)
+def test_writing_from_a_partial_file(region, tables, tmp_path, caplog, partial):
+    folder = shutil.copytree(region.parent, tmp_path / "region", ignore=shutil.ignore_patterns("output"))
+    path = folder / "coefficients" / "out_of_home.yml"
+    path.unlink()
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    path.write_text(yaml.safe_dump(partial))
+
+    # Out-of-home tours of work tours only: shopping, and a business trip where the file has its size
+    households, persons, _ = tables
+    anchor, other = model.zone_ids[[3, 7]].tolist()
+    purposes = ["shopping", "work"] if "destination" in partial else ["shopping"]
+    tour = {"purpose": "work", "mode": "car_driver", "destination_id": anchor, "out_hour": 8, "ret_hour": 17}
+    study = tour | {"purpose": "education"}
+    people = persons.person_id.iloc[: len(purposes) + 1].tolist()
+    tours = pd.DataFrame([tour | {"person_id": p} for p in people[:-1]] + [study | {"person_id": people[-1]}])
+    trips = []
+    for person, purpose in zip(people, purposes, strict=False):
+        trips += [
+            trip(person, anchor, "work", "car_driver", 8),
+            trip(person, other, purpose, "walk", 12),
+            trip(person, anchor, "work", "walk", 13),
+        ]
+    survey = estimation.Survey(model, households, persons, tours, pd.DataFrame(trips))
+
+    if "destination" in partial:
+        table = estimation.out_of_home_destination(survey).table
+        assert table[f"open.{list(model.zone_ids).index(anchor)}"].tolist() == [1, 0]
+    estimation.out_of_home_purposes(survey).write(tmp_path / "estimated")
+    assert "left out bike, car_driver, car_passenger" in caplog.text  # modes that no surveyed tour takes
+    written = yaml.safe_load((tmp_path / "estimated" / "out_of_home.yml").read_text())
+    assert written["max_per_tour"] == 2 and written["anchors"] == ["work", "education"]
+    assert written["mode"]["allowed"] == {"car_driver": ["walk"], "other": ["walk"]}
+    assert set(written["purpose"]["work"]) == set(purposes)
+    assert written["purpose"]["education"] == {"shopping": 1.0}  # not work's business trips
+    assert all(len(written["number"][p]["constant"]) == 2 for p in written["number"])
+    assert model.settings.coefficients_folder == tmp_path / "estimated"
+
+
 def test_estimation_and_writing(model, tables, tmp_path):
     pytest.importorskip("biogeme")
     rng = np.random.default_rng(3)

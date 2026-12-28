@@ -161,7 +161,8 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
         "stops": "Stops<br/>number, purpose and zone<br/>stops.yml",
     }
     if coefficients.out_of_home:
-        steps["out_of_home"] = "Out-of-home tours<br/>from work and school<br/>out_of_home.yml"
+        anchors = names(coefficients.out_of_home["anchors"])
+        steps["out_of_home"] = f"Out-of-home tours<br/>from {anchors}<br/>out_of_home.yml"
     unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment"}
     if unknown:
         raise ValueError(f"no nodes named {', '.join(sorted(unknown))}")

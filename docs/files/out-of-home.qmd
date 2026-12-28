@@ -6,8 +6,9 @@ description: "out_of_home.yml: tours from work or school and back, their number,
 An out-of-home tour starts and ends at the primary destination of a home-based tour, the **anchor tour**, during the
 stay there: a business meeting or a lunch trip from work, or a trip around a university campus. It goes to one
 destination and back. `out_of_home.yml` is read by [step 8](../concepts/index.qmd#daily-per-person). The file is
-optional: a model without it, or with `max_per_tour: 0`, has no out-of-home tours, and every other choice is the same
-with the file as without it.
+optional: a model without it, or with `max_per_tour: 0`, has no out-of-home tours. On the same skims, every other choice
+is the same with the file as without it; the out-of-home trips are assigned too, so they change the skims of an
+assignment.
 
 ## Example
 
@@ -43,7 +44,7 @@ mode:
   allowed:
     car_driver: [car_driver, walk]
     other: [walk, bike, walk_transit, car_passenger]
-  constant: {walk: {all: 0.8, work: 1.0}, car_driver: 1.0, car_passenger: -0.5}
+  constant: {walk: {all: 0.8, work: 1.0}, car_driver: 1.0, car_passenger: -0.5, bike: -1.5, walk_transit: -1.0}
   time: -0.06
   cost: -0.2
 ```
@@ -55,7 +56,7 @@ The values only show the format. [Estimation](../concepts/estimation.qmd) on a s
 
 | Key | Meaning | Without it |
 | --- | --- | --- |
-| `anchors` | the purposes whose tours may have out-of-home tours | `[work, education]` |
+| `anchors` | the purposes whose tours may have out-of-home tours | those with a usual location: work and education |
 | `max_per_tour` | the most of one anchor tour; 0 turns them off | required |
 
 `max_per_tour` times the anchor tours that a person may make, by `max_tours` of the settings, is at most 9.
@@ -99,6 +100,10 @@ $$P(j) \propto S_j\, e^{\alpha_j + f(d_{aj}) + \text{same\_zone}\,[j = a]}$$
 | `same_zone` | added for the anchor zone itself | 0 |
 | `size` | the size terms $S$, {land-use column: weight} | those of the purpose in [`location.size`](stops.qmd#location) of `stops.yml` |
 
+The anchor zone isn't available to an out-of-home tour of its anchor tour's purpose, such as a business trip from work:
+in a survey's trips it couldn't be told from the stay. `same_zone` of `work` is thus of the business trips from tours of
+other purposes, such as education.
+
 A purpose with a weight in `purpose` needs size terms: `stops.yml` has none for `work` in most models, so give them
 here. $\alpha_j$ are the purpose's [zone constants](tour-destination.qmd#keys) of tour destination. A zone without a road
 path from the anchor isn't available.
@@ -110,9 +115,9 @@ The hour of leaving the anchor, $h$, and the hours away, $d$ of 0, 1, 2 or 3, ar
 $$V_{hd} = \text{departure}_h + \text{duration}_d$$
 
 `departure` gives constants by clock hour, 0 where not listed, and `duration` a list of four. An out-of-home tour leaves
-after the hour in which the anchor tour arrives, is back by the hour in which the anchor tour leaves for home, and
-doesn't overlap the other out-of-home tours of its anchor tour. $d = 0$ is back within the hour, and $d = 3$ stands for
-three hours or more and is simulated as three.
+after the hour in which the anchor tour arrives and is back by the hour in which the anchor tour leaves for home. The
+out-of-home tours of an anchor tour are chosen in turn, each leaving in the hour in which the one before it is back or
+later. $d = 0$ is back within the hour, and $d = 3$ stands for three hours or more and is simulated as three.
 
 ## `mode`
 
@@ -124,6 +129,10 @@ three hours or more and is simulated as three.
 | `time` | utility per minute, both legs |
 | `cost` | utility per unit of money, both legs |
 
+Every allowed mode needs a constant or a [calibration target](calibration-targets.qmd#out-of-home): one with neither
+has a constant of 0, so it is as attractive as the reference mode, however rarely it is used away from the anchor. Allow
+only modes that can be used there: a bike from the anchor, for one, needs a bike brought or hired.
+
 Every mode of the model needs a list, its own or `other`. The [station-access modes](../concepts/park-and-ride.qmd)
 start at home, so they can't be in one. The times and costs of both legs are those of the skims in the period of leaving:
 
@@ -133,6 +142,8 @@ start at home, so they can't be in one. The times and costs of both legs are tho
   `passenger_cost_share` of the driving costs. Both shares are those of
   [`departure_mode.yml`](departure-mode.qmd#utility) for the out-of-home tour's purpose;
 - walk and bike legs are within the mode's `max_km`.
+
+The trip back is priced in the period of leaving, and assigned in the period of its hour.
 
 An out-of-home tour without an available destination or mode is dropped. There are no stops on the way.
 

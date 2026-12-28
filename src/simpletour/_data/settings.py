@@ -39,7 +39,6 @@ PERSON_TYPE_RULES = (
     {"type": "non_worker"},
 )
 DEPARTURE_TERMS = ("out_hour", "ret_hour", "duration")
-OUT_OF_HOME_ANCHORS = ("work", "education")  # without `anchors` in out_of_home.yml
 OUT_OF_HOME_DURATIONS = 4  # hours away: 0, 1, 2 and 3 or more
 OUT_OF_HOME_MOST = 9  # out-of-home tours of a person, which tour ids hold in one digit
 LOT_PRICING = {"max_iterations": 20, "tolerance": 0.01}  # defaults of shadow_pricing in departure_mode.yml
@@ -982,7 +981,9 @@ def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) ->
     return ZoneFares(fare, index[: len(landuse.zone_ids)], index[len(landuse.zone_ids) :])
 
 
-def load_coefficients(settings: Settings, landuse: LandUse, population: bool = True) -> Coefficients:
+def load_coefficients(
+    settings: Settings, landuse: LandUse, population: bool = True, out_of_home: bool = True
+) -> Coefficients:
     """Read and validate the coefficient files
 
     Parameters
@@ -993,6 +994,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         Must have every land-use column that the settings and coefficient files name.
     population : bool, default True
         Check that the household and person columns that the files name are complete numbers, which reads those tables.
+    out_of_home : bool, default True
+        Read out_of_home.yml.
 
     Returns
     -------
@@ -1157,8 +1160,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
 
     departure = _load_departure_mode(settings, landuse, by)
     stops = _load_stops(settings, columns, (home_names, home_what), by)
-    out_of_home = _load_out_of_home(settings, columns, (home_names, home_what), by, stops)
-    out_numbers = list(out_of_home["number"].values()) if out_of_home else []
+    away = _load_out_of_home(settings, columns, (home_names, home_what), by, stops) if out_of_home else {}
+    out_numbers = list(away["number"].values()) if away else []
 
     at_home = [("car_ownership.yml", car), *(("tour_frequency.yml", entry) for entry in frequency.values())]
     at_home += [("work_location.yml", tier) for tier in wfh_tiers(work["work_from_home"]).values()]
@@ -1204,7 +1207,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         ("tour_destination.yml", either, destination),
         ("departure_mode.yml", either, mode_columns),
         ("stops.yml", either, stops),
-        ("out_of_home.yml", either, out_of_home["number"] if out_of_home else {}),
+        ("out_of_home.yml", either, away["number"] if away else {}),
     ):
         by_column += [(f"{file}: by", tables, name) for name in dict.fromkeys(_by_columns(node))]
     if population:
@@ -1219,7 +1222,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         tour_frequency=frequency,
         tour_destination=destination,
         stops=stops,
-        out_of_home=out_of_home,
+        out_of_home=away,
     )
 
 
@@ -1281,6 +1284,11 @@ def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...],
     return {"max_per_leg": most, "frequency": frequency, "number": number, "purpose": purposes, "location": location}
 
 
+def usual_purposes(settings: Settings) -> list[str]:
+    """The purposes with a usual location: the anchors of out_of_home.yml without `anchors`"""
+    return [name for name, usual in zip(settings.purposes, settings.usual_location, strict=True) if usual]
+
+
 # out_of_home.yml, empty without the file or with `max_per_tour: 0`. `allowed` is bool (anchor tour's mode, mode),
 # `constant` float64 (purposes, modes), and `departure` by anchor purpose float64[24] by clock hour
 def _load_out_of_home(
@@ -1296,7 +1304,7 @@ def _load_out_of_home(
     if most == 0:
         return {}
     purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
-    anchors = check_list(raw.get("anchors", list(OUT_OF_HOME_ANCHORS)), f"{file}: anchors")
+    anchors = check_list(raw.get("anchors", usual_purposes(settings)), f"{file}: anchors")
     for name in anchors:
         if name not in named:
             raise ValueError(f"{file}: anchors: unknown purpose {name!r}; expected one of {', '.join(named)}")
@@ -1347,20 +1355,23 @@ def _load_out_of_home(
     def by_anchor(name: str) -> dict:  # the `all` entry and each anchor purpose's
         return check_mapping(raw.get(name), f"{file}: {name}", ("all", *named), what="purpose")
 
-    section, departure = by_anchor("departure"), {}
+    given = {}  # every entry, checked, those of purposes that aren't anchors too
+    for key, entry in by_anchor("departure").items():
+        where = f"{file}: departure.{key}"
+        hours = given[key] = {}
+        for hour, value in check_mapping(entry, where).items():
+            if hour not in range(terms.HOURS):
+                raise ValueError(f"{where}: unknown clock hour {hour!r}; expected 0 to {terms.HOURS - 1}")
+            hours[int(hour)] = check_number(value, f"{where}.{hour}")
+    departure = {}
     for anchor in anchors:
-        hours = np.zeros(terms.HOURS)
-        for key in ("all", anchor):
-            where = f"{file}: departure.{key}"
-            for hour, value in check_mapping(section.get(key), where).items():
-                if hour not in range(terms.HOURS):
-                    raise ValueError(f"{where}: unknown clock hour {hour!r}; expected 0 to {terms.HOURS - 1}")
-                hours[hour] = check_number(value, f"{where}.{hour}")
-        departure[anchor] = hours
-    section, duration = by_anchor("duration"), {}
-    for anchor in anchors:
-        key = anchor if anchor in section else "all"
-        duration[anchor] = _fill(section.get(key), OUT_OF_HOME_DURATIONS, f"{file}: duration.{key}")
+        hours = departure[anchor] = np.zeros(terms.HOURS)
+        for hour, value in (given.get("all", {}) | given.get(anchor, {})).items():
+            hours[hour] = value
+    section = by_anchor("duration")
+    given = {k: _fill(v, OUT_OF_HOME_DURATIONS, f"{file}: duration.{k}") for k, v in section.items()}
+    none = [0.0] * OUT_OF_HOME_DURATIONS
+    duration = {anchor: list(given.get(anchor, given.get("all", none))) for anchor in anchors}
 
     mode = check_mapping(raw.get("mode"), f"{file}: mode", ("allowed", "constant", "time", "cost"), ("allowed",))
     where = f"{file}: mode.allowed"

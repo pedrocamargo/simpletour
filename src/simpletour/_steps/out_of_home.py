@@ -2,8 +2,8 @@
 
 Each anchor tour whose stay lasts an hour or more chooses how many, and each of those its purpose, destination, hour of
 leaving and hours away, and mode, from out_of_home.yml. The stay runs from the hour after the anchor tour arrives to the
-hour it leaves for home, and the out-of-home tours of one anchor tour don't overlap. Every draw is keyed by person,
-anchor tour and the instance of the out-of-home tour.
+hour it leaves for home, and each out-of-home tour of an anchor tour leaves once the one before it is back. Every draw
+is keyed by person, anchor tour and the instance of the out-of-home tour.
 """
 
 from __future__ import annotations
@@ -15,11 +15,11 @@ from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._data.containers import OutOfHomeTours
+from simpletour._data.settings import OUT_OF_HOME_DURATIONS as DURATIONS
 from simpletour._engine import _choice, _detour, _rng
 from simpletour._steps import measures, parking
 from simpletour._steps.common import UNREACHABLE_KM, road_matrix, term_codes, zone_constants
 
-DURATIONS = 4  # hours away: 0, 1, 2 and 3, which stands for 3 or more
 _BLOCK = 1 << 16  # choosers of the hour pairs at once
 _ROWS = 256  # of the matrix of a distance term, evaluated at once
 _TIME, _DISTANCE, _TOLL = range(len(terms.ROAD_FIELDS))
@@ -34,7 +34,7 @@ def run(ctx: ModelContext) -> None:
     Takes `ctx.tours` with their departure hours and modes. A tour without a destination or an available mode is left
     out. A model without out_of_home.yml, or with `max_per_tour: 0`, has none.
     """
-    ctx.out_of_home = OutOfHomeTours.empty(0)
+    ctx.out_of_home, ctx.out_of_home_open = OutOfHomeTours.empty(0), {}
     entry = ctx.coefficients.out_of_home
     if not entry:
         return
@@ -61,7 +61,7 @@ def run(ctx: ModelContext) -> None:
         )
 
     purpose = _purposes(ctx, tours.purpose[anchor], chooser(keys.OUT_OF_HOME_PURPOSE))
-    destination = _destinations(ctx, purpose, tours.destination[anchor], chooser(keys.OUT_OF_HOME_DESTINATION))
+    destination = _destinations(ctx, purpose, anchor, chooser(keys.OUT_OF_HOME_DESTINATION))
     found = destination >= 0
     anchor, first, purpose, destination = anchor[found], first[found], purpose[found], destination[found]
     instance = _instances(anchor)  # without those left out, whose hours stay free
@@ -168,15 +168,17 @@ def _purposes(ctx: ModelContext, anchor_purpose: np.ndarray, chooser: np.ndarray
 
 
 # The destination zone of each out-of-home tour, from the zone of its anchor: the size of its purpose, the distance term
-# of the road km there and `same_zone` for the anchor zone itself; -1 where every zone has no weight
+# of the road km there and `same_zone` for the anchor zone itself; -1 where every zone has no weight. A tour of its
+# anchor tour's purpose can't go to the anchor zone, where its trips couldn't be told from the stay there
 def _destinations(ctx: ModelContext, purpose: np.ndarray, anchor: np.ndarray, chooser: np.ndarray) -> np.ndarray:
-    entry, landuse = ctx.coefficients.out_of_home, ctx.landuse
+    entry, landuse, tours = ctx.coefficients.out_of_home, ctx.landuse, ctx.tours
     zone = np.full(len(purpose), -1, np.int32)
     if not len(purpose):
         return zone
     km = road_matrix(ctx, "distance")
-    weight = np.empty((1, *km.shape), np.float32)  # exp of the utility of a zone besides its size, from each anchor
-    ones = np.ones_like(weight)
+    # exp of the utility of a zone besides its size, from each anchor: any zone, and any but the anchor's
+    weight = np.empty((2, *km.shape), np.float32)
+    ones = np.ones((2, 1, len(km)), np.float32)  # no second factor: that of destination 0 for every tour
     alt = _rng.alt_keys(landuse.zone_ids)
     for r, name in enumerate(ctx.settings.purposes):
         at = np.flatnonzero(purpose == r)
@@ -188,17 +190,21 @@ def _destinations(ctx: ModelContext, purpose: np.ndarray, anchor: np.ndarray, ch
         for i in range(0, len(km), _ROWS):
             weight[0, i : i + _ROWS] = _forms.evaluate(term, km[i : i + _ROWS], check=False)
         weight[0][np.diag_indices(len(km))] += own["same_zone"]
-        np.exp(weight, out=weight)
+        np.exp(weight[0], out=weight[0])
         weight[0][km >= UNREACHABLE_KM] = 0
+        weight[1] = weight[0]
+        np.fill_diagonal(weight[1], 0)
         constants = zone_constants(landuse, ctx.coefficients.tour_destination.get(name))
         size = landuse.size(own["size"]) * np.exp(constants)
         none = np.zeros(len(at), np.int32)
-        zone[at] = _detour.choose_stops(chooser[at], anchor[at], anchor[at], none, none, weight, ones, size[None], alt)
+        origin = tours.destination[anchor[at]]
+        row = (tours.purpose[anchor[at]] == r).astype(np.int32)
+        zone[at] = _detour.choose_stops(chooser[at], origin, none, row, none, weight, ones, size[None], alt)
     return zone
 
 
-# The hour of leaving the anchor and of being back, hour indices: from `first` to the anchor tour's return hour, clear
-# of the earlier out-of-home tours of the anchor tour
+# The hour of leaving the anchor and of being back, hour indices: from `first`, or from when the out-of-home tour before
+# it of the anchor tour is back, to the anchor tour's return hour
 def _hours(
     ctx: ModelContext, anchor: np.ndarray, first: np.ndarray, instance: np.ndarray, chooser: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -212,18 +218,23 @@ def _hours(
     end = start + np.tile(np.arange(DURATIONS), terms.HOURS)
     utility = utility.reshape(len(settings.purposes), -1)
     alt = _rng.alt_keys(np.repeat(clock, DURATIONS) * DURATIONS + end - start)
+    opened = np.zeros(utility.shape, bool)  # the pairs that some tour could take
 
     out, ret = np.zeros(len(anchor), np.int64), np.zeros(len(anchor), np.int64)
-    for k in range(1, entry["max_per_tour"] + 1):  # each after those before it, whose hours it can't take
+    for k in range(1, entry["max_per_tour"] + 1):  # each after the one before it
         turn = np.flatnonzero(instance == k)
         for i in range(0, len(turn), _BLOCK):
             at = turn[i : i + _BLOCK]
             available = (start >= first[at, None]) & (end <= tours.ret_hour[anchor[at], None])
-            for back in range(1, k):  # the rows of an anchor tour are next to each other
-                available &= (end <= out[at - back, None]) | (start >= ret[at - back, None])
-            V = utility[tours.purpose[anchor[at]]]
-            chosen = _choice.mnl_choose(V, chooser[at], alt, available)
+            if k > 1:  # the rows of an anchor tour are next to each other
+                available &= start >= ret[at - 1, None]
+            purpose = tours.purpose[anchor[at]]
+            for r in np.unique(purpose).tolist():
+                opened[r] |= available[purpose == r].any(axis=0)
+            chosen = _choice.mnl_choose(utility[purpose], chooser[at], alt, available)
             out[at], ret[at] = start[chosen], end[chosen]
+    by_hour = opened.reshape(len(settings.purposes), terms.HOURS, DURATIONS).any(axis=2)
+    ctx.out_of_home_open["out_of_home_hours"] = by_hour
     return out, ret
 
 
@@ -278,4 +289,8 @@ def _modes(
         with np.errstate(invalid="ignore"):  # inf - inf of a mode without the leg, which is left out
             utility = entry["constant"][purpose[at], m] + entry["time"] * minutes + entry["cost"] * money
         V[at, m] = np.where(np.isfinite(minutes) & np.isfinite(utility), utility, -np.inf)
+    opened = np.zeros((len(settings.purposes), len(table.names)), bool)
+    for r in np.unique(purpose).tolist():
+        opened[r] = np.isfinite(V[purpose == r]).any(axis=0)
+    ctx.out_of_home_open["out_of_home_mode_shares"] = opened
     return _choice.mnl_choose(V, chooser, _rng.alt_keys(table.code), np.isfinite(V))

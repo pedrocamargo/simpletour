@@ -424,9 +424,9 @@ went there, so every worker and student takes instead the expected logsum over t
 
 ## Out-of-home tours {#out-of-home}
 
-An out-of-home tour starts and ends at the primary destination of a home-based tour of an anchor purpose, work and
-education by default, during the stay there: a business or lunch trip from work, or a trip around a university campus.
-The `tours` of a survey don't hold them, so they are found in its `trips`:
+An out-of-home tour starts and ends at the primary destination of a home-based tour of an anchor purpose, those with a
+usual location (work and education) by default, during the stay there: a business or lunch trip from work, or a trip
+around a university campus. The `tours` of a survey don't hold them, so they are found in its `trips`:
 
 - a person is at the anchor from a trip to the destination of an anchor tour, with its purpose, to the next trip home;
 - the trips from there to the next one back, to that zone and purpose, are one out-of-home tour, if one of them goes
@@ -455,15 +455,26 @@ estimation.estimate(data, spec).write("estimated")
 | `out_of_home_mode` | the mode, among those that the anchor tour's mode allows (`mode.allowed`, not estimated) | `mode.constant.<mode>.<purpose>`, `mode.time`, `mode.cost` |
 
 `all` in place of a purpose pools them, as in the other models; hold one hour, one duration and one mode constant at
-their values. The file's values are the starting values, and `anchors`, `max_per_tour`, the size weights, which are
-those of `stops.yml` where the file gives none, and the person and zone columns come from it. Without the file, `write`
-starts one, with the survey's purpose shares and the default allowed modes. A purpose that `stops.yml` has no size
-weights for, such as `work` for business trips, needs them in the file before the model loads it.
+their values. The file's values are the starting values, and `anchors`, `max_per_tour` (2 where it gives none, or less
+where [`max_tours`](../files/out-of-home.qmd#keys) doesn't allow 2), the size weights, which are those of `stops.yml`
+where the file gives none, and the person and zone columns come from it.
+
+The file may be missing or partial. `write` fills what the model needs and it lacks: `anchors`, `max_per_tour`, the
+default allowed modes, and by anchor purpose the survey's purpose shares and the number constants of its shares of 0, 1,
+… tours. It doesn't make up size weights: a purpose that `stops.yml` has none for, such as `work` for business trips,
+needs them in the file. A model with a partial file doesn't load, so put it in the model's coefficients folder after
+loading the model.
+
+Without `mode.allowed` in the file, the lists are `car_driver` and `walk` from a car driven, and `walk`, `bike`,
+transit and `car_passenger` from every other mode: more than people use away from the anchor. So `out_of_home_mode`
+leaves out, and `write` removes from the lists with a warning, the modes that no surveyed out-of-home tour takes and
+that have no [constant](../files/out-of-home.qmd#mode) in the file.
 
 The stay is that of the model: from the hour after the anchor tour arrives, its hour of departure plus the whole hours
-of travel on the skims, to its hour of return. A surveyed out-of-home tour outside it is left out of the departure
-estimation and counted in `dropped`. These likelihoods are computed in the estimation, so `check_likelihood` compares
-Biogeme's with them and not with the model's step.
+of travel on the skims, to its hour of return. As in the model, each out-of-home tour of an anchor tour leaves once the
+one before it is back, at most 3 hours after it left. A surveyed out-of-home tour outside these hours is left out of the
+departure estimation and counted in `dropped`. These likelihoods are computed in the estimation, so `check_likelihood`
+compares Biogeme's with them and not with the model's step.
 
 [`out_of_home_targets`](`~simpletour.estimation.out_of_home_targets`) gives the survey's values of the
 [calibration measures](../files/calibration-targets.qmd), as the targets file takes them:

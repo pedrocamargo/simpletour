@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import logging
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +13,8 @@ import yaml
 
 from simpletour import _forms
 from simpletour import _terms as terms
-from simpletour._data.settings import _merge_purpose
+from simpletour._data.settings import OUT_OF_HOME_DURATIONS as DURATIONS
+from simpletour._data.settings import OUT_OF_HOME_MOST, _merge_purpose, usual_purposes
 from simpletour._steps import measures, parking
 from simpletour._steps.common import zone_constants
 from simpletour.estimation._spec import EstimationData, Result, _element, _purpose_key, _six
@@ -23,10 +25,9 @@ if TYPE_CHECKING:
     from simpletour.estimation._survey import Survey
 
 HOME = -2  # the purpose of a trip home
-# Those of a model without `out_of_home.yml`
-ANCHORS = ("work", "education")
-MAX_PER_TOUR = 2
-DURATIONS = 4  # whole hours away, 0 to 3, where 3 is 3 or more
+MAX_PER_TOUR = 2  # without `max_per_tour` in `out_of_home.yml`, or less where the model doesn't load as many
+
+logger = logging.getLogger(__name__)
 
 
 def _file(survey: Survey) -> tuple[dict, list[int], int]:
@@ -34,9 +35,12 @@ def _file(survey: Survey) -> tuple[dict, list[int], int]:
     settings = survey.model.settings
     path = settings.coefficients_folder / "out_of_home.yml"
     raw = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.is_file() else {}
-    names = raw.get("anchors") or ANCHORS
+    names = raw.get("anchors") or usual_purposes(settings)
     anchors = [r for r, name in enumerate(settings.purposes) if name in names]
-    return raw, anchors, raw.get("max_per_tour") or MAX_PER_TOUR
+    most = raw.get("max_per_tour")
+    if most is None:
+        most = min(MAX_PER_TOUR, OUT_OF_HOME_MOST // max(int(settings._max_tours[anchors].sum()), 1))
+    return raw, anchors, most
 
 
 def out_of_home_tours(survey: Survey) -> pd.DataFrame:
@@ -157,10 +161,13 @@ class _Places:
         return term, places
 
 
-def _number_constants(survey: Survey, anchors: list[int], most: int) -> list[float]:
-    """The constants of 1 to `most` out-of-home tours that give the survey's shares, half a tour added to each"""
+def _number_constants(survey: Survey, anchor: int, anchors: list[int], most: int) -> list[float]:
+    """The constants of 1 to `most` out-of-home tours that give the survey's shares of the tours of an anchor purpose,
+    or of all anchors where it has none, half a tour added to each"""
     tours = survey._tours
-    of = np.isin(tours.purpose, anchors) & (tours.destination >= 0)
+    of = (tours.purpose == anchor) & (tours.destination >= 0)
+    if not of.any():
+        of = np.isin(tours.purpose, anchors) & (tours.destination >= 0)
     made = np.minimum(np.bincount(out_of_home_tours(survey).tour, minlength=len(tours)), most)[of]
     weights = np.bincount(made, survey.weights["tours"][of], most + 1) + 0.5
     return [_six(float(np.log(weight / weights[0]))) for weight in weights[1:]]
@@ -169,8 +176,9 @@ def _number_constants(survey: Survey, anchors: list[int], most: int) -> list[flo
 def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
     """Put the values of places into the data of `out_of_home.yml`, for `Result.write`
 
-    With them go `anchors`, `max_per_tour` and, where the file has none, what the model doesn't load it without:
-    `mode.allowed`, and the survey's purpose shares of the anchor purposes without weights.
+    With them go `anchors`, `max_per_tour`, `mode.allowed` without the modes that `_allowed` leaves out and, where the
+    file has none, what the model doesn't load it without: by anchor purpose its purpose weights and number constants,
+    the survey's shares.
     """
     purposes = survey.model.settings.purposes
     _, anchors, most = _file(survey)
@@ -178,11 +186,23 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
     def write(raw: dict, values: dict) -> None:
         raw |= {"anchors": [purposes[r] for r in anchors], "max_per_tour": most}
         raw["mode"] = raw.get("mode") or {}
-        raw["mode"].setdefault("allowed", _allowed(survey, raw))
+        listed, allowed = _listed(survey, raw), _allowed(survey, raw)
+        if left := sorted(set().union(*listed.values()) - set().union(*allowed.values())):
+            logger.warning(
+                "out_of_home.yml: mode.allowed: left out %s, with no surveyed out-of-home tour and no constant",
+                ", ".join(left),
+            )
+        raw["mode"]["allowed"] = allowed
         raw["purpose"] = raw.get("purpose") or {}
-        shares = _shares(survey, out_of_home_tours(survey))
+        found = out_of_home_tours(survey)
+        shares = _shares(survey, found)
+        # An anchor without surveyed tours takes the purposes of all, but those of its anchor's own, such as business
+        other = found[found.purpose != survey._tours.purpose[found.tour]]
+        other = other if len(other) else found
+        total = pd.Series(survey.weights["tours"][other.tour]).groupby(other.purpose.to_numpy()).sum()
+        pooled = {purposes[s]: float(weight / total.sum()) for s, weight in total.items()}
         for r in anchors if shares and "all" not in raw["purpose"] else []:
-            own = shares.get(purposes[r]) or next(iter(shares.values()))
+            own = shares.get(purposes[r], pooled)
             raw["purpose"].setdefault(purposes[r], {name: _six(share) for name, share in own.items()})
 
         constants = raw["mode"].get("constant") or {}
@@ -225,8 +245,9 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
             node[path[-1]] = _forms.plain(term)
         # The model loads no anchor purpose without constants: those of the survey's shares of the numbers of tours
         number = raw["number"] = raw.get("number") or {}
-        if any("constant" not in _merge_purpose(number, purposes[r]) for r in anchors):
-            number["all"] = (number.get("all") or {}) | {"constant": _number_constants(survey, anchors, most)}
+        for r in [r for r in anchors if "constant" not in _merge_purpose(number, purposes[r])]:
+            constant = _number_constants(survey, r, anchors, most)
+            number[purposes[r]] = (number.get(purposes[r]) or {}) | {"constant": constant}
         # The size weights of a purpose replace those of `stops.yml`, so all of them go with any
         for purpose in {path[1] for path in out if path[2:3] == ("size",)}:
             for name in places.sizes if purpose == "all" else [purpose]:
@@ -348,6 +369,8 @@ def out_of_home_number(survey: Survey) -> EstimationData:
     """
     ctx, tours = survey._context(), survey._tours
     raw, anchors, most = _file(survey)
+    if not most:
+        raise ValueError("out_of_home.yml: max_per_tour: 0 leaves no number of tours to estimate")
     settings, modes = ctx.settings, ctx.settings._mode_table.names
     made = np.bincount(out_of_home_tours(survey).tour, minlength=len(tours))
     clock = _anchor_tours(survey, ctx)
@@ -448,7 +471,8 @@ def out_of_home_destination(survey: Survey, *, alternatives: int | None = None) 
 
     Its places are those of `destination` in `out_of_home.yml` by out-of-home purpose: `.distance`, a place per
     coefficient of its form, of the road km from the anchor, `.same_zone` and `.size.<column>`, whose weights are those
-    of `stops.yml` where the file gives none.
+    of `stops.yml` where the file gives none. As in the model, the anchor zone isn't available to a tour of its anchor
+    tour's purpose.
 
     Parameters
     ----------
@@ -482,11 +506,13 @@ def out_of_home_destination(survey: Survey, *, alternatives: int | None = None) 
     anchor, chosen, purpose = anchor[keep], chosen[keep], purpose[keep]
     rows = found.tour.to_numpy()[keep]
     n = len(rows)
+    own = purpose == tours.purpose[rows]  # of the anchor's purpose, which can't go to the anchor zone
 
     if alternatives is None:
         zones = np.tile(np.arange(n_zones), (n, 1))
         choice, correction = chosen, np.zeros((n, n_zones))
         available = (size[purpose] > 0) & np.isfinite(road[anchor])
+        available[own, anchor[own]] = False
     else:
         zones = np.repeat(chosen[:, None], alternatives + 1, axis=1)
         choice, correction = np.zeros(n, np.int64), np.zeros((n, alternatives + 1))
@@ -494,6 +520,7 @@ def out_of_home_destination(survey: Survey, *, alternatives: int | None = None) 
         km = np.where(np.isfinite(road), road, 0)
         for i, (a, r) in enumerate(zip(anchor.tolist(), purpose.tolist(), strict=True)):
             is_open = (size[r] > 0) & np.isfinite(road[a])
+            is_open[a] &= not own[i]
             v = np.log(np.where(is_open, size[r], 1)) + const[r]
             v += _forms.evaluate(_forms.Term().parse(entry[r].get("distance"), "distance"), km[a])
             v[a] += entry[r].get("same_zone", 0.0)
@@ -556,9 +583,10 @@ def out_of_home_departure(survey: Survey) -> EstimationData:
     """The hour of leaving the anchor and the whole hours away of the out-of-home tours, chosen together among those
     that fit in the stay
 
-    The stay is from the hour after the anchor tour arrives to its hour of return, without the hours of the earlier
-    out-of-home tours of the anchor tour. Its places are, by anchor purpose,
-    `departure.<purpose>.<clock hour>` and `duration.<purpose>`, the list of constants of 0 to 3 or more hours.
+    The stay is from the hour after the anchor tour arrives to its hour of return, and as in the model, each out-of-home
+    tour of an anchor tour leaves once the one before it is back, at most 3 hours after it left. Its places are, by
+    anchor purpose, `departure.<purpose>.<clock hour>` and `duration.<purpose>`, the list of constants of 0 to 3 or
+    more hours.
     """
     ctx, tours, found = survey._context(), survey._tours, out_of_home_tours(survey)
     raw, settings = _file(survey)[0], ctx.settings
@@ -577,13 +605,11 @@ def out_of_home_departure(survey: Survey) -> EstimationData:
 
     hour, duration = (v.ravel() for v in np.meshgrid(np.arange(terms.HOURS), np.arange(DURATIONS), indexing="ij"))
     open_pairs = (hour > arrive[:, None]) & (hour + duration <= leave[:, None])
-    for i in range(1, len(rows)):  # in travel order within an anchor tour
-        for earlier in range(i - 1, -1, -1):
-            if rows[earlier] != rows[i]:
-                break
-            open_pairs[i] &= (hour + duration <= out[earlier]) | (hour >= ret[earlier])
+    again = np.flatnonzero(rows[1:] == rows[:-1]) + 1  # in travel order within an anchor tour
+    back = np.minimum(ret, out + DURATIONS - 1)
+    open_pairs[again] &= hour >= back[again - 1, None]
     chosen = out * DURATIONS + hours
-    fits = open_pairs[np.arange(len(rows)), chosen]  # not where the earlier one is back within the same hours
+    fits = open_pairs[np.arange(len(rows)), chosen]  # not where it leaves before the earlier one is back
     dropped["hours that an earlier out-of-home tour takes"] = int((~fits).sum())
     rows, open_pairs, chosen = rows[fits], open_pairs[fits], chosen[fits]
     used = np.flatnonzero(open_pairs.any(axis=0))
@@ -618,7 +644,7 @@ def out_of_home_departure(survey: Survey) -> EstimationData:
     )
 
 
-def _allowed(survey: Survey, raw: dict) -> dict[str, list[str]]:
+def _listed(survey: Survey, raw: dict) -> dict[str, list[str]]:
     """`mode.allowed` of the file, or else: car and walk from a car driven, and walk, bike, transit and car passenger
     from the other modes"""
     if allowed := (raw.get("mode") or {}).get("allowed"):
@@ -631,6 +657,25 @@ def _allowed(survey: Survey, raw: dict) -> dict[str, list[str]]:
 
     drivers = {name: [name, *of("walk")] for name in of("car_driver")}
     return drivers | {"other": of("walk", "bike", "transit", "car_passenger")}
+
+
+def _is_listed(survey: Survey, lists: dict, found: pd.DataFrame) -> np.ndarray:
+    """Whether the list of its anchor tour's mode holds the mode of each out-of-home tour of `found`"""
+    names = survey.model.settings._mode_table.names
+    anchor = survey._tours.mode[found.tour]
+    own = [lists.get(names[a] if a >= 0 else "other", lists.get("other", [])) for a in anchor]
+    return np.array([m >= 0 and names[m] in of for m, of in zip(found["mode"], own, strict=True)], bool)
+
+
+def _allowed(survey: Survey, raw: dict) -> dict[str, list[str]]:
+    """`_listed` without the modes that no surveyed out-of-home tour takes and that have no constant in the file, which
+    would be as attractive as the reference"""
+    lists, found = _listed(survey, raw), out_of_home_tours(survey)
+    names = survey.model.settings._mode_table.names
+    taken = {names[m] for m in found["mode"][_is_listed(survey, lists, found)]}
+    given = (raw.get("mode") or {}).get("constant") or {}
+    left = set(names) - taken - set(given)  # unknown names stay, to be refused
+    return {key: [name for name in own if name not in left] for key, own in lists.items()}
 
 
 def _allowed_rows(survey: Survey, allowed: dict, anchor: np.ndarray) -> tuple[list[int], np.ndarray]:
@@ -647,6 +692,9 @@ def _allowed_rows(survey: Survey, allowed: dict, anchor: np.ndarray) -> tuple[li
 
 def out_of_home_mode(survey: Survey) -> EstimationData:
     """The mode of the out-of-home tours, among those that the anchor tour's mode allows
+
+    A mode of `mode.allowed` with no surveyed out-of-home tour and no constant in the file is left out, and `write`
+    leaves it out of the file's lists.
 
     Its places are `mode.constant.<mode>.<purpose>`, by out-of-home purpose, `mode.time`, per minute of the mode's time
     on both legs in the period of leaving (transit: in vehicle, waiting and walking), and `mode.cost`, per unit of money
@@ -769,9 +817,7 @@ def out_of_home_targets(survey: Survey) -> dict[str, dict]:
             hours[name] = shares(clock, timed, int)
 
     mode = found["mode"].to_numpy()
-    rows_of, is_allowed = _allowed_rows(survey, _allowed(survey, raw), tours.mode[anchor])
-    allowed = np.isin(mode, rows_of)
-    allowed &= is_allowed[np.arange(len(found)), np.searchsorted(rows_of, mode).clip(max=len(rows_of) - 1)]
+    allowed = _is_listed(survey, _allowed(survey, raw), found)
     mode_shares = shares(mode, np.flatnonzero(allowed), modes.__getitem__) if allowed.any() else {}
 
     road = ctx.skims._road[settings._reference_index, terms.ROAD_FIELDS.index("distance")]

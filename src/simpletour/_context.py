@@ -71,6 +71,9 @@ class ModelContext:
     tours: Tours = field(default_factory=lambda: Tours.empty(0))
     out_of_home: OutOfHomeTours = field(default_factory=lambda: OutOfHomeTours.empty(0))
     trips: Trips = field(default_factory=lambda: Trips.empty(0))
+    # What some out-of-home tour of step 8 could take, by calibration measure: "out_of_home_hours", bool (anchor
+    # purposes, hours from day_start), and "out_of_home_mode_shares", bool (purposes, modes)
+    out_of_home_open: dict[str, np.ndarray] = field(default_factory=dict)
     # For calibration, from _steps.departure_mode.run(ctx, expected=True): sums of the tours' probabilities by purpose,
     # "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, hours from day_start), "duration"
     # float64 (purposes, hours)

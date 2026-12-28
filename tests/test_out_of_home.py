@@ -46,6 +46,10 @@ def test_out_of_home_tours_are_made_during_the_stay_at_the_anchor(region, tmp_pa
     previous = ordered.groupby("anchor_tour_id")["ret"].shift()
     assert previous.notna().any()
     assert not (ordered["out"] < previous).any()
+    assert ordered["tour_id"].is_monotonic_increasing  # numbered in time order
+    of_anchor = own["purpose"].astype(str).to_numpy() == anchor["purpose"].astype(str).to_numpy()
+    assert of_anchor.any()
+    assert (own["destination_id"].to_numpy() != own["anchor_zone_id"].to_numpy())[of_anchor].all()
 
     drivers = anchor["mode"].to_numpy() == "car_driver"
     assert own.loc[drivers, "mode"].isin(["car_driver", "walk"]).all()
@@ -138,12 +142,42 @@ def test_calibration_of_out_of_home_tours(demand_model, tmp_path):
     }
 
 
+def test_targets_of_trips_can_leave_out_of_home_tours_out(demand_model, region, tmp_path):
+    sections = {
+        "trip_mode_shares": {"all": {"bike": 0.1}, "work": {"walk": 0.1}},
+        "trip_distances": {"shopping": 3.0},
+        "trip_departure_hours": {"work": {12: 0.02}},
+        "trip_dest_purpose_shares": {"all": {"shopping": 0.2}},
+    }
+    path = tmp_path / "targets.yml"
+
+    def values(model, left_out: bool) -> pd.Series:
+        extra = {"out_of_home": "left_out"} if left_out else {}
+        path.write_text(yaml.safe_dump({name: section | extra for name, section in sections.items()}), encoding="utf-8")
+        return model.calibrate(path, max_iterations=0)["initial"]
+
+    without = values(model_with(region, tmp_path, ["max_per_tour"], 0), False)
+    pd.testing.assert_series_equal(values(demand_model, True), without)
+    assert (values(demand_model, False) != without).all()
+
+
+def test_targets_that_no_out_of_home_tour_can_take_move_nothing(demand_model, tmp_path):
+    start = demand_model.settings.day_start  # no stay has begun in the first hour of the day
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": {start: 0.05}}}), encoding="utf-8")
+    before = demand_model.coefficients["out_of_home"]
+    demand_model.calibrate(path, max_iterations=3)
+    assert demand_model.coefficients["out_of_home"] == before
+
+
 @pytest.mark.parametrize(
     ("targets", "match"),
     [
         ({"out_of_home_rates": {"shopping": 0.1}}, "unknown purpose 'shopping'"),
         ({"out_of_home_purposes": {"work": {"escort": 0.1}}}, "gives the purpose no weight"),
         ({"out_of_home_distances": {"all": 2.0, "work": 3.0}}, "would fight each other"),
+        ({"trip_distances": {"out_of_home": "no", "work": 3.0}}, "out_of_home: expected one of counted, left_out"),
+        ({"out_of_home_rates": {"work": {"by": "car_sufficiency", "values": {0: 0.1}}}}, "expected a number"),
         ({"out_of_home_mode_shares": {"all": {"pnr": 0.1}}}, "has no such mode"),
     ],
 )

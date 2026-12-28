@@ -62,8 +62,9 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     offset, free = offset[keep], free[keep]
     # The legs of the observed mode: the tour's utility terms, with the cost of its VoT band, and what they leave
     band = ctx.band(sample.household_index)
-    beta = np.tile(coefficients.mode_terms[r, : observed["terms"].shape[-1]], (len(own), 1))
-    beta[:, terms.MODE_TERMS.index("cost")] = coefficients.cost_by_band[r, 0 if band is None else band]
+    estimated = [terms.MODE_TERMS.index(term) for term in terms.ESTIMATED_TERMS]
+    beta = np.tile(coefficients.mode_terms[r, estimated], (len(own), 1))
+    beta[:, terms.ESTIMATED_TERMS.index("cost")] = coefficients.cost_by_band[r, 0 if band is None else band]
     legs = np.einsum("npk,nk->np", observed["terms"][own, mode], beta) + offset
     # And the shifts of the person type's hour terms, which the engine adds to the purpose's
     person_type = ctx.population.person_type[sample.person_index]

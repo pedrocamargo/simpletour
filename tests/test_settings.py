@@ -431,6 +431,22 @@ def test_cost_by_income_band(folder):
         load(folder)
 
 
+def test_forms_of_cost(folder):
+    edit(folder / "settings.yml", ["population", "income_bands"], [52_000, 104_000])
+    path = folder / "coefficients" / "departure_mode.yml"
+    edit(path, ["utility", "work", "cost_income_elasticity"], 0.5)
+    with pytest.raises(ValueError, match="utility.work.income_reference: needs a value above 0"):
+        load(folder)
+    edit(path, ["utility", "work", "income_reference"], 60_000)
+    edit(path, ["utility", "all", "cost_distance_elasticity"], 0.3)
+    with pytest.raises(ValueError, match="utility.work.cost_distance_reference: needs a value above 0"):
+        load(folder)
+    edit(path, ["utility", "all", "cost_distance_reference"], 30)
+    dm = load(folder)[1].departure_mode
+    assert dm.cost_by_band.shape == (6, 3)  # the bands' incomes scale the one cost
+    assert (dm.mode_terms[:, terms.MODE_TERMS.index("cost_distance_minimum")] == 1.0).all()
+
+
 @pytest.mark.parametrize(
     ("file", "keys", "value", "message"),
     [

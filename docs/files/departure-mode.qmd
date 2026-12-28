@@ -75,14 +75,20 @@ with the fare of the mode's [transit group](settings.qmd#transit-groups) for the
 the fare between the [fare zones](settings.qmd#fare-zones) of the leg's ends, which are zones or stations, and 0
 without fare zones.
 
-The tour terms are the parking of a car driver mode, the `person_columns` and the `zone_columns`. Households without a car have no mode of
+Every `cost` × amount above is a payment: the operating cost and toll of a car leg, a fare, the parking, the daily cost
+of a lot. A purpose with a [form of cost](#cost-forms) gives each payment $x$ the utility $u(x)$ in place of `cost` ×
+$x$.
+
+The tour terms are the parking of a car driver mode, the `person_columns` and the `zone_columns`. Households without a
+car have no mode of
 the kinds `car_driver` and `park_and_ride`, and neither have persons under the driving age.
 
 ### Parking {#parking}
 
 A car driver pays for [parking](landuse.qmd#parking) at the destination, once a tour: the cost per tour among the tour
 terms, and a charge by the hours away in [every hour pair](../concepts/departure-time.qmd#parking). No coefficient is
-added: the purpose's `cost`, by income band where given so, times `parking_share` prices both.
+added: the purpose's `cost`, by income band where given so, times `parking_share` prices both. With a [form of
+cost](#cost-forms), the two payments are $u($`parking_share` × amount$)$.
 
 ## `nesting` {#nesting}
 
@@ -114,11 +120,17 @@ side_by_side({p: merged(f["nesting"], p) for p in purposes()})
 | `access_car_time` | per minute of car time to or from the station, of park-and-ride and kiss-and-ride |
 | `parking_share` | multiplier: share of the destination's [parking](#parking), per tour and by the hour, that a tour pays |
 | `passenger_cost_share` | multiplier: share of the operating cost and tolls that a car passenger pays |
+| `log_cost` | $\lambda$, per unit of ln(1 + currency) of each payment, beside `cost` ([forms of cost](#cost-forms)) |
+| `cost_income_elasticity` | $\eta$, elasticity of the cost coefficients to household income; fixed |
+| `income_reference` | $y_0$, in the households' income unit; needed with `cost_income_elasticity` |
+| `cost_distance_elasticity` | $\alpha$, elasticity of the cost coefficients to road distance; fixed |
+| `cost_distance_reference` | $d_0$, km; needed with `cost_distance_elasticity` |
+| `cost_distance_minimum` | $d_{min}$, km: shorter legs are damped as legs of this length; 1 if left out |
 
 With [income bands](settings.qmd#population), `cost` can be a list of one value for each band, in `all` or in a
 purpose's entry, so that the value of time depends on income, or on income and purpose. No other term varies by band. A
-model whose `cost` is the same in every band, for every purpose, has one band in the choices, whatever its
-`income_bands`.
+model whose `cost` is the same in every band, for every purpose, and that has no `cost_income_elasticity`, has one band
+in the choices, whatever its `income_bands`.
 
 Otherwise the bands are value-of-time (VoT) bands. The tours of a household's persons take the `cost` of its band in
 every money term: the operating cost and tolls of the car legs, those of the drive to park-and-ride, parking, fares and
@@ -135,6 +147,54 @@ utility:
   work:
     cost: -0.06 # every band of work tours
 ```
+
+### Forms of cost {#cost-forms}
+
+`log_cost`, `cost_income_elasticity` and `cost_distance_elasticity` are off at 0, the default, and can be given in
+`all` or by purpose. With any of them, a payment of $x$ units of currency, on a leg of $d$ km of road of a household of
+income $y$, has
+
+$$u(x) = \left(\frac{y_0}{\max(y,\ y_0 / 10)}\right)^{\eta}
+\left(\frac{\max(d,\ d_{min})}{d_0}\right)^{-\alpha} \big(\beta x + \lambda \ln(1 + x)\big)$$
+
+with $\beta$ the `cost` of the band and $\lambda$ the `log_cost`.
+
+- The logarithm is of each payment, not of the tour's total: the drive to a lot and the fare beyond it are two
+  payments.
+- $d$ is the road distance of the leg from home to the destination, or back, in its period, for every mode, the drive
+  and the fare of station access included. What is paid once a tour (parking, the lot) takes the distance from home to
+  the destination in the reference period.
+
+```{.yaml filename="departure_mode.yml (excerpt, format only)"}
+utility:
+  all:
+    cost: -0.05
+    log_cost: -0.4
+    cost_income_elasticity: 0.5
+    income_reference: 60000 # in the households' income unit
+    cost_distance_elasticity: 0.3
+    cost_distance_reference: 30 # km
+    cost_distance_minimum: 30 # km: shorter legs are not damped
+```
+
+When to use each:
+
+- **`log_cost`** where another unit of currency matters less the more is already paid. The Sydney, British (PRISM) and
+  Dutch national models use log or linear plus log cost, which fitted better than linear cost in the Sydney and Dutch
+  estimations. On its own, a log gives low cost elasticities, so keep a `cost` beside it.
+- **`cost_income_elasticity`** for a value of time that rises continuously with income, instead of or besides income
+  bands: SANDAG divides cost by income to the power of 0.6 for work and 0.5 for other tours.
+- **`cost_distance_elasticity`** where long trips are less sensitive to cost, the cost damping that the British
+  guidance TAG expects. The value of time then rises with $(d / d_0)^{\alpha}$, TAG's distance-varying value of time,
+  for which it gives 0.248 for commuting and 0.315 for other trips. Keep it below 1, so that a longer drive never costs
+  less, and set `cost_distance_minimum` to keep short trips from becoming very sensitive.
+
+[Mode choice estimation](../concepts/estimation.qmd) estimates `log_cost` with the other coefficients, and holds the
+other keys at the file's values.
+
+With `cost_income_elasticity` the model has a VoT band for every income band. Tours take the factor of their own
+household; destination logsums, and the choices and welfare that read them, the mean factor of the households of the
+band.
 
 The example's values by purpose, with the value of car time, `car_time` / `cost` × 60, in currency per hour:
 
@@ -276,7 +336,8 @@ _ = departure_hours(settings_file())
 ### Values of time
 
 Each time coefficient over the cost coefficient, in the model's currency per hour
-([](`~simpletour.values_of_time`)). They are the same for every purpose in the example. The last row is a boarding
+([](`~simpletour.values_of_time`)). With [forms of cost](#cost-forms) these are of `cost` alone, at
+`income_reference` and `cost_distance_reference`. They are the same for every purpose in the example. The last row is a boarding
 beyond the first, in minutes of in-vehicle time.
 
 ```{python}

@@ -266,7 +266,9 @@ def values_of_time(model: DemandModel | str | Path) -> pd.DataFrame:
     `transit_ivt`, `transit_wait`, `transit_walk`, `walk_time`, `bike_time` and `access_car_time`. Then
     `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle time. The terms are by
     kind of mode, shared by the modes of a kind: `bike_time` is that of a bike, of an e-bike and of the bike leg of
-    bike-and-ride.
+    bike-and-ride. They are of the linear `cost` alone, at `income_reference` and `cost_distance_reference`: with
+    `log_cost`, `cost_income_elasticity` or `cost_distance_elasticity` a value of time also varies with what is paid,
+    the income and the distance.
 
     Parameters
     ----------

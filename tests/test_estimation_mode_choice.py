@@ -77,6 +77,43 @@ def survey(region, tmp_path_factory):
     return survey
 
 
+@pytest.fixture(scope="module")
+def formed_survey(region, tmp_path_factory):
+    """A survey of a run with a log cost, income and distance forms and parking by the hour, whose file has since lost
+    most of the log cost"""
+    folder = shutil.copytree(region.parent, tmp_path_factory.mktemp("forms") / "region")
+    price_parking(folder)
+
+    def forms(entries):
+        entries["utility"]["all"] |= {
+            "log_cost": -0.8,
+            "cost_income_elasticity": 0.5,
+            "income_reference": 40_000,
+            "cost_distance_elasticity": 0.3,
+            "cost_distance_reference": 5,
+        }
+
+    edit_coefficients(folder, forms)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    model.run()
+    survey = estimation.Survey(model, *write_survey(model, folder))
+    edit_coefficients(folder, lambda entries: entries["utility"]["all"].update(log_cost=-0.2))
+    model.load_coefficients(folder / "coefficients")
+    return survey
+
+
+def test_estimation_recovers_the_log_cost(formed_survey):
+    data = estimation.mode_choice(formed_survey)
+    assert estimation.check_likelihood(data) < 1e-4
+    spec = estimation.Spec(data)
+    spec.free("utility.all.log_cost")
+    result = estimation.estimate(data, spec)
+    estimate = result.estimates.loc["utility.all.log_cost"]
+    assert result.converged and estimate.robust_std_err < 0.2
+    assert abs(estimate.value + 0.8) < 3 * estimate.robust_std_err
+
+
 def test_the_data_has_the_engines_likelihood(survey):
     data = estimation.mode_choice(survey)
     assert estimation.check_likelihood(data) < 1e-4

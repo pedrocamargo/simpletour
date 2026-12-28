@@ -205,7 +205,9 @@ class DepartureModeCoefficients:
     """
 
     mode_terms: np.ndarray  # with the cost of the first income band
-    cost_by_band: np.ndarray  # float64 (purposes, bands): the cost of each income band; one band where all are equal
+    # float64 (purposes, bands): the cost of each income band; one band where all are equal and no purpose has a
+    # cost_income_elasticity
+    cost_by_band: np.ndarray
     asc: np.ndarray
     nest_scale: np.ndarray
     time_scale: np.ndarray
@@ -1024,6 +1026,18 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
     nesting = by_purpose("nesting", scales)
     bands = len(settings.income_bands) + 1
     utility = by_purpose("utility", dict.fromkeys(terms.MODE_TERMS, float) | {"cost": [bands]})
+    for purpose, entry in utility.items():
+        where = f"{file}: utility.{purpose}"
+        for elasticity, reference in (
+            ("cost_income_elasticity", "income_reference"),
+            ("cost_distance_elasticity", "cost_distance_reference"),
+        ):
+            if entry[elasticity] and entry[reference] <= 0:
+                raise ValueError(f"{where}.{reference}: needs a value above 0 with {elasticity}")
+        if entry["cost_distance_minimum"] < 0:
+            raise ValueError(f"{where}.cost_distance_minimum: must not be negative")
+        if entry["cost_distance_elasticity"] and not entry["cost_distance_minimum"]:
+            entry["cost_distance_minimum"] = 1.0  # km
     # optional: no constants is a meaningful set, and calibration may write them for one purpose only
     constants = by_purpose("constants", dict.fromkeys(modes, terms.N_SEGMENTS), optional=True)
     departure = by_purpose("departure", dict.fromkeys(DEPARTURE_TERMS, terms.HOURS))
@@ -1052,7 +1066,8 @@ def _load_departure_mode(settings: Settings, landuse: LandUse) -> DepartureModeC
                 "holds a mode, and every nest_scale <= its parent's <= 1"
             )
     cost = np.array([utility[p]["cost"] for p in purposes])  # by purpose and income band
-    if (cost == cost[:, :1]).all():  # the same in every band: one band in the kernels
+    # the same in every band: one band in the kernels, unless the bands' incomes scale it
+    if (cost == cost[:, :1]).all() and not any(utility[p]["cost_income_elasticity"] for p in purposes):
         cost = cost[:, :1].copy()
     first = [utility[p] | {"cost": utility[p]["cost"][0]} for p in purposes]  # with the cost of the first band
 

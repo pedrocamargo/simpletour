@@ -6,13 +6,14 @@ from itertools import pairwise
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._data.containers import Tours
 from simpletour._data.settings import Settings
 from simpletour._engine import _choice, _detour, _rng
-from simpletour._steps.common import zone_constants
+from simpletour._steps.common import road_matrix, zone_constants
 
 _LEGS = ("outbound", "return")
 # The impedance of the stops of each kind of mode, its key in stops.yml, and the class of its stop frequency terms:
@@ -84,23 +85,54 @@ def _stop_legs(
 ) -> tuple[np.ndarray, np.ndarray]:
     rows = np.flatnonzero(row_of_mode[tours.mode] >= 0)
     frequency_class = np.array([_FREQUENCY_CLASS[impedance] for impedance, _ in impedance_rows], np.int8)
-    frequency = ctx.coefficients.stops["frequency"]
-
-    def term(name: str) -> np.ndarray:  # (purposes, 1, 1, [none, outbound, return, both])
-        return np.array([frequency[p][name] for p in ctx.settings.purposes])[:, None, None]
+    frequency = [ctx.coefficients.stops["frequency"][p] for p in ctx.settings.purposes]
 
     # Utilities by purpose, tour duration in hours and mode class: few distinct rows for millions of tours
-    hours = np.arange(terms.HOURS)[:, None, None]
+    hours = np.arange(terms.HOURS, dtype=np.float64)
     mode_class = np.arange(3)[:, None]
-    table = term("constant") + term("duration") * hours
-    table = table + term("transit") * (mode_class == 1)
-    table += term("active") * (mode_class == 2)
+
+    def by_purpose(name: str) -> np.ndarray:  # (purposes, 1, 1, [none, outbound, return, both])
+        return np.array([section[name] for section in frequency])[:, None, None]
+
+    duration = np.array([_forms.evaluate(section["duration"], hours) for section in frequency])[:, :, None]
+    table = by_purpose("constant") + duration
+    table = table + by_purpose("transit") * (mode_class == 1)
+    table += by_purpose("active") * (mode_class == 2)
     V = table[
         tours.purpose[rows], tours.ret_hour[rows] - tours.out_hour[rows], frequency_class[row_of_mode[tours.mode[rows]]]
     ]
+    _add_tour_terms(ctx, tours, rows, frequency, V)
     chosen = _choice.mnl_choose(V, _keys(ctx, tours, rows, keys.STOP_FREQUENCY), _rng.alt_keys(np.arange(4)))
     out, ret = rows[chosen & 1 > 0], rows[chosen & 2 > 0]
     return np.concatenate([out, ret]), np.repeat(np.array([0, 1], np.int8), [len(out), len(ret)])
+
+
+# Add to V, the stop frequency utilities of the tours `rows`, the terms of each tour's traveller, household, home zone,
+# return hour and road distance, for the purposes that have any
+def _add_tour_terms(ctx: ModelContext, tours: Tours, rows: np.ndarray, frequency: list[dict], V: np.ndarray) -> None:
+    population, purpose = ctx.population, tours.purpose[rows]
+    road = None
+    if any(not _forms.is_zero(section["distance"]) for section in frequency):
+        road = road_matrix(ctx, "distance")
+    for r, section in enumerate(frequency):
+        columns = (section["person_columns"], section["household_columns"], section["zone_columns"])
+        hour, distance = (not _forms.is_zero(section[name]) for name in ("return_hour", "distance"))
+        if not (any(columns) or hour or distance):
+            continue
+        at = np.flatnonzero(purpose == r)
+        of = rows[at]
+        person, home = tours.person_index[of], tours.origin[of]
+        household = population.household_index[person]
+        added = [(term, population.person_columns[name][person]) for name, term in columns[0].items()]
+        added += [(term, population.hh_columns[name][household]) for name, term in columns[1].items()]
+        added += [(term, ctx.landuse.column(name)[home]) for name, term in columns[2].items()]
+        if hour:
+            clock = (ctx.settings.day_start + tours.ret_hour[of].astype(np.int16)) % terms.HOURS
+            added.append((section["return_hour"], clock))
+        if road is not None and distance:
+            added.append((section["distance"], road[home, tours.destination[of]]))
+        for term, x in added:
+            V[at] += _forms.evaluate(term, np.asarray(x, np.float64))
 
 
 def _stop_purposes(ctx: ModelContext, tours: Tours, tour: np.ndarray, leg: np.ndarray) -> np.ndarray:
@@ -113,12 +145,17 @@ def _stop_purposes(ctx: ModelContext, tours: Tours, tour: np.ndarray, leg: np.nd
     return _choice.mnl_choose(V, chooser, _rng.alt_keys(ctx.settings._purpose_codes))
 
 
-# out = exp(beta * impedance) where available and 0 elsewhere, and its transpose; impedance may be out itself
-def _fill(out: np.ndarray, out_t: np.ndarray, impedance: np.ndarray, beta: float, available: np.ndarray) -> None:
-    with np.errstate(invalid="ignore"):  # 0 * inf
-        np.multiply(impedance, beta, out=out)
-    np.exp(out, out=out)
-    out[~available] = 0
+# For a linear term, out = exp(beta * impedance) where available and 0 elsewhere; for another form, whose utility is
+# of the detour, the impedance itself and inf where unavailable. out_t is its transpose; impedance may be out itself
+def _fill(out: np.ndarray, out_t: np.ndarray, impedance: np.ndarray, term: dict, available: np.ndarray) -> None:
+    if term["form"] == "linear":
+        with np.errstate(invalid="ignore"):  # 0 * inf
+            np.multiply(impedance, term["value"], out=out)
+        np.exp(out, out=out)
+        out[~available] = 0
+    else:
+        np.copyto(out, impedance)
+        out[~available] = np.inf
     _detour.transpose(out, out_t)
 
 
@@ -134,7 +171,6 @@ def _stop_zones(
 ) -> np.ndarray:
     settings, skims = ctx.settings, ctx.skims
     location = ctx.coefficients.stops["location"]
-    beta = location["impedance"]
     n_zones = len(ctx.landuse.zone_ids)
     tour_destination = ctx.coefficients.tour_destination  # whose zone constants also apply to stops of the purpose
     size = np.array(
@@ -157,11 +193,27 @@ def _stop_zones(
     n_rows = len(impedance_rows)
     factors = np.empty((n_rows, n_zones, n_zones), np.float32)
     factors_t = np.empty_like(factors)
+    term = [location["impedance"][impedance] for impedance, _ in impedance_rows]  # by row
+    # The rows of a form other than linear, whose utility is of the detour: they take the direct impedance of each stop,
+    # and a transit row the utility of walking to a stop within the origin or destination zone
+    formed = np.array([t["form"] != "linear" for t in term], bool)
+    direct = np.zeros(len(tour))
+    walked = np.zeros((n_rows, n_zones))
     for (impedance, max_km), r in impedance_rows.items():
         if impedance in _ACTIVE_FIELD:
             distance = skims._active[_ACTIVE_FIELD[impedance]]
             within = distance <= np.float32(max_km)  # on each of the two legs, as for a tour
-            _fill(factors[r], factors_t[r], distance, beta[impedance], within)
+            of = np.flatnonzero(row == r)
+            direct[of] = np.nan_to_num(distance[origin[of], end[of]], posinf=0.0)
+            _fill(factors[r], factors_t[r], distance, term[r], within)
+
+    # The utility and factor of walking within each zone, for the transit rows
+    if any(impedance == "transit" for impedance, _ in impedance_rows):
+        walk = impedance_rows[_walk(settings)]
+        distance = np.diagonal(skims._active[_ACTIVE_FIELD["walk"]])
+        utility = _forms.evaluate(term[walk], distance.astype(np.float64))
+        utility[~(distance <= np.float32(_walk(settings)[1]))] = -np.inf
+        within_factor = np.exp(utility).astype(np.float32) if formed[walk] else np.diagonal(factors[walk]).copy()
 
     # By period, then factor row and origin so that the kernel reads the factor rows in order
     order = np.argsort((period.astype(np.int64) * n_rows + row) * n_zones + origin)
@@ -170,21 +222,44 @@ def _stop_zones(
     for p, (start, stop) in enumerate(pairwise(bounds)):
         if start == stop:
             continue
+        now = order[start:stop]
         for (impedance, group), r in impedance_rows.items():
+            of = now[row[now] == r]
             if impedance == "car":
                 time = skims._road[p, 0]
-                _fill(factors[r], factors_t[r], time, beta["car"], np.isfinite(time))
+                direct[of] = np.nan_to_num(time[origin[of], end[of]], posinf=0.0)
+                _fill(factors[r], factors_t[r], time, term[r], np.isfinite(time))
             elif impedance == "transit":
                 at = int(group) * len(settings.transit_periods) + settings._transit_period_of[p]
-                ivt, wait, walk, boardings = skims._transit[at]
+                ivt, wait, walk_time, boardings = skims._transit[at]
                 total = np.add(ivt, wait, out=factors[r])
-                total += walk
-                _fill(factors[r], factors_t[r], total, beta["transit"], boardings > 0)
+                total += walk_time
+                direct[of] = np.where(boardings[origin[of], end[of]] > 0, total[origin[of], end[of]], 0)
+                _fill(factors[r], factors_t[r], total, term[r], boardings > 0)
                 # There is no intrazonal transit: a transit tour walks to a stop in its own origin or destination zone
+                if formed[r]:
+                    walked[r] = utility
                 for matrix in (factors[r], factors_t[r]):
-                    np.fill_diagonal(matrix, np.diagonal(factors[impedance_rows[_walk(settings)]]))
-        now = order[start:stop]
-        zone[now] = _detour.choose_stops(
-            chooser[now], origin[now], end[now], row[now], purpose[now], factors, factors_t, size, alt
+                    np.fill_diagonal(matrix, 0 if formed[r] else within_factor)
+        linear = now[~formed[row[now]]]
+        zone[linear] = _detour.choose_stops(
+            chooser[linear], origin[linear], end[linear], row[linear], purpose[linear], factors, factors_t, size, alt
         )
+        for r in np.flatnonzero(formed):
+            of = now[row[now] == r]
+            zone[of] = _detour.choose_form_stops(
+                chooser[of],
+                origin[of],
+                end[of],
+                direct[of],
+                purpose[of],
+                factors[r],
+                factors_t[r],
+                walked[r],
+                size,
+                alt,
+                _forms.FORMS.index(term[r]["form"]),
+                np.hstack([*_forms.key(term[r])[1:], []]),
+                _forms.coefficients(term[r]),
+            )
     return zone

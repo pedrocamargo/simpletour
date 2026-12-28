@@ -127,7 +127,7 @@ def test_distance_forms_and_time(model, distance, want):
     assert_chosen(model, chosen[n:], person, social, other["linear"] * d + other["log"] * np.log1p(d))
 
 
-@pytest.mark.parametrize("by", ["income_band", "person_type", "car_sufficiency"])
+@pytest.mark.parametrize("by", ["income_band", "person_type", "car_sufficiency", "sex", "hh_size"])
 def test_segments_give_their_choosers_their_terms(model, by):
     population, settings = model.population, model.settings
     shopping = settings.purposes.index("shopping")
@@ -139,8 +139,12 @@ def test_segments_give_their_choosers_their_terms(model, by):
         key, mine = 2, population.income_band[population.household_index] == 1
     elif by == "person_type":
         key, mine = "retired", population.person_type == settings.person_types.index("retired")
-    else:
+    elif by == "car_sufficiency":
         key, mine = 1, model.segment[population.household_index] == 1
+    elif by == "sex":  # a column of the persons
+        key, mine = 1, population.person_columns["sex"] == 1
+    else:  # and one of the households
+        key, mine = 2, population.hh_columns["hh_size"][population.household_index] == 2
     assert mine.any() and not mine.all()
     own = entry["distance"]
     entry["segments"] = {"by": by, "values": {key: {"distance": term({"linear": -1.0, "log": 0.0})}}}
@@ -149,6 +153,10 @@ def test_segments_give_their_choosers_their_terms(model, by):
     d = road(model, "distance", population.home_zone[population.household_index])
     usual = own["linear"] * d + own["log"] * np.log1p(d)
     assert_chosen(model, chosen, person, shopping, np.where(mine[:, None], -1.0 * d, usual))
+
+    # A household, as of car ownership, takes the segments of what it has one of
+    of_household = destination.term_segment(model, entry, households=np.arange(len(population.household_id)))
+    assert np.any(of_household) == (by in ("income_band", "hh_size"))
 
     # The accessibility of the run takes them too
     model.logsums = np.abs(model.logsums)

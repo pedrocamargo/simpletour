@@ -282,7 +282,7 @@ coefficient, distance, time and intrazonal terms, and terms on land-use columns.
 | --- | --- | --- |
 | `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.logsum`, [`.distance.*`, `.time.*`](#distance-time), `.intrazonal`, `.zone_columns.<column>` |
 | `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.time.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
-| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal` |
+| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal`, `.zone_columns.<column>` |
 
 Where the settings give [`districts`](../files/settings.qmd), all three also take `.same_district`, the term for the
 zones of the home district; [`district_pairs`](../files/tour-destination.qmd#districts) enter at the file's values.
@@ -363,6 +363,9 @@ The keys of `time` are alike, and a `time` that the file leaves out can be freed
 has keys only for the terms that the file gives it: its choosers take the others from the entry, and the entry's own
 coefficients are estimated from the choosers without one of their own. Road time and distance move together, so free
 both only where the standard errors bear it.
+
+A term on a column of the destination is `<section>.zone_columns.<column>`, and one of a [form](../files/forms.qmd) has
+a key per coefficient, such as `<section>.zone_columns.<column>.values.1`.
 
 The knots, edges, power and shift of a form are not estimated. To choose them, estimate with each candidate and compare
 the log-likelihoods.

@@ -36,11 +36,11 @@ $$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) +
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the purpose, for the person's logsum segment (car sufficiency, and whether under the driving age) |
 | `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
 | `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
-| `segments` | | optional: [other distance, time and same-district terms](#segments) by income band, person type or car sufficiency |
+| `segments` | | optional: [other distance, time and same-district terms](#segments) by income band, person type, car sufficiency or a population column |
 | `intrazonal` | $\kappa$ | added for the home zone |
 | `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](#districts) |
 | `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, added from a home [district](#districts) to a destination district |
-| `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
+| `zone_columns.<column>` | $\beta$ | terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
 | `zone_constants.<zone id>` | $\alpha_j$ | constant of one zone, also added in stop location for stops of the purpose |
 
 There are no shadow prices. A tour that reaches no zone of positive size is dropped.
@@ -58,8 +58,9 @@ all:
 
 `segments` gives some choosers distance, time and same-district terms of their own: `by` is `income_band` (from 1, by
 [`population.income_bands`](settings.qmd#population)), `person_type` (the name of a [person
-type](settings.qmd#person-types)) or `car_sufficiency` (0 no car, 1 fewer cars than adults, 2 at least one car per
-adult), and `values` maps a segment to any of `distance`, `time` and `same_district`.
+type](settings.qmd#person-types)), `car_sufficiency` (0 no car, 1 fewer cars than adults, 2 at least one car per
+adult) or an integer [column of the population](forms.qmd#segments), and `values` maps a segment to any of `distance`,
+`time` and `same_district`.
 
 ```{.yaml filename="coefficients/tour_destination.yml (format only)"}
 shopping:
@@ -77,8 +78,8 @@ doesn't give is the entry's, as are both for the choosers of the segments not li
 `tour_destination.yml`, a purpose's `values` replaces those of `all`.
 
 The purpose's accessibility takes them too: tour frequency reads that of each person's segment, and car ownership that
-of the household's car sufficiency and income band. A household has no one person type, so car ownership reads the
-entry's own terms where `by` is `person_type`.
+of the household's car sufficiency, income band or household column. A household has no one person type, so car
+ownership reads the entry's own terms where `by` is `person_type` or a column of the persons table.
 
 ## District terms {#districts}
 

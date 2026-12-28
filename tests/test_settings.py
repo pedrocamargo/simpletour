@@ -350,6 +350,24 @@ def test_population_columns_are_checked_at_load(folder):
         load(folder)
 
 
+@pytest.mark.parametrize(
+    ("by", "code", "message"),
+    [
+        ("shoe", 1, "tour_destination.yml: shopping.segments.by: unknown numeric person or household column 'shoe'"),
+        ("height", 1, "column 'height', named in tour_destination.yml: shopping.segments.by, must hold integers"),
+        ("shoe", "big", "shopping.segments.values: a code of the population column 'shoe': expected a number"),
+    ],
+)
+def test_segment_columns_are_checked_at_load(folder, by, code, message):
+    pd.DataFrame({"household_id": [1], "home_zone_id": [1]}).to_parquet(folder / "households.parquet")
+    persons = {"person_id": [1], "household_id": [1], "height": [1.7]}
+    pd.DataFrame(persons).to_parquet(folder / "persons.parquet")
+    segments = {"by": by, "values": {code: {"distance": -0.1}}}
+    edit(folder / "coefficients" / "tour_destination.yml", ["shopping", "segments"], segments)
+    with pytest.raises(ValueError, match=re.escape(message)):
+        load(folder)
+
+
 def test_complete_population_columns_load(folder):
     households = {"household_id": [1, 2], "home_zone_id": [1, 2]}
     pd.DataFrame(households).to_parquet(folder / "households.parquet")

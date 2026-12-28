@@ -111,12 +111,12 @@ $$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the work purpose |
 | `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
 | `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
-| `segments` | | optional: other `distance`, `time` and `same_district` terms by income band, person type or car sufficiency, as in [tour destination](tour-destination.qmd#segments) |
+| `segments` | | optional: other `distance`, `time` and `same_district` terms by income band, person type, car sufficiency or a population column, as in [tour destination](tour-destination.qmd#segments) |
 | `intrazonal` | $\kappa$ | added for the home zone |
 | `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](tour-destination.qmd#districts) |
 | `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a work district |
 | `sector_size.<sector>.<column>` | $\gamma_{sc}$ | weight of land-use column $c$ in the size term of the sector; required for every sector, non-negative, at least one positive |
-| `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
+| `zone_columns.<column>` | $\beta$ | terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
 
 ```{.yaml filename="coefficients/work_location.yml (format only)"}
 commute:
@@ -138,6 +138,9 @@ commute:
   district_pairs:
     - {from: 4, to: 1, value: 0.5}
 ```
+
+The shadow prices take up whatever depends on the zone alone, `zone_columns` included: where they are solved to the
+tolerance, a zone column doesn't change who works where.
 
 With [free parking](landuse.qmd#parking), a job in zone $j$ comes with it with probability $\phi_j$, the zone's share,
 so the logsum of the work purpose is the expected one, $LS_{oj} = \phi_j\,LS^{free}_{oj} + (1 -

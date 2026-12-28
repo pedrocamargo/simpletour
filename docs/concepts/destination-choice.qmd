@@ -28,7 +28,7 @@ $$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \al
 | Term | Meaning |
 | --- | --- |
 | $\ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$; a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985] |
-| $\beta_z' z_j$ | Linear terms on any land-use column (`zone_columns`): work and tour destination |
+| $\beta_z' z_j$ | Terms on any land-use column (`zone_columns`), a number or a [functional form](../files/forms.qmd) |
 | $\mu_j$ | Shadow price (usual locations only) |
 | $\alpha_{tj}$ | Constant of one zone (`zone_constants`): tour destination; also stops |
 | $LS_{osj}$ | Logsum of [departure time and mode](departure-time.qmd) from $o$ to $j$ |
@@ -37,8 +37,8 @@ $$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \al
 | $[j = o]$ | Intrazonal constant |
 
 The distance and time terms can differ between [term segments](../files/tour-destination.qmd#segments) $m$ of the
-choosers (income band, person type or car sufficiency). The keys of these terms are in the files of [work
-location](../files/work-location.qmd), [school location](../files/school-location.qmd) and [tour
+choosers (income band, person type, car sufficiency or a column of the population). The keys of these terms are in the
+files of [work location](../files/work-location.qmd), [school location](../files/school-location.qmd) and [tour
 destination](../files/tour-destination.qmd). The entry of shopping
 tours in the example model, for example, gives the size term and the distance terms:
 

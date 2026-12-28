@@ -9,6 +9,7 @@ from region import SyntheticSupply, assert_shares, set_skims
 
 from simpletour import DemandModel
 from simpletour._data.settings import load_coefficients
+from simpletour._forms import Term
 from simpletour._steps import location, logsums
 from simpletour._steps.common import update_shadow_prices
 from simpletour._terms import N_SEGMENTS, ROAD_FIELDS
@@ -138,6 +139,21 @@ def test_persons_who_reach_no_zone_are_reported(model, caplog):
         f"school location: {tertiary.sum()} of {(population.student > 0).sum()} students have no reachable school of "
         "their level and make no education tours",
     ]
+
+
+def test_zone_columns_of_a_school_level_move_its_students(model):
+    model.coefficients.school_location["shadow_pricing"]["max_iterations"] = 0  # solved prices take the column up
+    location.school(model, synthetic(model))
+    before = model.school_zone.copy()
+    level = model.coefficients.school_location["levels"]["primary"]
+    level["zone_columns"] = {"parking_cost": Term().parse(1.0, "test")}
+    model.shadow_prices.clear()
+    location.school(model, synthetic(model))
+
+    primary = model.population.student == 1
+    cost = model.landuse.column("parking_cost")
+    assert cost[model.school_zone[primary]].mean() > cost[before[primary]].mean() + 1
+    np.testing.assert_array_equal(model.school_zone[~primary], before[~primary])
 
 
 def test_work_from_home_responds_to_its_constant(model):
@@ -273,7 +289,8 @@ def test_a_run_with_forms_and_segments(region, tmp_path):
         path.write_text(yaml.safe_dump(data))
 
     spline = {"form": "spline", "knots": [5], "values": [-0.3, -0.1]}
-    edit("work_location.yml", "commute", distance=spline, time=-0.02)
+    by_sex = {"by": "sex", "values": {1: {"distance": {"linear": -2.0}}}}  # a column of the persons
+    edit("work_location.yml", "commute", distance=spline, time=-0.02, segments=by_sex)
     by_car = {"by": "car_sufficiency", "values": {0: {"distance": {"linear": -0.3}}}}
     edit("school_location.yml", "levels", "primary", segments=by_car)
     by_type = {"by": "person_type", "values": {"retired": {"distance": {"linear": -5.0}}}}
@@ -283,8 +300,13 @@ def test_a_run_with_forms_and_segments(region, tmp_path):
     model.run()
     ctx, population, tours = model._context, model._context.population, model._context.tours
 
-    # The retired shop closer to home than the others, who don't mind distance
     road = ctx.skims._road[ctx.settings._reference_index, ROAD_FIELDS.index("distance")]
+    workers = np.flatnonzero(ctx.work_zone >= 0)
+    commute = road[population.home_zone[population.household_index[workers]], ctx.work_zone[workers]]
+    sex = population.person_columns["sex"][workers]
+    assert commute[sex == 1].mean() < 0.7 * commute[sex == 0].mean()
+
+    # The retired shop closer to home than the others, who don't mind distance
     shop = tours.purpose == ctx.settings.purposes.index("shopping")
     km = road[tours.origin[shop], tours.destination[shop]]
     retired = population.person_type[tours.person_index[shop]] == ctx.settings.person_types.index("retired")

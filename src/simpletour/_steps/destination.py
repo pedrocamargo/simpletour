@@ -8,6 +8,7 @@ import numpy as np
 
 from simpletour import _forms
 from simpletour import _keys as keys
+from simpletour._data.settings import Segments
 from simpletour._engine import _destination, _rng
 from simpletour._steps.common import ln_size, road_matrix, zone_constants
 from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
@@ -38,7 +39,8 @@ class GroupedChoice:
         Per kind, the location entry: `logsum`, `distance`, `time`, `intrazonal`, `same_district`, `district_pairs` and
         `segments`.
     persons : np.ndarray, optional
-        int [n]: the person index of each chooser, which gives the income band and person type of `segments`.
+        int [n]: the person index of each chooser, which gives the income band, person type and population column of
+        `segments`.
     term_segments : np.ndarray, optional
         int [n]: instead, the term segment of each chooser (`term_segment`).
     """
@@ -210,8 +212,9 @@ def term_segment(
 ) -> np.ndarray | int:
     """Which distance and time terms of a location entry each chooser has: 0 its own, k those of its k-th segment
 
-    By the chooser's income band (of `households`, or of those of `persons`), person type (of `persons`) or car
-    sufficiency (of the logsum `segment`), as the entry's `segments` are; 0 where it has none, or that isn't given.
+    By the chooser's income band (of `households`, or of those of `persons`), person type (of `persons`), car
+    sufficiency (of the logsum `segment`) or population column (a person column of `persons`, a household one of
+    `households`), as the entry's `segments` are; 0 where it has none, or that isn't given.
     """
     by, names = entry["segments"]["by"], list(entry["segments"]["values"])
     population, settings = ctx.population, ctx.settings
@@ -224,17 +227,27 @@ def term_segment(
     elif by == "car_sufficiency" and segment is not None:
         own = segment % N_LOGSUM_SEGMENTS
         value, codes = own - (N_SEGMENTS - 1) * (own >= N_SEGMENTS), names
+    elif by is None or by in Segments.BY or households is None or (persons is None and by in population.person_columns):
+        return 0  # none, or not given: a person column of a household
+    elif by in population.person_columns:
+        value, codes = population.person_columns[by][persons], names
     else:
-        return 0
-    position = np.zeros(max(N_SEGMENTS, len(settings.person_types), len(settings.income_bands) + 1), np.int64)
-    position[codes] = np.arange(1, len(codes) + 1)
-    return position[value]
+        value, codes = population.hh_columns[by][households], names
+    return np.select([value == code for code in codes], list(range(1, len(codes) + 1)), 0)
 
 
 def zone_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
     """The zone terms of a tour destination entry, float64 [Z]: ln size, zone columns and constants; -inf for size 0"""
-    utility = ln_size(ctx.landuse, coefficients["size"]) + ctx.landuse.size(coefficients["zone_columns"])
+    utility = ln_size(ctx.landuse, coefficients["size"]) + zone_column_utility(ctx, coefficients)
     return utility + zone_constants(ctx.landuse, coefficients)
+
+
+def zone_column_utility(ctx: ModelContext, coefficients: dict) -> np.ndarray:
+    """The `zone_columns` terms of a location entry, float64 [Z]"""
+    total = np.zeros(len(ctx.landuse.zone_ids))
+    for column, term in coefficients["zone_columns"].items():
+        total += _forms.evaluate(term, ctx.landuse.column(column))
+    return total
 
 
 def accessibility(
@@ -252,7 +265,7 @@ def accessibility(
         Instead, the mean of the purpose's destination logsums (those of departure time and mode) over the destination
         probabilities.
     by_term_segment : bool
-        Where the purpose has `segments` by income band or person type, give every term segment (`term_segment`).
+        Where the purpose has `segments` other than by car sufficiency, give every term segment (`term_segment`).
 
     Returns
     -------
@@ -265,7 +278,7 @@ def accessibility(
     coefficients = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose_index]]
     segments = coefficients["segments"]
     n_terms = 1
-    if by_term_segment and segments["by"] in ("income_band", "person_type"):
+    if by_term_segment and segments["by"] not in (None, "car_sufficiency"):
         n_terms += len(segments["values"])
     choice = GroupedChoice(
         ctx,

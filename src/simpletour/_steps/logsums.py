@@ -111,7 +111,7 @@ def reset(ctx: ModelContext) -> None:
 def accessibility(ctx: ModelContext, purpose: int) -> np.ndarray:
     """The accessibility of a purpose without a usual location (`destination.accessibility`), float64 [Z, segments]
 
-    Computed from the purpose's logsums the first time, with that of each term segment of income band or person type,
+    Computed from the purpose's logsums the first time, with that of each term segment other than of car sufficiency,
     and kept until the tours have their destinations.
     """
     if purpose not in ctx.accessibility:
@@ -132,7 +132,7 @@ def chooser_accessibility(
     households: np.ndarray | None = None,
 ) -> np.ndarray:
     """The kept `accessibility` of a purpose from `zone` in logsum `segment`, float64, with the distance and time terms
-    of the income band of the `households`, or of the income band or person type of the `persons`"""
+    of the term segment of the `households` or `persons` (`destination.term_segment`)"""
     entry = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]]
     terms = destination.term_segment(ctx, entry, persons=persons, households=households)
     if isinstance(terms, int):

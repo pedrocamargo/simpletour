@@ -41,9 +41,11 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `trip_mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's [trips](#trips); under `all`, of all trips | as `mode_shares` |
 | `trip_distances` | yes | a number | mean road km of the purpose's [trips](#trips), in the reference period | as `tour_distances` |
 | `trip_departure_hours` | yes | clock hours 0 to 23 | share of the purpose's [trips](#trips) departing in the hour | outbound and return hour terms |
+| `trip_dest_purpose_shares` | yes, or `all` | the model's purposes, by name, and `home_trips` | share of the trips of the purpose's tours, or of all trips, [by the purpose of their destination](#destination-purposes) | stop purpose weights |
 
-Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1, those of each section and
-purpose on their own. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave.
+Shares of mode, hour, duration, destination purpose, car ownership and work from home targets add up to at most 1, those
+of each section and purpose on their own. The modes, hours, purposes, numbers of cars or ways of working not listed share
+what the listed ones leave.
 Where none of those is available, as when the targets name every mode of the model, the listed shares are rescaled to
 add up to 1.
 
@@ -73,7 +75,8 @@ A trip goes from home, from a stop or back home, so a tour has two, and one more
 park-and-ride or bike-and-ride lot, or a kiss-and-ride station, is one trip, as surveys count it, though the
 [trips table](outputs.qmd) has its two parts. A trip's mode is its tour's mode and its purpose is its **tour's
 purpose**, including the trips back home and to stops: the trips of `work` are all the trips of work tours. Regroup a
-survey's trips by the purpose of their tour before using them.
+survey's trips by the purpose of their tour before using them. Only
+[`trip_dest_purpose_shares`](#destination-purposes) counts a trip by the purpose of the place it goes to.
 
 A purpose can't have targets of the same quantity by tours and by trips: `mode_shares` and `trip_mode_shares`,
 `tour_distances` and `trip_distances`, or `departure_hours` or `return_hours` and `trip_departure_hours`. Different
@@ -90,6 +93,40 @@ trip_departure_hours:
 trip_distances:
   shopping: 4.1
 ```
+
+## Trips by the purpose of their destination {#destination-purposes}
+
+Surveys usually give a trip the purpose of the place it goes to, not that of its tour. A `trip_dest_purpose_shares`
+target is such a share: under a tour purpose, of the trips of its tours; under `all`, of all trips. A model can match its
+tour rates and total trips and still send too many of them to shops and too few to work, as its stops have other purposes
+than the survey's.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+trip_dest_purpose_shares:
+  home_trips: place_left  # the default; or left_out
+  all: {escort: 0.14, shopping: 0.2, social: 0.11}
+  work: {personal_business: 0.05}  # of the trips of work tours
+```
+
+Count the survey's trips the same way:
+
+- a trip to a tour's primary destination has the tour's purpose, and a trip to a [stop](stops.qmd) on the way out or
+  back has the stop's;
+- a trip home has, with `home_trips: place_left`, the purpose of the place it leaves: the stop of the return leg, or else
+  the primary destination. This is the "primary purpose" of some surveys. With `left_out`, trips home are not counted:
+  drop them from a survey that has home as a purpose of its own, and divide each share by what is left;
+- a leg through a park-and-ride or bike-and-ride lot, or a kiss-and-ride station, is one trip;
+- the survey's purposes are grouped into the model's, and trips of a purpose that the model doesn't have are dropped or
+  spread over them.
+
+Calibration moves the weights in [`purpose`](stops.qmd#purpose) of `stops.yml`, on both legs of the tour purpose, or of
+every tour purpose for a target under `all`, so a destination purpose can't have a target under `all` and under a tour
+purpose. It changes what stops are for, not their number, which `stop_rates` and the number of tours set. Trips to the
+primary destinations, and home from them, stay as the [tour rates](#sections) make them: a share below theirs can't be
+reached, and calibration then drives the purpose's weight towards 0. A purpose that stops of those tours can't have, as
+`stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share may not reach the tolerance.
+
+In the report, `purpose` is the tour purpose or `all`, and `category` the destination purpose.
 
 ## Targets by segment, column or district {#groups}
 
@@ -361,6 +398,9 @@ district](#groups) by the same steps:
 - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day, and
   for `worked_at_home` all of them alike, by the change of the log-odds of the share of workers at home on the day;
 - stop frequency constants of a leg by the change of the log-odds of a stop on it;
+- [stop purpose weights](#destination-purposes) by the ratio of the stops that the share needs to those made, against the
+  stops of the purposes without a target; a purpose's step is halved when its share crosses the target, and doubled back
+  while it stays on one side;
 - the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share;
 - the zone constants of a zone target's purposes by ln(target / model);
 - destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
@@ -378,7 +418,7 @@ The rest stays as estimated or transferred:
   sufficiency set them;
 - the shape of the distance and time terms, whose coefficients are scaled together, and the intrazonal term;
 - size weights, logsum coefficients, level-of-service terms, nest scales, `commute_probability` and, but for their
-  rates, the stop models.
+  rates and the purposes of stops, the stop models.
 
 ## Distance and time terms {#distance-terms}
 

@@ -92,7 +92,7 @@ modes force their total down or up, as tours that can take none of the listed ho
 tours that can take no other can't move away. These targets keep the `departure` and mode constants that they move between
 -10 and 10. Where two or more listed hours or modes of a purpose leave less than 0.005 to the unlisted ones, which the
 model still gives a share, each target is met as its share among the listed ones, and the unlisted ones keep the share
-that the model gives them.
+that the estimated constants give them. To bring that share down, list those hours or modes with small targets.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 out_of_home_rates: {work: 0.25, education: 0.15}

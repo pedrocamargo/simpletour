@@ -32,7 +32,7 @@ def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None =
     """The destinations of the purpose's tours, with the places of `tour_destination.yml`
 
     The distance and time terms have a place per coefficient, such as `<purpose>.distance.linear`,
-    `<purpose>.time.value`, `<purpose>.distance.values.0` of a spline and, for those of a segment,
+    `<purpose>.time` (linear), `<purpose>.distance.values.0` of a spline and, for those of a segment,
     `<purpose>.segments.<segment>.distance.linear`; their knots and other fixed parameters are not estimated.
 
     Parameters
@@ -300,7 +300,7 @@ def _betas(node: Any) -> Iterator[Any]:
 class _Column(NamedTuple):
     """A basis function of a distance or time term of a location entry"""
 
-    name: str  # its place under the section, such as `distance.linear` or `segments.1.time.value`
+    name: str  # its place under the section, such as `distance.linear` or `segments.1.time`
     term: tuple[Any, str, int]  # its segment (None: the entry's), distance or time, and its coefficient's position
     coefficient: float
     basis: np.ndarray  # float32 [Z, Z]
@@ -324,8 +324,9 @@ def _columns(ctx: ModelContext, coefficients: dict) -> list[_Column]:
         stem = field if segment is None else f"segments.{segment}.{field}"
         basis_of_zones = destination.od_basis(ctx, field, term)
         parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
+        linear = term["form"] == "linear"  # whose key is the term's own
         columns += [
-            _Column(f"{stem}.{name}", (segment, field, k), coefficient, basis, codes)
+            _Column(stem if linear else f"{stem}.{name}", (segment, field, k), coefficient, basis, codes)
             for k, (name, coefficient, basis) in enumerate(parts)
         ]
     return columns

@@ -116,9 +116,9 @@ def test_segment_distance_recovery(survey, tmp_path):
     data = set_shopping(survey, distance=-0.25, time=-0.02, segments=segments)
     assert estimation.check_likelihood(data) < 1e-4
     truth = {
-        "shopping.distance.value": -0.25,
-        "shopping.segments.1.distance.value": -0.5,
-        "shopping.segments.3.distance.value": -0.05,
+        "shopping.distance": -0.25,
+        "shopping.segments.1.distance": -0.5,
+        "shopping.segments.3.distance": -0.05,
     }
     spec = estimation.Spec(data)
     spec.free(*truth, start=0.0)

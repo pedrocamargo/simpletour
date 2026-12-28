@@ -350,12 +350,13 @@ a key of its own, after the `<section>`: `commute`, `levels.<level>` or the purp
 
 | Term | Keys |
 | --- | --- |
-| `linear`, `log`, `box_cox` | `<section>.distance.value` |
+| `linear` | `<section>.distance` |
+| `log`, `box_cox` | `<section>.distance.value` |
 | `linear_log` | `<section>.distance.linear`, `.distance.log` |
 | `spline`, `bands` | `<section>.distance.values.0`, `.distance.values.1`, and so on |
-| [A segment's own](../files/tour-destination.qmd#segments) | `<section>.segments.<segment>.distance.value`, and so on by its form |
+| [A segment's own](../files/tour-destination.qmd#segments) | `<section>.segments.<segment>.distance`, and so on by its form |
 
-The keys of `time` are alike, and a `time` that the file leaves out can be freed as `<section>.time.value`. A segment
+The keys of `time` are alike, and a `time` that the file leaves out can be freed as `<section>.time`. A segment
 has keys only for the terms that the file gives it: its choosers take the others from the entry, and the entry's own
 coefficients are estimated from the choosers without one of their own. Road time and distance move together, so free
 both only where the standard errors bear it.

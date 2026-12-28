@@ -122,6 +122,7 @@ def test_estimation_recovers_same_district(folder, tmp_path):
     path = folder / "coefficients" / "tour_destination.yml"
     edit(path, ["shopping", "same_district"], 0.8)
     edit(path, ["shopping", "district_pairs"], [{"from": 1, "to": 2, "value": 0.5}])
+    edit(path, ["shopping", "segments"], {"by": "car_sufficiency", "values": {0: {"same_district": 1.6}}})
     model = load(folder)
     model.run()
     model._context.stations.shadow_price[:] = 0  # the run chose its destinations at these lot prices
@@ -130,9 +131,13 @@ def test_estimation_recovers_same_district(folder, tmp_path):
     data = estimation.tour_destination(survey, "shopping", alternatives=20)
     assert estimation.check_likelihood(data) < 1e-4
     spec = estimation.Spec(data)
-    spec.free("shopping.same_district")
+    spec.free("shopping.same_district", "shopping.segments.0.same_district")
     result = estimation.estimate(data, spec)
-    estimate = result.estimates.loc["shopping.same_district"]
-    assert abs(estimate["value"] - 0.8) <= 3 * estimate["robust_std_err"], result.estimates
+    for place, truth in (("shopping.same_district", 0.8), ("shopping.segments.0.same_district", 1.6)):
+        estimate = result.estimates.loc[place]
+        assert abs(estimate["value"] - truth) <= 3 * estimate["robust_std_err"], result.estimates
     result.write(tmp_path / "estimated")
-    assert model.coefficients["tour_destination"]["shopping"]["same_district"] == pytest.approx(estimate["value"], 1e-5)
+    entry = model.coefficients["tour_destination"]["shopping"]
+    assert entry["same_district"] == pytest.approx(result.values["shopping.same_district"], 1e-5)
+    own = entry["segments"]["values"][0]["same_district"]
+    assert own == pytest.approx(result.values["shopping.segments.0.same_district"], 1e-5)

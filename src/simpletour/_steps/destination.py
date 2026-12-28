@@ -187,10 +187,12 @@ def district_basis(ctx: ModelContext, pairs: tuple[tuple[int, int, float], ...] 
     if key not in ctx.od_terms:
         district = zone_districts(ctx)
         if isinstance(pairs, str):
-            matrix = district[:, None] == district
+            matrix = (district[:, None] == district).astype(np.float32)
         else:
-            matrix = np.sum([value * np.outer(district == a, district == b) for a, b, value in pairs], axis=0)
-        ctx.od_terms[key] = matrix.astype(np.float32)[None]
+            matrix = np.zeros((district.size, district.size), np.float32)
+            for a, b, value in pairs:
+                matrix[np.ix_(district == a, district == b)] += value
+        ctx.od_terms[key] = matrix[None]
     return ctx.od_terms[key]
 
 

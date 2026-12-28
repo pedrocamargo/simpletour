@@ -301,16 +301,28 @@ export function tourFrequency(data, purpose, v) {
   return [...shares, made];
 }
 
-// Shares of no stop, a stop outbound, on the return and both. mode: 0 car, 1 transit, 2 walk or bike
-export function stopNumber(data, purpose, v, mode) {
-  const f = data.stops[purpose];
+// The logit shares of the alternatives of a stop section: frequency or number
+function stopShares(data, f, v, mode, returning = 0) {
   travels(data, v);
   const u = f.constant.map((constant, a) => {
     let x = constant + (mode === 1 ? f.transit[a] : 0) + (mode === 2 ? f.active[a] : 0);
     x += evaluate(f.duration, v.hours, a) + evaluate(f.return_hour, v.return_hour ?? 0, a);
     x += evaluate(f.distance, v.distance ?? 0, a);
     x += columnTerms(f.person_columns, columnsOf(v), a) + columnTerms(f.household_columns, columnsOf(v), a);
-    return x + columnTerms(f.zone_columns, v.zone, a);
+    return x + columnTerms(f.zone_columns, v.zone, a) + (returning ? f.return_leg[a] : 0);
   });
   return softmax(u);
+}
+
+// Shares of no stop, a stop outbound, on the return and both. mode: 0 car, 1 transit, 2 walk or bike
+export function stopNumber(data, purpose, v, mode) {
+  return stopShares(data, data.stops[purpose], v, mode);
+}
+
+// Shares of 0, 1, …, maxStops stops on a leg, 0 outbound and 1 return
+export function stopsOnLeg(data, purpose, v, mode, leg) {
+  const [, out, back, both] = stopNumber(data, purpose, v, mode);
+  const made = (leg ? back : out) + both;
+  const numbers = stopShares(data, data.stopNumbers[purpose], v, mode, leg);
+  return [1 - made, ...numbers.map((share) => made * share)];
 }

@@ -1,6 +1,6 @@
 ---
 title: "Stops"
-description: "stops.yml: stops on the way out and back, their number, purpose and location."
+description: "stops.yml: stops on the way out and back, up to three a leg, their number, purpose and location."
 jupyter: python3
 execute:
   echo: false
@@ -23,7 +23,8 @@ code("coefficients/stops.yml")
 
 ## `frequency`
 
-A logit over four alternatives: no stop, a stop on the outbound leg, on the return leg, or both. Each term is a list of
+Which legs have stops: a logit over four alternatives, no stop, stops on the outbound leg, on the return leg, or on
+both. A leg with stops has one, unless [`max_per_leg`](#number) allows more. Each term is a list of
 four coefficients, one per alternative, in sections `all` and by tour purpose, [merged key by
 key](index.qmd#merging-purpose-entries).
 
@@ -68,13 +69,41 @@ for purpose in purposes():
 table(["tour purpose", "term", "none", "outbound", "return", "both"], rows, labels=2)
 ```
 
+## `max_per_leg` and `number` {#number}
+
+`max_per_leg` is the most stops on a leg, 1 (the default) to 3. Above 1, each leg that `frequency` gives stops draws how
+many it has, from a logit over 1 to `max_per_leg` stops, each leg on its own. `number` holds its terms: those of
+`frequency`, merged likewise, every coefficient a list of one per number of stops, one stop first, and `return_leg`,
+added on the return leg. Missing terms are zero, so without `number` every number of stops is equally likely.
+
+$$P(n \mid \text{the leg has stops}) \propto \exp V_n, \qquad n = 1, \dots, N$$
+
+with $N$ the `max_per_leg`.
+
+A tour can so have 0 to `max_per_leg` stops out and as many back. For example, up to three, more of them on longer tours
+and on the way back:
+
+```yaml
+max_per_leg: 3
+number:
+  all:
+    constant: [0.0, -1.4, -2.6]  # 1, 2 and 3 stops
+    duration: [0.0, 0.05, 0.1]
+    return_leg: [0.0, 0.2, 0.3]
+  education:
+    constant: [0.0, -2.0, -3.5]
+```
+
+The frequency draws of a tour are the same whatever `max_per_leg` is, and so are the purpose and zone of the first stop
+of each leg.
+
 ## `purpose`
 
 `<tour purpose>: {outbound: {<stop purpose>: weight}, return: {...}}`: the weights of the stop's purpose by tour purpose
-and leg. They are non-negative and are normalised to shares; stop purposes that the settings leave out are dropped, and
-a leg left without a positive weight has no stops. Every tour purpose needs both legs. Calibration moves the weights to
-[shares of trips by destination purpose](calibration-targets.qmd#destination-purposes), and writes them as shares. The
-example's shares:
+and leg, of each of its stops. They are non-negative and are normalised to shares; stop purposes that the settings
+leave out are dropped, and a leg left without a positive weight has no stops. Every tour purpose needs both legs.
+Calibration moves the weights to [shares of trips by destination purpose](calibration-targets.qmd#destination-purposes),
+and writes them as shares. The example's shares:
 
 ```{python}
 names = purposes()
@@ -88,7 +117,8 @@ table(["tour purpose", "leg", *names], rows, labels=2)
 
 ## `location`
 
-A stop of purpose $p$ on a leg from $o$ to $d$ chooses among all zones with
+The stops of a leg are placed in travel order. A stop of purpose $p$ on the way to $d$, the leg's end, from $o$, the stop
+before it or for the first the leg's start, chooses among all zones with
 
 $$V_j = \ln \sum_c \gamma_{pc}\,x_{cj} + \beta_m\,(t_{oj} + t_{jd}) + \alpha_{pj}$$
 
@@ -102,15 +132,17 @@ with $\alpha_{pj}$ the zone's [constant](tour-destination.qmd#keys) of purpose $
 | `impedance.walk`, `impedance.bike` | per km of walk or bike distance, for the tours of walk and bike modes, each leg within the mode's `max_km` |
 | `size.<purpose>.<column>` | $\gamma_{pc}$; a size term for every stop purpose with a positive weight, non-negative, at least one positive |
 
-There is no intrazonal transit, so a transit tour reaches a stop in its origin or destination zone on foot.
+There is no intrazonal transit, so a transit tour reaches a stop in the zone of $o$ or $d$ on foot. The range of a walk
+or bike mode applies from $o$ to the stop and from the stop to $d$. A stop without an available zone is dropped, with
+those after it on the leg. Every trip of a leg departs in the leg's period and hour.
 
 Each impedance is a number, $\beta$, or a `linear`, `log`, `linear_log`, `box_cox`, `spline` or `bands`
 [form](forms.qmd) $f_m$ of the detour, which replaces $\beta_m\,(t_{oj} + t_{jd})$ with
 
 $$f_m\big(\max(t_{oj} + t_{jd} - t_{od},\, 0)\big)$$
 
-where $t_{od}$, the impedance of the leg without a stop, is 0 where there is no road or transit between $o$ and $d$. For
-a transit tour, a leg walked within the origin or destination zone adds no minutes to the detour; it adds
+where $t_{od}$, the impedance without the stop, is 0 where there is no road or transit between $o$ and $d$. For
+a transit tour, a leg walked within the zone of $o$ or $d$ adds no minutes to the detour; it adds
 $f_{\text{walk}}$ of the zone's walk distance to $V_j$. The values of `linear`, `log` and `box_cox` terms are not
 positive. A form other than a number is evaluated for every zone of every stop, which takes longer. For example, a
 minute of car detour that weighs less beyond ten, and walk detours by their logarithm:
@@ -136,7 +168,7 @@ from _model import settings_file
 _ = stop_purposes(settings_file())
 ```
 
-### Number of stops
+### Which legs have stops
 
 The constant of each alternative of the stop frequency by tour purpose, against no stop at 0. The more orange a cell,
 the rarer that pattern, before the duration and mode terms.

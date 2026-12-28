@@ -147,7 +147,7 @@ time:
 | --- | --- |
 | the `distance` and `time` of the location choices, and of their `segments` | any |
 | `accessibility`, `tours_so_far`, `income`, `person_columns`, `household_columns` and `zone_columns` of [tour frequency](tour-frequency.qmd) | any |
-| `duration`, `return_hour`, `distance`, `person_columns`, `household_columns` and `zone_columns` of the [stop frequency](stops.qmd) | any |
+| `duration`, `return_hour`, `distance`, `person_columns`, `household_columns` and `zone_columns` of the [stop frequency](stops.qmd) and [number](stops.qmd#number) | any |
 | `person_columns` of [departure time and mode](departure-mode.qmd#person-columns) | any |
 | `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | `car_sufficiency`, or `income_band` where the bands have costs of their own: what destination logsums tell apart |
 | `income_100k`, `commute_logsum`, `person_columns` and `zone_columns` of [work from home](work-location.qmd) | any but `car_sufficiency`: cars are chosen later |
@@ -180,8 +180,8 @@ coefficients of a term. [`distance_decay`](`~simpletour.distance_decay`) draws t
 | `accessibility` of [tour frequency](tour-frequency.qmd) | `linear`, `spline`, `bands` | the logsum $A$ |
 | `tours_so_far` and `income` of tour frequency | all | the person's tours so far; household income, floored at 0 |
 | `person_columns`, `household_columns` and `zone_columns` of tour frequency | all | the column, `zone_columns` of the home zone |
-| `duration`, `return_hour` and `distance` of [stop frequency](stops.qmd#frequency) | all | as its page defines them |
-| `person_columns`, `household_columns` and `zone_columns` of stop frequency | all | the column, `zone_columns` of the home zone |
+| `duration`, `return_hour` and `distance` of [stop frequency](stops.qmd#frequency) and [number](stops.qmd#number) | all | as its page defines them |
+| `person_columns`, `household_columns` and `zone_columns` of stop frequency and number | all | the column, `zone_columns` of the home zone |
 | `location.impedance.<mode>` of [stop location](stops.qmd#location) | all but `categories` | the detour of a zone on a leg |
 | `person_columns` and `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | all | the column, `zone_columns` of the primary destination |
 | `distance.<mode>` of [departure time and mode](departure-mode.qmd#distance) | all but `categories` | road distance of the leg in the reference period, km |

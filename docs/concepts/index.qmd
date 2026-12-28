@@ -6,7 +6,7 @@ execute:
   echo: false
 ---
 
-The model builds home-based tours: each has one primary destination and, optionally, a stop on the way out, on the way
+The model builds home-based tours: each has one primary destination and, optionally, stops on the way out, on the way
 back or both. All choices are multinomial or nested logit [@benakiva1985; @train2009], and every person of the synthetic
 population is simulated.
 
@@ -134,16 +134,17 @@ dropped.
 [modes](../files/modes.qmd), as [one nested logit](departure-time.qmd). The tours of a person don't overlap in hours.
 Tours with no available mode are dropped.
 
-**Detours.** No stop, a stop on the outbound leg, on the return leg or on both. The stop's purpose is drawn from a table
-by tour purpose and leg, and its zone from all zones on the added impedance of the tour's mode. The tours of the
+**Detours.** No stop, stops on the outbound leg, on the return leg or on both, and on each such leg one stop, or up to
+[`max_per_leg`](../files/stops.qmd#number). A stop's purpose is drawn from a table by tour purpose and leg, and its zone
+from all zones on the added impedance of the tour's mode, from the stop before it to the leg's end. The tours of the
 station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, make no stops.
 
 ## Trips and demand
 
-A leg is one trip, or two through its stop or station. Car driver trips are vehicle trips, so there are no occupancy
-factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other trips are person trips.
-Each period's demand has a matrix for each [assignment class](../files/modes.qmd#assignment-classes) that the modes
-name, such as `car` for road assignment and `transit`.
+A leg is one trip, or two through its station, or one more for each of its stops. Car driver trips are vehicle trips, so
+there are no occupancy factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other
+trips are person trips. Each period's demand has a matrix for each [assignment
+class](../files/modes.qmd#assignment-classes) that the modes name, such as `car` for road assignment and `transit`.
 
 | Tour mode, by kind | Assigned as |
 | --- | --- |

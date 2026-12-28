@@ -348,8 +348,10 @@ function stopNumber(data) {
   const transit = data.modes.some((mode) => mode.kind === "transit");
   const labels = transit ? CLASSES : [CLASSES[0], CLASSES[2]];
   const modeClass = (v) => (transit ? v.mode : 2 * v.mode);
-  const columns = (purpose, section) => Object.entries(data.stops[purpose][section]);
-  const uses = (purpose, name) => !engine.isZero(data.stops[purpose][name]);
+  const more = data.maxStops > 1;  // then the numbers of stops on one leg
+  const sections = (purpose) => [data.stops[purpose], ...(more ? [data.stopNumbers[purpose]] : [])];
+  const columns = (purpose, section) => sections(purpose).flatMap((f) => Object.entries(f[section]));
+  const uses = (purpose, name) => sections(purpose).some((f) => !engine.isZero(f[name]));
   return simple({
     purposes: true,
     inputs: (purpose) => [
@@ -357,12 +359,17 @@ function stopNumber(data) {
       ...(uses(purpose, "return_hour") ? [number("return_hour", "hour of return", 17, 0, 23, 1, "Tour")] : []),
       ...(uses(purpose, "distance") ? [number("distance", "distance (km)", 5, 0, 30, 0.5, "Tour")] : []),
       option("mode", "mode", 0, list(labels), "Tour"),
+      ...(more ? [option("leg", "leg", 0, list(["outbound", "return"]), "Tour")] : []),
       ...columnInputs([...columns(purpose, "person_columns"), ...columns(purpose, "household_columns")], "Tour"),
-      ...zoneInputs(data, Object.keys(data.stops[purpose].zone_columns)),
+      ...zoneInputs(data, [...new Set(columns(purpose, "zone_columns").map(([name]) => name))]),
     ],
     settle: (values, held) => followZone(data, { ...values }, held),
-    alternatives: () => ["no stop", "outbound", "return", "both"],
-    shares: (v, purpose) => engine.stopNumber(data, purpose, v, modeClass(v)),
+    alternatives: () => (more
+      ? ["no stop", ...Array.from({ length: data.maxStops }, (_, k) => `${k + 1} stop${k ? "s" : ""}`)]
+      : ["no stop", "outbound", "return", "both"]),
+    shares: (v, purpose) => (more
+      ? engine.stopsOnLeg(data, purpose, v, modeClass(v), v.leg)
+      : engine.stopNumber(data, purpose, v, modeClass(v))),
     x: "hours",
     rows: { title: "By mode", name: "mode", labels },
   });

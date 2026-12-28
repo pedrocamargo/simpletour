@@ -37,6 +37,10 @@ class _Columns:
         pq.write_table(table, path)
 
 
+# The stops of each leg, out and back, as the fields of Tours name them
+STOP_NAMES = (("out", "out2", "out3"), ("ret", "ret2", "ret3"))
+
+
 @dataclass
 class Tours(_Columns):
     """Home-based tours; -1 = not set. Zones, stations, purposes, modes, periods and hours are indices."""
@@ -61,6 +65,26 @@ class Tours(_Columns):
     stop_out_zone: np.ndarray = field(metadata=_INT32)
     stop_ret_purpose: np.ndarray = field(metadata=_INT8)
     stop_ret_zone: np.ndarray = field(metadata=_INT32)
+    # The further stops of a leg, in travel order, where stops.yml has a `max_per_leg` above 1
+    stop_out2_purpose: np.ndarray = field(metadata=_INT8)
+    stop_out2_zone: np.ndarray = field(metadata=_INT32)
+    stop_out3_purpose: np.ndarray = field(metadata=_INT8)
+    stop_out3_zone: np.ndarray = field(metadata=_INT32)
+    stop_ret2_purpose: np.ndarray = field(metadata=_INT8)
+    stop_ret2_zone: np.ndarray = field(metadata=_INT32)
+    stop_ret3_purpose: np.ndarray = field(metadata=_INT8)
+    stop_ret3_zone: np.ndarray = field(metadata=_INT32)
+
+    def stops(self, leg: int) -> list[tuple[np.ndarray, np.ndarray]]:
+        """The (purpose, zone) of each stop of a leg, 0 outbound and 1 return, in travel order"""
+        return [(getattr(self, f"stop_{n}_purpose"), getattr(self, f"stop_{n}_zone")) for n in STOP_NAMES[leg]]
+
+    def stop_count(self, leg: int) -> np.ndarray:
+        """int8 stops of every tour on a leg"""
+        count = np.zeros(len(self), np.int8)
+        for _, zone in self.stops(leg):
+            count += zone >= 0
+        return count
 
 
 @dataclass

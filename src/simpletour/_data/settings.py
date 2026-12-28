@@ -19,6 +19,7 @@ import yaml
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
+from simpletour._data.containers import STOP_NAMES
 from simpletour._data.landuse import LandUse, Source, _read_database, read_table
 from simpletour._data.modes import ModeTable, load_modes
 from simpletour._data.population import LAYOUT_COLUMNS, check_columns
@@ -1142,7 +1143,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
 
     at_home = [("car_ownership.yml", car), *(("tour_frequency.yml", entry) for entry in frequency.values())]
     at_home += [("work_location.yml", tier) for tier in wfh_tiers(work["work_from_home"]).values()]
-    at_home += [("stops.yml", entry) for entry in stops["frequency"].values()]
+    stop_terms = [*stops["frequency"].values(), *stops["number"].values()]
+    at_home += [("stops.yml", entry) for entry in stop_terms]
     for where, entry in at_home:
         for name, term in entry["zone_columns"].items():
             if name in logsum_measures and any(part["form"] not in logsum_forms for _, part in parts(term)):
@@ -1161,7 +1163,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         named += [("tour_frequency.yml", household, name) for name in own]
     for columns_of_mode in departure.person_columns.values():
         named += [("departure_mode.yml", either, name) for name in columns_of_mode]
-    for entry in stops["frequency"].values():
+    for entry in stop_terms:
         named += [("stops.yml", person, name) for name in entry["person_columns"]]
         named += [("stops.yml", household, name) for name in entry["household_columns"]]
     by_column: list[tuple[str, tuple[str, ...], str]] = [
@@ -1199,21 +1201,31 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
 
 def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...], str], by: dict) -> dict:
     file = "stops.yml"
-    raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, ("frequency", "purpose", "location"))
+    sections = ("max_per_leg", "frequency", "number", "purpose", "location")
+    raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     named = _named(settings.purposes, keys.PURPOSES)
-    term = Term(width=4, by=by)  # a coefficient per alternative
-    frequency_spec = {
-        "constant": 4,
-        "duration": term,
-        "transit": 4,
-        "active": 4,
-        "return_hour": term,
-        "distance": term,
-        "person_columns": (None, term, "column"),
-        "household_columns": (None, term, "column"),
-        "zone_columns": (home[0], term, home[1]),
-    }
-    frequency = _by_purpose(raw.get("frequency"), frequency_spec, settings.purposes, f"{file}: frequency", named)
+    most = check_number(raw.get("max_per_leg", 1), f"{file}: max_per_leg", int)
+    if not 1 <= most <= len(STOP_NAMES[0]):
+        raise ValueError(f"{file}: max_per_leg: expected 1 to {len(STOP_NAMES[0])}, got {most}")
+
+    def stop_spec(width: int) -> dict:  # a coefficient per alternative
+        term = Term(width=width, by=by)
+        return {
+            "constant": width,
+            "duration": term,
+            "transit": width,
+            "active": width,
+            "return_hour": term,
+            "distance": term,
+            "person_columns": (None, term, "column"),
+            "household_columns": (None, term, "column"),
+            "zone_columns": (home[0], term, home[1]),
+        }
+
+    # Which legs have a stop, and how many a leg that has one has
+    frequency = _by_purpose(raw.get("frequency"), stop_spec(4), settings.purposes, f"{file}: frequency", named)
+    number_spec = stop_spec(most) | {"return_leg": most}
+    number = _by_purpose(raw.get("number"), number_spec, settings.purposes, f"{file}: number", named)
 
     stops = (named, float, "purpose")
     legs = (named, {"outbound": stops, "return": stops}, "purpose")
@@ -1241,7 +1253,7 @@ def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...],
             purposes[tour][leg] = {p: w / total for p, w in weights.items()}
             for stop in (p for p, w in weights.items() if w > 0):
                 _check_size(location["size"].get(stop), f"{file}: location.size.{stop}")
-    return {"frequency": frequency, "purpose": purposes, "location": location}
+    return {"max_per_leg": most, "frequency": frequency, "number": number, "purpose": purposes, "location": location}
 
 
 def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> DepartureModeCoefficients:

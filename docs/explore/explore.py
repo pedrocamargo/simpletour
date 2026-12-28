@@ -101,6 +101,7 @@ TARGET_NODES = {
     "tour_durations": "departure_mode",
     "tour_distances": "tour_destination",
     "stop_rates": "stops",
+    "stops_per_leg": "stops",
     "car_ownership": "car_ownership",
     "work_from_home": "work_location",
     "zone_arrivals": "tour_destination",
@@ -525,6 +526,15 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     ]
     for row in tables["stops"][1]["rows"]:  # one key per stop purpose
         row["keys"] = [f"purpose.{row['name']}.{stop}" for stop in purposes]
+    if (most := stops["max_per_leg"]) > 1:
+        rows = [
+            row
+            for purpose, entry in stops["number"].items()
+            for row in _alternative_rows(f"number.{purpose}.", entry, f"{purpose}: ", (*UNUSED, "distance"))
+        ]
+        columns = [f"{k} stop{'s' * (k > 1)}" for k in range(1, most + 1)]
+        title = "Number of stops on a leg with stops"
+        tables["stops"].insert(1, {"title": title, "kind": "utility", "columns": columns, "rows": rows})
     tables["departure_mode"] = _departure_tables(path, settings, coefficients.departure_mode)
     return tables
 
@@ -669,12 +679,13 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
     for mode, named in coefficients.departure_mode.zone_columns.items():
         for column in named:
             use("land use", column, "departure_mode", f"zone_columns.{mode}")
-    for purpose, entry in coefficients.stops["frequency"].items():
-        for section, kind in (("person_columns", "person"), ("household_columns", "household")):
-            for column in entry[section]:
-                use(kind, column, "stops", f"frequency.{purpose}.{section}")
-        for column in entry["zone_columns"]:
-            use("land use", column, "stops", f"frequency.{purpose}.zone_columns")
+    for part in ("frequency", "number"):
+        for purpose, entry in coefficients.stops[part].items():
+            for section, kind in (("person_columns", "person"), ("household_columns", "household")):
+                for column in entry[section]:
+                    use(kind, column, "stops", f"{part}.{purpose}.{section}")
+            for column in entry["zone_columns"]:
+                use("land use", column, "stops", f"{part}.{purpose}.zone_columns")
     _by_uses(coefficients, use)
     # A column that another file says is a person's, or a household's, is listed once
     for kind, column in [key for key in uses if key[0] == "person or household"]:
@@ -729,8 +740,10 @@ def _simulator(settings, landuse, coefficients) -> dict:
     car = coefficients.car_ownership
     frequency = coefficients.tour_frequency
     stops = coefficients.stops["frequency"]
+    most = coefficients.stops["max_per_leg"]
+    numbers = coefficients.stops["number"] if most > 1 else {}
     wfh = wfh_tiers(coefficients.work_location["work_from_home"])
-    entries = (*wfh.values(), *frequency.values(), *stops.values())
+    entries = (*wfh.values(), *frequency.values(), *stops.values(), *numbers.values())
     named = [car["zone_columns"], *(entry["zone_columns"] for entry in entries), *d.zone_columns.values()]
     zone_columns = list(dict.fromkeys(c for each in named for c in each if c not in settings.accessibility))
     los = dict(zip(terms.LOS_PARAMS, settings._los_params.tolist(), strict=True))
@@ -808,6 +821,8 @@ def _simulator(settings, landuse, coefficients) -> dict:
         "sectors": settings.sectors,
         "frequency": [frequency[p] for p in settings.purposes],
         "stops": [stops[p] for p in settings.purposes],
+        "maxStops": most,
+        "stopNumbers": [numbers[p] for p in settings.purposes] if numbers else [],
     }
 
 

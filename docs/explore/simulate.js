@@ -137,7 +137,7 @@ function departureMode(data, model) {
       card("why", "Why one mode and not another", "What each term adds to the utility of the first over the second"),
       card("hours", "When this traveller goes", "Shares of the hours of leaving and returning, the darker the larger"),
     ],
-    targets: (purpose) => (model.hourTargets.departure?.[data.purposes[purpose]] || model.hourTargets.return?.[data.purposes[purpose]] ? card("targets", "Surveyed hours against the departure terms", "The terms of the purpose alone, without person type shifts, level of service or this traveller") : ""),
+    targets: (purpose) => (model.hourTargets.departure?.[data.purposes[purpose]] || model.hourTargets.return?.[data.purposes[purpose]] ? card("targets", "Surveyed hours against the departure terms", "The terms of the purpose alone, without person type or mode shifts, level of service or this traveller") : ""),
     draw(part, values, state) {
       const { held, purpose } = state;
       const result = solve(values, held, purpose);

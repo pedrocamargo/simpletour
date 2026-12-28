@@ -1,6 +1,7 @@
 import shutil
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from region import SyntheticSupply, set_skims, write_survey
@@ -29,6 +30,7 @@ def survey(region, tmp_path) -> estimation.Survey:
     work = entries["work_from_home"]
     bands = {"form": "bands", "edges": [0.6, 1.2], "values": [-0.8, 0.0, 0.8]}
     work |= {"constant": -1.0, "income_100k": bands}
+    work["person_columns"] = {"age": {"form": "spline", "knots": [40], "values": [0.01, -0.01]}}
     work["hybrid"] = {"some_days": {"commute_probability": 0.6, "constant": -1.5, "income_100k": 0.4}}
     path.write_text(yaml.safe_dump(entries, sort_keys=False))
     model = DemandModel(folder / region.name)
@@ -44,6 +46,12 @@ def survey(region, tmp_path) -> estimation.Survey:
 
 
 def test_estimation_recovers_work_from_home(survey, tmp_path):
+    # Without works_from_home, wfh_tier says who works from home full time
+    households, persons, tours = (tmp_path / f"survey_{name}.parquet" for name in ("households", "persons", "tours"))
+    tiers = pd.read_parquet(persons).drop(columns="works_from_home")
+    alone = estimation.Survey(survey.model, households, tiers, tours)
+    np.testing.assert_array_equal(alone._context().work_zone, survey._context().work_zone)
+
     data = estimation.work_from_home(survey)
     assert estimation.check_likelihood(data) < 1e-4
     spec = estimation.Spec(data)

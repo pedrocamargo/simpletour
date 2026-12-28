@@ -155,7 +155,7 @@ function departure(pairs, scale) {
   return { value, shares: flat.map((x) => Math.exp((x - value) / scale)) };
 }
 
-// Shares of the hour pairs from the departure terms of a purpose alone, without person type shifts
+// Shares of the hour pairs from the departure terms of a purpose alone, without person type or mode shifts
 export function termShares(data, purpose) {
   const d = data.departure;
   return departure(hourPairs(d.outAll[purpose], d.retAll[purpose], d.durationAll[purpose]), d.timeScale[purpose]).shares;
@@ -202,10 +202,18 @@ export function departureMode(data, t) {
     : undefined;
   const plain = departure(hourPairs(out, ret, duration), scale);
   const parked = hourly ? departure(hourPairs(out, ret, duration, hourly), scale) : plain;
+  // A mode's hour terms are the person type's plus the mode's shifts
+  const hoursOf = (mode, m) => {
+    const shifts = [d.outMode[p][m], d.retMode[p][m], d.durationMode[p][m]];
+    const parks = mode.kind === "car_driver";
+    if (!shifts.some((shift) => shift.some(Boolean))) return parks ? parked : plain;
+    const [o, r, n] = [out, ret, duration].map((terms, i) => terms.map((x, h) => x + shifts[i][h]));
+    return departure(hourPairs(o, r, n, parks ? hourly : undefined), scale);
+  };
 
   const modes = data.modes.map((mode, m) => {
     const terms = utilityTerms(data, t, m, pay);
-    const hours = mode.kind === "car_driver" ? parked : plain;
+    const hours = hoursOf(mode, m);
     if (!terms) return { terms: null, hours, u: -Infinity };
     terms["Departure and return times"] = hours.value;
     return { terms, hours, u: Object.values(terms).reduce((a, b) => a + b, 0) };

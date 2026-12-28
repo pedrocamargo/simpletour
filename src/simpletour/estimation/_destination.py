@@ -194,6 +194,11 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
 
     if data._usual is None:
         raise ValueError(f"estimate_usual_location takes the data of work_location or school_location, not {data.name}")
+    if "district.0" in data.table:
+        raise ValueError(
+            f"{data.name}: estimate_usual_location takes data built without `districts`, whose constants the shadow "
+            "prices stand for"
+        )
     survey, usual = data._usual
     model, ctx = survey.model, survey.model._context
     work = usual == "work"

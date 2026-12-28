@@ -35,8 +35,9 @@ class Survey:
     persons : pd.DataFrame, str or Path
         `person_id` or `PNUM`, `household_id`, `age`, `worker`, `student`, `industry` and any named column; optionally
         `work_zone_id`, `school_zone_id`, `works_from_home` (-1 or null: unknown), `wfh_tier` (with hybrid tiers, for
-        `work_from_home`), `commutes_today` (0 for a hybrid worker at home on the day; 1 or null otherwise),
-        `free_parking` (1 parks free at work, 0 pays; -1 or null: drawn as in a run) and `weight`.
+        `work_from_home`, and for who works from home full time without `works_from_home`), `commutes_today` (0 for a
+        hybrid worker at home on the day; 1 or null otherwise), `free_parking` (1 parks free at work, 0 pays; -1 or
+        null: drawn as in a run) and `weight`.
     tours : pd.DataFrame, str or Path
         `person_id`, `purpose` and `mode` (names), `destination_id`, `out_hour` and `ret_hour` (clock hours), as in
         `model.tours`, with null (or -1 for the numbers) for unknown; optionally `instance` and `weight`.
@@ -68,7 +69,11 @@ class Survey:
         # The observed usual locations. Only workers and students have them.
         n, columns = len(population.person_id), population.person_columns
         unknown = np.full(n, np.nan)
-        self._home_worker = (population.worker > 0) & (columns.get("works_from_home", unknown) == 1)
+        home = columns.get("works_from_home")
+        if home is None:  # with hybrid tiers, wfh_tier says it too
+            hybrid = own.coefficients.work_location["work_from_home"]["hybrid"]
+            home = columns.get("wfh_tier", unknown) if hybrid else unknown
+        self._home_worker = (population.worker > 0) & (home == location.FULL_TIME)
         self._commutes_today = columns.get("commutes_today", unknown) != 0
         self._zones = {}
         where = getattr(persons, "name", "persons")

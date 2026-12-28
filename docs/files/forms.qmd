@@ -93,11 +93,36 @@ shapes stay.
 In [`tour_destination.yml`](tour-destination.qmd), a purpose's term with a `form` replaces the `all` entry's [as a
 whole](index.qmd#merging-purpose-entries); two mappings of `linear` and `log` merge key by key.
 
+## Segments
+
+The location choices of [work](work-location.qmd#commute), [school](school-location.qmd) and [tour
+destinations](tour-destination.qmd#segments) take `segments`, which give some choosers `distance`, `time` and
+`same_district` terms of their own. `by` says what tells the choosers apart:
+
+| `by` | Keys of `values` |
+| --- | --- |
+| `income_band` | from 1, by [`population.income_bands`](settings.qmd#population) |
+| `person_type` | the names of the [person types](settings.qmd#person-types) |
+| `car_sufficiency` | 0 no car, 1 fewer cars than adults, 2 at least one car per adult |
+| any other name | the codes of that column of the [persons](persons.qmd) or [households](households.qmd) table, which must hold integers |
+
+```{.yaml filename="format only: an age group column of the persons table"}
+segments:
+  by: age_group
+  values:
+    1: {distance: {linear: -0.3, log: -0.35}}
+    4: {distance: {linear: -0.2, log: -0.35}, time: -0.01}
+```
+
+Choosers whose code has no entry have the entry's own terms. The three names above are never read as columns. Where both
+tables have the column, that of the persons is used.
+
 ## Where forms are accepted
 
 | Terms | Forms | Variable $x$ |
 | --- | --- | --- |
 | `distance` of [work](work-location.qmd#commute), [school](school-location.qmd) and [tour destinations](tour-destination.qmd), and of their `segments` | all but `categories` | road distance of the reference period, km |
 | `time` of the same choices, and of their `segments` | all but `categories` | road time of the reference period, minutes |
+| `zone_columns.<column>` of the same choices | all | the column, at the destination |
 
 Pairs of zones without a road path are 10,000 km and 10,000 minutes apart.

@@ -62,7 +62,7 @@ def assert_recovers(data, spec, truth):
 
 def simulate(survey, purpose):
     """Replace the observed destinations of the purpose with draws from the utility of the model's coefficients, with
-    segments of income bands"""
+    segments of income bands or of a person column"""
     ctx = survey._context()
     entry = ctx.coefficients.tour_destination[purpose]
     index = ctx.settings.purposes.index(purpose)
@@ -72,10 +72,12 @@ def simulate(survey, purpose):
     origin = ctx.population.home_zone[household]
     road = {field: road_matrix(ctx, field)[origin] for field in ("distance", "time")}
     impedance = {field: _forms.evaluate(entry[field], values) for field, values in road.items()}
-    for band, own in entry["segments"]["values"].items():
-        of_band = ctx.population.income_band[household] + 1 == band
+    by = entry["segments"]["by"]
+    for code, own in entry["segments"]["values"].items():
+        value = ctx.population.income_band[household] + 1 if by == "income_band" else ctx.population.column(by, person)
+        mine = value == code
         for field, term in own.items():
-            impedance[field][of_band] = _forms.evaluate(term, road[field][of_band])
+            impedance[field][mine] = _forms.evaluate(term, road[field][mine])
     position = logsums.need(ctx, index)
     v = destination.zone_utility(ctx, entry) + impedance["distance"] + impedance["time"]
     v += entry["logsum"] * ctx.logsums[origin, position, ctx.person_segment(ctx.segment, person)]
@@ -111,15 +113,13 @@ def test_spline_distance_recovery(survey, tmp_path):
     assert loaded["values"] == [six(result.values[place]) for place in truth]
 
 
-def test_segment_distance_recovery(survey, tmp_path):
-    segments = {"by": "income_band", "values": {1: {"distance": -0.5}, 3: {"distance": -0.05}}}
+@pytest.mark.parametrize(("by", "slopes"), [("income_band", {1: -0.5, 3: -0.05}), ("sex", {1: -0.6})])
+def test_segment_distance_recovery(survey, tmp_path, by, slopes):
+    segments = {"by": by, "values": {code: {"distance": slope} for code, slope in slopes.items()}}
     data = set_shopping(survey, distance=-0.25, time=-0.02, segments=segments)
     assert estimation.check_likelihood(data) < 1e-4
-    truth = {
-        "shopping.distance": -0.25,
-        "shopping.segments.1.distance": -0.5,
-        "shopping.segments.3.distance": -0.05,
-    }
+    truth = {"shopping.distance": -0.25}
+    truth |= {f"shopping.segments.{code}.distance": slope for code, slope in slopes.items()}
     spec = estimation.Spec(data)
     spec.free(*truth, start=0.0)
     spec.free("shopping.logsum", "shopping.intrazonal")
@@ -127,9 +127,24 @@ def test_segment_distance_recovery(survey, tmp_path):
 
     result.write(tmp_path / "estimated")
     loaded = survey.model._context.coefficients.tour_destination["shopping"]
-    values = [loaded["distance"], *(loaded["segments"]["values"][band]["distance"] for band in (1, 3))]
+    values = [loaded["distance"], *(loaded["segments"]["values"][code]["distance"] for code in slopes)]
     assert [term["value"] for term in values] == [six(result.values[place]) for place in truth]
     assert loaded["time"]["value"] == -0.02
+
+
+def test_zone_column_form_recovery(survey, tmp_path):
+    bands = {"form": "bands", "edges": [3], "values": [0.0, -0.8]}
+    data = set_shopping(survey, zone_columns={"parking_cost": bands})
+    assert estimation.check_likelihood(data) < 1e-4
+    truth = {"shopping.zone_columns.parking_cost.values.1": -0.8}
+    spec = estimation.Spec(data)
+    spec.free(*truth, start=0.0)
+    spec.free("shopping.logsum", "shopping.intrazonal")
+    result = assert_recovers(data, spec, truth)
+
+    result.write(tmp_path / "estimated")
+    loaded = survey.model._context.coefficients.tour_destination["shopping"]["zone_columns"]["parking_cost"]
+    assert loaded == bands | {"values": [0.0, six(result.values[next(iter(truth))])]}
 
 
 def test_forms_and_segments_are_the_engines(survey):
@@ -194,8 +209,11 @@ def test_work_location_recovery(survey, tmp_path):
 
 
 def test_school_location_recovery(survey):
-    truth = perturb(survey.model._context.coefficients.school_location["levels"]["primary"], "levels.primary")
+    level = survey.model._context.coefficients.school_location["levels"]["primary"]
+    truth = perturb(level, "levels.primary")
+    level["zone_columns"] = {"parking_cost": {"form": "linear", "value": 0.0}}  # in the utility, and held there
     data = estimation.school_location(survey, "primary")
+    assert data.values["levels.primary.zone_columns.parking_cost"] == 0.0
     spec = estimation.Spec(data)
     spec.free(*truth)
     assert_recovers(data, spec, truth)

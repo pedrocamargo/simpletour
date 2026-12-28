@@ -64,7 +64,6 @@ def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None =
         section=purpose,
         coefficients=entry,
         sizes={f"{purpose}.size": entry["size"]},
-        zone_columns=entry["zone_columns"],
         constants=destination.zone_constants(ctx.landuse, entry)[None],
         dropped={"no destination": int(np.count_nonzero(of_purpose & ~known))},
         alternatives=alternatives,
@@ -112,7 +111,6 @@ def _work_inputs(survey: Survey, ctx: ModelContext) -> dict[str, Any]:
         "section": "commute",
         "coefficients": commute,
         "sizes": {f"commute.sector_size.{sector}": commute["sector_size"][sector] for sector in ctx.settings.sectors},
-        "zone_columns": commute["zone_columns"],
         "constants": prices,
         "dropped": {
             "no work zone": int(np.count_nonzero(zone == -1)),
@@ -158,7 +156,6 @@ def _school_inputs(survey: Survey, ctx: ModelContext, level: str) -> dict[str, A
         "section": f"levels.{level}",
         "coefficients": entry,
         "sizes": {f"levels.{level}.size": entry["size"]},
-        "zone_columns": {},
         "constants": prices,
         "dropped": {"no school zone": int(np.count_nonzero(~known))},
     }
@@ -343,12 +340,36 @@ def _term_segment(ctx: ModelContext, coefficients: dict, person: np.ndarray, seg
     return np.broadcast_to(group, person.shape)
 
 
-def _places(section: str, coefficients: dict, columns: list[_Column], sizes: dict, zone_columns: dict) -> dict:
+class _ZoneColumn(NamedTuple):
+    """A basis function of a `zone_columns` term of a location entry"""
+
+    name: str  # its place under `zone_columns`: the column, and for a form the coefficient's key
+    term: tuple[str, int]  # the column, and the coefficient's position
+    coefficient: float
+    basis: np.ndarray  # float64 [Z]
+
+
+def _zone_columns(ctx: ModelContext, coefficients: dict) -> list[_ZoneColumn]:
+    out = []
+    for column, term in coefficients["zone_columns"].items():
+        basis_of_zones = _forms.basis(term, ctx.landuse.column(column))
+        parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
+        linear = term["form"] == "linear"  # whose key is the term's own
+        out += [
+            _ZoneColumn(column if linear else f"{column}.{name}", (column, k), coefficient, basis)
+            for k, (name, coefficient, basis) in enumerate(parts)
+        ]
+    return out
+
+
+def _places(
+    section: str, coefficients: dict, columns: list[_Column], sizes: dict, zone_columns: list[_ZoneColumn]
+) -> dict:
     """The places of a destination choice and the file's values"""
     values = {f"{section}.logsum": coefficients["logsum"]}
     values |= {f"{section}.{column.name}": column.coefficient for column in columns}
     values[f"{section}.intrazonal"] = coefficients["intrazonal"]
-    values |= {f"{section}.zone_columns.{column}": value for column, value in zone_columns.items()}
+    values |= {f"{section}.zone_columns.{column.name}": column.coefficient for column in zone_columns}
     return values | {f"{place}.{column}": value for place, size in sizes.items() for column, value in size.items()}
 
 
@@ -437,7 +458,6 @@ def _data(
     section: str,
     coefficients: dict,
     sizes: dict[str, dict[str, float]],
-    zone_columns: dict[str, float],
     constants: np.ndarray,
     dropped: dict[str, int],
     alternatives: int | None,
@@ -530,7 +550,8 @@ def _data(
 
     terms["logsum"] = np.where(np.isfinite(terms["logsum"]), terms["logsum"], 0.0)
     of_zones = {f"size.{column}": ctx.landuse.column(column) for size in sizes.values() for column in size}
-    of_zones |= {f"zone.{column}": ctx.landuse.column(column) for column in zone_columns}
+    zone_columns = _zone_columns(ctx, coefficients)
+    of_zones |= {f"zone.{column.name}": column.basis for column in zone_columns}
     terms |= {key: values[zones] for key, values in of_zones.items()}
     if districts is not None:
         ids, district = np.unique(ctx.landuse.column(districts), return_inverse=True)
@@ -545,7 +566,12 @@ def _data(
 
     values = _places(section, coefficients, columns, sizes, zone_columns)
     term_places = {f"{section}.{column.name}": (section, *column.term) for column in columns}
+    term_places |= {
+        f"{section}.zone_columns.{column.name}": (f"{section}.zone_columns", None, *column.term)
+        for column in zone_columns
+    }
     term_names = [column.name for column in columns]
+    zone_names = [column.name for column in zone_columns]
 
     def loglike(spec: Spec) -> Any:
         from biogeme.expressions import Elem, Variable, log
@@ -554,7 +580,7 @@ def _data(
         shared = {"logsum": spec._at(f"{section}.logsum")}
         shared |= {key: spec._at(f"{section}.{key}") for key in term_names}
         shared["intra"] = spec._at(f"{section}.intrazonal")
-        shared |= {f"zone.{column}": spec._at(f"{section}.zone_columns.{column}") for column in zone_columns}
+        shared |= {f"zone.{column}": spec._at(f"{section}.zone_columns.{column}") for column in zone_names}
         by_kind = [[(column, spec._at(f"{place}.{column}")) for column in size] for place, size in sizes.items()]
         utilities, available = {}, {}
         if districts is not None:  # betas of the likelihood alone, which no file holds

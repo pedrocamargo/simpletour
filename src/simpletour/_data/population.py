@@ -74,7 +74,11 @@ def _numeric_columns(table: pd.DataFrame, ids: tuple[str, ...]) -> dict[str, np.
 
 
 def check_columns(
-    households: Path, persons: Path, named: Iterable[tuple[str, tuple[str, ...], str]], names: dict[str, str]
+    households: Path,
+    persons: Path,
+    named: Iterable[tuple[str, tuple[str, ...], str]],
+    names: dict[str, str],
+    integers: Iterable[tuple[str, tuple[str, ...], str]] = (),
 ) -> None:
     """Check that the household and person columns named by coefficient files are complete numbers
 
@@ -87,10 +91,12 @@ def check_columns(
         and the column name.
     names : dict of str to str
         `population.columns`: the files' name of a column by simpletour's name of it.
+    integers : iterable of (str, tuple of str, str), optional
+        As `named`, the columns that must hold integers too.
     """
     paths = {"household": households, "person": persons}
     columns: dict[str, dict[str, np.ndarray]] = {}
-    for file, tables, name in named:
+    for (file, tables, name), integer in [*((n, False) for n in named), *((n, True) for n in integers)]:
         for table in tables:
             if table == "household" and name in DERIVED_COLUMNS:
                 break
@@ -98,9 +104,11 @@ def check_columns(
                 rows = read_table(paths[table], (), f"inputs.{table}s", names)
                 columns[table] = _numeric_columns(rows, ID_COLUMNS[table])
             if name in columns[table]:
-                if not np.isfinite(columns[table][name]).all():
-                    where = paths[table].name
+                values, where = columns[table][name], paths[table].name
+                if not np.isfinite(values).all():
                     raise ValueError(f"{where}: column {name!r}, named in {file}, has missing or infinite values")
+                if integer and (values % 1).any():
+                    raise ValueError(f"{where}: column {name!r}, named in {file}, must hold integers")
                 break
         else:
             raise ValueError(f"{file}: unknown numeric {' or '.join(tables)} column {name!r}")

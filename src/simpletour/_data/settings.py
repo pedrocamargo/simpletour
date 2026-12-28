@@ -335,10 +335,11 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
 class Segments:
     """The spec of a location entry's `segments`: other terms for the choosers of some segments
 
-    `by` is income_band (1 to the number of bands), person_type (a name of the settings) or car_sufficiency (0 no car,
-    1 fewer cars than adults, 2 at least one per adult); `values` maps a segment to its `distance`, `time` and
-    `same_district` terms, which replace those of the entry for its choosers. Parsed: {"by": ..., "values": {segment:
-    {key: term}}}, with only the keys a segment gives.
+    `by` is income_band (1 to the number of bands), person_type (a name of the settings), car_sufficiency (0 no car,
+    1 fewer cars than adults, 2 at least one per adult) or an integer column of the persons or households table, whose
+    codes are the segments; `values` maps a segment to its `distance`, `time` and `same_district` terms, which replace
+    those of the entry for its choosers. Parsed: {"by": ..., "values": {segment: {key: term}}}, with only the keys a
+    segment gives.
     """
 
     BY = ("income_band", "person_type", "car_sufficiency")
@@ -351,13 +352,15 @@ class Segments:
         if not value.get("values"):
             return {"by": None, "values": {}}
         by = value.get("by")
-        if by not in self.BY:
-            raise ValueError(f"{where}.by: expected one of {', '.join(self.BY)}, got {by!r}")
-        allowed = self.segments[by]
+        if not isinstance(by, str):
+            raise ValueError(f"{where}.by: expected one of {', '.join(self.BY)} or a population column, got {by!r}")
+        allowed = self.segments.get(by)  # None: the codes of a population column
         values = check_mapping(value.get("values"), f"{where}.values")
         out = {}
         for segment, entry in values.items():
-            if segment not in allowed:
+            if allowed is None:
+                segment = check_number(segment, f"{where}.values: a code of the population column {by!r}", int)
+            elif segment not in allowed:
                 expected = ", ".join(map(str, allowed))
                 raise ValueError(f"{where}.values: unknown {by} {segment!r}; expected one of {expected}")
             entry = check_mapping(entry, _sub(f"{where}.values", segment), tuple(self.terms))
@@ -916,7 +919,8 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         "person_columns": (None, Term(), "column"),
     }
     wfh["hybrid"] = (None, wfh | {"commute_probability": float}, "tier")
-    commute = location | {"sector_size": (settings.sectors, columns, "sector"), "zone_columns": columns}
+    zonal = (tuple(landuse.columns), Term(), "numeric land-use column")
+    commute = location | {"sector_size": (settings.sectors, columns, "sector"), "zone_columns": zonal}
     work = location_file("work_location.yml", {"work_from_home": wfh, "commute": commute})
     for name, tier in work["work_from_home"]["hybrid"].items():
         where = f"work_location.yml: work_from_home.hybrid.{name}"
@@ -927,7 +931,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for sector in settings.sectors:
         _check_size(work["commute"]["sector_size"].get(sector), f"work_location.yml: commute.sector_size.{sector}")
 
-    levels = (settings.school_levels, {"size": columns} | location, "school level")
+    levels = (settings.school_levels, {"size": columns} | location | {"zone_columns": zonal}, "school level")
     school = location_file("school_location.yml", {"levels": levels})
     for level in settings.school_levels:
         _check_size(school["levels"].get(level, {}).get("size"), f"school_location.yml: levels.{level}.size")
@@ -962,7 +966,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     usual = dict(zip(settings.purposes, settings.usual_location, strict=True))
     destination = _by_purpose(
         _read_yaml(folder / file),
-        {"size": columns} | location | {"zone_columns": columns, "zone_constants": (None, float, "zone")},
+        {"size": columns} | location | {"zone_columns": zonal, "zone_constants": (None, float, "zone")},
         [p for p in settings.purposes if usual[p] is None],
         file,
         [p for p in purposes if usual.get(p, USUAL_LOCATIONS.get(p)) is None],
@@ -974,11 +978,11 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
             if zone not in zone_ids:
                 raise ValueError(f"{file}: {purpose}.zone_constants: unknown zone id {zone!r}")
 
-    _check_districts(settings, landuse, "work_location.yml: commute", work["commute"])
-    for level, entry in school["levels"].items():
-        _check_districts(settings, landuse, f"school_location.yml: levels.{level}", entry)
-    for purpose, entry in destination.items():
-        _check_districts(settings, landuse, f"{file}: {purpose}", entry)
+    choices = [("work_location.yml: commute", work["commute"])]
+    choices += [(f"school_location.yml: levels.{level}", entry) for level, entry in school["levels"].items()]
+    choices += [(f"{file}: {purpose}", entry) for purpose, entry in destination.items()]
+    for where, entry in choices:
+        _check_districts(settings, landuse, where, entry)
 
     departure = _load_departure_mode(settings, landuse)
     stops = _load_stops(settings, columns)
@@ -995,8 +999,14 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     for entry in stops["frequency"].values():
         named += [("stops.yml", person, name) for name in entry["person_columns"]]
         named += [("stops.yml", household, name) for name in entry["household_columns"]]
+    by_column = [
+        (f"{where}.segments.by", either, by)
+        for where, entry in choices
+        if (by := entry["segments"]["by"]) and by not in Segments.BY
+    ]
     if population:
-        check_columns(settings.households_path, settings.persons_path, named, settings._population_columns)
+        paths, renamed = (settings.households_path, settings.persons_path), settings._population_columns
+        check_columns(*paths, named, renamed, integers=by_column)
 
     return Coefficients(
         departure_mode=departure,

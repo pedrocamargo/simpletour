@@ -24,7 +24,7 @@ def test_a_by_term_has_the_term_of_each_code():
     x, band = np.array([0.0, 2.0, 2.0]), np.array([0, 0, 1])
     np.testing.assert_allclose(_forms.evaluate(term, x, band), [0.0, 2.0, 3.0 * np.log(3.0)])
     assert _forms.places("x", term) == ["x.values.0", "x.values.1", "x.by.2.value"]
-    assert _forms.Term(by={"income_band": {1: 0, 2: 1}}).parse(_forms.plain(term), "x") == term
+    assert _forms.Term(by={"income_band": {1: 0, 2: 1}}).parse(_forms.plain(term), "file.yml: x") == term
     with pytest.raises(ValueError, match="takes no `by`"):
         _forms.Term().parse(DISTANCE, "file.yml: x")
 

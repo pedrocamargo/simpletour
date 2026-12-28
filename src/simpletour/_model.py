@@ -27,7 +27,17 @@ from simpletour._data.population import Population
 from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
-from simpletour._steps import cars, departure_mode, location, logsums, long_term, parking, stops, tours
+from simpletour._steps import (
+    cars,
+    departure_mode,
+    location,
+    logsums,
+    long_term,
+    out_of_home,
+    parking,
+    stops,
+    tours,
+)
 
 if TYPE_CHECKING:
     from aequilibrae.matrix import AequilibraeMatrix
@@ -211,14 +221,15 @@ class DemandModel:
         self._drive(long_term.run, "logsums", "location", "cars")
 
     def run_short_term(self) -> None:
-        """The tours, their destinations, departure times, modes and stops, and the trips
+        """The tours, their destinations, departure times, modes and stops, the out-of-home tours and the trips
 
-        Calls `choose_tours`, `choose_departure_and_mode`, `choose_stops` and `build_trips`. The long-term decisions
-        must have been made or loaded.
+        Calls `choose_tours`, `choose_departure_and_mode`, `choose_stops`, `choose_out_of_home` and `build_trips`. The
+        long-term decisions must have been made or loaded.
         """
         self.choose_tours()
         self.choose_departure_and_mode()
         self.choose_stops()
+        self.choose_out_of_home()
         self.build_trips()
 
     def load_long_term_decisions(self, households: str | Path, persons: str | Path) -> None:
@@ -300,8 +311,13 @@ class DemandModel:
         """The stops of every tour, on the way out and back"""
         self._step("stops", stops.run)
 
+    def choose_out_of_home(self) -> None:
+        """The out-of-home tours from the primary destination of the tours of the anchor purposes of out_of_home.yml,
+        with their purposes, destinations, hours and modes; none without the file"""
+        self._step("out_of_home", out_of_home.run)
+
     def build_trips(self) -> None:
-        """The trips of the tours"""
+        """The trips of the tours and the out-of-home tours"""
         self._step("trips", trips.build)
 
     @property
@@ -358,6 +374,37 @@ class DemandModel:
         }
 
     @property
+    def out_of_home_tours(self) -> pd.DataFrame:
+        """The out-of-home tours, one row per tour, with the columns of
+        [Outputs](../files/outputs.qmd#out-of-home-tours)
+
+        As out_of_home_tours.parquet holds them: `tour_id`; `anchor_tour_id`, the tour of `tours` during whose stay it
+        is made; `person_id`, `household_id`; `purpose`; `anchor_zone_id`, the primary destination of the anchor tour,
+        where it starts and ends; `destination_id`; `mode`; `out_hour` and `ret_hour`, the clock hours of leaving the
+        anchor and of being back; and `out_period` and `ret_period`, theirs. None in a model without out_of_home.yml.
+        """
+        return pd.DataFrame(self._out_of_home_columns())
+
+    def _out_of_home_columns(self) -> dict[str, Any]:
+        ctx, tours, own = self._context, self._context.tours, self._context.out_of_home
+        population, settings, anchor = ctx.population, ctx.settings, own.anchor_index
+        periods = [period.name for period in settings.periods]
+        return {
+            "tour_id": own.tour_id,
+            "anchor_tour_id": tours.tour_id[anchor],
+            "person_id": population.person_id[tours.person_index[anchor]],
+            "household_id": population.household_id[tours.household_index[anchor]],
+            "purpose": _named(own.purpose, settings.purposes),
+            "anchor_zone_id": _ids(self.zone_ids, tours.destination[anchor]),
+            "destination_id": _ids(self.zone_ids, own.destination),
+            "mode": _named(own.mode, settings._mode_table.names),
+            "out_hour": _clock_hours(settings, own.out_hour),
+            "ret_hour": _clock_hours(settings, own.ret_hour),
+            "out_period": _named(own.out_period, periods),
+            "ret_period": _named(own.ret_period, periods),
+        }
+
+    @property
     def trips(self) -> pd.DataFrame:
         """The trips of the tours, one row per trip, with the columns of [Outputs](../files/outputs.qmd#trips)
 
@@ -366,7 +413,8 @@ class DemandModel:
         `destination_id`, centroids, a station's where the trip ends or starts at one; `dest_purpose`, the purpose at
         the trip's destination, `home` on the way back; `period` and `hour`, the clock hour, of the departure from home
         or back; `assignment_class`, missing where the trip is not assigned; and `income_band`, the household's, from 1.
-        Purposes, modes, periods and classes are categoricals in the order of the settings.
+        Purposes, modes, periods and classes are categoricals in the order of the settings. The trips of the
+        out-of-home tours come last, with their `tour_id`, `purpose` and `mode`.
         """
         return pd.DataFrame(self._trip_columns())
 
@@ -378,7 +426,7 @@ class DemandModel:
         home = np.where(trip.dest_purpose >= 0, trip.dest_purpose, len(purposes))
         return {
             "trip_id": trip.trip_id,
-            "tour_id": tours.tour_id[tour],
+            "tour_id": trip.trip_id // 10,  # that of an out-of-home tour is not its anchor's, at `tour`
             "person_id": population.person_id[tours.person_index[tour]],
             "household_id": population.household_id[tours.household_index[tour]],
             "purpose": _named(trip.purpose, purposes),
@@ -616,7 +664,8 @@ class DemandModel:
         """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
 
         The tables of `tours`, `trips`, `households` and `persons`, which `run()` fills, with the seed of the settings
-        in their metadata. Purposes, modes, periods and classes are dictionary columns.
+        in their metadata. Purposes, modes, periods and classes are dictionary columns. A model with out-of-home tours
+        also writes out_of_home_tours.parquet, the table of `out_of_home_tours`.
 
         Parameters
         ----------
@@ -645,6 +694,8 @@ class DemandModel:
         # One table at a time, without copies: together, those of a large region need more memory than the feedback loop
         write("tours", pd.DataFrame(self._tour_columns(), copy=False))
         write("trips", pd.DataFrame(self._trip_columns(), copy=False))
+        if self._context.coefficients.out_of_home:
+            write("out_of_home_tours", pd.DataFrame(self._out_of_home_columns(), copy=False))
         write("household_choices", self.households)
         write("person_choices", self.persons)
         if logsums:

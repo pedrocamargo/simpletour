@@ -37,7 +37,7 @@ ignored = {}  # the values of the unknown keys of the model's files, by file and
 GROUPS = {
     "Inputs": ["settings", "landuse", "households", "persons", "centroids", "skims"],
     "Long term": ["work_location", "school_location", "car_ownership"],
-    "Short term": ["tour_frequency", "tour_destination", "departure_mode", "stops"],
+    "Short term": ["tour_frequency", "tour_destination", "departure_mode", "stops", "out_of_home"],
     "Outputs": ["trips", "assignment"],
 }
 TITLES = {
@@ -45,6 +45,7 @@ TITLES = {
     "work_location": "Work from home and work zone",
     "school_location": "School zone",
     "departure_mode": "Departure time and mode",
+    "out_of_home": "Out-of-home tours",
 }
 
 NOT_READ = {
@@ -75,6 +76,7 @@ CHARTS = {
         ("Purpose of the stop, by the purpose of the tour", charts.stop_purposes),
         ("Constant of each stop frequency alternative, against no stop", charts.stop_numbers),
     ],
+    "out_of_home": [],  # its simulator draws them
 }
 
 SUFFICIENCY = ("no car", "fewer cars than adults", "a car per adult")
@@ -109,6 +111,11 @@ TARGET_NODES = {
     "trip_distances": "tour_destination",
     "trip_departure_hours": "departure_mode",
     "mode_trip_distances": "departure_mode",
+    "out_of_home_rates": "out_of_home",
+    "out_of_home_purposes": "out_of_home",
+    "out_of_home_mode_shares": "out_of_home",
+    "out_of_home_distances": "out_of_home",
+    "out_of_home_hours": "out_of_home",
 }
 
 
@@ -200,10 +207,9 @@ def open_model(settings_path: str, targets_path: str = "") -> str:
     try:
         warnings = _checks.check_model(path, population=False).to_dict("records")
         settings, landuse, coefficients = _cached_read(path)
-        groups = {
-            label: [node for node in nodes if node != "centroids" or settings.centroids_path is not None]
-            for label, nodes in GROUPS.items()
-        }
+        absent = {"centroids"} if settings.centroids_path is None else set()
+        absent |= set() if coefficients.out_of_home else {"out_of_home"}
+        groups = {label: [node for node in nodes if node not in absent] for label, nodes in GROUPS.items()}
         nodes = [node for group in groups.values() for node in group]
         links = {node: f"#{node}" for node in nodes} | {"logsums": "#departure_mode"}
         diagram = model_diagram(path, links=links)
@@ -536,7 +542,60 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
         title = "Number of stops on a leg with stops"
         tables["stops"].insert(1, {"title": title, "kind": "utility", "columns": columns, "rows": rows})
     tables["departure_mode"] = _departure_tables(path, settings, coefficients.departure_mode)
+    if coefficients.out_of_home:
+        tables["out_of_home"] = _out_of_home_tables(settings, landuse, coefficients.out_of_home)
     return tables
+
+
+def _out_of_home_tables(settings, landuse, entry: dict) -> list[dict]:
+    purposes, modes, anchors = settings.purposes, settings._mode_table.names, entry["anchors"]
+    made = [p for p in purposes if p in entry["destination"]]
+    numbers = [
+        row
+        for anchor, section in entry["number"].items()
+        for row in _alternative_rows(f"number.{anchor}.", section, f"{anchor}: ", ())
+    ]
+    allowed = [
+        {"name": mode, "values": [int(a) for a in entry["allowed"][m]], "keys": []} for m, mode in enumerate(modes)
+    ]
+
+    def by_anchor(title: str, section: str, mapping: Callable) -> dict:
+        return _table(title, {a: (f"{section}.{a}.", mapping(a)) for a in anchors}, "plain")
+
+    departure = by_anchor(
+        "Departure terms by hour of leaving",
+        "departure",
+        lambda a: {f"{h:02d}:00": float(v) for h, v in enumerate(entry["departure"][a])},
+    )
+    return [
+        {
+            "title": "Number of tours during the stay, against none",
+            "kind": "utility",
+            "columns": [f"{k} tour{'s' * (k > 1)}" for k in range(1, entry["max_per_tour"] + 1)],
+            "rows": numbers,
+        },
+        by_anchor("Purpose: weights by the anchor tour's purpose", "purpose", lambda a: entry["purpose"][a]),
+        _table(
+            "Destination by purpose",
+            {p: (f"destination.{p}.", _without(entry["destination"][p], "size")) for p in made},
+        ),
+        _sizes(
+            "Destination size terms",
+            {p: (f"destination.{p}.size.", entry["destination"][p]["size"]) for p in made},
+            landuse,
+        ),
+        departure | {"collapsed": True},
+        by_anchor("Hours away", "duration", lambda a: {f"{h} hours": v for h, v in enumerate(entry["duration"][a])}),
+        {"title": "Modes allowed by the anchor tour's mode", "kind": "plain", "columns": list(modes), "rows": allowed},
+        _table(
+            "Mode constants",
+            {
+                p: (f"mode.constant.{p}.", dict(zip(modes, entry["constant"][purposes.index(p)].tolist(), strict=True)))
+                for p in made
+            },
+        ),
+        _table("Time and cost", {"value": ("mode.", {"time": entry["time"], "cost": entry["cost"]})}, "plain"),
+    ]
 
 
 def _departure_tables(path: Path, settings, d) -> list[dict]:
@@ -686,6 +745,12 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
                     use(kind, column, "stops", f"{part}.{purpose}.{section}")
             for column in entry["zone_columns"]:
                 use("land use", column, "stops", f"{part}.{purpose}.zone_columns")
+    if coefficients.out_of_home:
+        for anchor, section in coefficients.out_of_home["number"].items():
+            for column in section["person_columns"]:
+                use("person or household", column, "out_of_home", f"number.{anchor}.person_columns")
+            for column in section["zone_columns"]:
+                use("land use", column, "out_of_home", f"number.{anchor}.zone_columns")
     _by_uses(coefficients, use)
     # A column that another file says is a person's, or a household's, is listed once
     for kind, column in [key for key in uses if key[0] == "person or household"]:
@@ -712,6 +777,8 @@ def _by_uses(coefficients, use: Callable) -> None:
     nodes |= {"tour_destination": coefficients.tour_destination, "stops": stops}
     nodes["departure_mode"] = coefficients.departure_mode.person_columns
     nodes["car_ownership"] = coefficients.car_ownership
+    if coefficients.out_of_home:
+        nodes["out_of_home"] = coefficients.out_of_home["number"]
     for node, tree in nodes.items():
         for column in dict.fromkeys(model_settings._by_columns(tree)):
             use("household" if node == "car_ownership" else "person or household", column, node, "by")
@@ -727,11 +794,13 @@ def _tables_of_sizes(coefficients) -> dict[str, dict[str, dict]]:
     destination = {f"{p}.size": e["size"] for p, e in coefficients.tour_destination.items()}
     destination |= {f"{p}.zone_columns": e["zone_columns"] for p, e in coefficients.tour_destination.items()}
     stops = {f"location.size.{p}": w for p, w in coefficients.stops["location"]["size"].items()}
+    own = coefficients.out_of_home["destination"] if coefficients.out_of_home else {}
     return {
         "work_location": work | {"commute.zone_columns": commute["zone_columns"]},
         "school_location": school,
         "tour_destination": destination,
         "stops": stops,
+        "out_of_home": {f"destination.{p}.size": e["size"] for p, e in own.items()},
     }
 
 
@@ -745,7 +814,9 @@ def _simulator(settings, landuse, coefficients) -> dict:
     most = coefficients.stops["max_per_leg"]
     numbers = coefficients.stops["number"] if most > 1 else {}
     wfh = wfh_tiers(coefficients.work_location["work_from_home"])
+    own = coefficients.out_of_home
     entries = (*wfh.values(), *frequency.values(), *stops.values(), *numbers.values())
+    entries += tuple(own["number"].values()) if own else ()
     named = [car["zone_columns"], *(entry["zone_columns"] for entry in entries), *d.zone_columns.values()]
     zone_columns = list(dict.fromkeys(c for each in named for c in each if c not in settings.accessibility))
     los = dict(zip(terms.LOS_PARAMS, settings._los_params.tolist(), strict=True))
@@ -825,6 +896,27 @@ def _simulator(settings, landuse, coefficients) -> dict:
         "stops": [stops[p] for p in settings.purposes],
         "maxStops": most,
         "stopNumbers": [numbers[p] for p in settings.purposes] if numbers else [],
+        "outOfHome": _out_of_home_data(settings, own),
+    }
+
+
+def _out_of_home_data(settings, entry: dict) -> dict | None:
+    """The out-of-home tours' terms, those by purpose keyed by the purpose's position"""
+    if not entry:
+        return None
+    at = settings.purposes.index
+    return {
+        "anchors": [at(a) for a in entry["anchors"]],
+        "max": entry["max_per_tour"],
+        "number": {at(a): section for a, section in entry["number"].items()},
+        "purpose": {at(a): [w.get(p, 0.0) for p in settings.purposes] for a, w in entry["purpose"].items()},
+        "destination": {at(p): _without(e, "size") for p, e in entry["destination"].items()},
+        "departure": {at(a): v.tolist() for a, v in entry["departure"].items()},
+        "duration": {at(a): v for a, v in entry["duration"].items()},
+        "allowed": entry["allowed"].tolist(),
+        "constant": entry["constant"].tolist(),
+        "time": entry["time"],
+        "cost": entry["cost"],
     }
 
 

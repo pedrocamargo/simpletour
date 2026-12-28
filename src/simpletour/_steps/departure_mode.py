@@ -14,6 +14,7 @@ import pandas as pd
 
 from simpletour import _forms
 from simpletour import _terms as terms
+from simpletour._data.containers import OutOfHomeTours
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
 from simpletour._steps.common import (
@@ -101,6 +102,7 @@ def run(
         setattr(tours, name, values)
     found = tours.mode >= 0
     ctx.tours = tours if found.all() else tours.take(found)
+    ctx.out_of_home = OutOfHomeTours.empty(0)  # of the earlier tours
     logger.info("Dropped %d of %d tours without an available mode", len(tours) - len(ctx.tours), len(tours))
     return of_persons
 

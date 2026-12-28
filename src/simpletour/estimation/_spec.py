@@ -72,6 +72,8 @@ class EstimationData:
     loglike: Callable[[Spec], Any]
     finish: Callable[[dict], dict] | None = None
     floors: dict[str, float] = field(default_factory=dict)
+    # Puts values into the data of a file that isn't one of purposes' entries, in place: `out_of_home`
+    _write: Callable[[dict, dict], None] | None = field(default=None, repr=False)
     # Of `work_location` and `school_location`: the survey and "work" or the school level, for estimate_usual_location
     _usual: tuple[Any, str] | None = field(default=None, repr=False)
     # The places that are coefficients of the distance and time terms of a location entry: the entry's section, the
@@ -89,6 +91,10 @@ def _purpose_key(file: str, place: str) -> int | None:
     """The position of the purpose among the keys of a place, None for a place that is not by purpose"""
     if file in ("tour_frequency", "tour_destination"):
         return 0
+    if file == "out_of_home":  # by purpose at the second key; of `mode`, only its constants, at the fourth
+        if place.startswith("mode."):
+            return 3 if place.startswith("mode.constant.") else None
+        return 1
     of_modes = ("person_columns.", "zone_columns.", "distance.")  # by mode, not by purpose
     return 1 if file == "departure_mode" and not place.startswith(of_modes) else None
 
@@ -98,9 +104,10 @@ def _with_purpose(file: str, place: str, purpose: str) -> str | None:
     at = _purpose_key(file, place)
     if at is None:
         return None
-    keys = place.split(".")
+    stem, i = _element(place)  # the purpose may be the last key, before the index
+    keys = stem.split(".")
     keys[at] = purpose
-    return ".".join(keys)
+    return ".".join(keys) + ("" if i is None else f"[{i}]")
 
 
 class Spec:
@@ -332,9 +339,12 @@ class Result:
                 "after `calibrate`, `write_coefficients` to a folder and `load_coefficients` it"
             )
         path = folder / f"{name}.yml"
+        settings = dataclasses.replace(ctx.settings, coefficients_folder=folder)
+        if self.data._write:
+            self._write_sections(folder, settings)
+            return
         if not path.is_file():
             shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
-        settings = dataclasses.replace(ctx.settings, coefficients_folder=folder)
         before = load_coefficients(settings, ctx.landuse, population=False)
         purposes = list(before.tour_destination) if name == "tour_destination" else settings.purposes
         raw = _unshared(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
@@ -453,6 +463,29 @@ class Result:
                     file.unlink()
                 else:
                     file.write_bytes(original)
+            raise
+        self.data.model.load_coefficients(folder)
+
+    # `write` of a file that may be missing, and whose values its data puts
+    def _write_sections(self, folder: Path, settings: Settings) -> None:
+        ctx, name = self.data.model._context, self.data.file
+        path, own = folder / f"{name}.yml", ctx.settings.coefficients_folder / f"{name}.yml"
+        if not (folder.is_dir() and any(folder.iterdir())):
+            shutil.copytree(ctx.settings.coefficients_folder, folder, dirs_exist_ok=True)
+        elif not path.is_file() and own.is_file():
+            shutil.copy(own, path)
+        original = path.read_bytes() if path.is_file() else None
+        raw = _unshared(yaml.safe_load(original) or {}) if original else {}
+        assert self.data._write is not None
+        self.data._write(raw, {place: _six(value) for place, value in self.values.items()})
+        path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
+        try:
+            load_coefficients(settings, ctx.landuse)
+        except Exception:  # the folder loads again
+            if original is None:
+                path.unlink()
+            else:
+                path.write_bytes(original)
             raise
         self.data.model.load_coefficients(folder)
 

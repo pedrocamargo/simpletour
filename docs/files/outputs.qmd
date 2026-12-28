@@ -22,6 +22,7 @@ the last iteration.
 | --- | --- | --- |
 | `demand_results/tours_iter_<nn>.parquet` | [Tours](#tours) | [`write_outputs`](`~simpletour.DemandModel.write_outputs`) |
 | `demand_results/trips_iter_<nn>.parquet` | [Trips](#trips) | `write_outputs` |
+| `demand_results/out_of_home_tours_iter_<nn>.parquet` | [Out-of-home tours](#out-of-home-tours), of a model with [`out_of_home.yml`](out-of-home.qmd) | `write_outputs` |
 | `demand_results/household_choices_iter_<nn>.parquet` | [Households](#households) and their cars | `write_outputs` |
 | `demand_results/person_choices_iter_<nn>.parquet` | [Persons](#persons) and their usual locations | `write_outputs` |
 | `demand_results/summary_iter_<nn>.parquet` | Tours, trips, person km, vehicle km and parking paid by purpose, mode and period, the [summary](../concepts/scenarios.qmd#summary-of-a-run) that [`compare`](`~simpletour.compare`) compares between runs | `write_outputs` |
@@ -57,21 +58,40 @@ One row per tour, in the order of the persons, then of their tours.
 | `stop_out2_purpose`, `stop_out2_zone_id`, `stop_ret2_purpose`, … | category, int | those of the second and third stops, in travel order, where [`max_per_leg`](stops.qmd#number) is above 1 |
 | `income_band` | int | the household's [income band](departure-mode.qmd#utility), from 1 |
 
+## Out-of-home tours {#out-of-home-tours}
+
+One row per [out-of-home tour](out-of-home.qmd), in [`out_of_home_tours`](`~simpletour.DemandModel.out_of_home_tours`).
+They are not in [tours](#tours), which are home-based.
+
+| Column | Type | Content |
+| --- | --- | --- |
+| `tour_id` | int | `person_id` * 100 + 1, 2, …, in the order of the person's out-of-home tours; no home-based tour has these ids |
+| `anchor_tour_id` | int | the tour in [tours](#tours) from whose primary destination it starts |
+| `person_id`, `household_id` | int | its person and household |
+| `purpose` | category | its purpose |
+| `anchor_zone_id`, `destination_id` | int | the anchor tour's destination zone and its own |
+| `mode` | category | its mode |
+| `out_hour`, `ret_hour` | int | the clock hours of leaving the anchor and of the way back, 0 to 23 |
+| `out_period`, `ret_period` | category | their periods |
+
 ## Trips {#trips}
 
-One row per trip, in tour order, then travel order. A leg is one trip, or two through its station, or one more for each of its
-stops, so a tour has two to four, and up to eight where [`max_per_leg`](stops.qmd#number) allows more stops.
+One row per trip. Those of home-based tours come first, in tour order, then travel order. A leg is one trip, or two
+through its station, or one more for each of its stops, so a tour has two to four, and up to eight where
+[`max_per_leg`](stops.qmd#number) allows more stops. The two trips of each [out-of-home tour](#out-of-home-tours)
+follow: leg 0 from the anchor, whose `dest_purpose` is the tour's purpose, and leg 1 back, whose `dest_purpose` is the
+anchor tour's.
 
 | Column | Type | Content |
 | --- | --- | --- |
 | `trip_id` | int | from 1 within the tour |
-| `tour_id` | int | its tour in [tours](#tours) |
+| `tour_id` | int | its tour in [tours](#tours) or [out-of-home tours](#out-of-home-tours) |
 | `person_id`, `household_id` | int | its person and household |
 | `purpose`, `mode` | category | the tour's purpose and mode |
 | `leg` | int | 0 outbound, 1 return |
 | `origin_id`, `destination_id` | int | centroids: zones, or a station's where the trip ends or starts at one |
-| `dest_purpose` | category | the purpose at the trip's destination, `home` on the way back |
-| `period`, `hour` | category, int | period and clock hour of the leg's departure from home or back |
+| `dest_purpose` | category | the purpose at the trip's destination: `home` on the way back, the anchor tour's on the way back of an out-of-home tour |
+| `period`, `hour` | category, int | period and clock hour of the leg's departure: from home or the anchor, or back |
 | `assignment_class` | category | its [assignment class](modes.qmd#assignment-classes), missing where it is not assigned |
 | `income_band` | int | the household's, from 1 |
 

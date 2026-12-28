@@ -1,0 +1,188 @@
+import shutil
+from dataclasses import replace
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+from region import SyntheticSupply, set_skims
+from test_settings import edit
+
+from simpletour import DemandModel
+from simpletour._data.settings import load_coefficients
+
+
+def model_with(region, tmp_path, keys: list, value) -> DemandModel:
+    """A model of the region whose out_of_home.yml has `value` at `keys`, with skims"""
+    folder = shutil.copytree(region.parent, tmp_path / "model", ignore=shutil.ignore_patterns("output"))
+    edit(folder / "coefficients" / "out_of_home.yml", keys, value)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    return model
+
+
+def test_out_of_home_tours_are_made_during_the_stay_at_the_anchor(region, tmp_path):
+    # every mode of the region that may make them
+    demand_model = model_with(
+        region, tmp_path, ["mode", "allowed", "other"], ["walk", "bike", "walk_transit", "car_passenger"]
+    )
+    demand_model.run()
+    own, tours, trips = demand_model.out_of_home_tours, demand_model.tours, demand_model.trips
+    assert len(own) > 200
+    assert own["tour_id"].is_unique
+    assert not own["tour_id"].isin(tours["tour_id"]).any()
+    anchor = tours.set_index("tour_id").loc[own["anchor_tour_id"]].reset_index()
+    assert anchor["purpose"].isin(["work", "education"]).all()
+    assert (own["anchor_zone_id"].to_numpy() == anchor["destination_id"].to_numpy()).all()
+    assert (own["person_id"].to_numpy() == anchor["person_id"].to_numpy()).all()
+
+    # Within the stay, in hours from the start of the model day, and clear of one another
+    start = demand_model.settings.day_start
+    out, ret = (own["out_hour"].astype(int) - start) % 24, (own["ret_hour"].astype(int) - start) % 24
+    assert (out > (anchor["out_hour"].astype(int) - start) % 24).all()
+    assert (ret <= (anchor["ret_hour"].astype(int) - start) % 24).all()
+    assert (ret - out).between(0, 3).all()
+    ordered = own.assign(out=out, ret=ret).sort_values(["anchor_tour_id", "out", "ret"])
+    previous = ordered.groupby("anchor_tour_id")["ret"].shift()
+    assert previous.notna().any()
+    assert not (ordered["out"] < previous).any()
+    assert ordered["tour_id"].is_monotonic_increasing  # numbered in time order
+    of_anchor = own["purpose"].astype(str).to_numpy() == anchor["purpose"].astype(str).to_numpy()
+    assert of_anchor.any()
+    assert (own["destination_id"].to_numpy() != own["anchor_zone_id"].to_numpy())[of_anchor].all()
+
+    drivers = anchor["mode"].to_numpy() == "car_driver"
+    assert own.loc[drivers, "mode"].isin(["car_driver", "walk"]).all()
+    assert own.loc[~drivers, "mode"].isin(["walk", "bike", "walk_transit", "car_passenger"]).all()
+
+    assert trips["trip_id"].is_unique
+    of_own = trips[trips["tour_id"].isin(own["tour_id"])]
+    assert len(of_own) == 2 * len(own)
+    there, back = of_own[of_own["leg"] == 0], of_own[of_own["leg"] == 1]
+    for column in ("purpose", "mode", "destination_id"):
+        assert (there[column].astype(str).to_numpy() == own[column].astype(str).to_numpy()).all()
+    assert (there["origin_id"].to_numpy() == own["anchor_zone_id"].to_numpy()).all()
+    assert (back["destination_id"].to_numpy() == own["anchor_zone_id"].to_numpy()).all()
+    assert (there["dest_purpose"].astype(str) == there["purpose"].astype(str)).all()
+    assert (back["dest_purpose"].astype(str).to_numpy() == anchor["purpose"].astype(str).to_numpy()).all()
+    assert demand_model.summary()["trips"].sum() == len(trips)
+
+    demand_model.write_outputs(tmp_path, iteration=2)
+    pd.testing.assert_frame_equal(
+        pd.read_parquet(tmp_path / "out_of_home_tours_iter_02.parquet"), own, check_categorical=False
+    )
+
+
+def test_out_of_home_tours_move_no_other_choice(demand_model, region, tmp_path):
+    demand_model.run()
+    without = model_with(region, tmp_path, ["max_per_tour"], 0)
+    without.run()
+    assert without.out_of_home_tours.empty
+    pd.testing.assert_frame_equal(without.tours, demand_model.tours)
+    trips = demand_model.trips
+    home = trips[trips["tour_id"].isin(demand_model.tours["tour_id"])]
+    pd.testing.assert_frame_equal(without.trips, home)
+
+
+@pytest.mark.parametrize(
+    ("keys", "value", "match"),
+    [
+        (["max_per_tour"], 4, "expected 0 to 3"),
+        (["anchors"], ["work", "gym"], "unknown purpose 'gym'"),
+        (["mode", "allowed", "other"], ["pnr"], "pnr has station access"),
+        (["mode", "allowed"], {"car_driver": ["walk"]}, "no modes for anchor tours by car_passenger"),
+        (["departure", "all"], {24: 1.0}, "unknown clock hour 24"),
+        (["number", "all"], {}, "number.work.constant: missing"),
+        (["destination", "work"], {}, "destination.work.size: stops.yml has no size terms"),
+    ],
+)
+def test_mistakes_of_out_of_home_yml_are_errors(region, tmp_path, keys, value, match):
+    with pytest.raises(ValueError, match=match):
+        model_with(region, tmp_path, keys, value)
+
+
+TARGETS = {
+    "out_of_home_rates": {"work": 0.3, "education": 0.15},
+    "out_of_home_purposes": {"work": {"work": 0.35, "shopping": 0.25}},
+    "out_of_home_mode_shares": {"all": {"walk": 0.25, "car_driver": 0.5}},
+    "out_of_home_distances": {"all": 2.0},
+    "out_of_home_hours": {"all": {12: 0.35, 13: 0.2}},
+    "trip_mode_shares": {"all": {"bike": 0.08}},
+}
+
+
+def test_calibration_of_out_of_home_tours(demand_model, tmp_path):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(TARGETS), encoding="utf-8")
+    report = demand_model.calibrate(path, max_iterations=20, tolerance=0.02)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.02, report
+
+    own, tours, trips = demand_model.out_of_home_tours, demand_model.tours, demand_model.trips
+    values = report.set_index(["measure", "purpose", "category"])["final"]
+    anchors = tours["purpose"] == "work"
+    made = own["anchor_tour_id"].isin(tours.loc[anchors, "tour_id"])
+    assert made.sum() / anchors.sum() == pytest.approx(values["out_of_home_rates", "work", "all"])
+    assert (own["mode"] == "walk").mean() == pytest.approx(values["out_of_home_mode_shares", "all", "walk"])
+    assert (own["out_hour"] == 12).mean() == pytest.approx(values["out_of_home_hours", "all", 12])
+    # the measures of trips count the out-of-home ones, here as the expected trips of the home-based tours
+    bike = values["trip_mode_shares", "all", "bike"]
+    assert (trips["mode"] == "bike").mean() == pytest.approx(bike, rel=0.05)
+
+    demand_model.write_coefficients(tmp_path / "coefficients")
+    ctx = demand_model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    found, kept = written.out_of_home, ctx.coefficients.out_of_home
+    assert found["number"] == kept["number"]
+    np.testing.assert_allclose(found["constant"], kept["constant"])
+    for anchor in kept["anchors"]:
+        assert found["purpose"][anchor] == pytest.approx(kept["purpose"][anchor])
+        np.testing.assert_allclose(found["departure"][anchor], kept["departure"][anchor])
+    assert {p: e["distance"] for p, e in found["destination"].items()} == {
+        p: e["distance"] for p, e in kept["destination"].items()
+    }
+
+
+def test_targets_of_trips_can_leave_out_of_home_tours_out(demand_model, region, tmp_path):
+    sections = {
+        "trip_mode_shares": {"all": {"bike": 0.1}, "work": {"walk": 0.1}},
+        "trip_distances": {"shopping": 3.0},
+        "trip_departure_hours": {"work": {12: 0.02}},
+        "trip_dest_purpose_shares": {"all": {"shopping": 0.2}},
+    }
+    path = tmp_path / "targets.yml"
+
+    def values(model, left_out: bool) -> pd.Series:
+        extra = {"out_of_home": "left_out"} if left_out else {}
+        path.write_text(yaml.safe_dump({name: section | extra for name, section in sections.items()}), encoding="utf-8")
+        return model.calibrate(path, max_iterations=0)["initial"]
+
+    without = values(model_with(region, tmp_path, ["max_per_tour"], 0), False)
+    pd.testing.assert_series_equal(values(demand_model, True), without)
+    assert (values(demand_model, False) != without).all()
+
+
+def test_targets_that_no_out_of_home_tour_can_take_move_nothing(demand_model, tmp_path):
+    start = demand_model.settings.day_start  # no stay has begun in the first hour of the day
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": {start: 0.05}}}), encoding="utf-8")
+    before = demand_model.coefficients["out_of_home"]
+    demand_model.calibrate(path, max_iterations=3)
+    assert demand_model.coefficients["out_of_home"] == before
+
+
+@pytest.mark.parametrize(
+    ("targets", "match"),
+    [
+        ({"out_of_home_rates": {"shopping": 0.1}}, "unknown purpose 'shopping'"),
+        ({"out_of_home_purposes": {"work": {"escort": 0.1}}}, "gives the purpose no weight"),
+        ({"out_of_home_distances": {"all": 2.0, "work": 3.0}}, "would fight each other"),
+        ({"trip_distances": {"out_of_home": "no", "work": 3.0}}, "out_of_home: expected one of counted, left_out"),
+        ({"out_of_home_rates": {"work": {"by": "car_sufficiency", "values": {0: 0.1}}}}, "expected a number"),
+        ({"out_of_home_mode_shares": {"all": {"pnr": 0.1}}}, "has no such mode"),
+    ],
+)
+def test_mistakes_of_out_of_home_targets_are_errors(demand_model, tmp_path, targets, match):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match=match):
+        demand_model.calibrate(path)

@@ -375,12 +375,98 @@ function stopNumber(data) {
   });
 }
 
+function outOfHome(data) {
+  const own = data.outOfHome;
+  const transit = data.modes.some((mode) => mode.kind === "transit");
+  const clock = (h) => `${String((data.dayStart + h) % 24).padStart(2, "0")}:00`;
+  const hours = Array.from({ length: 24 }, (_, h) => h);
+  const at = (hour) => (hour - data.dayStart + 24) % 24; // the hour from day_start of a clock hour
+  const made = own.anchors.map((a) => own.number[a]);
+  const columns = (section) => made.flatMap((n) => Object.entries(n[section]));
+  const purposes = Object.keys(own.destination).map(Number);
+  const type = Math.max(0, data.personTypes.indexOf("full_time_worker"));
+  const driver = Math.max(0, data.modes.findIndex((mode) => mode.kind === "car_driver"));
+  const inputs = () => [
+    option("tour", "anchor tour's purpose", 0, list(own.anchors.map((a) => data.purposes[a])), "Anchor tour"),
+    option("mode", "anchor tour's mode", driver, list(data.modes.map((mode) => mode.name)), "Anchor tour"),
+    option("arrival", "arrives", at(8), hours.map((h) => [h, clock(h)]), "Anchor tour"),
+    option("leaves", "leaves for home", at(17), hours.map((h) => [h, clock(h)]), "Anchor tour"),
+    option("type", "person type", type, list(data.personTypes), "Person"),
+    flag("drives", "can drive", true, "Person"),
+    ...columnInputs(columns("person_columns"), "Person"),
+    ...zoneInputs(data, [...new Set(columns("zone_columns").map(([name]) => name))], "anchor"),
+    option("purpose", "its purpose", 0, list(purposes.map((p) => data.purposes[p])), "Out-of-home tour"),
+    number("distance", "distance (km)", 1, 0, 15, 0.1, "Out-of-home tour"),
+    number("away", "hours away", 1, 0, 3, 1, "Out-of-home tour"),
+    number("car_speed", "car speed (km/h)", 30, 5, 100, 1, "Assumed level of service"),
+    number("toll", "toll each way", 0, 0, 20, 0.5, "Assumed level of service"),
+    ...(transit
+      ? [
+          number("transit_speed", "transit speed (km/h)", 20, 5, 80, 1, "Assumed level of service"),
+          number("wait", "transit wait (min)", 10, 0, 40, 0.5, "Assumed level of service"),
+          number("walk", "walk to stops (min)", 5, 0, 40, 0.5, "Assumed level of service"),
+          number("boardings", "boardings (0: no transit)", 1, 0, 4, 1, "Assumed level of service"),
+        ]
+      : []),
+    number("parking", "parking per visit", 0, 0, Math.max(20, data.parking.cost), 0.5, "Parking at the destination"),
+    number("parking_rate", "parking per hour", 0, 0, Math.max(10, data.parking.rate), 0.25, "Parking at the destination"),
+    number("parking_cap", "hourly cap (0: none)", 0, 0, Math.max(50, data.parking.cap), 1, "Parking at the destination"),
+  ];
+  return {
+    inputs,
+    settle: (values, held) => followZone(data, { ...values }, held, "anchor"),
+    note: "An example, not a forecast. The model's skims aren't read: the distance, speeds and fares are the assumptions below, and fare zones cost nothing. The hours are those of the first out-of-home tour of the anchor tour.",
+    cards: [
+      card("number", "Tours during the stay", "Against hours from arriving to leaving for home"),
+      card("purpose", "Purpose"),
+      card("hours", "When it leaves, and how long it is away"),
+      card("modes", "Mode", "Against the distance to the destination"),
+      card("distance", "Destination", "The factor of distance alone on a zone's odds, against a zone 1 km away"),
+    ],
+    draw(part, values) {
+      const v = nest(values);
+      const anchor = own.anchors[v.tour];
+      const purpose = purposes[v.purpose];
+      const stay = Math.max(v.leaves - v.arrival, 0);
+      const names = Array.from({ length: own.max + 1 }, (_, k) => `${k} tour${k === 1 ? "" : "s"}`);
+      const series = (labels, shares) => labels.map((name, i) => ({ name: words(name), color: charts.color(i), values: shares.map((s) => s[i]) }));
+
+      const stays = Array.from({ length: 17 }, (_, h) => h);
+      const byStay = stays.map((h) => engine.outOfHomeNumber(data, anchor, { ...v, stay: h }));
+      part("number").innerHTML = charts.bars(names, engine.outOfHomeNumber(data, anchor, { ...v, stay })) +
+        charts.lines({ x: stays, width: chartWidth(part("number")), label: "hours of the stay", mark: stay, valueText: percent, series: series(names, byStay) });
+
+      const weights = own.purpose[anchor];
+      const given = weights.map((w, p) => p).filter((p) => weights[p] > 0);
+      part("purpose").innerHTML = charts.bars(given.map((p) => words(data.purposes[p])), given.map((p) => weights[p]));
+
+      const pairs = engine.outOfHomeHours(data, anchor, v.arrival + 1, v.leaves);
+      const leaving = hours.map((h) => pairs.slice(4 * h, 4 * h + 4).reduce((a, b) => a + b, 0));
+      const away = [0, 1, 2, 3].map((d) => pairs.reduce((sum, x, i) => sum + (i % 4 === d ? x : 0), 0));
+      part("hours").innerHTML = stay < 1
+        ? '<p class="note">A stay under an hour has no out-of-home tours.</p>'
+        : charts.lines({ x: hours, width: chartWidth(part("hours")), label: "hour of leaving", tickText: clock, tickAt: hours.filter((h) => h % 3 === 0), valueText: percent, series: [{ name: "leave", color: charts.color(0), values: leaving }] }) +
+          charts.bars(["0 hours", "1 hour", "2 hours", "3 hours or more"], away);
+
+      const km = Array.from({ length: 61 }, (_, i) => i / 4);
+      const modeNames = data.modes.map((mode) => mode.name);
+      part("modes").innerHTML = charts.bars(modeNames.map(words), engine.outOfHomeModes(data, purpose, v)) +
+        charts.lines({ x: km, width: chartWidth(part("modes")), label: "distance (km)", mark: v.distance, valueText: percent, series: series(modeNames, km.map((distance) => engine.outOfHomeModes(data, purpose, { ...v, distance }))) });
+
+      const term = own.destination[purpose].distance;
+      const factor = km.map((x) => Math.exp(engine.evaluate(term, x) - engine.evaluate(term, 1)));
+      part("distance").innerHTML = charts.lines({ x: km, width: chartWidth(part("distance")), label: "distance (km)", mark: v.distance, series: [{ name: words(data.purposes[purpose]), color: charts.color(0), values: factor }] });
+    },
+  };
+}
+
 const SIMULATORS = {
   departure_mode: departureMode,
   car_ownership: carOwnership,
   work_location: workFromHome,
   tour_frequency: tourFrequency,
   stops: stopNumber,
+  out_of_home: outOfHome,
 };
 
 function control(v, value, held) {

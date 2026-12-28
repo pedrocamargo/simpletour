@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour._data.containers import Tours
+from simpletour._data.containers import OutOfHomeTours, Tours
 from simpletour._steps import destination, frequency, logsums, measures
 from simpletour._steps.cars import log_income
 
@@ -35,7 +35,7 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
     prices that the choice of departure time and mode leaves.
     """
     settings, population = ctx.settings, ctx.population
-    ctx.tours = Tours.empty(0)  # the earlier run's, which nothing reads any more
+    ctx.tours, ctx.out_of_home = Tours.empty(0), OutOfHomeTours.empty(0)  # the earlier run's, which nothing reads
     with timer("logsums"):  # with fixed long-term decisions, this starts the demand iteration
         measures.prepare(ctx, renew=not ctx.measures_current)
     household = population.household_index

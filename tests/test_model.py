@@ -87,7 +87,7 @@ def test_run_and_outputs(demand_model, region, tmp_path):
     settings = demand_model.settings
     assert list(tours["mode"].cat.categories) == list(modes.index)
     np.testing.assert_array_equal(tours["mode"].cat.codes, ctx.tours.mode)
-    by_tour = tours.set_index("tour_id")
+    by_tour = pd.concat([tours, demand_model.out_of_home_tours]).set_index("tour_id")
     np.testing.assert_array_equal(trips["mode"], by_tour["mode"].loc[trips.tour_id])
     assert list(trips.dest_purpose.cat.categories) == [*settings.purposes, "home"]
     assert list(trips.period.cat.categories) == [period.name for period in settings.periods]
@@ -240,6 +240,8 @@ def test_usual_locations_of_purposes_of_other_names(demand_model, region, tmp_pa
     names = {"work": "job", "education": "study"}
 
     def renamed(node):
+        if isinstance(node, list):  # such as the anchors of out_of_home.yml
+            return [names.get(value, value) if isinstance(value, str) else renamed(value) for value in node]
         return {names.get(key, key): renamed(value) for key, value in node.items()} if isinstance(node, dict) else node
 
     data = yaml.safe_load((folder / region.name).read_text())

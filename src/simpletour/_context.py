@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour._data.containers import Tours, Trips
+from simpletour._data.containers import OutOfHomeTours, Tours, Trips
 from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
 if TYPE_CHECKING:
@@ -67,9 +67,13 @@ class ModelContext:
     # Step 2, per household: cars 0..3 (3 = 3 or more) and their car sufficiency
     cars: np.ndarray = _empty(np.int8)
     segment: np.ndarray = _empty(np.int8)
-    # Steps 3-7 and the trip builder
+    # Steps 3-8 and the trip builder
     tours: Tours = field(default_factory=lambda: Tours.empty(0))
+    out_of_home: OutOfHomeTours = field(default_factory=lambda: OutOfHomeTours.empty(0))
     trips: Trips = field(default_factory=lambda: Trips.empty(0))
+    # What some out-of-home tour of step 8 could take, by calibration measure: "out_of_home_hours", bool (anchor
+    # purposes, hours from day_start), and "out_of_home_mode_shares", bool (purposes, modes)
+    out_of_home_open: dict[str, np.ndarray] = field(default_factory=dict)
     # For calibration, from _steps.departure_mode.run(ctx, expected=True): sums of the tours' probabilities by purpose,
     # "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, hours from day_start), "duration"
     # float64 (purposes, hours)

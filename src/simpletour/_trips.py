@@ -10,7 +10,7 @@ import numpy as np
 
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
-from simpletour._data.containers import Tours, Trips
+from simpletour._data.containers import OutOfHomeTours, Tours, Trips
 from simpletour._data.modes import ModeTable
 from simpletour._data.skims import _index
 from simpletour._engine import _rng
@@ -37,11 +37,12 @@ def _mode_classes(table: ModeTable) -> np.ndarray:
 
 
 def build(ctx: ModelContext) -> Trips:
-    """Build the trips of `ctx.tours`, store them in `ctx.trips` and return them
+    """Build the trips of `ctx.tours` and `ctx.out_of_home`, store them in `ctx.trips` and return them
 
     A leg is one trip, or one more for each of its stops or for its station, whose trips start or end at the station's
     centroid. Trips are in tour order, then travel order; `trip_id` numbers them from 1 within the tour. A trip to a
-    station has the `dest_purpose` of the end of its leg (the tour purpose outbound, -1 on the return).
+    station has the `dest_purpose` of the end of its leg (the tour purpose outbound, -1 on the return). The two trips of
+    each out-of-home tour follow those of the home-based tours.
     """
     tours = ctx.tours
     station_centroid = np.append(ctx.stations.index, np.int32(-1))  # by station index; -1 for none
@@ -54,9 +55,37 @@ def build(ctx: ModelContext) -> Trips:
             lambda i, j: _of_tours(tours.take(slice(i, j)), i, station_centroid, classes), edges[:-1], edges[1:]
         )
         chunks = list(parts)
+        if len(ctx.out_of_home):
+            chunks.append(_of_out_of_home(ctx, ctx.out_of_home, classes))
         columns = pool.map(lambda f: np.concatenate([getattr(chunk, f.name) for chunk in chunks]), fields(Trips))
         ctx.trips = Trips(*columns)
     return ctx.trips
+
+
+# The trips of the out-of-home tours, out from the anchor and back: their `tour_index` is that of the anchor tour, whose
+# person and household they share, and their `trip_id` starts with their own tour id
+def _of_out_of_home(ctx: ModelContext, tours: OutOfHomeTours, classes: np.ndarray) -> Trips:
+    anchor = ctx.tours.destination[tours.anchor_index]
+
+    def both(out: np.ndarray, back: np.ndarray) -> np.ndarray:  # the two trips of each tour, together
+        return np.column_stack([out, back]).ravel()
+
+    def twice(values: np.ndarray) -> np.ndarray:
+        return np.repeat(values, 2)
+
+    return Trips(
+        trip_id=both(tours.tour_id * 10 + 1, tours.tour_id * 10 + 2),
+        tour_index=twice(tours.anchor_index),
+        leg=np.tile(np.array([0, 1], np.int8), len(tours)),
+        origin=both(anchor, tours.destination),
+        destination=both(tours.destination, anchor),
+        period=both(tours.out_period, tours.ret_period),
+        hour=both(tours.out_hour, tours.ret_hour),
+        mode=twice(tours.mode),
+        purpose=twice(tours.purpose),
+        dest_purpose=both(tours.purpose, ctx.tours.purpose[tours.anchor_index]),
+        assignment_class=twice(classes[tours.mode, 1]),
+    )
 
 
 # Trips of consecutive tours, the first of which is tour `first_tour`

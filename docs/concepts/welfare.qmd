@@ -87,6 +87,8 @@ The measure leaves out:
   the zone, not of the worker's own draw;
 - income effects: the value in currency assumes a constant marginal utility of money within a purpose and income band
   [@small1981];
+- [out-of-home tours](../files/out-of-home.qmd), which don't enter the destination logsums or the expected tours: the
+  surplus is that of home-based tours. [Elasticities](scenarios.qmd#elasticities) do count their trips;
 - every day but the simulated one.
 
 ## Outputs

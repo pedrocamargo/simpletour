@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations, read_centroids
 from simpletour._data.landuse import LandUse
@@ -24,6 +25,7 @@ SHARES = (0.0, 1.0)  # a tour or a car passenger pays from none to all of a cost
 MAX_CONSTANT = 10.0  # a constant of 10 multiplies the odds of a mode by 22,000
 MAX_SHIFT = 4.0  # a shift of 4 multiplies or divides the odds of a tour by 55
 MAX_DISTANCE_KM = 50.0  # beyond nearly all tours of a small or medium city
+MAX_TIME_MINUTES = 90.0  # of road travel, likewise
 MAX_LOGSUM = 1.0  # above it, a destination choice is not consistent with utility maximisation
 MIN_SCALE = 0.1  # below it, the single precision of the destination logsums loses accuracy
 
@@ -54,6 +56,8 @@ STATIONS = {
     "bike_and_ride": "bike-and-ride lot",
 }
 SEGMENTS = ("without a car", "with fewer cars than adults", "with a car per adult")
+# The terms of the location choices in what their zones are away: the farthest value checked, its name and unit
+IMPEDANCES = {"distance": (MAX_DISTANCE_KM, "distance", "km"), "time": (MAX_TIME_MINUTES, "road time", "min")}
 
 Row = tuple[str, str, object, str]  # file, key, value, message
 
@@ -182,7 +186,7 @@ def _constants(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
                     yield "departure_mode.yml", f"constants.{purpose}.{mode}", value, message
 
 
-# Work, school and tour destinations: distance terms, logsum coefficients and size terms
+# Work, school and tour destinations: distance and time terms, logsum coefficients and size terms
 def _destinations(settings: Settings, landuse: LandUse, coefficients: Coefficients) -> Iterator[Row]:
     # (file, key of the choice, its coefficients, {key of a size term: (weights, column a zone needs to be open)})
     choices = []
@@ -199,9 +203,7 @@ def _destinations(settings: Settings, landuse: LandUse, coefficients: Coefficien
         choices.append(("tour_destination.yml", purpose, entry, {f"{purpose}.size": (entry["size"], None)}))
 
     for file, key, entry, sizes in choices:
-        distance = entry["distance"]
-        if distance["form"] == "linear_log" and (message := _distance_effect(distance["linear"], distance["log"])):
-            yield file, f"{key}.distance", entry["distance"], message
+        yield from _impedances(file, key, entry)
         logsum = entry["logsum"]
         if not 0 < logsum <= MAX_LOGSUM:
             if logsum > 0:
@@ -219,18 +221,36 @@ def _destinations(settings: Settings, landuse: LandUse, coefficients: Coefficien
                 yield file, size_key, weights, f"no zone can be chosen: none with a size has {column} above 0"
 
 
-# What distance terms imply when utility doesn't fall with distance everywhere up to MAX_DISTANCE_KM
-def _distance_effect(linear: float, log: float) -> str | None:
-    if linear == 0 and log == 0:
-        return "no distance term: distance acts only through the logsum"
-    # The slope, linear + log / (1 + d), is monotonic in the distance d
-    near, far = linear + log > 0, linear + log / (1 + MAX_DISTANCE_KM) > 0
-    if near and far:
-        return f"farther zones are more attractive at every distance up to {MAX_DISTANCE_KM:g} km"
-    if near or far:
-        side = "up to" if near else "beyond"
-        return f"farther zones are more attractive {side} {-log / linear - 1:.2g} km"
-    return None
+# The distance and road time terms of a location choice, and those of its segments, which replace them
+def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
+    segments = entry["segments"]["values"].items()
+    for path, own in [(key, entry), *((f"{key}.segments.values.{name}", values) for name, values in segments)]:
+        applied = {name: own.get(name, entry[name]) for name in IMPEDANCES}
+        if all(_forms.is_zero(term) for term in applied.values()):
+            message = "no distance term: distance acts only through the logsum"
+            yield file, f"{path}.distance", _forms.plain(applied["distance"]), message
+        for name, checked in IMPEDANCES.items():
+            if name in own and (message := _farther_preferred(own[name], *checked)):
+                yield file, f"{path}.{name}", _forms.plain(own[name]), message
+
+
+# What a term implies when its utility rises somewhere from 0 to `most`
+def _farther_preferred(term: dict, most: float, variable: str, unit: str) -> str | None:
+    x = np.linspace(0, most, round(10 * most) + 1)
+    with np.errstate(divide="ignore"):  # a log of 0, with a shift of 0
+        rises = np.diff(_forms.evaluate(term, x)) > 1e-12
+    ends = x[np.flatnonzero(np.diff(np.concatenate([[False], rises, [False]])))].tolist()
+    ranges = []
+    for low, high in zip(ends[::2], ends[1::2], strict=True):
+        if low == 0 and high == most:
+            return f"farther zones are more attractive at every {variable} up to {most:g} {unit}"
+        if low == 0:
+            ranges.append(f"up to {high:.3g} {unit}")
+        elif high == most:
+            ranges.append(f"beyond {low:.3g} {unit}")
+        else:
+            ranges.append(f"from {low:.3g} to {high:.3g} {unit}")
+    return f"farther zones are more attractive {' and '.join(ranges)}" if ranges else None
 
 
 def _work_from_home(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:

@@ -129,3 +129,11 @@ def test_distance_decay_of_each_destination_choice(region):
     assert {"work", "primary", "shopping"} <= set(decay.columns)
     assert decay.loc[0.0].eq(1.0).all()
     assert decay.loc[10.0, "work"] == pytest.approx(np.exp(-0.04 * 10 - 0.45 * np.log(11)))
+
+
+def test_distance_decay_of_a_form(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    bands = {"form": "bands", "edges": [5.0], "values": [0.5, -0.5]}  # whose utility is not 0 at 0 km
+    edit(folder / "coefficients" / "tour_destination.yml", ["shopping", "distance"], bands)
+    decay = distance_decay(folder / region.name, [0.0, 10.0])
+    assert decay["shopping"].tolist() == pytest.approx([1.0, np.exp(-1.0)])

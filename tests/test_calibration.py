@@ -6,8 +6,9 @@ import pandas as pd
 import pytest
 import yaml
 from region import FILES, SyntheticSupply, set_skims
+from test_settings import edit
 
-from simpletour import DemandModel
+from simpletour import DemandModel, _calibration
 from simpletour import _terms as terms
 from simpletour._data.settings import load_coefficients
 
@@ -122,6 +123,38 @@ def test_a_distance_that_overshoots_converges(demand_model, tmp_path):
     path.write_text(yaml.safe_dump({"tour_distances": {"social": 3.2}}), encoding="utf-8")
     report = demand_model.calibrate(path, max_iterations=10, tolerance=0.02)
     assert report["final"].item() == pytest.approx(3.2, rel=0.02), report
+
+
+def test_distance_and_time_terms_of_every_form_and_segment_are_scaled_and_written(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region", ignore=shutil.ignore_patterns("output"))
+    path = folder / "coefficients" / "tour_destination.yml"
+    spline = {"form": "spline", "knots": [2.0, 10.0], "values": [-0.5, -0.1, 0.0]}
+    segments = {"by": "car_sufficiency", "values": {0: {"distance": spline, "time": -0.02}, 2: {"time": -0.01}}}
+    edit(path, ["all", "segments"], segments)  # of every purpose, written where one changes
+    edit(path, ["social", "distance"], spline)
+    edit(path, ["social", "time"], {"form": "log", "value": -0.3})
+    edit(folder / "coefficients" / "work_location.yml", ["commute", "time"], -0.04)
+    model = DemandModel(folder / region.name)
+    ctx = model._context
+    before = model.coefficients
+    targets = pd.DataFrame({"measure": "tour_distances", "purpose": ["work", "education", "social"], "category": "all"})
+    targets["target"] = 2.0
+    # half the mean distance wanted, at a full step: every coefficient doubles
+    _calibration._adjust(ctx, targets, {}, targets["target"].to_numpy(), np.full(3, 4.0), np.ones(3))
+
+    model.write_coefficients(tmp_path / "coefficients")
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    for name in ("tour_destination", "work_location", "school_location"):
+        assert getattr(written, name) == getattr(ctx.coefficients, name), name
+    social = written.tour_destination["social"]
+    assert social["distance"]["values"] == pytest.approx([-1.0, -0.2, 0.0])
+    assert social["time"]["value"] == pytest.approx(-0.6)
+    assert social["segments"]["values"][0]["distance"]["values"] == pytest.approx([-1.0, -0.2, 0.0])
+    assert social["segments"]["values"][2]["time"]["value"] == pytest.approx(-0.02)
+    assert written.work_location["commute"]["time"]["value"] == pytest.approx(-0.08)
+    assert written.tour_destination["shopping"]["segments"]["values"][2]["time"]["value"] == -0.01
+    primary = model.coefficients["school_location"]["levels"]["primary"]  # as a file of linear and log terms only
+    assert primary == before["school_location"]["levels"]["primary"] | {"distance": {"linear": -0.7, "log": -1.2}}
 
 
 def test_shares_are_rescaled_when_no_other_mode_is_available(region, tmp_path):

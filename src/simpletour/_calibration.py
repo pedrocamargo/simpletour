@@ -52,6 +52,7 @@ EXPECTED = {"mode_shares": "mode", "departure_hours": "out_hour", "return_hours"
 EXPECTED |= {"tour_durations": "duration"}
 # The stop frequency alternatives [none, outbound, return, both] with a stop on each leg
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
+IMPEDANCES = ("distance", "time")  # the terms of the location choices in what their zones are away
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 # Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
@@ -135,15 +136,23 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
         if value != before:
             changes.append((file, keys, value))
 
+    def compare_impedances(file: str, keys: tuple, entry: dict, before: dict) -> None:
+        for name in IMPEDANCES:
+            compare(file, (*keys, name), _forms.plain(entry[name]), _forms.plain(before[name]))
+        # As a whole, since a purpose's `segments` replaces the values of the `all` entry's
+        compare(file, (*keys, "segments"), _plain_segments(entry["segments"]), _plain_segments(before["segments"]))
+
     for r, purpose in enumerate(settings.purposes):
         section, before = new.tour_frequency[purpose], old.tour_frequency[purpose]
         compare("tour_frequency.yml", (purpose, "constant"), section["constant"], before["constant"])
         for name, value in section["person_type"].items():
             compare("tour_frequency.yml", (purpose, "person_type", name), value, before["person_type"][name])
         if purpose in new.tour_destination:
-            for key in ("distance", "zone_constants"):
-                values, before = new.tour_destination[purpose][key], old.tour_destination[purpose][key]
-                compare("tour_destination.yml", (purpose, key), values, before)
+            entry, loaded = new.tour_destination[purpose], old.tour_destination[purpose]
+            compare_impedances("tour_destination.yml", (purpose,), entry, loaded)
+            compare(
+                "tour_destination.yml", (purpose, "zone_constants"), entry["zone_constants"], loaded["zone_constants"]
+            )
         stops, before = new.stops["frequency"][purpose], old.stops["frequency"][purpose]
         compare("stops.yml", ("frequency", purpose, "constant"), stops["constant"], before["constant"])
         for m, mode in enumerate(settings._mode_table.names):
@@ -152,15 +161,13 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
         for term in ("out_hour", "ret_hour", "duration"):
             hours, before = getattr(new.departure_mode, term)[r], getattr(old.departure_mode, term)[r]
             compare("departure_mode.yml", ("departure", purpose, term), hours.tolist(), before.tolist())
-    distance, before = new.work_location["commute"]["distance"], old.work_location["commute"]["distance"]
-    compare("work_location.yml", ("commute", "distance"), distance, before)
+    compare_impedances("work_location.yml", ("commute",), new.work_location["commute"], old.work_location["commute"])
     section, before = new.work_location["work_from_home"], old.work_location["work_from_home"]
     for name, tier in wfh_tiers(section).items():
         prefix = ("work_from_home",) if name == "home" else ("work_from_home", "hybrid", name)
         compare("work_location.yml", (*prefix, "constant"), tier["constant"], wfh_tiers(before)[name]["constant"])
     for level, values in new.school_location["levels"].items():
-        before = old.school_location["levels"][level]["distance"]
-        compare("school_location.yml", ("levels", level, "distance"), values["distance"], before)
+        compare_impedances("school_location.yml", ("levels", level), values, old.school_location["levels"][level])
     constant, before = new.car_ownership["terms"]["constant"], old.car_ownership["terms"]["constant"]
     compare("car_ownership.yml", ("terms", "constant"), constant, before)
 
@@ -176,6 +183,14 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str]]:
             node[key] = node = dict(node.get(key) or {})
         node[path[-1]] = value
     return files, {file.removesuffix(".yml") for file, _, _ in changes}
+
+
+# The `segments` of a location entry as a coefficient file writes them
+def _plain_segments(segments: dict) -> dict:
+    values = {
+        segment: {name: _forms.plain(term) for name, term in own.items()} for segment, own in segments["values"].items()
+    }
+    return {"by": segments["by"], "values": values}
 
 
 # The targets, and by zone id the purposes, mode column and period index (None: any) that each zone target counts
@@ -409,8 +424,8 @@ def _adjust(
             continue
         r = settings.purposes.index(purpose)
         if measure == "tour_distances":
-            for distance in _distance_terms(coefficients, settings.usual_location[r], purpose):
-                _forms.scale(distance, math.exp(-exponent[i] * shift))  # (model / target) ** exponent
+            for term in _distance_terms(coefficients, settings.usual_location[r], purpose):
+                _forms.scale(term, math.exp(-exponent[i] * shift))  # (model / target) ** exponent
         elif measure == "tour_rates":
             section = coefficients.tour_frequency[purpose]
             if category == "all":
@@ -444,13 +459,17 @@ def _lots_full(ctx: ModelContext, m: int) -> bool:
     return bool((price[(capacity > 0) & used] < 0).all())
 
 
-# The distance coefficients that move a purpose's mean tour distance: those of its usual location, if it has one
+# The distance and time terms that move a purpose's mean tour distance, with those of their segments: the terms of its
+# usual location, if it has one
 def _distance_terms(coefficients: Coefficients, usual: str | None, purpose: str) -> list[dict]:
     if usual == "work":
-        return [coefficients.work_location["commute"]["distance"]]
-    if usual == "school":
-        return [level["distance"] for level in coefficients.school_location["levels"].values()]
-    return [coefficients.tour_destination[purpose]["distance"]]
+        entries = [coefficients.work_location["commute"]]
+    elif usual == "school":
+        entries = list(coefficients.school_location["levels"].values())
+    else:
+        entries = [coefficients.tour_destination[purpose]]
+    own = [values for entry in entries for values in (entry, *entry["segments"]["values"].values())]
+    return [values[name] for values in own for name in IMPEDANCES if name in values]
 
 
 # d ln(tour rate) / d constant of a purpose's chain of binary logits (of one person type, unless "all"), from the

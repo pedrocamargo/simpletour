@@ -122,4 +122,5 @@ that leaves and returns in one hour can't fall inside a longer one. The terms $D
 pairs, and a period pair without any is unavailable to that tour.
 
 The destination logsums use the departure terms of the purpose. Tours may also shift them by person type
-(`person_type_departure`).
+(`person_type_departure`) and by [a segment](../files/departure-mode.qmd#segment-departure), such as the income band
+(`segment_departure`).

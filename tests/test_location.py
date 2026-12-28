@@ -89,6 +89,52 @@ def test_shadow_pricing_reaches_the_tolerance(model):
     assert_balanced(expected, enrolment, school["shadow_pricing"]["tolerance"])
 
 
+def over_target(ctx, zone, kind, capacity):
+    """Persons over each (kind, zone)'s target, the capacity scaled to the kind's choosers, rounded up"""
+    chosen = np.zeros(capacity.shape)
+    np.add.at(chosen, (kind[zone >= 0], zone[zone >= 0]), 1)
+    target = capacity * (chosen.sum(axis=1) / capacity.sum(axis=1))[:, None]
+    return np.maximum(chosen - np.ceil(target - 1e-6), 0)
+
+
+@pytest.mark.parametrize("max_iterations", [0, 20])
+def test_capped_zones_end_within_their_targets(model, max_iterations):
+    population, settings = model.population, model.settings
+    pricings = [
+        model.coefficients.work_location["shadow_pricing"],
+        model.coefficients.school_location["shadow_pricing"],
+    ]
+    for pricing in pricings:
+        assert pricing["method"] == "prices"
+        pricing["max_iterations"] = max_iterations
+    sectors = np.stack([model.landuse.column(f"emp_{sector}") for sector in settings.sectors])
+    levels = np.stack([model.landuse.column(f"enrol_{level}") for level in settings.school_levels])
+
+    def run():
+        model.shadow_prices.clear()
+        locate(model)
+        workers, students = population.worker > 0, population.student > 0
+        over = (
+            over_target(model, model.work_zone[workers], population.industry[workers], sectors),
+            over_target(model, model.school_zone[students], population.student[students] - 1, levels),
+        )
+        return model.work_zone.copy(), model.school_zone.copy(), over
+
+    work, school, over = run()
+    assert all(excess.sum() > 0 for excess in over)
+    for pricing in pricings:
+        pricing["method"] = "cap"
+    capped_work, capped_school, capped_over = run()
+    assert not any(excess.any() for excess in capped_over)
+    # Who works from home is the same, and only some of the others move
+    for zone, capped in ((work, capped_work), (school, capped_school)):
+        np.testing.assert_array_equal(capped < 0, zone < 0)
+        assert 0 < np.count_nonzero(capped != zone) < np.count_nonzero(zone >= 0) / 2
+    again_work, again_school, _ = run()
+    np.testing.assert_array_equal(again_work, capped_work)
+    np.testing.assert_array_equal(again_school, capped_school)
+
+
 def test_zones_only_where_there_is_size(model):
     retail = model.landuse.column("emp_retail")
     model.landuse.columns["emp_retail"] = np.where(np.arange(retail.size) % 2, retail, 0.0)
@@ -102,6 +148,24 @@ def test_zones_only_where_there_is_size(model):
         assert zones.size and (model.landuse.column(f"enrol_{level}")[zones] > 0).all()
     assert ((model.work_zone == -1) == (population.worker == 0)).all()
     assert ((model.school_zone == -1) == (population.student == 0)).all()
+
+
+def test_size_forms_of_the_usual_locations(model):
+    commute = model.coefficients.work_location["commute"]
+    commute |= {"size_form": "separate", "size_scale": 1.0}
+    commute["sector_size"] = {sector: {"households": -0.2, f"emp_{sector}": 0.8} for sector in model.settings.sectors}
+    level = model.coefficients.school_location["levels"]["primary"]
+    level["size_scale"] = 0.5
+
+    landuse, work, school = model.landuse, location.work_choice(model), location.school_choice(model)
+    for k, sector in enumerate(model.settings.sectors):
+        jobs = landuse.column(f"emp_{sector}")
+        value = -0.2 * np.log1p(landuse.column("households")) + 0.8 * np.log1p(jobs)
+        np.testing.assert_allclose(work.base[k], np.where(jobs > 0, value, -np.inf))
+    row = model.settings.school_levels.index("primary")
+    with np.errstate(divide="ignore"):
+        value = 0.5 * np.log(landuse.size(level["size"]))
+    np.testing.assert_allclose(school.base[row], np.where(landuse.column("enrol_primary") > 0, value, -np.inf))
 
 
 def test_zones_without_capacity_are_unavailable(model, caplog):

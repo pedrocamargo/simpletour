@@ -27,10 +27,56 @@ def road_matrix(ctx: ModelContext, field: str) -> np.ndarray:
     return road
 
 
-def ln_size(landuse: LandUse, weights: dict[str, float]) -> np.ndarray:
-    """Log of the size term of each zone, float64; -inf where the size is 0."""
+def by_codes(
+    ctx: ModelContext,
+    by: str,
+    persons: np.ndarray | None = None,
+    households: np.ndarray | None = None,
+    cars: np.ndarray | None = None,
+) -> np.ndarray | None:
+    """Of each chooser, the data code that a `by` tells apart: the income band from 0, the position of the person type,
+    the car sufficiency `cars`, or a column of the persons or else of the households; None where that isn't given"""
+    population = ctx.population
+    if households is None and persons is not None:
+        households = population.household_index[persons]
+    if by == "car_sufficiency":
+        return cars
+    if by == "person_type":
+        return None if persons is None else population.person_type[persons]
+    if by == "income_band":
+        return None if households is None else population.income_band[households]
+    if persons is not None and by in population.person_columns:
+        return population.person_columns[by][persons]
+    if households is not None and by in population.hh_columns:
+        return population.hh_columns[by][households]
+    return None
+
+
+def term_codes(
+    ctx: ModelContext, term: dict, persons: np.ndarray | None = None, households: np.ndarray | None = None
+) -> np.ndarray | None:
+    """The `codes` of a term (`_forms.basis`) for the choosers `persons` or `households`, whose cars are chosen; None
+    for a term without `by`"""
+    if term["form"] != "by":
+        return None
+    if households is None:
+        households = ctx.population.household_index[persons]
+    cars = ctx.segment[households] if term["by"] == "car_sufficiency" else None
+    return by_codes(ctx, term["by"], persons, households, cars)
+
+
+def size_utility(landuse: LandUse, entry: dict, weights: dict[str, float]) -> np.ndarray:
+    """The size term of each zone for the columns of `weights`, by the `size_form` of a location entry, float64:
+    `size_scale` * ln of their weighted sum, -inf where that is 0; or, `separate`, the sum of coefficient *
+    ln(1 + column), -inf where every column is 0
+    """
+    if entry["size_form"] == "separate":
+        total = np.zeros(len(landuse.zone_ids))
+        for column, coefficient in weights.items():
+            total += coefficient * np.log1p(landuse.column(column))
+        return np.where(np.any([landuse.column(column) > 0 for column in weights], axis=0), total, -np.inf)
     size = landuse.size(weights)
-    return np.log(size, out=np.full(size.shape, -np.inf), where=size > 0)
+    return entry["size_scale"] * np.log(size, out=np.full(size.shape, -np.inf), where=size > 0)
 
 
 def zone_constants(landuse: LandUse, section: dict | None) -> np.ndarray:

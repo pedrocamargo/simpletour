@@ -40,10 +40,11 @@ with terms of their own. The keys of `work_from_home` are those of working from 
 | `commute_logsum` | times $L$, the logsum of the worker's commute destination choice (over all zones, below) |
 | `sector.<sector>` | added for workers of the sector |
 | `person_columns.<column>` | per unit of a column of the persons, or else of the households |
+| `zone_columns.<column>` | per unit of a land-use column or [accessibility measure](settings.qmd#accessibility) of the home zone |
 | `hybrid.<tier>` | optional: a tier of some days a week at home, with the keys above and `commute_probability` |
 
-`income_100k` (of income / 100,000), `commute_logsum` and each of `person_columns` take a number or a [functional
-form](forms.qmd), in every tier; `commute_logsum` only `linear`, `spline` or `bands`, as a logsum can be negative.
+`income_100k` (of income / 100,000), `commute_logsum` and each of `person_columns` and `zone_columns` take a number or a
+[functional form](forms.qmd), in every tier; `commute_logsum` only `linear`, `spline` or `bands`, as a logsum can be negative.
 
 ```{.yaml filename="work_location.yml (format only)"}
 work_from_home:
@@ -103,7 +104,7 @@ constants to the shares of workers in each tier.
 The destination logit of each commuter of sector $s$ at home zone $o$, over every zone $j$, with the logsums $LS$ of
 the commuter's [logsum segment](../concepts/destination-choice.qmd#destination-logsums):
 
-$$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
+$$V_j = S_{sj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
 + f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j}$$
 
 | Key | Symbol | Meaning |
@@ -115,7 +116,8 @@ $$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
 | `intrazonal` | $\kappa$ | added for the home zone |
 | `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](tour-destination.qmd#districts) |
 | `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a work district |
-| `sector_size.<sector>.<column>` | $\gamma_{sc}$ | weight of land-use column $c$ in the size term of the sector; required for every sector, non-negative, at least one positive |
+| `sector_size.<sector>.<column>` | $\gamma_{sc}$ | land-use column $c$ of the [size term](tour-destination.qmd#size) $S_{sj}$ of the sector: its weight, non-negative, at least one positive, or with `size_form: separate` its coefficient; required for every sector |
+| `size_form`, `size_scale` | $\lambda$ | optional, of every sector: the [form of the size term](tour-destination.qmd#size), `log_sum` (default) with its scale, default 1, or `separate` |
 | `zone_columns.<column>` | $\beta$ | terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
 
 ```{.yaml filename="coefficients/work_location.yml (format only)"}
@@ -156,16 +158,24 @@ workers, whatever its size term.
 
 ### `shadow_pricing`
 
-All three are required; see [shadow pricing](../concepts/destination-choice.qmd#shadow-pricing).
+All but `method` are required; see [shadow pricing](../concepts/destination-choice.qmd#shadow-pricing).
 
 | Key | Meaning |
 | --- | --- |
+| `method` | optional: `prices` (the default), or `cap` to also hold every zone to its [capacity](../concepts/destination-choice.qmd#capacity-cap) |
 | `max_iterations` | largest number of price updates in one step |
 | `tolerance` | stop once no zone's expected workers differ from their target by more than this share of it |
 | `damping` | multiplies each update, $\ln(\text{target} / \text{expected})$; updates are accelerated over the last iterations |
 
 The targets are `emp_<sector>`, scaled to the workers with a work zone: those who commute on every working day and
 those of the hybrid tiers.
+
+With `cap`, no zone ends with more workers of a sector than its target, rounded up to whole workers. `max_iterations: 0`
+caps without updating the prices.
+
+```{.yaml filename="coefficients/work_location.yml (format only)"}
+shadow_pricing: {method: cap, max_iterations: 20, tolerance: 0.01, damping: 1.0}
+```
 
 ## Parameter views
 

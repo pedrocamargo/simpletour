@@ -13,7 +13,8 @@ from simpletour._context import ModelContext
 from simpletour._data.containers import Tours
 from simpletour._data.settings import Settings
 from simpletour._engine import _choice, _detour, _rng
-from simpletour._steps.common import road_matrix, zone_constants
+from simpletour._steps import measures
+from simpletour._steps.common import road_matrix, term_codes, zone_constants
 
 _LEGS = ("outbound", "return")
 # The impedance of the stops of each kind of mode, its key in stops.yml, and the class of its stop frequency terms:
@@ -94,7 +95,14 @@ def _stop_legs(
     def by_purpose(name: str) -> np.ndarray:  # (purposes, 1, 1, [none, outbound, return, both])
         return np.array([section[name] for section in frequency])[:, None, None]
 
-    duration = np.array([_forms.evaluate(section["duration"], hours) for section in frequency])[:, :, None]
+    duration = np.array(  # a `by` term differs between travellers, and is added tour by tour
+        [
+            np.zeros((terms.HOURS, 4))
+            if section["duration"]["form"] == "by"
+            else _forms.evaluate(section["duration"], hours)
+            for section in frequency
+        ]
+    )[:, :, None]
     table = by_purpose("constant") + duration
     table = table + by_purpose("transit") * (mode_class == 1)
     table += by_purpose("active") * (mode_class == 2)
@@ -117,7 +125,8 @@ def _add_tour_terms(ctx: ModelContext, tours: Tours, rows: np.ndarray, frequency
     for r, section in enumerate(frequency):
         columns = (section["person_columns"], section["household_columns"], section["zone_columns"])
         hour, distance = (not _forms.is_zero(section[name]) for name in ("return_hour", "distance"))
-        if not (any(columns) or hour or distance):
+        duration = section["duration"]["form"] == "by"
+        if not (any(columns) or hour or distance or duration):
             continue
         at = np.flatnonzero(purpose == r)
         of = rows[at]
@@ -125,14 +134,16 @@ def _add_tour_terms(ctx: ModelContext, tours: Tours, rows: np.ndarray, frequency
         household = population.household_index[person]
         added = [(term, population.person_columns[name][person]) for name, term in columns[0].items()]
         added += [(term, population.hh_columns[name][household]) for name, term in columns[1].items()]
-        added += [(term, ctx.landuse.column(name)[home]) for name, term in columns[2].items()]
+        added += [(term, measures.zone_column(ctx, name)[home]) for name, term in columns[2].items()]
+        if duration:
+            added.append((section["duration"], tours.ret_hour[of] - tours.out_hour[of]))
         if hour:
             clock = (ctx.settings.day_start + tours.ret_hour[of].astype(np.int16)) % terms.HOURS
             added.append((section["return_hour"], clock))
         if road is not None and distance:
             added.append((section["distance"], road[home, tours.destination[of]]))
         for term, x in added:
-            V[at] += _forms.evaluate(term, np.asarray(x, np.float64))
+            V[at] += _forms.evaluate(term, np.asarray(x, np.float64), term_codes(ctx, term, person))
 
 
 def _stop_purposes(ctx: ModelContext, tours: Tours, tour: np.ndarray, leg: np.ndarray) -> np.ndarray:

@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -27,7 +28,7 @@ from simpletour import _terms as terms
 from simpletour._scenarios import between
 from simpletour._steps import destination, frequency, logsums, parking
 from simpletour._steps.cars import log_income
-from simpletour._steps.common import UNREACHABLE_KM, road_matrix
+from simpletour._steps.common import UNREACHABLE_KM, road_matrix, term_codes
 from simpletour._steps.departure_mode import band_income_factors, money_slope
 
 if TYPE_CHECKING:
@@ -200,13 +201,14 @@ def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
 
 # The utility of a tour of a purpose by home zone and logsum segment, from `utility` by term segment, home zone and
 # logsum segment: with the entry's own destination terms or, where the logsum segments carry the income band, those
-# of the band's `segments`
+# of the band's `segments` or `by`
 def _band_terms(ctx: ModelContext, purpose: int, utility: np.ndarray) -> np.ndarray:
-    segments = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]]["segments"]
-    if ctx.bands == 1 or segments["by"] != "income_band":
+    dims = destination.term_dims(ctx, ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]])
+    if ctx.bands == 1 or "income_band" not in dims:
         return utility[0]
-    names = list(segments["values"])
-    rows = np.array([names.index(band) + 1 if band in names else 0 for band in range(1, ctx.bands + 1)])
+    codes = dims["income_band"]
+    stride = math.prod(len(others) + 1 for others in list(dims.values())[: list(dims).index("income_band")])
+    rows = np.array([stride * (codes.index(band) + 1) if band in codes else 0 for band in range(ctx.bands)])
     column = np.arange(utility.shape[2])
     return utility[rows[column // (column.size // ctx.bands)], :, column].T
 
@@ -268,8 +270,9 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
             section = ctx.coefficients.tour_frequency[settings.purposes[purpose]]
             value = frequency.utility(ctx, purpose, persons, access, np.zeros(persons.size), income[persons])
             width, term = so_far.shape[1], section["tours_so_far"]
-            effect = _forms.evaluate(term, np.arange(1 if _forms.is_zero(term) else width))
-            steps = np.exp(-(effect - effect[0]))  # exp(-utility) is linear in these, by tours so far
+            so_far_of = np.arange(1 if _forms.is_zero(term) else width)[:, None]  # by 1 or persons, with `by`
+            effect = _forms.evaluate(term, so_far_of, term_codes(ctx, term, persons))
+            steps = np.exp(-(effect - effect[0])).T  # exp(-utility) is linear in these, by tours so far
             constants, most = section["constant"], int(settings._max_tours[purpose])
             after = np.zeros((persons.size, width + most))
             mass, expected = so_far, np.zeros(persons.size)  # mass: tours so far, and at least k tours of the purpose

@@ -45,11 +45,14 @@ def test_implausible_values_are_warned_of(folder):
         ("departure_mode.yml", "utility.work.transit_wait"): -0.2,  # 8 times the time in vehicle
         ("departure_mode.yml", "constants.escort.walk_transit"): [-12.0, -2.5, -3.5],
         ("school_location.yml", "levels.primary.logsum"): 1.2,
+        ("school_location.yml", "levels.primary.size_scale"): 1.5,
+        ("tour_destination.yml", "social.size.households"): -0.1,
         ("tour_destination.yml", "shopping.distance"): {"linear": 0.05, "log": -0.35},
         ("tour_frequency.yml", "social.tours_so_far"): 0.2,
         ("work_location.yml", "work_from_home.commute_logsum"): 0.1,
         ("stops.yml", "location.impedance.walk"): 0.0,
     }
+    edit(folder / "coefficients" / "tour_destination.yml", ["social", "size_form"], "separate")
     for (file, key), value in changes.items():
         edit(folder / "coefficients" / file, key.split("."), value)
     edit(folder / "coefficients" / "departure_mode.yml", ["nesting", "work"], {"lot_scale": 0.05})

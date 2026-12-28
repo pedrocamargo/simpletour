@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from simpletour import _forms
-from simpletour._steps import destination, location, logsums
+from simpletour._steps import destination, location, logsums, measures
 from simpletour.estimation._spec import EstimationData, Result, Spec, _set_term, _unshared, _values
 
 if TYPE_CHECKING:
@@ -31,9 +31,11 @@ logger = logging.getLogger(__name__)
 def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None = None) -> EstimationData:
     """The destinations of the purpose's tours, with the places of `tour_destination.yml`
 
-    The distance and time terms have a place per coefficient, such as `<purpose>.distance.linear`,
-    `<purpose>.time` (linear), `<purpose>.distance.values.0` of a spline and, for those of a segment,
-    `<purpose>.segments.<segment>.distance.linear`; their knots and other fixed parameters are not estimated.
+    The size term has `<purpose>.size.<column>`, weights or, with `size_form: separate`, coefficients, and, with
+    `size_form: log_sum`, `<purpose>.size_scale`. The distance and time terms have a place per coefficient, such as
+    `<purpose>.distance.linear`, `<purpose>.time` (linear), `<purpose>.distance.values.0` of a spline and, for those
+    of a segment, `<purpose>.segments.<segment>.distance.linear`; their knots and other fixed parameters are not
+    estimated.
 
     Parameters
     ----------
@@ -170,7 +172,7 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
     run. The prices are solved more tightly than the model's settings ask, so that the likelihood is smooth.
 
     The shadow prices match every zone's capacity, so they take up whatever depends on the zone alone: the size
-    weights and zone columns can't be estimated here and keep the file's values, and district constants have no place.
+    terms and zone columns can't be estimated here and keep the file's values, and district constants have no place.
     The robust standard errors are from the observations' scores, by central differences, so they count the response
     of the prices.
 
@@ -210,7 +212,8 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
         return _work_inputs(survey, observed) if work else _school_inputs(survey, observed, usual)
 
     betas = {beta.name: beta for place in spec._places for beta in _betas(spec._at(place))}
-    if zonal := [p for p in spec._places if ("size." in p or ".zone_columns." in p) and any(_betas(spec._at(p)))]:
+    of_zones = ("size.", ".size_scale", ".zone_columns.")
+    if zonal := [p for p in spec._places if any(part in p for part in of_zones) and any(_betas(spec._at(p)))]:
         raise ValueError(
             f"{name}: {', '.join(zonal)} depend on the zone alone, which the shadow prices take up: they can't be "
             "estimated with them"
@@ -314,29 +317,29 @@ def _columns(ctx: ModelContext, coefficients: dict) -> list[_Column]:
     """The columns of a location entry's distance, time and same-district terms, and then of those of its segments"""
     segments = coefficients["segments"]["values"]
     fields = ("distance", "time", "same_district") if ctx.settings.districts else ("distance", "time")
-    held = [
-        (None, field, coefficients[field], [c for c, own in enumerate([{}, *segments.values()]) if field not in own])
-        for field in fields
-    ]
+    held = [(None, field, coefficients[field]) for field in fields]
     held += [
-        (segment, field, term, [code])
-        for code, (segment, own) in enumerate(segments.items(), 1)
-        for field, term in own.items()
-        if field in fields
+        (segment, field, term) for segment, own in segments.items() for field, term in own.items() if field in fields
     ]
+    sets = destination.term_sets(ctx, coefficients)
+
+    def enters(field: str, segment: Any, code: int | None) -> list[int]:
+        return [index for index, own in enumerate(sets) if own[field][1] == (segment, code)]
+
     columns = []
-    for segment, field, term, codes in held:
+    for segment, field, term in held:
         stem = field if segment is None else f"segments.{segment}.{field}"
         if field == "same_district":  # a number
             district, same = destination.district_basis(ctx)
-            columns.append(_Column(stem, (segment, field, 0), term, same, codes, district))
+            columns.append(_Column(stem, (segment, field, 0), term, same, enters(field, segment, None), district))
             continue
-        basis_of_zones = destination.od_basis(ctx, field, term)
-        parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
-        linear = term["form"] == "linear"  # whose key is the term's own
+        basis_of_zones = [
+            (code, basis) for code, part in _forms.parts(term) for basis in destination.od_basis(ctx, field, part)
+        ]
+        parts = zip(_forms.places(stem, term), _forms.coefficients(term), basis_of_zones, strict=True)
         columns += [
-            _Column(stem if linear else f"{stem}.{name}", (segment, field, k), coefficient, basis, codes)
-            for k, (name, coefficient, basis) in enumerate(parts)
+            _Column(name, (segment, field, k), coefficient, basis, enters(field, segment, code))
+            for k, (name, coefficient, (code, basis)) in enumerate(parts)
         ]
     return columns
 
@@ -359,7 +362,7 @@ class _ZoneColumn(NamedTuple):
 def _zone_columns(ctx: ModelContext, coefficients: dict) -> list[_ZoneColumn]:
     out = []
     for column, term in coefficients["zone_columns"].items():
-        basis_of_zones = _forms.basis(term, ctx.landuse.column(column))
+        basis_of_zones = _forms.basis(term, measures.zone_column(ctx, column))
         parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
         linear = term["form"] == "linear"  # whose key is the term's own
         out += [
@@ -376,6 +379,8 @@ def _places(
     values = {f"{section}.logsum": coefficients["logsum"]}
     values |= {f"{section}.{column.name}": column.coefficient for column in columns}
     values[f"{section}.intrazonal"] = coefficients["intrazonal"]
+    if coefficients["size_form"] == "log_sum":
+        values[f"{section}.size_scale"] = coefficients["size_scale"]
     values |= {f"{section}.zone_columns.{column.name}": column.coefficient for column in zone_columns}
     return values | {f"{place}.{column}": value for place, size in sizes.items() for column, value in size.items()}
 
@@ -558,7 +563,9 @@ def _data(
     log_probability = v[np.arange(n), choice] - _log_sum(v)
 
     terms["logsum"] = np.where(np.isfinite(terms["logsum"]), terms["logsum"], 0.0)
-    of_zones = {f"size.{column}": ctx.landuse.column(column) for size in sizes.values() for column in size}
+    separate = coefficients["size_form"] == "separate"
+    enters = np.log1p if separate else np.asarray  # how a size column enters
+    of_zones = {f"size.{column}": enters(ctx.landuse.column(column)) for size in sizes.values() for column in size}
     zone_columns = _zone_columns(ctx, coefficients)
     of_zones |= {f"zone.{column.name}": column.basis for column in zone_columns}
     terms |= {key: values[zones] for key, values in of_zones.items()}
@@ -600,8 +607,11 @@ def _data(
             size = [sum(c * Variable(f"size.{column}.{a}") for column, c in weights) for weights in by_kind]
             if len(size) > 1:
                 size = [sum((Variable("kind") == k) * of_kind for k, of_kind in enumerate(size))]
-            # A closed zone may have no size: 1 keeps the log, and its gradient, finite
-            utility_a = log(size[0] + (1 - available[a])) + Variable(f"offset.{a}")
+            if separate:  # each column's ln(1 + column) with its coefficient
+                utility_a = size[0] + Variable(f"offset.{a}")
+            else:  # A closed zone may have no size: 1 keeps the log, and its gradient, finite
+                scale = spec._at(f"{section}.size_scale")
+                utility_a = scale * log(size[0] + (1 - available[a])) + Variable(f"offset.{a}")
             utilities[a] = utility_a + sum(c * Variable(f"{key}.{a}") for key, c in shared.items())
             if districts is not None:
                 utilities[a] += Elem(by_district, Variable(f"district.{a}"))
@@ -616,6 +626,7 @@ def _data(
         dropped={reason: count for reason, count in dropped.items() if count},
         values=values,
         loglike=loglike,
+        floors={} if separate else {f"{section}.size_scale": 1e-6},  # the loader takes values above 0
         _terms=term_places,
     )
 

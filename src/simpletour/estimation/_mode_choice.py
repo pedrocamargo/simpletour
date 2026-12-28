@@ -11,6 +11,7 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.settings import DEPARTURE_TERMS
 from simpletour._steps import departure_mode
+from simpletour._steps.common import term_codes
 from simpletour.estimation._linear import term_columns
 from simpletour.estimation._spec import EstimationData
 
@@ -155,18 +156,20 @@ def mode_choice(survey: Survey) -> EstimationData:
                 if term["form"] == "linear":
                     values[place], of_column[m][place] = term["value"], f"{prefix}.{name}"
                     continue
-                basis = term_columns(place, term, columns[f"{prefix}.{name}"])
+                codes = term_codes(ctx, term, sample.person_index)
+                basis = term_columns(place, term, columns[f"{prefix}.{name}"], codes)
                 for (key, column), coefficient in zip(basis.items(), _forms.coefficients(term), strict=True):
                     columns[f"basis.{key}"] = column
                     values[key], of_column[m][key] = coefficient, f"basis.{key}"
 
-    # X is (hours + shift) / time_scale, and the shifts of a person type's or mode's table stay as they are: the
+    # X is (hours + shift) / time_scale, and the shifts of a person type's, segment's or mode's table stay: the
     # purposes with shifts keep their scale. Also those without a tour, which a scale under `all` moves
     shifted = [
         r
         for r in range(len(settings.purposes))
         if any(
             (getattr(coefficients, f"{t}_pt")[r] != getattr(coefficients, t)[r]).any()
+            or getattr(coefficients, f"{t}_seg")[r].any()
             or getattr(coefficients, f"{t}_mode")[r].any()
             for t in DEPARTURE_TERMS
         )
@@ -183,8 +186,8 @@ def mode_choice(survey: Survey) -> EstimationData:
             held = spec._at(place)
             if not (isinstance(held, (int, float)) and held == coefficients.time_scale[r]):
                 raise ValueError(
-                    f"mode_choice: departure shifts by person type or mode don't move with {place}: keep it at the "
-                    "file's value"
+                    f"mode_choice: departure shifts by person type, segment or mode don't move with {place}: keep it "
+                    "at the file's value"
                 )
 
         # The value of the row's purpose, car sufficiency or purpose and band: the commonest value, and what the keys

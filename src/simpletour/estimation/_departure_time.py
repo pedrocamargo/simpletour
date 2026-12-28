@@ -68,10 +68,14 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
     beta = np.tile(coefficients.mode_terms[r, estimated], (len(own), 1))
     beta[:, terms.ESTIMATED_TERMS.index("cost")] = coefficients.cost_by_band[r, 0 if band is None else band]
     legs = np.einsum("npk,nk->np", observed["terms"][own, mode], beta) + offset
-    # And the shifts of the person type's hour terms, which the engine adds to the purpose's
+    # And the shifts of the person type's and segment's hour terms, which the engine adds to the purpose's
     person_type = ctx.population.person_type[sample.person_index]
+    segment = departure_mode.departure_segment(ctx, sample)
     out_shift, ret_shift, duration_shift = (
-        getattr(coefficients, f"{term}_pt")[r, person_type] - getattr(coefficients, term)[r] for term in DEPARTURE_TERMS
+        getattr(coefficients, f"{term}_pt")[r, person_type]
+        - getattr(coefficients, term)[r]
+        + getattr(coefficients, f"{term}_seg")[r, segment]
+        for term in DEPARTURE_TERMS
     )
     shift = out_shift[:, h1] + ret_shift[:, h2] + duration_shift[:, h2 - h1]
     # A car driver's hourly parking charge depends on the hours away, so it doesn't shift the hours of a period pair

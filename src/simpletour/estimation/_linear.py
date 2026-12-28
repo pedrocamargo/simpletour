@@ -29,16 +29,15 @@ def probes(place: str, term: dict, one: float | list[float]) -> Iterator[tuple[s
 
     The place of a linear term is that of its coefficient.
     """
-    for k, key in enumerate(_forms.names(term)):
+    for k, key in enumerate(_forms.places(place, term)):
         probe = zeroed(term)
         _forms.set_coefficient(probe, k, one)
-        yield place if term["form"] == "linear" else f"{place}.{key}", probe
+        yield key, probe
 
 
-def term_columns(place: str, term: dict, x: np.ndarray) -> dict[str, np.ndarray]:
-    """What each coefficient of a term multiplies, by its place: `place` for a linear term, else `place.<name>`"""
-    places = [place] if term["form"] == "linear" else [f"{place}.{name}" for name in _forms.names(term)]
-    return dict(zip(places, _forms.basis(term, x), strict=True))
+def term_columns(place: str, term: dict, x: np.ndarray, codes: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    """What each coefficient of a term multiplies, by its place (`_forms.places`); `codes` as in `_forms.basis`"""
+    return dict(zip(_forms.places(place, term), _forms.basis(term, x, codes), strict=True))
 
 
 def linear(

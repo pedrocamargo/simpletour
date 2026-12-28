@@ -788,6 +788,7 @@ class DemandModel:
         ctx.settings = settings
         ctx.current_shadow_prices = False
         logsums.reset(ctx)
+        ctx.measures.clear()
 
     def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
         self._ready()
@@ -832,6 +833,7 @@ class DemandModel:
         ctx = self._context
         logsums.reset(ctx)
         ctx.od_terms.clear()
+        ctx.measures.clear()
         ctx.skims_version = skims.version
 
     def _set_candidates(self) -> None:

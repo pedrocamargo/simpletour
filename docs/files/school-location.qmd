@@ -24,12 +24,13 @@ code("coefficients/school_location.yml")
 
 For a student of a level at home zone $o$, zone $j$ has
 
-$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \mu_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o]
+$$V_j = S_j + \beta' z_j + \mu_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o]
 + \delta\,[D_j = D_o] + \pi_{D_o D_j}$$
 
 | Key, under `levels.<level>` | Symbol | Meaning |
 | --- | --- | --- |
-| `size.<column>` | $\gamma_c$ | weight of a land-use column in the size term; required, non-negative, at least one positive |
+| `size.<column>` | $\gamma_c$ | a land-use column of the [size term](tour-destination.qmd#size) $S_j$: its weight, non-negative, at least one positive, or with `size_form: separate` its coefficient; required |
+| `size_form`, `size_scale` | $\lambda$ | optional: the [form of the size term](tour-destination.qmd#size), `log_sum` (default) with its scale, default 1, or `separate` |
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the education purpose |
 | `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
 | `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
@@ -40,8 +41,8 @@ $$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \mu_j + \theta\,LS_{oj} + f(d
 | `zone_columns.<column>` | $\beta$ | optional: terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
 
 Every school level of the settings needs an entry. A zone without enrolment of the level (`enrol_<level>` of 0) is
-closed. `shadow_pricing` has `max_iterations`, `tolerance` and `damping`, all required, as in [work
-location](work-location.qmd#shadow_pricing). The shadow price $\mu_j$ is not in the file. Students who reach no open
+closed. `shadow_pricing` has `max_iterations`, `tolerance` and `damping`, all required, and an optional `method`, as in
+[work location](work-location.qmd#shadow_pricing). The shadow price $\mu_j$ is not in the file. Students who reach no open
 zone have no education tours.
 
 A level takes `zone_columns` too. Its shadow prices take up whatever depends on the zone alone, so where they are

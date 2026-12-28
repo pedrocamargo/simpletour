@@ -77,6 +77,8 @@ check_model(settings_file())
 | the same terms | neither the distance nor the time term has a coefficient other than zero | distance then acts only through the logsum |
 | `same_district` of work, school and tour destinations and their segments | beyond ±3 | it multiplies the odds of the zones of the home district by over 20 |
 | `logsum` of work, school and tour destinations | outside (0, 1] | it is the scale of the choice of mode and time under the destination: at 0 their times and costs don't matter, and outside [0, 1] the nested logit is not consistent with utility maximisation [@benakiva1985; @train2009] |
+| [`size_scale`](tour-destination.qmd#size) | above 1 | as the logsum coefficient, outside (0, 1] the choice over zones that group many places is not consistent with utility maximisation [@benakiva1985] |
+| coefficients of [`size_form: separate`](tour-destination.qmd#size) | negative | a zone with more of the column should not be less attractive |
 | `commute_logsum` of work from home and its hybrid tiers, where work is a purpose, of any [form](forms.qmd) | utility rises with the logsum anywhere (linear: positive) | the easier the commute, the more workers would work from home |
 | size terms | no zone can be chosen | their land-use columns total 0, or the zones that have them have no jobs or enrolments |
 | `person_type` shifts of tour frequency | 4 or more either way | it multiplies or divides the odds of a tour by 55 or more |

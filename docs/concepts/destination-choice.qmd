@@ -22,12 +22,12 @@ utilities serves every chooser who shares an origin and a segment.
 For a chooser of kind $t$ (sector, school level or purpose) and [logsum segment](#destination-logsums) $s$ at home zone
 $o$, zone $j$ has
 
-$$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
+$$V_j = \lambda_t \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
       + \theta_t\, LS_{osj} + f_{tm}(d_{oj}) + g_{tm}(t_{oj}) + \kappa_t\, [j = o]$$
 
 | Term | Meaning |
 | --- | --- |
-| $\ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$; a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985] |
+| $\lambda_t \ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$, with scale $\lambda_t$ (`size_scale`, default 1); a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985]. With `size_form: separate`, [a term of each column](../files/tour-destination.qmd#size) instead, $\sum_c \gamma_{tc} \ln(1 + x_{cj})$ |
 | $\beta_z' z_j$ | Terms on any land-use column (`zone_columns`), a number or a [functional form](../files/forms.qmd) |
 | $\mu_j$ | Shadow price (usual locations only) |
 | $\alpha_{tj}$ | Constant of one zone (`zone_constants`): tour destination; also stops |
@@ -122,6 +122,18 @@ For work, the targets are the employment of each sector scaled to the workers wh
 of the hybrid tiers included, so shadow prices and telework are solved together. The prices are kept between feedback
 iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked
 from home full time, and students make no education tours.
+
+#### Capacity cap {#capacity-cap}
+
+Shadow prices match expected choosers, within a tolerance, so the simulated choices leave some zones with more persons
+than their target. With `method: cap` in [`shadow_pricing`](../files/work-location.qmd#shadow_pricing), no zone does,
+as with the simulation method of ActivitySim. After the price updates and the choices, each zone over its target,
+rounded up to whole persons, keeps as many of its choosers as it has places, in a random order. The others choose again
+among the zones with places left, and this repeats until no zone is over.
+
+The order and the errors are keyed draws, so runs with one seed give the same zones, and a person who moves goes to
+their best zone among those with places. The choice of work from home reads the logsums over all zones. With
+`max_iterations: 0` the prices are not updated, and the cap alone holds the zones.
 
 ## Tour destinations
 

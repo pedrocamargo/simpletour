@@ -234,8 +234,8 @@ terms would not be identified otherwise. `time_scale` is not estimated here.
 
 **`mode_choice(survey)`** is the mode, all purposes together, with the departure terms $D_{pq} / \tau$ as data. Since
 those are held in units of $\tau$, a result that moves a purpose's `time_scale` also writes that purpose's hour terms,
-multiplied by the new scale over the old one. The shifts of `person_type_departure` and `mode_departure` don't move
-with it, so
+multiplied by the new scale over the old one. The shifts of `person_type_departure`, `segment_departure` and
+`mode_departure` don't move with it, so
 [`estimate`](`~simpletour.estimation.estimate`) raises, before Biogeme runs, where a specification doesn't keep the
 `time_scale` of a purpose with shifts at the file's value.
 
@@ -252,7 +252,7 @@ with it, so
 | `nesting.<purpose>.time_scale` | $\tau$, in `mode_choice` |
 | `nesting.<purpose>.lot_scale` | Fixed |
 | `departure.<purpose>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | $X_{h_1 h_2}$, in `departure_time` |
-| `person_type_departure` | Fixed: data |
+| `person_type_departure`, `segment_departure` | Fixed: data |
 | `mode_departure.<purpose>.<mode>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | Added to the mode's $X_{h_1 h_2}$, in `departure_time`; of the CSV table |
 
 The scales must satisfy the [order that the model checks](../files/checks.qmd). Biogeme only bounds each one,
@@ -281,14 +281,15 @@ has the right share of free parkers but not the right persons, and attenuates `c
 
 ## Destinations and usual locations
 
-The three functions estimate the [destination choice](destination-choice.qmd) utility: size weights, logsum
+The three functions estimate the [destination choice](destination-choice.qmd) utility: size weights and scale, or the
+coefficients of [separate size columns](../files/tour-destination.qmd#size), logsum
 coefficient, distance, time and intrazonal terms, and terms on land-use columns.
 
 | Function | Observations | Keys |
 | --- | --- | --- |
-| `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.logsum`, [`.distance.*`, `.time.*`](#distance-time), `.intrazonal`, `.zone_columns.<column>` |
-| `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.time.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
-| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal`, `.zone_columns.<column>` |
+| `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.size_scale`, `.logsum`, [`.distance.*`, `.time.*`](#distance-time), `.intrazonal`, `.zone_columns.<column>` |
+| `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.size_scale`, `commute.logsum`, `commute.distance.*`, `commute.time.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
+| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.size_scale`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal`, `.zone_columns.<column>` |
 
 Where the settings give [`districts`](../files/settings.qmd), all three also take `.same_district`, the term for the
 zones of the home district; [`district_pairs`](../files/tour-destination.qmd#districts) enter at the file's values.
@@ -327,7 +328,7 @@ The model keeps its own coefficients, and the zones and shadow prices of the las
 loads it, and call `run_long_term` again before what reads the prices.
 
 **What it can't estimate.** The shadow prices match every zone's capacity, so they take up whatever depends on the zone
-alone: the size weights and zone columns keep the file's values (freeing one raises), and district constants have no
+alone: the size terms and zone columns keep the file's values (freeing one raises), and district constants have no
 place in it. Those terms only matter where shadow pricing is off or hasn't converged. `work_location` and
 `school_location` still take `districts`, for a single estimate at fixed prices.
 
@@ -364,6 +365,7 @@ a key of its own, after the `<section>`: `commute`, `levels.<level>` or the purp
 | `linear_log` | `<section>.distance.linear`, `.distance.log` |
 | `spline`, `bands` | `<section>.distance.values.0`, `.distance.values.1`, and so on |
 | [A segment's own](../files/tour-destination.qmd#segments) | `<section>.segments.<segment>.distance`, and so on by its form |
+| [With `by`](../files/forms.qmd#by) | `<section>.distance.value` or the form's keys, and `<section>.distance.by.<code>`, `.by.<code>.linear`, and so on |
 
 The keys of `time` are alike, and a `time` that the file leaves out can be freed as `<section>.time`. A segment
 has keys only for the terms that the file gives it: its choosers take the others from the entry, and the entry's own

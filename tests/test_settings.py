@@ -303,8 +303,31 @@ def test_sections_merge_one_level_deep(folder):
     assert frequency["work"]["person_type"]["part_time_worker"] == -0.8
     assert frequency["work"]["person_type"]["retired"] == 0.0
     assert coefficients.stops["frequency"]["work"]["constant"] == [0.0, -2.2, -1.4, -3.2]
-    assert coefficients.stops["frequency"]["work"]["duration"] == [0.0, 0.05, 0.05, 0.1]
+    assert coefficients.stops["frequency"]["work"]["duration"] == {"form": "linear", "value": [0.0, 0.05, 0.05, 0.1]}
     assert sum(coefficients.stops["purpose"]["work"]["outbound"].values()) == pytest.approx(1.0)
+
+
+def test_stops_take_forms_and_terms(folder):
+    path = folder / "coefficients" / "stops.yml"
+    spline = {"form": "spline", "knots": [4], "values": [[0] * 4, [0, 1, 1, 1]]}
+    edit(path, ["frequency", "work", "duration"], spline)
+    edit(path, ["frequency", "all", "zone_columns"], {"density": [0, 0.1, 0.1, 0.2]})
+    edit(path, ["location", "impedance", "car"], {"form": "box_cox", "power": 0.5, "value": -0.2})
+    stops = load(folder)[1].stops
+    assert stops["frequency"]["work"]["duration"]["form"] == "spline"
+    assert stops["frequency"]["escort"]["duration"]["form"] == "linear"
+    assert stops["frequency"]["work"]["zone_columns"]["density"] == {"form": "linear", "value": [0, 0.1, 0.1, 0.2]}
+    assert stops["location"]["impedance"]["car"]["power"] == 0.5
+
+    edit(path, ["location", "impedance", "car"], {"form": "log", "value": 0.2})
+    with pytest.raises(ValueError, match="stops.yml: location.impedance.car: must not be positive"):
+        load(folder)
+    edit(path, ["location", "impedance", "car"], -0.1)
+    pd.DataFrame({"household_id": [1], "home_zone_id": [1]}).to_parquet(folder / "households.parquet")
+    pd.DataFrame({"person_id": [1], "household_id": [1]}).to_parquet(folder / "persons.parquet")
+    edit(path, ["frequency", "all", "person_columns"], {"licence": [0, 1, 1, 1]})
+    with pytest.raises(ValueError, match="stops.yml: unknown numeric person column 'licence'"):
+        load(folder)
 
 
 def test_disabled_purpose_is_ignored(folder):

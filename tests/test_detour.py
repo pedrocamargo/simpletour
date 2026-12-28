@@ -1,5 +1,7 @@
 import numpy as np
+import pytest
 
+from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._engine import _detour, _rng
 
@@ -48,3 +50,52 @@ def test_stops_do_not_depend_on_threads():
         got.append(_detour.choose_stops(**case))
     np.testing.assert_array_equal(got[0], got[1])
     np.testing.assert_array_equal(got[0], got[2])
+
+
+FORMS = [
+    -0.1,
+    {"form": "log", "value": -1.5, "shift": 0.5},
+    {"linear": -0.2, "log": 0.8},
+    {"form": "box_cox", "power": 0.5, "value": -0.8},
+    {"form": "box_cox", "power": 0, "value": -1.2},
+    {"form": "spline", "knots": [2, 6, 10], "values": [-0.5, 0.1, -0.3, -0.05]},
+    {"form": "bands", "edges": [2, 6], "values": [0.0, -1.0, -3.0]},
+]
+
+
+@pytest.mark.parametrize("value", FORMS)
+def test_form_stops_match_brute_force(value):
+    term = _forms.Term().parse(value, "test")
+    case = random_case(3000, 60)
+    o, d, q = case["origin"], case["destination"], case["size_row"]
+    rng = np.random.default_rng(1)
+    impedance = rng.exponential(5, (60, 60)).astype(np.float32)
+    impedance[rng.random(impedance.shape) < 0.2] = np.inf
+    walked = rng.uniform(-3, 0, 60)
+    walked[::7] = -np.inf
+    direct = rng.exponential(5, len(o))
+    choice = _detour.choose_form_stops(
+        case["chooser_keys"],
+        o,
+        d,
+        direct,
+        q,
+        impedance,
+        np.ascontiguousarray(impedance.T),
+        walked,
+        case["size"],
+        case["alt_keys"],
+        _forms.FORMS.index(term["form"]),
+        np.hstack([*_forms.key(term)[1:], []]),
+        _forms.coefficients(term),
+    )
+
+    detour = impedance[o].astype(float) + impedance.T[d] - direct[:, None]
+    available = np.isfinite(detour)
+    utility = _forms.evaluate(term, np.where(available, detour, 0).clip(0))
+    zone = np.arange(60)
+    utility += np.where(zone == o[:, None], walked, 0) + np.where(zone == d[:, None], walked, 0)
+    w = np.where(available, case["size"][q] * np.exp(utility), 0)
+    with np.errstate(divide="ignore"):
+        u = np.log(w) + _rng.gumbels(case["chooser_keys"], case["alt_keys"])
+    np.testing.assert_array_equal(choice, np.where(w.max(axis=1) > 0, u.argmax(axis=1), -1))

@@ -5,11 +5,14 @@
 import numpy as np
 
 from cython.parallel import prange
-from libc.math cimport INFINITY, log
+from libc.math cimport INFINITY, exp, log
 from libc.stdint cimport int32_t, uint64_t
 
 cdef extern from "rng.hpp" namespace "simpletour" nogil:
     double uniform(uint64_t chooser, uint64_t alt)
+
+cdef extern from "detour.hpp" namespace "simpletour" nogil:
+    double form_value(int form, double x, const double* fixed, int n_fixed, const double* b)
 
 
 # argmax of ln w_j + gumbel_j is argmin of -ln(u_j) / w_j. With `best` that ratio at the current best (e^-B), j beats it
@@ -21,6 +24,33 @@ cdef int32_t draw_stop(Py_ssize_t n_zones, const float* x, const float* xt, cons
     cdef double u, w, ratio, best = INFINITY
     for j in range(n_zones):
         w = size[j] * x[j] * xt[j]
+        u = uniform(chooser, alt[j])
+        if 1.0 - u < w * best:
+            ratio = -log(u) / w
+            if ratio < best:
+                best = ratio
+                arg = j
+    return <int32_t> arg
+
+
+# draw_stop for a functional form of the detour x[j] + xt[j] - direct (0 where negative), which doesn't factorise; inf is
+# unavailable. A leg within a zone of the origin or destination adds its `walked` utility
+cdef int32_t draw_form_stop(Py_ssize_t n_zones, const float* x, const float* xt, double direct, Py_ssize_t origin,
+                            Py_ssize_t destination, const double* walked, const double* size, const uint64_t* alt,
+                            uint64_t chooser, int form, const double* fixed, int n_fixed,
+                            const double* b) noexcept nogil:
+    cdef Py_ssize_t j, arg = -1
+    cdef double u, w, ratio, detour, value, best = INFINITY
+    for j in range(n_zones):
+        detour = <double> x[j] + xt[j] - direct
+        if size[j] == 0 or detour == INFINITY:
+            continue
+        value = form_value(form, detour if detour > 0 else 0, fixed, n_fixed, b)
+        if j == origin:
+            value += walked[j]
+        if j == destination:
+            value += walked[j]
+        w = size[j] * exp(value)
         u = uniform(chooser, alt[j])
         if 1.0 - u < w * best:
             ratio = -log(u) / w
@@ -75,4 +105,51 @@ def choose_stops(chooser_keys, origin, destination, factor_row, size_row, const 
     for i in prange(n, nogil=True):
         choice[i] = draw_stop(n_zones, &factors[f[i], o[i], 0], &factors_t[f[i], d[i], 0], &size[q[i], 0], &alt[0],
                               chooser[i])
+    return out
+
+
+def choose_form_stops(chooser_keys, origin, destination, direct, size_row, const float[:, ::1] impedance,
+                      const float[:, ::1] impedance_t, const double[::1] walked, const double[:, ::1] size, alt_keys,
+                      int form, fixed, coefficients):
+    """`choose_stops` of one factor row whose utility is a functional form of the detour
+
+    W_j = size[q, j] * exp(f(max(impedance[o, j] + impedance_t[d, j] - direct, 0))), times exp(walked[j]) for each of
+    the origin o and destination d that is j.
+
+    Parameters
+    ----------
+    chooser_keys, origin, destination, size_row, size, alt_keys
+        As in `choose_stops`.
+    direct : float64[n]
+        The impedance from the origin to the destination.
+    impedance, impedance_t : float32[Z, Z]
+        inf = unavailable, and its transpose.
+    walked : float64[Z]
+        Utility of a leg walked within a zone, added at the origin and the destination; -inf = unavailable.
+    form : int
+        The position of f's name in `_forms.FORMS`; not categories.
+    fixed, coefficients : float64 array-like
+        The form's fixed parameters (shift, power and shift, knots or edges) and coefficients.
+
+    Returns
+    -------
+    int32[n]
+        Zone index, -1 when every weight is zero
+    """
+    cdef const uint64_t[::1] chooser = np.ascontiguousarray(chooser_keys, np.uint64)
+    cdef const int32_t[::1] o = np.ascontiguousarray(origin, np.int32)
+    cdef const int32_t[::1] d = np.ascontiguousarray(destination, np.int32)
+    cdef const int32_t[::1] q = np.ascontiguousarray(size_row, np.int32)
+    cdef const double[::1] base = np.ascontiguousarray(direct, np.float64)
+    cdef const uint64_t[::1] alt = np.ascontiguousarray(alt_keys, np.uint64)
+    cdef const double[::1] parameters = np.append(np.asarray(fixed, np.float64), 0.0)  # never empty
+    cdef const double[::1] b = np.ascontiguousarray(coefficients, np.float64)
+    cdef int n_fixed = parameters.shape[0] - 1
+    cdef Py_ssize_t i, n = chooser.shape[0], n_zones = size.shape[1]
+    out = np.empty(n, np.int32)
+    cdef int32_t[::1] choice = out
+    for i in prange(n, nogil=True):
+        choice[i] = draw_form_stop(n_zones, &impedance[o[i], 0], &impedance_t[d[i], 0], base[i], o[i], d[i],
+                                   &walked[0], &size[q[i], 0], &alt[0], chooser[i], form, &parameters[0], n_fixed,
+                                   &b[0])
     return out

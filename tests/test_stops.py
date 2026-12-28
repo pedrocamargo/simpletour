@@ -5,11 +5,14 @@ import pytest
 import yaml
 from region import BIKE, CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, WALK, WALK_TRANSIT
 
+from simpletour import _forms
+from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
 from simpletour._data.containers import Tours
 from simpletour._data.modes import load_modes
 from simpletour._data.skims import SkimStore
+from simpletour._engine import _choice, _rng
 from simpletour._steps import stops
 
 STOP_FIELDS = ("stop_out_purpose", "stop_out_zone", "stop_ret_purpose", "stop_ret_zone")
@@ -70,8 +73,11 @@ def test_frequency_and_purpose_follow_their_probabilities(ctx):
     V = np.zeros((len(tours), 4))
     for p, name in enumerate(purposes):
         rows = tours.purpose == p
-        entry = {key: np.array(value) for key, value in coefficients["frequency"][name].items()}
-        V[rows] = entry["constant"] + np.outer(tours.ret_hour[rows] - tours.out_hour[rows], entry["duration"])
+        section = coefficients["frequency"][name]
+        entry = {key: np.array(section[key]) for key in ("constant", "transit", "active")}
+        V[rows] = entry["constant"] + np.outer(
+            tours.ret_hour[rows] - tours.out_hour[rows], section["duration"]["value"]
+        )
         V[rows] += np.outer(tours.mode[rows] == WALK_TRANSIT, entry["transit"])
         V[rows] += np.outer(np.isin(tours.mode[rows], (WALK, BIKE)), entry["active"])
     P = np.exp(V[~no_stops])
@@ -118,9 +124,13 @@ def test_walk_and_bike_stops_stay_within_the_distance_limits(ctx):
             assert (distance[stop, end][used] <= limit).all()
 
 
-def test_transit_tours_can_stop_in_their_origin_and_destination_zones(ctx):
+@pytest.mark.parametrize("formed", [(), ("transit",), ("walk",), ("transit", "walk")])
+def test_transit_tours_can_stop_in_their_origin_and_destination_zones(ctx, formed):
+    impedance = ctx.coefficients.stops["location"]["impedance"]
+    for mode in formed:
+        impedance[mode] = as_spline(impedance[mode])
     for entry in ctx.coefficients.stops["frequency"].values():
-        entry.update(constant=[0, 0, 0, 100], duration=[0] * 4, transit=[0] * 4, active=[0] * 4)
+        entry.update(constant=[0, 0, 0, 100])
     tours = random_tours(ctx, 600, modes=(WALK_TRANSIT,))
     home, work = 0, 1
     tours.origin[:], tours.destination[:] = home, work
@@ -140,15 +150,90 @@ def test_stronger_impedance_shortens_detours(ctx):
         return np.concatenate([time[o, j] + time[j, d] - time[o, d] for _, o, j, d, _ in stops_of(tours)])
 
     weak = added_time()
-    ctx.coefficients.stops["location"]["impedance"]["car"] *= 5
+    _forms.scale(ctx.coefficients.stops["location"]["impedance"]["car"], 5)
     strong = added_time()
     assert (strong <= weak + 1e-3).all()  # fixed errors: no stop moves further away
     assert strong.mean() < 0.9 * weak.mean()
 
 
+def as_spline(term: dict) -> dict:
+    """A linear term as a spline of the same slope either side of a knot: the same utility, as a form of the detour"""
+    return _forms.Term().parse({"form": "spline", "knots": [5], "values": [term["value"]] * 2}, "test")
+
+
+def test_a_form_of_the_linear_utility_gives_the_same_stops(ctx):
+    tours = random_tours(ctx, 20_000)
+    stops.run(ctx)
+    linear = [getattr(tours, name).copy() for name in STOP_FIELDS]
+    impedance = ctx.coefficients.stops["location"]["impedance"]
+    impedance.update({mode: as_spline(term) for mode, term in impedance.items()})
+    stops.run(ctx)
+    for name, before in zip(STOP_FIELDS, linear, strict=True):
+        # but for rounding and the few detours that the skims make negative, which a form reads as 0
+        assert (getattr(tours, name) == before).mean() > 0.99
+
+
+def test_bands_of_the_detour_move_stops(ctx):
+    tours = random_tours(ctx, 20_000, modes=(CAR_DRIVER,))
+    time = ctx.skims._road[0, 0].astype(float)
+
+    def long_detours() -> float:
+        stops.run(ctx)
+        return np.mean(np.concatenate([time[o, j] + time[j, d] - time[o, d] > 5 for _, o, j, d, _ in stops_of(tours)]))
+
+    before = long_detours()
+    bands = {"form": "bands", "edges": [5], "values": [0, -5]}
+    ctx.coefficients.stops["location"]["impedance"]["car"] = _forms.Term().parse(bands, "test")
+    assert long_detours() < 0.5 * before
+
+
+def test_frequency_takes_forms_and_terms_of_the_tour(ctx):
+    given = {
+        "duration": {"form": "spline", "knots": [4], "values": [[0, 0.3, 0.1, 0.4], [0] * 4]},
+        "return_hour": {"form": "bands", "edges": [16, 19], "values": [[0] * 4, [0, 0.5, 1.0, 1.5], [0] * 4]},
+        "distance": {"form": "log", "value": [0, -0.6, 0.3, -0.3]},
+        "person_columns": {"age": [0, 0.02, -0.01, 0.0]},
+        "household_columns": {"hh_size": [0, 0.2, 0.4, 0.6]},
+        "zone_columns": {"density": [0, -0.002, 0.002, 0.004]},
+    }
+    term = _forms.Term(width=4)
+    section = ctx.coefficients.stops["frequency"]["work"]
+    for name, value in given.items():
+        if name.endswith("columns"):
+            section[name] = {column: term.parse(v, "test") for column, v in value.items()}
+        else:
+            section[name] = term.parse(value, "test")
+    tours = random_tours(ctx, 20_000, modes=(CAR_DRIVER,))
+    stops.run(ctx)
+    chosen = (tours.stop_out_zone >= 0) + 2 * (tours.stop_ret_zone >= 0)
+
+    population, work = ctx.population, ctx.settings.purposes.index("work")
+    person, away = tours.person_index, tours.ret_hour - tours.out_hour
+    clock = (ctx.settings.day_start + tours.ret_hour) % 24
+    distance = ctx.skims._road[ctx.settings._reference_index, 1].astype(np.float32)[tours.origin, tours.destination]
+    V = np.zeros((len(tours), 4))
+    for p, name in enumerate(ctx.settings.purposes):
+        entry = ctx.coefficients.stops["frequency"][name]
+        rows = tours.purpose == p
+        V[rows] = entry["constant"]
+        if p == work:
+            V[rows] += np.outer(np.minimum(away, 4)[rows], given["duration"]["values"][0])
+        else:
+            V[rows] += np.outer(away[rows], entry["duration"]["value"])
+    rows = tours.purpose == work
+    V[rows] += np.outer((clock >= 16) & (clock < 19), given["return_hour"]["values"][1])[rows]
+    V[rows] += np.outer(np.log(distance.astype(float) + 1), given["distance"]["value"])[rows]
+    V[rows] += np.outer(population.person_columns["age"][person], given["person_columns"]["age"])[rows]
+    household = population.household_index[person]
+    V[rows] += np.outer(population.hh_columns["hh_size"][household], given["household_columns"]["hh_size"])[rows]
+    V[rows] += np.outer(ctx.landuse.column("density")[tours.origin], given["zone_columns"]["density"])[rows]
+    chooser = stops._keys(ctx, tours, np.arange(len(tours)), keys.STOP_FREQUENCY)
+    np.testing.assert_array_equal(chosen, _choice.mnl_choose(V, chooser, _rng.alt_keys(np.arange(4))))
+
+
 def test_stops_use_the_skims_of_their_leg_and_period(ctx):
     for entry in ctx.coefficients.stops["frequency"].values():
-        entry.update(constant=[0, 0, 0, 100], duration=[0] * 4, transit=[0] * 4, active=[0] * 4)
+        entry.update(constant=[0, 0, 0, 100])
     tours = random_tours(ctx, 600, modes=(CAR_DRIVER,))
     home, work, on_the_way_out, on_the_way_back = 0, 1, 2, 3
     tours.origin[:], tours.destination[:] = home, work
@@ -211,7 +296,7 @@ def groups(ctx) -> ModelContext:
 
 def test_transit_stops_follow_the_skims_of_their_group(groups):
     for entry in groups.coefficients.stops["frequency"].values():
-        entry.update(constant=[0, 0, 0, 100], duration=[0] * 4, transit=[0] * 4, active=[0] * 4)
+        entry.update(constant=[0, 0, 0, 100])
     bus, rail, bike_and_ride = 1, 2, 3  # their rows in GROUPS
     tours = random_tours(groups, 900, modes=(bus, rail, bike_and_ride))
     home, work = 0, 1

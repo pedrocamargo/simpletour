@@ -927,6 +927,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
                 raise ValueError(f"{file}: {purpose}.zone_constants: unknown zone id {zone!r}")
 
     departure = _load_departure_mode(settings)
+    stops = _load_stops(settings, columns)
     person, household, either = ("person",), ("household",), ("person", "household")
     named: list[tuple[str, tuple[str, ...], str]] = []  # population columns: file, tables, name
     for tier in wfh_tiers(work["work_from_home"]).values():
@@ -937,6 +938,9 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         named += [("tour_frequency.yml", household, name) for name in entry["household_columns"]]
     for columns_of_mode in departure.person_columns.values():
         named += [("departure_mode.yml", either, name) for name in columns_of_mode]
+    for entry in stops["frequency"].values():
+        named += [("stops.yml", person, name) for name in entry["person_columns"]]
+        named += [("stops.yml", household, name) for name in entry["household_columns"]]
     if population:
         check_columns(settings.households_path, settings.persons_path, named, settings._population_columns)
 
@@ -947,7 +951,7 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         car_ownership=car,
         tour_frequency=frequency,
         tour_destination=destination,
-        stops=_load_stops(settings, columns),
+        stops=stops,
     )
 
 
@@ -955,19 +959,31 @@ def _load_stops(settings: Settings, columns: tuple) -> dict:
     file = "stops.yml"
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, ("frequency", "purpose", "location"))
     named = _named(settings.purposes, keys.PURPOSES)
-    frequency_spec = dict.fromkeys(("constant", "duration", "transit", "active"), 4)
+    term = Term(width=4)  # a coefficient per alternative
+    frequency_spec = {
+        "constant": 4,
+        "duration": term,
+        "transit": 4,
+        "active": 4,
+        "return_hour": term,
+        "distance": term,
+        "person_columns": (None, term, "column"),
+        "household_columns": (None, term, "column"),
+        "zone_columns": (columns[0], term, columns[2]),
+    }
     frequency = _by_purpose(raw.get("frequency"), frequency_spec, settings.purposes, f"{file}: frequency", named)
 
     stops = (named, float, "purpose")
     legs = (named, {"outbound": stops, "return": stops}, "purpose")
     table = _fill(raw.get("purpose"), legs, f"{file}: purpose")
+    impedance = Term(forms=tuple(form for form in FORMS if form != "categories"))
     location_spec = {
-        "impedance": dict.fromkeys(("car", "transit", "walk", "bike"), float),
+        "impedance": dict.fromkeys(("car", "transit", "walk", "bike"), impedance),
         "size": (named, columns, "purpose"),
     }
     location = _fill(raw.get("location"), location_spec, f"{file}: location")
-    for mode, beta in location["impedance"].items():
-        if beta > 0:
+    for mode, term in location["impedance"].items():
+        if term["form"] in ("linear", "log", "box_cox") and term["value"] > 0:
             raise ValueError(f"{file}: location.impedance.{mode}: must not be positive")
     location["size"] = {p: size for p, size in location["size"].items() if p in settings.purposes}
 

@@ -27,8 +27,12 @@ A logit over four alternatives: no stop, a stop on the outbound leg, on the retu
 four coefficients, one per alternative, in sections `all` and by tour purpose, [merged key by
 key](index.qmd#merging-purpose-entries).
 
-$$V_a = \text{constant}_a + \text{duration}_a\,(h_2 - h_1) + \text{transit}_a\,[\text{transit}]
-+ \text{active}_a\,[\text{walk or bike}]$$
+$$V_a = \text{constant}_a + f_a(h_2 - h_1) + \text{transit}_a\,[\text{transit}]
++ \text{active}_a\,[\text{walk or bike}] + \sum_x f_{xa}(x)$$
+
+with $h_1$ and $h_2$ the outbound and return departure hours, and the sum over `return_hour`, `distance` and the
+columns. Each $f(x)$ is $\beta x$, written as the list $\beta$, or, except for `transit` and `active`, a
+[form](forms.qmd) of $x$ in which every coefficient is a list of four.
 
 | Key | Variable |
 | --- | --- |
@@ -36,6 +40,22 @@ $$V_a = \text{constant}_a + \text{duration}_a\,(h_2 - h_1) + \text{transit}_a\,[
 | `duration` | hours from the outbound to the return departure hour |
 | `transit` | 1 for the tours of a mode of the kind `transit` |
 | `active` | 1 for the tours of a walk or bike mode |
+| `return_hour` | clock hour of the return departure, 0 to 23 |
+| `distance` | road distance in km from home to the primary destination in the reference period |
+| `person_columns.<column>` | a numeric column of the persons |
+| `household_columns.<column>` | a numeric column of the households, or `hh_size`, `adults`, `children` or `workers` |
+| `zone_columns.<column>` | a numeric land-use column of the home zone |
+
+A purpose's column or form replaces that of `all` as a whole. For example, more stops in the first four hours away and
+on returns from 16:00 to 19:00, and fewer for older travellers:
+
+```yaml
+frequency:
+  all:
+    duration: {form: spline, knots: [4], values: [[0.0, 0.2, 0.2, 0.4], [0.0, 0.05, 0.05, 0.1]]}
+    return_hour: {form: bands, edges: [16, 19], values: [[0, 0, 0, 0], [0.0, 0.2, 0.4, 0.5], [0, 0, 0, 0]]}
+    person_columns: {age: [0.0, -0.005, -0.005, -0.01]}
+```
 
 The merged values that the example applies:
 
@@ -80,8 +100,25 @@ with $\alpha_{pj}$ the zone's [constant](tour-destination.qmd#keys) of purpose $
 | `impedance.walk`, `impedance.bike` | per km of walk or bike distance, for the tours of walk and bike modes, each leg within the mode's `max_km` |
 | `size.<purpose>.<column>` | $\gamma_{pc}$; a size term for every stop purpose with a positive weight, non-negative, at least one positive |
 
-The impedances are not positive. There is no intrazonal transit, so a transit tour reaches a stop in its origin or
-destination zone on foot.
+There is no intrazonal transit, so a transit tour reaches a stop in its origin or destination zone on foot.
+
+Each impedance is a number, $\beta$, or a `linear`, `log`, `linear_log`, `box_cox`, `spline` or `bands`
+[form](forms.qmd) $f_m$ of the detour, which replaces $\beta_m\,(t_{oj} + t_{jd})$ with
+
+$$f_m\big(\max(t_{oj} + t_{jd} - t_{od},\, 0)\big)$$
+
+where $t_{od}$, the impedance of the leg without a stop, is 0 where there is no road or transit between $o$ and $d$. For
+a transit tour, a leg walked within the origin or destination zone adds no minutes to the detour; it adds
+$f_{\text{walk}}$ of the zone's walk distance to $V_j$. The values of `linear`, `log` and `box_cox` terms are not
+positive. A form other than a number is evaluated for every zone of every stop, which takes longer. For example, a
+minute of car detour that weighs less beyond ten, and walk detours by their logarithm:
+
+```yaml
+location:
+  impedance:
+    car: {form: spline, knots: [10], values: [-0.12, -0.05]}
+    walk: {form: log, value: -2.0}
+```
 
 ## Parameter views
 

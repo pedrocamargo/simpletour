@@ -278,9 +278,9 @@ def _frequency(coefficients: Coefficients) -> Iterator[Row]:
 def _stops(settings: Settings, coefficients: Coefficients) -> Iterator[Row]:
     kinds = set(_modes(settings).values())
     for group, value in coefficients.stops["location"]["impedance"].items():
-        if value == 0 and kinds.intersection(STOP_KINDS[group]):  # positive ones don't load
+        if _forms.is_zero(value) and kinds.intersection(STOP_KINDS[group]):  # positive linear ones don't load
             message = f"the length of the detour doesn't affect where {group} tours stop"
-            yield "stops.yml", f"location.impedance.{group}", value, message
+            yield "stops.yml", f"location.impedance.{group}", 0.0, message
 
 
 def _stations(settings_file: str, settings: Settings, stations: Stations) -> Iterator[Row]:

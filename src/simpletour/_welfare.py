@@ -134,8 +134,9 @@ def consumer_surplus(
 
 def _utilities(ctx: ModelContext, usual: bool) -> tuple[dict[int, np.ndarray], dict[int, tuple[np.ndarray, ...]]]:
     """By purpose, from one pass over the groups of the logsums: with a usual location (if `usual`), the logsum at the
-    usual zone of every person, NaN without one; without, its accessibility A and the utility of a tour W, by home zone
-    and logsum segment (-inf where no zone is available)"""
+    usual zone of every person, NaN without one; without, its accessibility A and the utility of a tour W, by term
+    segment of the purpose's destination terms (`destination.term_segment`), home zone and logsum segment (-inf where no
+    zone is available)"""
     settings = ctx.settings
     at_zone, by_zone = {}, {}
     for group in logsums.plan(ctx):
@@ -150,16 +151,16 @@ def _utilities(ctx: ModelContext, usual: bool) -> tuple[dict[int, np.ndarray], d
                 at_zone[purpose] = np.full(len(zone), np.nan)
                 at_zone[purpose][persons] = logsums.at_usual_zone(ctx, role, ctx.segment, persons)
             else:
-                access = logsums.accessibility(ctx, purpose)
+                access = ctx.term_accessibility.get(purpose, logsums.accessibility(ctx, purpose)[None])
                 scale = ctx.coefficients.tour_destination[settings.purposes[purpose]]["logsum"]
-                utility = access / scale if scale else destination.accessibility(ctx, purpose, mean=True)
+                utility = access / scale if scale else destination.accessibility(ctx, purpose, True, True)
                 by_zone[purpose] = access, utility
     return at_zone, by_zone
 
 
 def _zones(ctx: ModelContext, by_zone: dict) -> pd.DataFrame:
     purposes, zone_ids = sorted(by_zone), ctx.landuse.zone_ids
-    values = [_per_unit(ctx, purpose, by_zone[purpose][1], "minutes") for purpose in purposes]
+    values = [_per_unit(ctx, purpose, by_zone[purpose][1][0], "minutes") for purpose in purposes]  # the own terms
     minutes = np.stack(values, axis=1) if values else np.empty((len(zone_ids), 0, 0), np.float32)
     _, n_purposes, n_segments = minutes.shape  # by zone, purpose and segment
     # The parts of a logsum segment: ((band * fare classes + fare class) * 5 + the segment of car sufficiency and age
@@ -194,13 +195,21 @@ def _persons(ctx: ModelContext, at_zone: dict, by_zone: dict) -> pd.DataFrame:
         "income_band": population.income_band[household] + 1,  # from 1
     }
     for purpose, name in enumerate(ctx.settings.purposes):
-        utility = at_zone[purpose] if purpose in at_zone else by_zone[purpose][1][home, segment]
+        if purpose in at_zone:
+            utility = at_zone[purpose]
+        else:
+            utility = by_zone[purpose][1][_term_rows(ctx, purpose, np.arange(len(home))), home, segment]
         columns[f"{name}_tours"] = np.where(np.isfinite(utility), tours[purpose], 0.0)  # a tour that can't be made
         for unit in UNITS:
             columns[f"{name}_{unit}"] = _per_unit(ctx, purpose, utility, unit, band)
     frame = pd.DataFrame(columns)
     frame.attrs.update(_digests(ctx))
     return frame
+
+
+# The term segment of the destination terms of a purpose that each of the `persons` has
+def _term_rows(ctx: ModelContext, purpose: int, persons: np.ndarray) -> np.ndarray | int:
+    return destination.term_segment(ctx, ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]], persons)
 
 
 def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.ndarray, segment: np.ndarray):
@@ -224,7 +233,7 @@ def _expected_tours(ctx: ModelContext, at_zone: dict, by_zone: dict, home: np.nd
                 logsum = at_zone[purpose][persons]  # NaN: no usual zone, and no tours
                 access = np.where(np.isnan(logsum), 0.0, logsum)
             else:
-                access = by_zone[purpose][0][home[persons], segment[persons]]
+                access = by_zone[purpose][0][_term_rows(ctx, purpose, persons), home[persons], segment[persons]]
             section = ctx.coefficients.tour_frequency[settings.purposes[purpose]]
             value = frequency.utility(ctx, purpose, persons, access, np.zeros(persons.size), income[persons])
             width, term = so_far.shape[1], section["tours_so_far"]

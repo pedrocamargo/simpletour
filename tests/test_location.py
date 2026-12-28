@@ -278,3 +278,8 @@ def test_a_run_with_forms_and_segments(region, tmp_path):
     km = road[tours.origin[shop], tours.destination[shop]]
     retired = population.person_type[tours.person_index[shop]] == ctx.settings.person_types.index("retired")
     assert retired.any() and km[retired].mean() < 0.5 * km[~retired].mean()
+
+    # Welfare reads each person's own terms: the retired have far worse access to shops
+    minutes = model.person_logsums().shopping_minutes.to_numpy()
+    of_retired = population.person_type == ctx.settings.person_types.index("retired")
+    assert minutes[of_retired].mean() < 0.5 * minutes[~of_retired].mean()

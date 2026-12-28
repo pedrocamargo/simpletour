@@ -17,7 +17,7 @@ import numpy as np
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import destination, parking
-from simpletour._steps.departure_mode import station_candidates
+from simpletour._steps.departure_mode import band_income_factors, station_candidates
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -94,6 +94,7 @@ def need(ctx: ModelContext, purpose: int) -> int:
             ctx.zone_fares,
             parking=parking.zones(ctx),
             free_share=parking.free_share(ctx, group),
+            band_scale=band_income_factors(ctx, arrays["mode_terms"]),
         )
         ctx.logsum_purposes = group
     return ctx.logsum_purposes.index(purpose)

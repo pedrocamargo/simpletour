@@ -236,9 +236,10 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 
 | Key of [departure_mode.yml](../files/departure-mode.qmd) | In the likelihoods |
 | --- | --- |
-| `utility.<purpose>.<term>` | The coefficient of the term: times, cost and boardings |
+| `utility.<purpose>.<term>` | The coefficient of the term: times, cost, `log_cost` and boardings |
 | `utility.<purpose>.cost[b]` | The cost coefficient of the tours of VoT band `b`, where the file gives the cost by band |
 | `utility.<purpose>.parking_share`, `.passenger_cost_share` | Fixed: inside the cost term, and `parking_share` in the [hourly charge](#parking) too |
+| `utility.<purpose>.cost_income_elasticity` and the other keys of the [forms of cost](../files/departure-mode.qmd#cost-forms) | Fixed: inside the terms of `cost` and `log_cost` |
 | `constants.<purpose>.<mode>[s]` | The mode's constant for car sufficiency `s` |
 | `person_columns.<mode>.<column>` | The mode's term on a person or household column |
 | `nesting.<purpose>.nest_scale.<nest>` | The nest's scale, in `mode_choice` |

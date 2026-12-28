@@ -58,8 +58,10 @@ half of it, by the rule of half [@neuburger1971; @williams1977].
 
 $W$ is converted to **minutes** of car time over the purpose's `|car_time|` in
 [departure_mode.yml](../files/departure-mode.qmd), and to **currency** over its `|cost|` in the person's
-[income band](../files/departure-mode.qmd#utility), where `cost` is given by band. A purpose whose `cost` is 0, in the
-band of any of its persons, has no value in currency.
+[income band](../files/departure-mode.qmd#utility), where `cost` is given by band. With a
+[`cost_income_elasticity`](../files/departure-mode.qmd#cost-forms) that `|cost|` is multiplied by the band's mean income
+factor; `log_cost` and the distance damping are not in it. A purpose whose `cost` is 0, in the band of any of its
+persons, has no value in currency.
 
 The measure leaves out:
 

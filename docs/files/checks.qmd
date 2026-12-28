@@ -63,7 +63,8 @@ check_model(settings_file())
 | Parameter | Warned when | Why |
 |:--------------------|:---------------|:----------------------------------------------|
 | time terms of `utility` that enter a mode of the model, by its kind (`bike_time` also the bike leg of bike-and-ride) | zero or positive | time should make a mode less attractive |
-| `cost` | zero or positive | money should make a mode less attractive, and values of time divide by it |
+| `cost` | positive, or zero without `log_cost` | money should make a mode less attractive, and values of time divide by it |
+| `log_cost` | positive | money should make a mode less attractive |
 | `transit_boarding` | positive | changing vehicles should not attract |
 | `parking_share`, `passenger_cost_share` | outside 0 to 1 | they are shares of a cost |
 | transit wait and walk time over in-vehicle time | outside 1 to 4 | waiting and walking are commonly valued at twice the time in vehicle, and a meta-analysis of British studies finds substantially less than that [@abrantes2011]; far outside the range, a coefficient is likely wrong |

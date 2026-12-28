@@ -25,6 +25,7 @@ import pyarrow.parquet as pq
 from simpletour import _terms as terms
 from simpletour._steps import destination, frequency, logsums
 from simpletour._steps.cars import log_income
+from simpletour._steps.departure_mode import band_income_factors
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -258,7 +259,10 @@ def _per_unit(
     if unit == "minutes":
         coefficient = np.abs(coefficients.mode_terms[purpose, terms.MODE_TERMS.index("car_time")])
     else:
-        coefficient = np.abs(coefficients.cost_by_band[purpose, 0 if band is None else band])
+        of_band = 0 if band is None else band
+        coefficient = np.abs(coefficients.cost_by_band[purpose, of_band])
+        if (factors := band_income_factors(ctx, coefficients.mode_terms)) is not None:
+            coefficient = coefficient * factors[purpose, of_band]
     with np.errstate(divide="ignore", invalid="ignore"):  # a term of 0 gives inf or NaN
         value = utility / coefficient
     return np.where(np.isfinite(value), value, np.nan).astype(np.float32)

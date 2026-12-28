@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from simpletour.estimation._spec import Spec
     from simpletour.estimation._survey import Survey
 
-_COST = terms.MODE_TERMS.index("cost")
+_COST = terms.ESTIMATED_TERMS.index("cost")
 _ROOT = -1  # of the tree's nodes, which are the modes by their rows, then the nests, then this
 _AWAY = -2  # what a nest's logit chooses in the rows whose chosen mode is not below it: alone there, so ln P is 0
 
@@ -107,7 +107,7 @@ def mode_choice(survey: Survey) -> EstimationData:
             if m in with_offset:
                 columns[f"offset.{name}.{k}"] = offset[:, m, k]
             for t in used[m]:
-                columns[f"x.{name}.{terms.MODE_TERMS[t]}.{k}"] = x[:, m, k, t]
+                columns[f"x.{name}.{terms.ESTIMATED_TERMS[t]}.{k}"] = x[:, m, k, t]
     # The columns that person_columns may name: those of the model's population, whose files the loader checks
     own = survey.model._context.population
     named = []
@@ -122,10 +122,10 @@ def mode_choice(survey: Survey) -> EstimationData:
     values: dict[str, float | list[float]] = {}
     for r, purpose in purposes.items():
         for t in in_use:
-            value = coefficients.mode_terms[r, t]
+            value = coefficients.mode_terms[r, terms.MODE_TERMS.index(terms.ESTIMATED_TERMS[t])]
             if t == _COST and ctx.bands > 1:  # by band, so that a specification can tell the bands apart
                 value = np.broadcast_to(coefficients.cost_by_band[r], n_bands)
-            values[f"utility.{purpose}.{terms.MODE_TERMS[t]}"] = value.tolist()
+            values[f"utility.{purpose}.{terms.ESTIMATED_TERMS[t]}"] = value.tolist()
         for m in offered:
             values[f"constants.{purpose}.{modes.names[m]}"] = coefficients.asc[r, :, m].tolist()
         for n in nests:
@@ -175,7 +175,7 @@ def mode_choice(survey: Survey) -> EstimationData:
         def by_purpose(place: str) -> Any:
             return pick("purpose", {r: spec._at(place.format(purpose)) for r, purpose in purposes.items()})
 
-        beta = {t: by_purpose(f"utility.{{}}.{terms.MODE_TERMS[t]}") for t in in_use if t != _COST}
+        beta = {t: by_purpose(f"utility.{{}}.{terms.ESTIMATED_TERMS[t]}") for t in in_use if t != _COST}
         if _COST in in_use:
             costs = {}  # of each purpose and band
             for r, purpose in purposes.items():
@@ -190,7 +190,7 @@ def mode_choice(survey: Survey) -> EstimationData:
             name = modes.names[m]
             pairs = []  # the utility of each period pair over time_scale
             for k in range(n_pairs):
-                legs = [beta[t] * Variable(f"x.{name}.{terms.MODE_TERMS[t]}.{k}") for t in used[m]]
+                legs = [beta[t] * Variable(f"x.{name}.{terms.ESTIMATED_TERMS[t]}.{k}") for t in used[m]]
                 if m in with_offset:
                     legs.append(Variable(f"offset.{name}.{k}"))
                 pairs.append(Variable(f"d.{k}") + MultipleSum(legs) / time_scale if legs else Variable(f"d.{k}"))

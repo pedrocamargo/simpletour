@@ -26,7 +26,10 @@ logger = logging.getLogger(__name__)
 
 _PARK_AND_RIDE = terms.KINDS.index("park_and_ride")
 _PARKED = (_PARK_AND_RIDE, terms.KINDS.index("bike_and_ride"))  # the kinds that leave a vehicle at the station
-_ESTIMATED = terms.MODE_TERMS.index("parking_share")  # the estimated terms are those before it
+_ESTIMATED = [terms.MODE_TERMS.index(term) for term in terms.ESTIMATED_TERMS]
+_ELASTICITY = terms.MODE_TERMS.index("cost_income_elasticity")
+_INCOME_REFERENCE = terms.MODE_TERMS.index("income_reference")
+_INCOME_FLOOR = 0.1  # of income_reference: the lowest income that scales a cost coefficient
 
 
 def run(ctx: ModelContext, expected: bool = False) -> None:
@@ -44,7 +47,7 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
         Also set `ctx.expected_departure`, which calibration compares with its targets.
     """
     settings, tours = ctx.settings, ctx.tours
-    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
+    candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
 
     def simulate(rows: np.ndarray | slice) -> dict[str, np.ndarray]:
         return _departure_mode.simulate_tours(
@@ -59,6 +62,7 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
             ctx.zone_fares,
             parking=hourly_parking,
             free_parking=None if parks_free is None else parks_free[rows],
+            cost_scale=None if cost_scale is None else cost_scale[rows],
         )
 
     choices = _price_lots(ctx, simulate, expected, candidates)
@@ -88,7 +92,7 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
     """
     tours = tours.take(rows)
     coefficients = ctx.coefficients.departure_mode
-    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
+    candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
     return _departure_mode.observed_tours(
         ctx.skims,
         coefficients,
@@ -104,12 +108,35 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
         ctx.zone_fares,
         parking=hourly_parking,
         free_parking=parks_free,
+        cost_scale=cost_scale,
     )
 
 
+def band_income_factors(ctx: ModelContext, mode_terms: np.ndarray) -> np.ndarray | None:
+    """float64 (purposes of `mode_terms`, VoT bands): the income factor of each band's cost coefficients, the mean of
+    its households', for the destination logsums; None without `cost_income_elasticity`"""
+    if not mode_terms[:, _ELASTICITY].any():
+        return None
+    income, band = ctx.population.income, ctx.band()
+    band = np.zeros(len(income), np.int8) if band is None else band
+    households = np.maximum(np.bincount(band, minlength=ctx.bands), 1)
+    factors = (_income_factor(mode_terms, r, income) for r in range(len(mode_terms)))
+    return np.array([np.bincount(band, factor, ctx.bands) / households for factor in factors])
+
+
+# (income_reference / income) ^ cost_income_elasticity of the purpose of each value of `income`; 1 without an elasticity
+def _income_factor(mode_terms: np.ndarray, purpose: np.ndarray | int, income: np.ndarray) -> np.ndarray:
+    elasticity = mode_terms[purpose, _ELASTICITY]
+    reference = np.where(elasticity != 0, mode_terms[purpose, _INCOME_REFERENCE], 1.0)
+    return (reference / np.maximum(income, _INCOME_FLOOR * reference)) ** elasticity
+
+
 # What the tour kernels take about the tours: the candidate stations, the zones' parking cost, the arrays by tour, from
-# person_id to person_terms, the zones' hourly parking and the tours that pay no parking
-def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None]:
+# person_id to person_terms, the zones' hourly parking, the tours that pay no parking and the income factor of each
+# tour's cost coefficients
+def _kernel_inputs(
+    ctx: ModelContext, tours: Tours
+) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None, np.ndarray | None]:
     settings, population = ctx.settings, ctx.population
     person = tours.person_index
     of_tours = (
@@ -126,17 +153,20 @@ def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, t
     )
     parking_cost = ctx.landuse.column(settings.parking_cost_column)
     candidates = station_candidates(ctx.stations, settings._mode_table)
-    return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours)
+    mode_terms, cost_scale = ctx.coefficients.departure_mode.mode_terms, None
+    if mode_terms[:, _ELASTICITY].any():
+        cost_scale = _income_factor(mode_terms, tours.purpose, population.income[tours.household_index])
+    return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours), cost_scale
 
 
 # The coefficients that probe the legs (observed_tours): a purpose for every (purpose, estimated term), whose utility
-# has that term alone, with the purpose's parking and passenger cost shares
+# has that term alone, with the purpose's parking and passenger cost shares and fixed cost parameters
 def _probes(coefficients: DepartureModeCoefficients) -> DepartureModeCoefficients:
     n_purposes = len(coefficients.mode_terms)
-    of = np.repeat(np.arange(n_purposes), _ESTIMATED)  # the purpose of every row
+    of = np.repeat(np.arange(n_purposes), len(_ESTIMATED))  # the purpose of every row
     values = {f.name: getattr(coefficients, f.name) for f in dataclasses.fields(coefficients)}
     arrays = {name: value[of] for name, value in values.items() if isinstance(value, np.ndarray)}
-    arrays["mode_terms"][:, :_ESTIMATED] = np.tile(np.eye(_ESTIMATED), (n_purposes, 1))
+    arrays["mode_terms"][:, _ESTIMATED] = np.tile(np.eye(len(_ESTIMATED)), (n_purposes, 1))
     arrays["cost_by_band"] = arrays["mode_terms"][:, [terms.MODE_TERMS.index("cost")]]
     return dataclasses.replace(coefficients, **arrays)
 

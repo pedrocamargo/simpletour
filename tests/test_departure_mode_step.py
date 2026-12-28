@@ -3,7 +3,7 @@ import dataclasses
 import numpy as np
 import pandas as pd
 import pytest
-from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, SyntheticSupply, matrix, set_skims
+from region import BIKE, CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, WALK, SyntheticSupply, matrix, set_skims
 from test_model import bike_and_ride_model
 from test_welfare import copy_of
 
@@ -341,3 +341,59 @@ def test_the_last_of_three_bands_chooses_as_one_band_of_its_cost(region, tmp_pat
     pd.testing.assert_frame_equal(three.persons, one.persons)
     tours = [model.tours.drop(columns="income_band") for model in (three, one)]
     pd.testing.assert_frame_equal(tours[0], tours[1])
+
+
+# The choices of the tours with a cost of -0.5 and `values` in every purpose's utility: whether each walks or
+# cycles, which costs nothing. No lot prices, which would tie the tours together
+def free_modes(model, tours, **values) -> np.ndarray:
+    base = model.coefficients.departure_mode
+    mode_terms = base.mode_terms.copy()
+    for term, value in ({"cost": -0.5} | values).items():
+        mode_terms[:, terms.MODE_TERMS.index(term)] = value
+    cost = np.full_like(base.cost_by_band, -0.5)
+    model.coefficients.departure_mode = dataclasses.replace(base, mode_terms=mode_terms, cost_by_band=cost)
+    model.stations.capacity[:] = np.inf
+    model.tours = tours.take(slice(None))
+    departure_mode.run(model)
+    model.coefficients.departure_mode = base
+    assert len(model.tours) == len(tours)
+    return np.isin(model.tours.mode, (WALK, BIKE))
+
+
+def test_a_log_cost_moves_tours_off_the_modes_that_cost(model):
+    tours = model.tours
+    assert free_modes(model, tours, log_cost=-1.0).mean() > free_modes(model, tours).mean() + 0.01
+
+
+def test_an_income_elasticity_makes_low_incomes_more_sensitive_to_cost(model):
+    tours = model.tours
+    income = model.population.income[tours.household_index]
+    low, high = income < np.quantile(income, 0.25), income > np.quantile(income, 0.75)
+    base = free_modes(model, tours)
+    free = free_modes(model, tours, cost_income_elasticity=1.0, income_reference=float(np.median(income)))
+    assert free[low].mean() > base[low].mean() + 0.01
+    assert free[high].mean() < base[high].mean() - 0.01
+
+
+def test_distance_damping_makes_long_trips_less_sensitive_to_cost(model):
+    tours = model.tours
+    distance = model.skims._road[model.settings._reference_index, 1, tours.origin, tours.destination]
+    near, far = np.quantile(distance, [0.3, 0.7])
+    base = free_modes(model, tours)
+    values = {"cost_distance_elasticity": 0.8, "cost_distance_reference": near, "cost_distance_minimum": near}
+    free = free_modes(model, tours, **values)
+    assert free[distance > far].mean() < base[distance > far].mean() - 0.005
+
+
+# The bands' incomes scale the cost, so the logsums and the long-term choices have every band, at one cost in the file
+def test_an_income_elasticity_gives_a_vot_band_per_income_band(region, tmp_path):
+    def bands(settings):
+        settings["population"]["income_bands"] = [30_000, 60_000]
+
+    utility = {"cost_income_elasticity": 0.8, "income_reference": 40_000, "log_cost": -0.2}
+    model = copy_of(region, tmp_path / "bands", bands, utility)
+    model.run()
+    assert model.vot_bands == 3
+    mode_terms = model._context.coefficients.departure_mode.mode_terms
+    factors = departure_mode.band_income_factors(model._context, mode_terms)
+    assert (np.diff(factors) < 0).all()  # the higher the band, the less a unit of currency weighs

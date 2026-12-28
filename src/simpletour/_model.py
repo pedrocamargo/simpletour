@@ -123,7 +123,8 @@ class DemandModel:
 
     @property
     def vot_bands(self) -> int:
-        """The VoT bands: the income bands where `cost` in departure_mode.yml differs between them, else 1"""
+        """The VoT bands: the income bands where `cost` in departure_mode.yml differs between them or a purpose has
+        `cost_income_elasticity`, else 1"""
         return self._context.bands
 
     @property

@@ -144,8 +144,11 @@ def _terms_of_utility(modes: dict[str, str], utility: dict[str, float]) -> Itera
             yield term, f"more time makes the mode more attractive: {used}"
         elif used and utility[term] == 0:
             yield term, f"time doesn't affect the choice of {used}"
-    if kinds - {"walk", "bike"} and utility["cost"] >= 0:
+    priced = kinds - {"walk", "bike"}
+    if priced and (utility["cost"] > 0 or utility["cost"] == 0 == utility["log_cost"]):
         yield "cost", "a higher cost makes a mode more attractive" if utility["cost"] else "cost doesn't affect choices"
+    if priced and utility["log_cost"] > 0:
+        yield "log_cost", "a higher cost makes a mode more attractive"
     if transit and utility["transit_boarding"] > 0:
         yield "transit_boarding", "more boardings make transit more attractive"
     low, high = SHARES

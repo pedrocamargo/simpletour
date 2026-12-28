@@ -15,13 +15,24 @@ segments:
     parties:
       alone: {share: 0.7, adults: 1}
       group: {share: 0.3, adults: 3}
-cruise:
-  zone: 2
-  passengers: 300
-  parties:
-    couple: {share: 1.0, adults: 2}
+day_visitors:
+  cruise:
+    gateway: port
+    persons: 300
+    car: false
+    parties:
+      couple: {share: 1.0, adults: 2}
+  air_day:
+    gateway: airport
+    persons: 600
+    car: true
+    purposes: {business: 0.8, leisure: 0.2}
+    parties:
+      alone: {share: 1.0, adults: 1}
 gateway_purpose: leisure
 gateways:
+  port:
+    zone: 2
   airport:
     zone: 1
     arrivals: 0.9

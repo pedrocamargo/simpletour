@@ -25,7 +25,8 @@ def visitor_tours(model: VisitorModel, trips: pd.DataFrame | str | Path) -> pd.D
         Gives the purposes, whose order in the settings is their priority as a tour's primary purpose.
     trips : pandas.DataFrame, str or Path
         A table, or Parquet or CSV, of one row per trip, each party's in the order made: `party_id`; `purpose`, that of
-        the place it goes to, a purpose of the model, `lodging`, or `gateway` for a trip to or from a gateway;
+        the place it goes to, a purpose of the model, `lodging` (for day visitors, the gateway they return to), or
+        `gateway` for the trip of an arrival or departure;
         `destination_id`, a zone id; `mode`, a mode of the model; and `hour`, the clock hour it left. Optionally
         `weight`.
 
@@ -72,8 +73,9 @@ def visitor_survey(model: VisitorModel, parties: pd.DataFrame | str | Path, tour
     model : VisitorModel
         Of the surveyed region, with skims.
     parties : pandas.DataFrame, str or Path
-        A table, or Parquet or CSV, of one row per party surveyed: `party_id`; `home_zone_id`, its lodging zone;
-        `segment`, a segment of visitors.yml, or cruise; `adults` and `children`, or `party_size`, all then taken as
+        A table, or Parquet or CSV, of one row per party surveyed: `party_id`; `home_zone_id`, its lodging zone, or the
+        gateway's for day visitors; `segment`, a segment or day visitors entry of visitors.yml; `adults` and
+        `children`, or `party_size`, all then taken as
         adults; `car`, 1 with a hire car or a car of its own, else 0; and, where known, `party_type`, `lodging`,
         `nights`, `income`, `arrival_gateway` and `departure_gateway` (the gateway's name, empty for a party that didn't
         arrive or leave on the surveyed day) and `weight`. Other columns are not read: what parties differ by beyond
@@ -85,7 +87,8 @@ def visitor_survey(model: VisitorModel, parties: pd.DataFrame | str | Path, tour
     Returns
     -------
     Survey
-        Whose households and persons are both the parties. Cruise parties have no weight in `car_ownership`.
+        Whose households and persons are both the parties. Day visitors without `car` have no weight in
+        `car_ownership`, and those with `purposes` are not in the data of `tour_frequency`.
     """
     table = read_table(
         parties if isinstance(parties, pd.DataFrame) else Path(parties), ("party_id", "home_zone_id"), "parties"
@@ -116,5 +119,5 @@ def visitor_survey(model: VisitorModel, parties: pd.DataFrame | str | Path, tour
         tours = read_table(Path(tours), ("party_id",), "tours")
     survey = Survey(model, households, persons, tours.rename(columns={"party_id": "person_id"}))
     survey._population = population  # the same parties in the same order, with their composition
-    survey.weights["households"] *= population.hh_columns["cruise"] == 0  # no choice of a car for cruise passengers
+    survey.weights["households"] *= population.hh_columns["no_car"] == 0  # who make no choice of a car
     return survey

@@ -41,9 +41,9 @@ class VisitorModel(DemandModel):
     of those who arrive or leave through a gateway
 
     A party is the unit of every choice: its members travel together. Its steps and coefficient files are those of
-    [](`~simpletour.DemandModel`), with the segments of visitors.yml as person types and the choice of cars of
-    car_ownership.yml as that of a hire car (or of having a car). Set the level of service with the setters of `skims`,
-    then `run` the model.
+    [](`~simpletour.DemandModel`), with the segments and day visitors of visitors.yml as person types and the choice of
+    cars of car_ownership.yml as that of a hire car (or of having a car). Set the level of service with the setters of
+    `skims`, then `run` the model.
 
     Parameters
     ----------
@@ -152,9 +152,10 @@ class VisitorModel(DemandModel):
     def parties(self) -> pd.DataFrame:
         """The parties of the day, one row each
 
-        `party_id`; `zone_id`, the lodging zone (the port's for cruise passengers); `segment`, `party_type`, `adults`,
-        `children`, `party_size`, `lodging`, `nights` and `income`; `arrival_gateway` and `departure_gateway`, missing
-        for those that neither arrive nor leave; and, after `run` or `run_long_term`, `cars`, those hired or brought.
+        `party_id`; `zone_id`, the lodging zone (the gateway's for day visitors); `segment` (for day visitors, their
+        entry), `party_type`, `adults`, `children`, `party_size`, `lodging`, `nights` and `income`; `arrival_gateway`
+        and `departure_gateway`, missing for those that neither arrive nor leave and for day visitors; and, after `run`
+        or `run_long_term`, `cars`, those hired or brought.
         """
         table = self._table
         columns = {
@@ -340,8 +341,8 @@ class VisitorModel(DemandModel):
         """Adjust the parties and coefficients until the model reproduces the targets on the current skims, and run it
 
         Besides the measures of `DemandModel.calibrate`, which count persons here, the targets file may hold
-        `visitor_totals` by segment, `visitor_counts` by zone or district and `gateway_trips` by gateway and direction,
-        as the page Visitors of the documentation describes
+        `visitor_totals` by segment or day visitors, `visitor_counts` by zone or district and `gateway_trips` by
+        gateway and direction, as the page Visitors of the documentation describes
         (https://pedrocamargo.github.io/simpletour/files/visitors.html).
 
         Returns
@@ -359,8 +360,9 @@ class VisitorModel(DemandModel):
             return self._visitors.raw
         raw = copy.deepcopy(self._visitors.raw)
         raw["nights"], raw["zone_factors"] = current["nights"], current["zone_factors"]
-        for name, values in current["gateways"].items():
-            raw["gateways"][name] |= values
+        for key in ("day_visitors", "gateways"):
+            for name, values in current[key].items():
+                raw[key][name] |= values
         return raw
 
     @property
@@ -401,6 +403,7 @@ def _calibrated(visitors: _files.Visitors) -> dict:
     return {
         "nights": numbers(visitors.nights),
         "zone_factors": numbers(visitors.zone_factors),
+        "day_visitors": {name: {"persons": float(entry["persons"])} for name, entry in visitors.day_visitors.items()},
         "gateways": {
             name: {
                 "arrivals": float(gateway["arrivals"]),

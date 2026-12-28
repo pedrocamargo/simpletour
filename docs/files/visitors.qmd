@@ -1,19 +1,23 @@
 ---
 title: "Visitors"
-description: "visitors.yml and the visitor model: synthetic visitor parties, their tours, arrivals and departures, calibration and estimation."
+description: "visitors.yml and the visitor model: synthetic visitor parties, their tours, arrivals and departures, day visitors, calibration and estimation."
 ---
 
 [](`~simpletour.VisitorModel`) simulates the visitors of a region on one day. It synthesises visitor parties, runs them
 through the tour steps of [](`~simpletour.DemandModel`) with coefficient files of their own, and adds the trips of the
-parties that arrive or leave through an airport or another gateway. It is a model of its own beside the residents',
-which may share its skims.
+parties that arrive or leave through an airport or another gateway. It also simulates
+[day visitors](#day-visitors), who come and go through a gateway on the day, such as cruise passengers ashore or those
+who fly in and out. It is a model of its own beside the residents', which may share its skims.
 
-A **party** is the unit of every choice: its members travel together. It has a segment (such as leisure or business), a
-party type (such as couple or family) with its adults and children, a lodging type and zone, and a number of nights.
-Matrices and totals weigh each party by its vehicles or persons.
+A **party** is the unit of every choice: its members travel together. It has a segment (such as leisure or business, or
+an entry of day visitors), a party type (such as couple or family) with its adults and children, and, unless its members
+are day visitors, a lodging type and zone, and a number of nights. Matrices and totals weigh each party by its vehicles
+or persons.
 
-Not modelled: day visitors who drive in from outside the region, and the drivers who drop visitors off without being
-visitors.
+Not modelled: the drivers who drop visitors off without being visitors. Day visitors who drive in from outside the
+region take an entry of [day visitors](#day-visitors) with an external station as its gateway, once your model can
+separate their trips from the counts of that station: until then they are part of its external trips, and would be
+counted twice.
 
 ## Files {#files}
 
@@ -55,15 +59,27 @@ segments:
     parties:
       alone: {share: 0.8, adults: 1}
       group: {share: 0.2, adults: 3}
-cruise:                      # optional: passengers ashore on the modelled day, with no car
-  zone: 120                  # the port
-  passengers: 2500
-  parties:
-    couple: {share: 1.0, adults: 2}
+day_visitors:                # optional: who come and go on the modelled day, by name
+  cruise:                    # passengers ashore
+    gateway: port
+    persons: 2500            # on the modelled day
+    car: false
+    parties:
+      couple: {share: 1.0, adults: 2}
+  air_day:                   # flying in and out on the day
+    gateway: airport
+    persons: 600
+    car: true                # may hire a car
+    income: 150000           # optional
+    purposes: {business: 0.8, leisure: 0.2}   # optional: one tour each, of these shares
+    parties:
+      alone: {share: 1.0, adults: 1}
 value_of_time: 25            # optional, per hour: sets every cost coefficient, see below
 seats: {taxi: 4}             # optional: by car mode, else 5 for car_driver and 4 for car_passenger
 gateway_purpose: leisure     # optional: whose utility chooses the gateway mode, else the first purpose
 gateways:
+  port:
+    zone: 120                # of day visitors alone: no modes, arrivals or departures
   airport:
     zone: 310
     arrivals: 0.95           # share of the arriving parties that come through it
@@ -73,23 +89,45 @@ gateways:
     departure_hours: {6: 2, 11: 1, 17: 2}
 ```
 
-The segments are the model's [person types](persons.qmd#person-types): coefficient files name them as person types,
-and `cruise` is one more where there are cruise passengers. `zone_factors`, zone ids to factors on their beds, is what
+The segments and the entries of `day_visitors`, whose names must differ, are the model's
+[person types](persons.qmd#person-types): coefficient files name them as person types. An entry of day visitors takes no
+terms from a segment: give it its own, or repeat a segment's value under its name, such as
+`person_type: {business: 3.5, air_day: 3.5}`. `zone_factors`, zone ids to factors on their beds, is what
 [calibration](#calibration) to visitor counts writes.
+
+A gateway without `modes` is one of day visitors alone. The default `arrivals` and `departures` are equal shares among
+the gateways with modes.
+
+### Day visitors {#day-visitors}
+
+| Key | Content |
+| --- | --- |
+| `gateway` | a gateway, whose zone is the base of the party: its tours start and end there |
+| `persons` | persons on the modelled day (no `day_factor`) |
+| `car` | `true`: a party may have a hire car, as [`car_ownership.yml`](car-ownership.qmd) chooses; `false`: it has none |
+| `parties` | party types, as those of a segment |
+| `income` | optional, for `log_income` |
+| `purposes` | optional: shares of purposes. Each party then makes exactly one tour, of a purpose drawn from them, as those who fly in for the day do. Without it, tour frequency chooses the tours of the entry's person type: some cruise passengers stay aboard |
+
+Day visitors have no lodging and no arrival or departure trips of their own: the first trip of each tour, from the
+gateway, and the last, back to it, are their gateway trips, with the mode of the tour. Drive-in day visitors through
+external stations are to use the same entry, with a station as gateway.
 
 ## Parties {#parties}
 
 The persons of a segment on the day are `nights * day_factor / 365`, and each party type has its share of them. The
 expected parties of each lodging type are spread over the zones in proportion to its beds, and rounded with one draw of
-each zone, so a zone's parties change little when another zone's lodging does. Cruise parties are at the port.
+each zone, so a zone's parties change little when another zone's lodging does. The parties of day visitors are `persons`
+over their size, at the zone of their gateway.
 
 ## Choices {#choices}
 
 The steps are the residents': the hire car in place of car ownership, then tour frequency, destination, departure time
-and mode, and stops. A tour starts and ends at the lodging. A coefficient file may name these household columns:
-`party_size`, `adults`, `children`, `has_children`, `nights`, `income`, `cruise` (1 for cruise passengers),
-`arriving` and `departing` (1 on the day of arrival or departure), `party_type` and `lodging` (codes from 0, in the
-order of visitors.yml). A party with a car has car sufficiency 2, one without 0.
+and mode, and stops. A tour starts and ends at the lodging, or at the gateway for day visitors. A coefficient file may
+name these household columns: `party_size`, `adults`, `children`, `has_children`, `nights`, `income`, `day_visitor`
+(1 for day visitors), `no_car` (1 for day visitors with `car: false`), `arriving` and `departing` (1 for a staying party
+on the day of its arrival or departure), `party_type` and `lodging` (codes from 0, in the order of visitors.yml; -1 for
+day visitors' lodging). A party with a car has car sufficiency 2, one without 0, and only the former can be car drivers.
 
 ## Weighting {#weighting}
 
@@ -101,7 +139,7 @@ the matrices and vehicle km, where the mode is assigned. Other trips count perso
 
 Of the parties of a segment on the day, `1 / stay_nights` arrive and as many leave. They come through each gateway in
 the share `arrivals`, and leave through it in the share `departures`; shares that add up to less than 1 leave the rest
-to come another way. Each such party makes one trip between the gateway and its lodging. Its mode is a logit of the
+to come another way. [Day visitors](#day-visitors) have no such trips. Each such party makes one trip between the gateway and its lodging. Its mode is a logit of the
 utility of `gateway_purpose` in departure_mode.yml, on the gateway's modes and constants and without parking costs. Its
 hour is drawn from `arrival_hours` or `departure_hours`, or else by the departure time choice.
 
@@ -133,9 +171,9 @@ iteration, on the same skims.
 
 | File | Content |
 | --- | --- |
-| `visitor_parties.parquet` | a row per party: `party_id`, `zone_id`, `segment`, `party_type`, `adults`, `children`, `party_size`, `lodging`, `nights`, `income`, `cars`, `arrival_gateway`, `departure_gateway` |
+| `visitor_parties.parquet` | a row per party (`segment` the entry and `zone_id` the gateway's zone for day visitors): `party_id`, `zone_id`, `segment`, `party_type`, `adults`, `children`, `party_size`, `lodging`, `nights`, `income`, `cars`, `arrival_gateway`, `departure_gateway` |
 | `visitor_tours.parquet` | as the residents' [tours](outputs.qmd#tours), with `party_id`, `segment` and `party_size` for the person's columns |
-| `visitor_trips.parquet` | a row per trip, gateway trips included (`tour_id` -1, `purpose` arrival or departure): as the residents' [trips](outputs.qmd#trips), with `party_id`, `segment`, `party_size`, `vehicles` and `gateway` |
+| `visitor_trips.parquet` | a row per trip, gateway trips included (`tour_id` -1, `purpose` arrival or departure): as the residents' [trips](outputs.qmd#trips), with `party_id`, `segment`, `party_size`, `vehicles` and `gateway`; for day visitors, `dest_purpose` lodging is their gateway |
 | `visitor_summary.parquet` | with `summary=True`, the table of `summary` |
 
 Party, tour and trip ids are the visitor model's own: don't join them with those of the residents' tables.
@@ -145,12 +183,12 @@ Party, tour and trip ids are the visitor model's own: don't join them with those
 [`calibrate`](`~simpletour.VisitorModel.calibrate`) reads a targets file of the
 [sections](calibration-targets.qmd#sections) of the residents, where every measure counts persons (`tour_rates` are
 tours per person, by segment where given as person types, `mode_shares` shares of the persons' tours, and `car_ownership: {1: 0.4}` the share of persons whose
-party has a car, cruise passengers included), and these:
+party has a car, day visitors included), and these:
 
 | Section | Entries | Value | Adjusts |
 | --- | --- | --- | --- |
-| `visitor_totals` | segments | persons on the day, or `{person_nights: x}` a year | `nights` |
-| `visitor_counts` | `persons`: zone ids, or with `by`, the values of that land-use column | persons on the day by place, cruise passengers apart | `zone_factors`; also the total where the counts hold every zone with lodging and there are no `visitor_totals` |
+| `visitor_totals` | segments, and entries of day visitors | persons on the day, or for a segment `{person_nights: x}` a year | `nights`; the `persons` of day visitors |
+| `visitor_counts` | `persons`: zone ids, or with `by`, the values of that land-use column | persons staying on the day by place, day visitors apart | `zone_factors`; also the total where the counts hold every zone with lodging and there are no `visitor_totals` |
 | `gateway_trips` | gateways, then `arrival` and `departure`, then `persons` or `vehicles` | trips on the day, a number or one by mode | a number: the gateway's `arrivals` or `departures`; by mode: the gateway's mode constants, shared by both directions, and the shares where every mode of the gateway is named |
 
 ```{.yaml filename="visitor_targets.yml (format only)"}
@@ -167,6 +205,12 @@ gateway_trips:
     arrival: {persons: {car_driver: 900, taxi: 700, shuttle: 300}}
     departure: {persons: 1900}
 ```
+
+The `gateway_trips` of a gateway count its day visitors too, the first trip of each of their tours as an `arrival` and
+the last as a `departure`, so a total for an airport includes those who fly in and out on the day. Calibration moves
+only the staying visitors to meet it (and the gateway's mode constants, which are theirs). Day visitors are as many as
+their `persons`, set in visitors.yml or by `visitor_totals`, not by the gateway's `arrivals` and `departures`, and their
+modes are those of their tours, which `mode_shares` calibrates. A target that day visitors alone reach is an error.
 
 Totals and counts are met in expectation; the parties are whole, so a zone of few visitors may be off by a party.
 Mode shares, departure hours and gateway trips are expected values too.

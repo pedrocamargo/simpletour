@@ -1,4 +1,4 @@
-"""visitors.yml: the visitors of a region, their parties and lodging, cruise passengers and gateways."""
+"""visitors.yml: the visitors of a region, their parties and lodging, day visitors and gateways."""
 
 from __future__ import annotations
 
@@ -25,9 +25,10 @@ class Visitors:
     """visitors.yml, checked
 
     `segments` by name hold `stay_nights`, `income`, the shares of `lodging` types and the `parties` by party type, each
-    with its `share` of the segment's persons, `adults` and `children`. A gateway holds `zone`, the shares `arrivals`
-    and `departures` of the parties, the constant of each of its `modes` and the weights of `arrival_hours` and
-    `departure_hours`, float64[24] from day_start or None.
+    with its `share` of the segment's persons, `adults` and `children`. `day_visitors` by name hold `gateway` and its
+    `zone`, `persons` on the modelled day, `car`, `income`, `parties` and the shares of `purposes` or None. A gateway
+    holds `zone`, the shares `arrivals` and `departures` of the parties, the constant of each of its `modes` and the
+    weights of `arrival_hours` and `departure_hours`, float64[24] from day_start or None.
     """
 
     raw: dict  # the file as read, into which calibration writes
@@ -35,7 +36,7 @@ class Visitors:
     nights: dict[str, float]
     lodging: dict[str, str]  # the land-use column of the beds of each lodging type
     segments: dict[str, dict]
-    cruise: dict | None
+    day_visitors: dict[str, dict]
     value_of_time: float | None
     gateway_purpose: str
     gateways: dict[str, dict]
@@ -44,21 +45,22 @@ class Visitors:
 
     @property
     def names(self) -> list[str]:
-        """The person types: the segments, then cruise where there are cruise passengers"""
+        """The person types: the segments, then the day visitors"""
         return segment_names(self.raw)
 
     @property
     def party_types(self) -> list[str]:
-        entries = [*self.segments.values(), *([self.cruise] if self.cruise else [])]
+        entries = [*self.segments.values(), *self.day_visitors.values()]
         return list(dict.fromkeys(name for entry in entries for name in entry["parties"]))
 
 
 def segment_names(raw: dict) -> list[str]:
-    return [*check_mapping(raw.get("segments"), f"{FILE}: segments"), *(["cruise"] if "cruise" in raw else [])]
+    keys = ("segments", "day_visitors")
+    return [name for key in keys for name in check_mapping(raw.get(key), f"{FILE}: {key}")]
 
 
 def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
-    top = ("day_factor", "nights", "lodging", "segments", "cruise", "value_of_time", "seats", "gateway_purpose")
+    top = ("day_factor", "nights", "lodging", "segments", "day_visitors", "value_of_time", "seats", "gateway_purpose")
     check_mapping(raw, FILE, (*top, "gateways", "zone_factors"), ("nights", "lodging", "segments"))
 
     def number(value: Any, where: str, positive: bool = False, kind: type = float) -> Any:
@@ -117,17 +119,6 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
     nights = check_mapping(raw["nights"], f"{FILE}: nights", tuple(segments), tuple(segments))
     nights = {name: number(value, f"nights.{name}") for name, value in nights.items()}
 
-    cruise = None
-    if "cruise" in raw:
-        required = ("zone", "passengers", "parties")
-        entry = check_mapping(raw["cruise"], f"{FILE}: cruise", (*required, "income"), required)
-        cruise = {
-            "zone": zone(entry["zone"], "cruise.zone"),
-            "passengers": number(entry["passengers"], "cruise.passengers"),
-            "income": number(entry.get("income", INCOME), "cruise.income"),
-            "parties": parties(entry["parties"], "cruise.parties"),
-        }
-
     table, modes = settings._mode_table, settings._mode_table.names
     kinds = [terms.KINDS[kind] for kind in table.kind]
     cars = [mode for mode, kind in zip(modes, kinds, strict=True) if kind in CAR_SEATS]
@@ -151,20 +142,46 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
             raise ValueError(f"{FILE}: {where}: needs a positive weight")
         return weights
 
-    gateways = check_mapping(raw.get("gateways"), f"{FILE}: gateways")
+    keys = ("zone", "arrivals", "departures", "modes", "arrival_hours", "departure_hours")
+    gateways = {
+        name: check_mapping(entry, f"{FILE}: gateways.{name}", keys, ("zone",))
+        for name, entry in check_mapping(raw.get("gateways"), f"{FILE}: gateways").items()
+    }
+    shared = sum(bool(entry.get("modes")) for entry in gateways.values())  # those of staying visitors
     found: dict[str, dict[str, Any]] = {}
     for name, entry in gateways.items():
         at = f"gateways.{name}"
-        keys = ("zone", "arrivals", "departures", "modes", "arrival_hours", "departure_hours")
-        entry = check_mapping(entry, f"{FILE}: {at}", keys, ("zone", "modes"))
-        constants = check_mapping(entry["modes"], f"{FILE}: {at}.modes", modes, what="mode")
+        constants = check_mapping(entry.get("modes"), f"{FILE}: {at}.modes", modes, what="mode")
         found[name] = {
             "zone": zone(entry["zone"], f"{at}.zone"),
             "modes": {mode: check_number(c, f"{FILE}: {at}.modes.{mode}") for mode, c in constants.items()},
         }
         for leg in LEGS:
-            found[name][f"{leg}s"] = number(entry.get(f"{leg}s", 1 / len(gateways)), f"{at}.{leg}s")
+            share = number(entry.get(f"{leg}s", 1 / shared if constants else 0), f"{at}.{leg}s")
+            if share and not constants:
+                raise ValueError(f"{FILE}: {at}.modes: needed for its {leg}s")
+            found[name][f"{leg}s"] = share
             found[name][f"{leg}_hours"] = hours(entry.get(f"{leg}_hours"), f"{at}.{leg}_hours")
+
+    day_visitors = {}
+    for name, entry in check_mapping(raw.get("day_visitors"), f"{FILE}: day_visitors").items():
+        at = f"day_visitors.{name}"
+        required = ("gateway", "persons", "car", "parties")
+        entry = check_mapping(entry, f"{FILE}: {at}", (*required, "income", "purposes"), required)
+        if entry["gateway"] not in found:
+            raise ValueError(f"{FILE}: {at}.gateway: unknown gateway {entry['gateway']!r}")
+        if not isinstance(entry["car"], bool):
+            raise ValueError(f"{FILE}: {at}.car: expected true or false, got {entry['car']!r}")
+        purposes = entry.get("purposes")
+        day_visitors[name] = {
+            "gateway": entry["gateway"],
+            "zone": found[entry["gateway"]]["zone"],
+            "persons": number(entry["persons"], f"{at}.persons"),
+            "car": entry["car"],
+            "income": number(entry.get("income", INCOME), f"{at}.income"),
+            "parties": parties(entry["parties"], f"{at}.parties"),
+            "purposes": None if purposes is None else shares(purposes, f"{at}.purposes", settings.purposes),
+        }
 
     value_of_time = raw.get("value_of_time")
     factors = check_mapping(raw.get("zone_factors"), f"{FILE}: zone_factors")
@@ -174,7 +191,7 @@ def parse(raw: dict, settings: Settings, landuse: LandUse) -> Visitors:
         nights=nights,
         lodging=lodging,
         segments=segments,
-        cruise=cruise,
+        day_visitors=day_visitors,
         value_of_time=None if value_of_time is None else number(value_of_time, "value_of_time", True),
         gateway_purpose=purpose,
         gateways=found,

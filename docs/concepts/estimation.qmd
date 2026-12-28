@@ -162,11 +162,11 @@ persons are both the parties, so that the same data functions estimate the visit
 
 | Table | Columns | Notes |
 | --- | --- | --- |
-| parties | `party_id`, `home_zone_id`, `segment`, `adults`, `children`, `car` | `home_zone_id` is the lodging zone and `segment` one of visitors.yml, or `cruise`. `party_size` may replace `adults` and `children`. `car` is 1 with a hire car or a car of its own. `party_type`, `lodging`, `nights`, `income`, `arrival_gateway`, `departure_gateway` and `weight` are optional. |
-| tours | `party_id`, `purpose`, `mode`, `destination_id`, `out_hour`, `ret_hour` | As the tours of the residents' survey, a tour from the lodging and back. `instance` and `weight` are optional. |
+| parties | `party_id`, `home_zone_id`, `segment`, `adults`, `children`, `car` | `home_zone_id` is the lodging zone (the gateway's for day visitors) and `segment` a segment or day visitors entry of visitors.yml. `party_size` may replace `adults` and `children`. `car` is 1 with a hire car or a car of its own. `party_type`, `lodging`, `nights`, `income`, `arrival_gateway`, `departure_gateway` and `weight` are optional. |
+| tours | `party_id`, `purpose`, `mode`, `destination_id`, `out_hour`, `ret_hour` | As the tours of the residents' survey, a tour from the lodging (the gateway for day visitors) and back. `instance` and `weight` are optional. |
 
 [`visitor_tours`](`~simpletour.estimation.visitor_tours`) makes the tours table from a diary of trips: `party_id`,
-`purpose` of the destination (a purpose of the model, `lodging`, or `gateway` for a trip to or from a gateway),
+`purpose` of the destination (a purpose of the model, `lodging` (the gateway itself for day visitors), or `gateway` for the trip of an arrival or departure),
 `destination_id`, `mode`, `hour` and optionally `weight`, each party's trips in the order made. The primary purpose of a
 tour is the first in the settings' order among those of its trips. [What to transfer to another
 region](../files/visitors.qmd#transfer) says which estimates to keep.

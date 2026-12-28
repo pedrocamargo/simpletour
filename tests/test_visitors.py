@@ -50,8 +50,7 @@ def test_parties_match_totals_and_composition(visitors, visitor_files):
     for lodging, column in columns.items():
         zones = parties.zone_id[parties.lodging == lodging]
         assert len(zones) and (landuse.column(column)[landuse.index(zones.to_numpy())] > 0).all()
-    cruise = parties[parties.segment == "cruise"]
-    assert (cruise.zone_id == 2).all() and (cruise.cars == 0).all() and cruise.arrival_gateway.isna().all()
+    assert persons["air_day"] == pytest.approx(600, abs=1)
     assert parties.party_id.is_unique
     pd.testing.assert_frame_equal(VisitorModel(visitor_files).parties, parties.drop(columns="cars"))
 
@@ -91,6 +90,29 @@ def test_gateway_trips_follow_the_shares(visitors):
     assert set(airport["mode"]) <= {"car_driver", "taxi", "walk_transit"}
 
 
+def test_day_visitors_come_and_go_at_their_gateway(visitors):
+    parties, tours, trips = visitors.parties, visitors.tours, visitors.trips
+    for name, zone in (("cruise", 2), ("air_day", 1)):
+        day = parties[parties.segment == name]
+        assert len(day) and (day.zone_id == zone).all()
+        assert day.arrival_gateway.isna().all() and day.departure_gateway.isna().all()
+        own = trips[trips.segment == name]
+        assert len(own) and (own.tour_id > 0).all()
+        legs = own.groupby("tour_id")[["origin_id", "destination_id"]]
+        assert (legs.first().origin_id == zone).all() and (legs.last().destination_id == zone).all()
+
+    air = tours[tours.segment == "air_day"]
+    assert air.party_id.is_unique and set(air.party_id) == set(parties.party_id[parties.segment == "air_day"])
+    assert (air.purpose == "business").mean() == pytest.approx(0.8, abs=0.05)
+    assert set(air.purpose) == {"business", "leisure"}
+    # Cruise passengers go through tour frequency: some stay aboard
+    assert tours.party_id[tours.segment == "cruise"].nunique() < (parties.segment == "cruise").sum()
+
+    assert (parties.cars[parties.segment == "cruise"] == 0).all()
+    assert "car_driver" not in set(trips["mode"][trips.segment == "cruise"])
+    assert "car_driver" in set(trips["mode"][trips.segment == "air_day"])
+
+
 def test_shares_the_skims_of_the_residents(region, visitor_files, visitors):
     residents = DemandModel(region)
     set_skims(residents, SyntheticSupply(region.parent))
@@ -100,9 +122,9 @@ def test_shares_the_skims_of_the_residents(region, visitor_files, visitors):
 
 
 def test_calibration_meets_the_targets(region, visitor_files, visitors, tmp_path):
-    zones = [int(z) for z in visitors.zone_ids[[4, 10]]]
+    zones = [int(z) for z in visitors.zone_ids[[0, 10]]]  # the airport's zone and another
     targets = {
-        "visitor_totals": {"leisure": 9000, "business": {"person_nights": 750_000}},
+        "visitor_totals": {"leisure": 9000, "business": {"person_nights": 750_000}, "cruise": 400},
         "visitor_counts": {"persons": {zones[0]: 900, zones[1]: 120}},
         "tour_rates": {"leisure": 0.35},
         "mode_shares": {"leisure": {"car_driver": 0.35, "walk": 0.2}},
@@ -122,14 +144,16 @@ def test_calibration_meets_the_targets(region, visitor_files, visitors, tmp_path
     parties, tours, trips = visitors.parties, visitors.tours, visitors.trips
     persons = parties.groupby("segment").party_size.sum()
     assert persons["leisure"] == pytest.approx(9000, rel=0.02)
-    counted = parties[(parties.segment != "cruise")].groupby("zone_id").party_size.sum()
+    assert persons["cruise"] == pytest.approx(400, abs=2)
+    counted = parties[parties.segment.isin(["leisure", "business"])].groupby("zone_id").party_size.sum()
     assert counted[zones[0]] == pytest.approx(900, abs=5) and counted[zones[1]] == pytest.approx(120, abs=5)
     # Person-weighted, as simulated
     assert parties.party_size[parties.cars == 1].sum() / parties.party_size.sum() == pytest.approx(0.4, abs=0.005)
     leisure = tours[tours.purpose == "leisure"].party_size.sum()
     assert leisure / parties.party_size.sum() == pytest.approx(0.35, rel=0.02)
     arrivals = trips[(trips.purpose == "arrival") & (trips.gateway == "airport")]
-    assert arrivals.party_size.sum() == pytest.approx(2400, rel=0.1)
+    day = trips[trips.segment == "air_day"].groupby("tour_id").first()
+    assert arrivals.party_size.sum() + day.party_size.sum() == pytest.approx(2400, rel=0.05)
 
     visitors.write_coefficients(tmp_path / "calibrated")
     other = VisitorModel(visitor_files)

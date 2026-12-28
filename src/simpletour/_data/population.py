@@ -236,6 +236,11 @@ class Population:
             return self.person_columns[name][persons]
         return self.hh_columns[name][self.household_index[persons]]
 
+    def fixed_purposes(self, persons: np.ndarray) -> np.ndarray:
+        """int8: the purpose of the one tour that each of `persons` makes regardless of tour frequency, -1 where it
+        chooses"""
+        return np.full(len(persons), -1, np.int8)
+
     def car_sufficiency(self, cars: np.ndarray) -> np.ndarray:
         """Logsum segment per household (int8): 0 no car, 1 fewer cars than adults, 2 at least one per adult"""
         return np.where(cars == 0, 0, np.where(cars < self.adults, 1, 2)).astype(np.int8)

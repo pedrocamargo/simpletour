@@ -26,16 +26,23 @@ if TYPE_CHECKING:
 _PARTIES = 40
 _GATEWAY = {"arrival": 41, "departure": 42}
 _HOUR = {"arrival": 43, "departure": 44}
+_PURPOSE = 45
 FIRST_ID = ZONE_IDS // 2  # a zone's parties count from here, apart from the ids of simpletour.synthesis
 
 
 @dataclass
 class Parties(Population):
-    """A population of visitor parties: a party with a car has one for its members, and cruise passengers none"""
+    """A population of visitor parties: a party with a car has one for its members, and day visitors without `car`
+    none"""
+
+    tour_purpose: np.ndarray  # int8: that of the one tour of day visitors with `purposes`, -1 where tour frequency is
 
     def car_sufficiency(self, cars: np.ndarray) -> np.ndarray:
-        cars[self.hh_columns["cruise"] != 0] = 0  # in place: cruise passengers ashore have no car, whatever the choice
+        cars[self.hh_columns["no_car"] != 0] = 0  # in place: whatever the choice
         return np.where(cars > 0, 2, 0).astype(np.int8)
+
+    def fixed_purposes(self, persons: np.ndarray) -> np.ndarray:
+        return self.tour_purpose[persons]
 
 
 def _uniform(seed: int, step: int, ids: np.ndarray) -> np.ndarray:
@@ -52,11 +59,11 @@ def cells(visitors: Visitors) -> pd.DataFrame:
             parties = persons * party["share"] / (adults + children)
             kind = (segment, party_type, adults, children, entry["stay_nights"], entry["income"])
             rows += [(*kind, lodging, parties * share) for lodging, share in entry["lodging"].items()]
-    if cruise := visitors.cruise:
-        for party_type, party in cruise["parties"].items():
+    for name, entry in visitors.day_visitors.items():
+        for party_type, party in entry["parties"].items():
             adults, children = party["adults"], party["children"]
-            parties = cruise["passengers"] * party["share"] / (adults + children)
-            rows.append(("cruise", party_type, adults, children, 0.0, cruise["income"], None, parties))
+            parties = entry["persons"] * party["share"] / (adults + children)
+            rows.append((name, party_type, adults, children, 0.0, entry["income"], None, parties))
     columns = ["segment", "party_type", "adults", "children", "nights", "income", "lodging", "parties"]
     return pd.DataFrame(rows, columns=columns)
 
@@ -83,9 +90,9 @@ def synthesise(visitors: Visitors, settings: Settings, landuse: LandUse) -> pd.D
     for i, lodging in enumerate(visitors.lodging):
         at = (kinds.lodging == lodging).to_numpy()
         expected[:, at] = np.outer(share[:, i], kinds.parties[at])
-    if visitors.cruise:
-        at = (kinds.segment == "cruise").to_numpy()
-        expected[landuse.index(np.array([visitors.cruise["zone"]]))[0], at] = kinds.parties[at]
+    for name, entry in visitors.day_visitors.items():
+        at = (kinds.segment == name).to_numpy()
+        expected[landuse.index(np.array([entry["zone"]]))[0], at] = kinds.parties[at]
 
     draw = _uniform(settings.seed, _PARTIES, zone_ids)
     number = np.diff(np.floor(np.cumsum(expected, axis=1) + draw[:, None]), axis=1, prepend=0.0).astype(np.int64)
@@ -107,7 +114,7 @@ def travel(parties: pd.DataFrame, visitors: Visitors, settings: Settings) -> Non
     indices from day_start, -1 for those that the gateway mode choice draws.
     """
     ids, names = parties.party_id.to_numpy(), list(visitors.gateways)
-    segment = pd.Index(list(visitors.segments)).get_indexer(parties.segment)  # -1: cruise passengers, by ship
+    segment = pd.Index(list(visitors.segments)).get_indexer(parties.segment)  # -1: day visitors
     stay = np.array([entry["stay_nights"] for entry in visitors.segments.values()])
     for leg in LEGS:
         share = np.array([gateway[f"{leg}s"] for gateway in visitors.gateways.values()])
@@ -155,7 +162,8 @@ def population(parties: pd.DataFrame, visitors: Visitors, settings: Settings, la
         "has_children": children > 0,
         "nights": values("nights", 0),
         "income": income,
-        "cruise": (parties.segment == "cruise").to_numpy(),
+        "day_visitor": parties.segment.isin(visitors.day_visitors).to_numpy(),
+        "no_car": parties.segment.isin([n for n, e in visitors.day_visitors.items() if not e["car"]]).to_numpy(),
         "party_type": codes("party_type", visitors.party_types),
         "lodging": codes("lodging", list(visitors.lodging)) if "lodging" in parties else np.full(n, -1),
         "weight": values("weight", 1),
@@ -164,6 +172,13 @@ def population(parties: pd.DataFrame, visitors: Visitors, settings: Settings, la
         columns[name] = values(name, 0) if f"{leg}_gateway" not in parties else parties[f"{leg}_gateway"].notna()
     ids = parties.party_id.to_numpy(np.int64)
     zeros = np.zeros(n, np.int8)
+    purpose = np.full(n, -1, np.int8)
+    draw = _uniform(settings.seed, _PURPOSE, ids)
+    for name, entry in visitors.day_visitors.items():
+        if shares := entry["purposes"]:
+            at = (parties.segment == name).to_numpy()
+            upto = np.cumsum([shares.get(p, 0) for p in settings.purposes])
+            purpose[at] = np.searchsorted(upto / upto[-1], draw[at], side="right")
     return Parties(
         household_id=ids,
         home_zone=landuse.index(parties.home_zone_id.to_numpy()),
@@ -183,4 +198,5 @@ def population(parties: pd.DataFrame, visitors: Visitors, settings: Settings, la
         industry=np.full(n, -1, np.int8),
         person_type=segment.astype(np.int8),
         person_columns={},
+        tour_purpose=purpose,
     )

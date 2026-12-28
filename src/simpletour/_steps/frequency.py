@@ -108,6 +108,7 @@ def run(
     constants = ctx.coefficients.tour_frequency[settings.purposes[purpose]]["constant"]
     code = settings._purpose_codes[purpose]
     binary = _rng.alt_keys(np.arange(2))
+    fixed = ctx.population.fixed_purposes(persons)
     makers = []
     for instance in range(1, settings._max_tours[purpose] + 1):
         count = len(persons)
@@ -120,7 +121,8 @@ def run(
         )
         constant = constants[min(instance, len(constants)) - 1]
         chosen = _choice.mnl_choose(np.column_stack([np.zeros(count), value + constant]), chooser, binary) == 1
-        persons, value = persons[chosen], value[chosen]
+        chosen = np.where(fixed < 0, chosen, (fixed == purpose) & (instance == 1))
+        persons, value, fixed = persons[chosen], value[chosen], fixed[chosen]
         tours_so_far[persons] += 1
         makers.append(persons)
     return makers

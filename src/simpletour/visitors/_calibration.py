@@ -70,21 +70,25 @@ def _positive(value: Any, where: str) -> float:
 
 
 def _synthesis(model: VisitorModel, raw: dict, file: str) -> list[tuple]:
-    """Set the nights of the segments to `visitor_totals` and the zone factors to `visitor_counts`, and return their
-    rows of the report, of expected persons"""
+    """Set the nights of the segments and the persons of day visitors to `visitor_totals` and the zone factors to
+    `visitor_counts`, and return their rows of the report, of expected persons"""
     visitors, landuse, rows = model._visitors, model._context.landuse, []
     per_night = visitors.day_factor / 365  # persons on the day per visitor-night a year
     where = f"{file}: visitor_totals"
-    totals = check_mapping(raw.get("visitor_totals"), where, tuple(visitors.segments), what="segment")
+    totals = check_mapping(raw.get("visitor_totals"), where, tuple(visitors.names), what="segment")
     for segment, value in totals.items():
         at = f"{where}.{segment}"
-        value = check_mapping(
-            value if isinstance(value, dict) else {"persons": value}, at, ("persons", "person_nights")
-        )
+        day = visitors.day_visitors.get(segment)
+        kinds = ("persons",) if day else ("persons", "person_nights")
+        value = check_mapping(value if isinstance(value, dict) else {"persons": value}, at, kinds)
         if len(value) != 1:
             raise ValueError(f"{at}: give persons or person_nights")
         ((kind, target),) = value.items()
         target = _positive(target, f"{at}.{kind}")
+        if day:
+            rows.append(("visitor_totals", segment, kind, target, day["persons"], target))
+            day["persons"] = target
+            continue
         unit = per_night if kind == "persons" else 1.0
         rows.append(("visitor_totals", segment, kind, target, visitors.nights[segment] * unit, target))
         visitors.nights[segment] = target / unit
@@ -102,7 +106,7 @@ def _synthesis(model: VisitorModel, raw: dict, file: str) -> list[tuple]:
     group = pd.Index(list(given)).get_indexer(districts)  # -1: a zone without a target
     targeted = group >= 0
 
-    def by_lodging() -> np.ndarray:  # the persons of the day by lodging type, cruise passengers apart
+    def by_lodging() -> np.ndarray:  # the persons of the day by lodging type, day visitors apart
         return np.array(
             [
                 sum(visitors.nights[s] * per_night * e["lodging"].get(k, 0) for s, e in visitors.segments.items())
@@ -120,7 +124,7 @@ def _synthesis(model: VisitorModel, raw: dict, file: str) -> list[tuple]:
     total, wanted = by_lodging().sum(), goal
     lodges = (_parties.beds(visitors, landuse)[:, by_lodging() > 0] > 0).any(axis=1)
     if targeted[lodges].all():  # every zone with lodging: the counts set the total, or visitor_totals does
-        if totals:
+        if visitors.segments.keys() & totals.keys():
             wanted = goal * total / goal.sum()
         else:
             visitors.nights = {s: nights * goal.sum() / total for s, nights in visitors.nights.items()}
@@ -183,12 +187,29 @@ def _gateway_targets(model: VisitorModel, section: object, file: str) -> list[tu
     return rows
 
 
+def _day_trips(model: VisitorModel, gateway: str, leg: int) -> dict[str, np.ndarray]:
+    """The persons and vehicles by mode of the day visitors of a gateway who leave it, the first trip of each of their
+    tours, or return to it, the last"""
+    ctx, visitors = model._context, model._visitors
+    trips, population = ctx.trips, ctx.population  # in tour order, then travel order
+    ends = np.diff(trips.tour_index, prepend=-1, append=-1) != 0
+    party = ctx.tours.person_index[trips.tour_index]
+    of_type = [False] * len(visitors.segments)
+    of_type += [entry["gateway"] == gateway for entry in visitors.day_visitors.values()]
+    at = (ends[:-1] if leg == 0 else ends[1:]) & np.array(of_type)[population.person_type[party]]
+    mode, size = trips.mode[at], population.hh_size[party[at]]
+    seats = visitors.seats[mode]
+    vehicles = np.where(seats > 0, -(-size // np.maximum(seats, 1)), 0)
+    n = len(ctx.settings._mode_table.names)
+    return {"persons": np.bincount(mode, size, n), "vehicles": np.bincount(mode, vehicles, n)}
+
+
 def _gateway_trips(
     model: VisitorModel, section: object, file: str, max_iterations: int, tolerance: float
 ) -> list[tuple]:
     """Move the shares of parties of each gateway and direction to its totals, and the constants of its modes to its
-    targets by mode, and return the rows of the report"""
-    model.run_long_term()  # the mode choice follows who has a car
+    targets by mode, and return the rows of the report; the trips of day visitors count and stay as they are"""
+    model.run()  # the mode choice follows who has a car, and the trips of day visitors are those of their tours
     ctx, visitors = model._context, model._visitors
     targets = _gateway_targets(model, section, file)
     settings, population = ctx.settings, ctx.population
@@ -196,7 +217,7 @@ def _gateway_trips(
     r = settings.purposes.index(visitors.gateway_purpose)
 
     # The parties whose members arrive alike: of one segment and size
-    land = population.hh_columns["cruise"] == 0
+    land = population.hh_columns["day_visitor"] == 0
     kind = population.person_type.astype(np.int64) * 100_000 + population.hh_size
     groups = [land & (kind == k) for k in np.unique(kind[land])]
     first = [int(np.argmax(group)) for group in groups]
@@ -225,15 +246,23 @@ def _gateway_trips(
         return np.array(values)
 
     goal = np.array([target for *_, target in targets])
+    day = measure({(name, leg): _day_trips(model, name, leg) for name, leg in legs})
+    rest = goal - day  # of the staying visitors
+    for (name, leg, what, mode, _), made, left in zip(targets, day, rest, strict=True):
+        if left <= 0:
+            where = f"{file}: gateway_trips.{name}.{LEGS[leg]}.{what}{f'.{mode}' if mode else ''}"
+            raise ValueError(f"{where}: day visitors alone make {made:.0f}; lower their persons")
+    staying = [(*target[:4], left) for target, left in zip(targets, rest.tolist(), strict=True)]
     for iteration in range(max_iterations + 1):
         found = trips()
-        values = measure(found)
+        moved = measure(found)
+        values = day + moved
         if iteration == 0:
             initial = values
-        for (name, leg, what, mode, _), value in zip(targets, values, strict=True):
-            if value <= 0:
+        for (name, leg, what, mode, _), value in zip(targets, moved, strict=True):
+            if not value > 0:
                 where = f"{file}: gateway_trips.{name}.{LEGS[leg]}.{what}"
-                raise ValueError(f"{where}{f'.{mode}' if mode else ''}: the model has no such trips")
+                raise ValueError(f"{where}{f'.{mode}' if mode else ''}: no such trips of staying visitors")
         error = np.abs(values / goal - 1).max()
         logger.info("gateway calibration iteration %d: largest relative error %.4f", iteration, error)
         if error <= tolerance or iteration == max_iterations:
@@ -242,7 +271,7 @@ def _gateway_trips(
         for name, leg in legs:
             gateway, share = visitors.gateways[name], f"{LEGS[leg]}s"
             for what in weights:
-                own = [(mode, target) for n, d, w, mode, target in targets if (n, d, w) == (name, leg, what)]
+                own = [(mode, target) for n, d, w, mode, target in staying if (n, d, w) == (name, leg, what)]
                 if not own:
                     continue
                 by_mode = found[name, leg][what]

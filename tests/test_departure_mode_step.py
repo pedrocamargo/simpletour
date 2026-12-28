@@ -226,13 +226,37 @@ def test_a_mode_shift_moves_that_mode_s_departures(model):
     assert (shifted[:, 1:3] >= logsum[:, 1:3]).all() and (shifted[:, 1:3] > logsum[:, 1:3]).mean() > 0.9
 
 
+def test_a_segment_shift_moves_that_segment_s_departures(model):
+    tours, coefficients = model.tours.take(slice(None)), model.coefficients.departure_mode
+    hour = 7 - model.settings.day_start
+
+    def departures():
+        model.tours, model.stations.shadow_price[:] = tours.take(slice(None)), 0
+        departure_mode.run(model)
+        return model.tours.out_hour.copy()
+
+    before = departures()
+    coefficients.segment_by, coefficients.segment_values = "car_sufficiency", (1, 2)
+    for term in ("out_hour", "ret_hour", "duration"):
+        setattr(coefficients, f"{term}_seg", np.zeros((len(model.settings.purposes), 3, 24)))
+    coefficients.out_hour_seg[:, 1, hour] = 3.0  # fewer cars than adults
+    after = departures()
+    shifted = model.segment[model.tours.household_index] == 1
+    assert (after[shifted] == hour).sum() > 1.5 * (before[shifted] == hour).sum()
+    first = np.r_[True, model.tours.person_index[1:] != model.tours.person_index[:-1]]
+    np.testing.assert_array_equal(after[first & ~shifted], before[first & ~shifted])
+
+
 def test_a_table_of_zero_shifts_is_no_table(region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "region", ignore=shutil.ignore_patterns("output"))
     path = folder / "coefficients" / "departure_mode.yml"
     (path.parent / "modes.csv").write_text("purpose,mode,term,hour,value\nwork,car_driver,out_hour,4,0.0\n")
+    (path.parent / "sizes.csv").write_text("purpose,segment,term,hour,value\nwork,2,out_hour,4,0.0\n")
+    edit(folder / region.name, ["skims", "fare", "person_type"], {"part_time_worker": {"base": 1.0}})
     results = []
-    for name in (None, "modes.csv"):
+    for name, segments in ((None, None), ("modes.csv", {"by": "hh_size", "file": "sizes.csv"})):
         edit(path, ["mode_departure"], name)
+        edit(path, ["segment_departure"], segments)
         model = DemandModel(folder / region.name)
         set_skims(model, SyntheticSupply(folder))
         model.run()

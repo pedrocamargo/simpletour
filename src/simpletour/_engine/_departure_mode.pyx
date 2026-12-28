@@ -211,7 +211,9 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.n_fares = settings._fares.shape[0]
     fares = np.reshape(settings._fares, (m.n_fares, m.skims.n_transit, len(terms.FARE_PARAMS)))
     m.fares = <const double*>_data(keep, fares, np.float64)
-    m.fare_class = <const int8_t*>_data(keep, settings._fare_class, np.int8)
+    # a person type of the kernels may be a pair of person type and departure segment
+    pairs = coefficients.out_hour_pt.shape[1] // len(settings._fare_class)
+    m.fare_class = <const int8_t*>_data(keep, np.repeat(settings._fare_class, pairs), np.int8)
     m.n_fare_zones = 0
     if zone_fares is not None:
         m.n_fare_zones = zone_fares.fare.shape[zone_fares.fare.ndim - 1]  # not [-1]: wraparound is off

@@ -292,6 +292,24 @@ def test_departure_mode_arrays(folder):
     assert not dm.out_hour_mode.any() and dm.out_hour_mode.shape == (6, 7, 24)
 
 
+def test_shifts_by_segment(folder):
+    path = folder / "coefficients" / "departure_mode.yml"
+    table = folder / "coefficients" / "segments.csv"
+    edit(path, ["segment_departure"], {"by": "car_sufficiency", "file": "segments.csv"})
+    rows = "purpose,segment,term,hour,value\nwork,2,ret_hour,4,1.5\n"
+    table.write_text(rows)
+    settings, coefficients = load(folder)
+    dm = coefficients.departure_mode
+    assert dm.segment_values == (0, 1, 2) and dm.ret_hour_seg.shape == (6, 4, 24)
+    assert dm.ret_hour_seg[settings.purposes.index("work"), 3, 4] == 1.5 and np.count_nonzero(dm.ret_hour_seg) == 1
+    table.write_text(rows.replace(",2,", ",3,"))
+    with pytest.raises(ValueError, match="segments.csv: unknown segment '3'"):
+        load(folder)
+    edit(path, ["segment_departure", "by"], "hh_size")  # a population column: the segments are the table's codes
+    pd.DataFrame({"person_id": [1], "household_id": [1]}).to_parquet(folder / "persons.parquet")
+    assert load(folder)[1].departure_mode.segment_values == (3,)
+
+
 def test_shifts_by_mode(folder):
     edit(folder / "coefficients" / "departure_mode.yml", ["mode_departure"], "modes.csv")
     path = folder / "coefficients" / "modes.csv"

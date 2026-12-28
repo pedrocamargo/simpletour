@@ -19,6 +19,7 @@ from simpletour._engine import _departure_mode
 from simpletour._steps import destination, parking
 from simpletour._steps.departure_mode import (
     band_income_factors,
+    distance_terms,
     station_candidates,
     zone_terms,
     zone_terms_by_segment,
@@ -103,6 +104,7 @@ def need(ctx: ModelContext, purpose: int) -> int:
             band_scale=band_income_factors(ctx, arrays["mode_terms"]),
             zone_terms=None if zonal is None else np.broadcast_to(zonal, (len(rows), *zonal.shape)),
             zone_segment_terms=zone_terms_by_segment(ctx),
+            distance_terms=distance_terms(ctx),
         )
         ctx.logsum_purposes = group
     return ctx.logsum_purposes.index(purpose)

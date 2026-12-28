@@ -53,6 +53,9 @@ class ModelContext:
     # Basis functions of the location choices' distance and time terms over the current skims, by road field and form,
     # by road field and form, the basis functions, float32 (zones, zones): _steps.destination.od_basis
     od_terms: dict[tuple, list[np.ndarray]] = field(default_factory=dict)
+    # By mode with a distance term in departure_mode.yml: the term and what it adds to a tour by home and destination,
+    # float32 (zones, zones), over the current skims (_steps.departure_mode.distance_terms)
+    mode_distance: dict[str, tuple[dict, np.ndarray]] = field(default_factory=dict)
     # The accessibility measures of the settings by name, float64 [Z], of this demand iteration (_steps.measures)
     measures: dict[str, np.ndarray] = field(default_factory=dict)
     measures_current: bool = False  # the logsum ones were computed since the last departure-mode choice

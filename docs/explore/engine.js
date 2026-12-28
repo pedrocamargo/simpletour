@@ -154,6 +154,7 @@ function utilityTerms(data, t, m, pay) {
     add("Bike time", (2 * c.bike_time * 60 * t.access_km) / mode.speed);
   }
   if (kind === "park_and_ride" || kind === "bike_and_ride") add("Station lot cost", pay(t.lot_cost));
+  if (data.departure.distance[mode.name]) add("Distance", 2 * evaluate(data.departure.distance[mode.name], t.distance));
   for (const [columns, values] of [[data.departure.columns, columnsOf(t)], [data.departure.zoneColumns, t.dest]]) {
     for (const [column, term] of Object.entries(columns[mode.name] ?? {})) add(column, evaluate(term, values[column] ?? 0));
   }

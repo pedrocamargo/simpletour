@@ -38,7 +38,7 @@ from simpletour._data.settings import (
 from simpletour._engine import _rng
 from simpletour._steps import departure_mode, destination, frequency, long_term, stops, tours
 from simpletour._steps.cars import N_CARS
-from simpletour._steps.common import size_utility
+from simpletour._steps.common import UNREACHABLE_KM, road_matrix, size_utility
 
 MEASURES = (
     "tour_rates",
@@ -57,6 +57,7 @@ MEASURES = (
     "same_district_shares",
     "mode_departure_hours",
     "mode_return_hours",
+    "mode_trip_distances",
 )
 # Those of the hours of a purpose's tours of one mode, which move that mode's shifts
 MODE_HOURS = ("mode_departure_hours", "mode_return_hours")
@@ -282,6 +283,7 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[s
     for mode, columns in new.departure_mode.person_columns.items():
         loaded = old.departure_mode.person_columns.get(mode, {})
         compare_columns("departure_mode.yml", ("person_columns", mode), columns, loaded)
+    compare_columns("departure_mode.yml", ("distance",), new.departure_mode.distance, old.departure_mode.distance)
 
     files = {
         path.stem: yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -337,7 +339,8 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 label, trips_wanted, zones[zone] = _read_zone(zone, value, f"{where}.{zone}", ctx)
                 rows.append((measure, label, zone, trips_wanted))
             continue
-        if measure in ("car_ownership", "work_from_home"):  # of households or workers, not by purpose
+        # of households or workers, or of the tours of a mode, not by purpose
+        if measure in ("car_ownership", "work_from_home", "mode_trip_distances"):
             section = {"all": section}
         elif measure in MODE_HOURS:  # by purpose and mode, which the report gives as one, `purpose.mode`
             where = f"{file}: {measure}"
@@ -442,6 +445,14 @@ def _entries(ctx: ModelContext, measure: str, value: object, where: str) -> dict
         return dict(sorted(entries.items(), key=lambda entry: entry[0] != "all"))  # as _adjust reads them
     if measure in MODE_SHARES:
         return check_mapping(value, where, settings._mode_table.names, what="mode")
+    if measure == "mode_trip_distances":
+        entries = check_mapping(value, where, settings._mode_table.names, what="mode")
+        for mode in entries:
+            form = ctx.coefficients.departure_mode.distance.get(mode, {}).get("form")
+            if form in ("log", "box_cox"):  # which can't take a slope
+                found = f"distance.{mode} of departure_mode.yml has the form {form}"
+                raise ValueError(f"{where}.{mode}: {found}; the target needs linear, linear_log, spline or bands")
+        return entries
     if measure in (*DISTANCES, "same_district_shares"):
         return {"all": value}
     if measure == "work_from_home":
@@ -702,7 +713,7 @@ def _measure(
     settings, population, tours, cars = ctx.settings, ctx.population, ctx.tours, ctx.cars
     road_km = ctx.skims._road[settings._reference_index, terms.ROAD_FIELDS.index("distance")]
     distance = road_km[tours.origin, tours.destination]
-    if "trip_distances" in set(targets["measure"]):
+    if {"trip_distances", "mode_trip_distances"} & set(targets["measure"]):
         km, n_trips = _trip_km(ctx, road_km)
     tables = {}  # of the expected measures, by purpose, of every chooser and of groups
     values = []
@@ -716,6 +727,10 @@ def _measure(
         if measure == "car_ownership":
             of = cars if group is None else cars[_members(ctx, group, households=True)]
             values.append(np.count_nonzero(of == category) / max(len(of), 1))
+            continue
+        if measure == "mode_trip_distances":
+            of_mode = tours.mode == settings._mode_table.names.index(category)
+            values.append(km[of_mode].sum() / n_trips[of_mode].sum() if of_mode.any() else 0.0)
             continue
         if measure == "work_from_home":
             tiers = wfh_tiers(ctx.coefficients.work_location["work_from_home"])
@@ -827,7 +842,7 @@ def _adjust(
         if group:
             purpose = group.purpose
         # An expected share of zero: no tour can take the alternative. A distance of zero: no tours
-        if value <= 0 and (measure in EXPECTED or measure in DISTANCES):
+        if value <= 0 and (measure in EXPECTED or measure in (*DISTANCES, "mode_trip_distances")):
             continue
         value = max(value, MIN_VALUE)
         shift = math.log(target / value)
@@ -846,6 +861,10 @@ def _adjust(
             key = (measure, purpose, group.by, group.district)
             of_category = of_groups.setdefault(key, {}).setdefault(None if measure in SINGLE else category, {})
             of_category[group.label] = shift
+            continue
+        if measure == "mode_trip_distances":
+            # exponent is at most 2: a full step, halved when the mean crosses its target
+            _adjust_mode_distance(ctx, category, float(exponent[i]) / 2 * shift)
             continue
         if measure == "car_ownership":
             car_shift[category] = shift
@@ -921,6 +940,40 @@ def _adjust(
     # Relative to the base alternative, no car
     constant = coefficients.car_ownership["terms"]["constant"]
     constant[:] = (np.array(constant) + car_shift - car_shift[0]).tolist()
+
+
+# Add a slope per road km to a mode's distance term, so that the log of the mean distance of its trips moves by about
+# `shift`, and take from its constants what the slope adds at the mean distance of the tours of each purpose, which
+# keeps its share about as it was. A slope b adds b * d to the utility of each leg, which moves the mean distance d of
+# the mode's tours by about 2 b var(d) / the scale of the mode's nest
+def _adjust_mode_distance(ctx: ModelContext, mode: str, shift: float) -> None:
+    departure, table, tours = ctx.coefficients.departure_mode, ctx.settings._mode_table, ctx.tours
+    m = table.names.index(mode)
+    of_mode = tours.mode == m
+    km = road_matrix(ctx, "distance")[tours.origin[of_mode], tours.destination[of_mode]].astype(np.float64)
+    purpose, km = tours.purpose[of_mode][km < UNREACHABLE_KM], km[km < UNREACHABLE_KM]
+    if not km.size or not km.var():
+        return
+    nest = table.nest[m]
+    scale = departure.nest_scale[purpose, nest].mean() if nest >= 0 else 1.0
+    slope = float(shift * scale * km.mean() / (2 * km.var()))
+    slope = min(max(slope, -MAX_STEP / km.mean()), MAX_STEP / km.mean())
+    term = departure.distance.setdefault(mode, {"form": "linear", "value": 0.0})
+    added = slope * km  # to each leg of the tours of `km`
+    if term["form"] == "linear":
+        term["value"] += slope
+    elif term["form"] == "linear_log":
+        term["linear"] += slope
+    elif term["form"] == "spline":  # every slope between its knots
+        term["values"] = [value + slope for value in term["values"]]
+    else:  # bands: the slope at the middle of each, the last one as wide as the one before it
+        bounds = [0.0, *term["edges"]]
+        middles = [(a + b) / 2 for a, b in zip(bounds, bounds[1:], strict=False)]
+        middles.append(bounds[-1] + (bounds[-1] - bounds[-2]) / 2)
+        term["values"] = [value + slope * middle for value, middle in zip(term["values"], middles, strict=True)]
+        added = slope * np.array(middles)[np.searchsorted(term["edges"], km, side="right")]
+    for r in range(len(ctx.settings.purposes)):
+        departure.asc[r, :, m] -= 2 * (added[purpose == r] if (purpose == r).any() else added).mean()
 
 
 # Move what the codes of car ownership alone have, towards their shifts by number of cars and code. A code moves the

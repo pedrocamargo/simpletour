@@ -11,7 +11,7 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.settings import DEPARTURE_TERMS
 from simpletour._steps import departure_mode
-from simpletour._steps.common import term_codes
+from simpletour._steps.common import UNREACHABLE_KM, road_matrix, term_codes
 from simpletour.estimation._linear import term_columns
 from simpletour.estimation._spec import EstimationData
 
@@ -27,8 +27,8 @@ _AWAY = -2  # what a nest's logit chooses in the rows whose chosen mode is not b
 def mode_choice(survey: Survey) -> EstimationData:
     """The nested logit over the mode table's tree of the tours with an observed destination and mode, all purposes
 
-    Its places are the level-of-service terms, constants, `person_columns` and `zone_columns` terms and scales of
-    `departure_mode.yml`. Where `time_scale` moves, the hour terms of the purpose move with it.
+    Its places are the level-of-service terms, constants, `person_columns` and `zone_columns` and `distance` terms and
+    scales of `departure_mode.yml`. Where `time_scale` moves, the hour terms of the purpose move with it.
     """
     ctx, tours = survey._context(), survey._tours
     coefficients, settings, population = ctx.coefficients.departure_mode, ctx.settings, ctx.population
@@ -161,6 +161,16 @@ def mode_choice(survey: Survey) -> EstimationData:
                 for (key, column), coefficient in zip(basis.items(), _forms.coefficients(term), strict=True):
                     columns[f"basis.{key}"] = column
                     values[key], of_column[m][key] = coefficient, f"basis.{key}"
+    # The distance terms: each basis function at the road km of the leg there plus at that of the leg back
+    road = road_matrix(ctx, "distance")
+    legs = road[sample.origin, sample.destination], road[sample.destination, sample.origin]
+    for m in offered:
+        term = coefficients.distance.get(modes.names[m], {"form": "linear", "value": 0.0})
+        there, back = ([np.where(km < UNREACHABLE_KM, b, 0) for b in _forms.basis(term, km)] for km in legs)
+        places = _forms.places(f"distance.{modes.names[m]}", term)
+        for key, out, ret, coefficient in zip(places, there, back, _forms.coefficients(term), strict=True):
+            columns[f"basis.{key}"] = out + ret
+            values[key], of_column[m][key] = coefficient, f"basis.{key}"
 
     # X is (hours + shift) / time_scale, and the shifts of a person type's, segment's or mode's table stay: the
     # purposes with shifts keep their scale. Also those without a tour, which a scale under `all` moves

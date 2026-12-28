@@ -41,6 +41,7 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `trip_mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's [trips](#trips); under `all`, of all trips | as `mode_shares` |
 | `trip_distances` | yes | a number | mean road km of the purpose's [trips](#trips), in the reference period | as `tour_distances` |
 | `trip_departure_hours` | yes | clock hours 0 to 23 | share of the purpose's [trips](#trips) departing in the hour | outbound and return hour terms |
+| `mode_trip_distances` | no | the model's [modes](modes.qmd), by name | mean road km of the mode's [trips](#trips), in the reference period, see [by mode](#mode-distances) | the mode's [`distance`](departure-mode.qmd#distance) term and constants |
 
 Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1, those of each section and
 purpose on their own. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave.
@@ -218,6 +219,23 @@ the differences from them. Don't target an hour for every mode as well as for th
 `write_coefficients` writes the shifts to the CSV file of `mode_departure` in `departure_mode.yml`, or else to
 `mode_departure.csv`, which it then names there.
 
+## Trip lengths by mode {#mode-distances}
+
+`mode_trip_distances` gives the mean road km of the [trips](#trips) of each mode, of every purpose together, such as
+walks that the survey finds shorter and bus trips that it finds longer than the model's. Destination choice has no terms
+by mode, so calibration moves the mode's [`distance`](departure-mode.qmd#distance) term, and adds a linear one where the
+mode has none. It can be given with `tour_distances` or `trip_distances`, which set how far the tours of a purpose go by
+any mode. Give the mode a `mode_shares` target too, which sets its level.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+mode_shares:
+  work: {walk: 0.08, bus: 0.05}
+mode_trip_distances: {walk: 1.0, bus: 13.0}
+```
+
+A term can only shorten or lengthen trips as far as its form lets it: one of bands by moving tours between its bands, and
+a mode with `max_km` has no longer legs. A `log` or `box_cox` term can't take a slope, so its mode can't have a target.
+
 ## Tour rates by district {#district-rates}
 
 A purpose's `tour_rates` can also give rates by home district, such as councils: `column` is a numeric
@@ -362,7 +380,14 @@ district](#groups) by the same steps:
 - destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
   distance responds weakly to them: the mode logsum also deters distance. In large regions it responds more strongly and
   the square overshoots, so a purpose's exponent is halved when its mean distance crosses the target, and doubled back
-  up to 2 while it stays on one side.
+  up to 2 while it stays on one side;
+- the [`distance`](departure-mode.qmd#distance) term of a mode with a `mode_trip_distances` target gets a slope per km of
+  ln(target / model) × scale × $\bar d$ / (2 var($d$)), with $d$ the road km from home to the destination of the mode's
+  tours, $\bar d$ their mean and scale that of the mode's nest: added to `value` of a number or linear term, to `linear`
+  of `linear_log`, to every value of a spline, and to each value of bands at the middle of its band. The mode's constants
+  of each purpose take off what the slope adds at the purpose's mean, so that its share stays about as it was. The step
+  is at most 2 in utility at $\bar d$, halved when the mean distance crosses the target and doubled back up to the full
+  step.
 
 No target's step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
 overshoots; a code's term, which moves by its step less the level, can move by more. A mode or hour share of exactly

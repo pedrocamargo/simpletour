@@ -270,6 +270,7 @@ class DepartureModeCoefficients:
     duration_mode: np.ndarray
     person_columns: dict[str, dict[str, dict]]  # {mode: {column: term}}
     zone_columns: dict[str, dict[str, dict]]  # {mode: {land-use column of the destination: term}}
+    distance: dict[str, dict]  # {mode: term of the road km of each leg}
     shadow_pricing: dict[str, float]  # of the park-and-ride lots
 
 
@@ -1245,7 +1246,7 @@ def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...],
 
 def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
-    sections = ("nesting", "utility", "constants", "person_columns", "zone_columns", "departure")
+    sections = ("nesting", "utility", "constants", "person_columns", "zone_columns", "distance", "departure")
     sections += ("person_type_departure", "segment_departure", "mode_departure", "shadow_pricing")
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
@@ -1281,6 +1282,8 @@ def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> Depa
     person_columns = _fill(raw.get("person_columns"), person_spec, f"{file}: person_columns")
     zone_spec = (modes, (tuple(landuse.columns), Term(by=by), "numeric land-use column"), "mode")
     zone_columns = _fill(raw.get("zone_columns"), zone_spec, f"{file}: zone_columns")
+    of_km = Term(forms=("linear", "log", "linear_log", "box_cox", "spline", "bands"))
+    distance = _fill(raw.get("distance"), (modes, of_km, "mode"), f"{file}: distance")
     where = f"{file}: shadow_pricing"
     pricing = LOT_PRICING | check_mapping(raw.get("shadow_pricing"), where, tuple(LOT_PRICING))
     pricing = {key: check_number(pricing[key], _sub(where, key), type(value)) for key, value in LOT_PRICING.items()}
@@ -1375,6 +1378,7 @@ def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> Depa
         duration_mode=by_mode["duration"],
         person_columns=person_columns,
         zone_columns=zone_columns,
+        distance=distance,
         shadow_pricing=pricing,
     )
 

@@ -4,7 +4,7 @@ from importlib.metadata import version as _version
 
 from simpletour import estimation, synthesis
 from simpletour._checks import check_model
-from simpletour._data.settings import Period, Settings
+from simpletour._data.settings import Measure, Period, Settings
 from simpletour._data.skims import SkimStore
 from simpletour._model import DemandModel, read_person_types
 from simpletour._scenarios import compare
@@ -20,6 +20,7 @@ from simpletour._welfare import consumer_surplus
 
 __all__ = [
     "DemandModel",
+    "Measure",
     "Period",
     "Settings",
     "SkimStore",

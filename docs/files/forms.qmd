@@ -124,5 +124,6 @@ tables have the column, that of the persons is used.
 | `distance` of [work](work-location.qmd#commute), [school](school-location.qmd) and [tour destinations](tour-destination.qmd), and of their `segments` | all but `categories` | road distance of the reference period, km |
 | `time` of the same choices, and of their `segments` | all but `categories` | road time of the reference period, minutes |
 | `zone_columns.<column>` of the same choices | all | the column, at the destination |
+| `zone_columns.<column>` of car ownership, work from home, tour frequency and stop frequency | all; of a logsum [measure](settings.qmd#accessibility), `linear`, `spline` or `bands` | the column, at the home zone |
 
 Pairs of zones without a road path are 10,000 km and 10,000 minutes apart.

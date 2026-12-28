@@ -53,6 +53,8 @@ class ModelContext:
     # Basis functions of the location choices' distance and time terms over the current skims, by road field and form,
     # float32 (basis functions, zones, zones): _steps.destination.od_basis
     od_terms: dict[tuple, np.ndarray] = field(default_factory=dict)
+    # The accessibility measures of the settings by name, float64 [Z], of this demand iteration (_steps.measures)
+    measures: dict[str, np.ndarray] = field(default_factory=dict)
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
     work_zone: np.ndarray = _empty()
     school_zone: np.ndarray = _empty()

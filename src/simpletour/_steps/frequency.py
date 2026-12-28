@@ -8,6 +8,7 @@ from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
+from simpletour._steps import measures
 from simpletour._steps.cars import logsum_utility
 from simpletour._steps.location import commutes_today
 
@@ -68,7 +69,7 @@ def utility(
     for name, term in section["household_columns"].items():
         value += _forms.evaluate(term, population.hh_columns[name][household])
     for name, term in section["zone_columns"].items():
-        value += _forms.evaluate(term, ctx.landuse.column(name)[population.home_zone[household]])
+        value += _forms.evaluate(term, measures.zone_column(ctx, name)[population.home_zone[household]])
     return value
 
 

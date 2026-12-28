@@ -43,7 +43,7 @@ Each $f$ is a term: a number $\beta$ is linear, $f(x) = \beta x$, and a mapping 
 | `income` | term | of household income, floored at 0 |
 | `person_columns.<column>` | term | a column of the persons |
 | `household_columns.<column>` | term | a column of the households |
-| `zone_columns.<column>` | term | a land-use column of the home zone |
+| `zone_columns.<column>` | term | a land-use column or [accessibility measure](settings.qmd#accessibility) of the home zone |
 
 Where no destination is reachable, $A$ is $-\infty$ and no tour is made, unless the `accessibility` term is 0.
 

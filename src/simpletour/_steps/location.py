@@ -13,6 +13,7 @@ from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._data.settings import wfh_tiers
 from simpletour._engine import _choice, _rng
+from simpletour._steps import measures
 from simpletour._steps.common import ln_size, update_shadow_prices
 from simpletour._steps.destination import GroupedChoice, zone_column_utility
 
@@ -155,6 +156,8 @@ def tier_utilities(ctx: ModelContext, workers: np.ndarray, section: dict) -> Cal
         )
         for column, term in coefficients["person_columns"].items():
             value += _forms.evaluate(term, population.column(column, workers))
+        for column, term in coefficients["zone_columns"].items():
+            value += _forms.evaluate(term, measures.zone_column(ctx, column)[population.home_zone[household]])
         utility.append(value)
 
     def at(logsum: np.ndarray) -> np.ndarray:

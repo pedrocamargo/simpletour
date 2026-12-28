@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from simpletour import _forms
-from simpletour._steps import destination, location, logsums
+from simpletour._steps import destination, location, logsums, measures
 from simpletour.estimation._spec import EstimationData, Result, Spec, _set_term, _unshared, _values
 
 if TYPE_CHECKING:
@@ -352,7 +352,7 @@ class _ZoneColumn(NamedTuple):
 def _zone_columns(ctx: ModelContext, coefficients: dict) -> list[_ZoneColumn]:
     out = []
     for column, term in coefficients["zone_columns"].items():
-        basis_of_zones = _forms.basis(term, ctx.landuse.column(column))
+        basis_of_zones = _forms.basis(term, measures.zone_column(ctx, column))
         parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
         linear = term["form"] == "linear"  # whose key is the term's own
         out += [

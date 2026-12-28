@@ -44,7 +44,7 @@ columns. Each $f(x)$ is $\beta x$, written as the list $\beta$, or, except for `
 | `distance` | road distance in km from home to the primary destination in the reference period |
 | `person_columns.<column>` | a numeric column of the persons |
 | `household_columns.<column>` | a numeric column of the households, or `hh_size`, `adults`, `children` or `workers` |
-| `zone_columns.<column>` | a numeric land-use column of the home zone |
+| `zone_columns.<column>` | a numeric land-use column or [accessibility measure](settings.qmd#accessibility) of the home zone |
 
 A purpose's column or form replaces that of `all` as a whole. For example, more stops in the first four hours away and
 on returns from 16:00 to 19:00, and fewer for older travellers:

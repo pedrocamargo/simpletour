@@ -275,13 +275,13 @@ has the right share of free parkers but not the right persons, and attenuates `c
 ## Destinations and usual locations
 
 The three functions estimate the [destination choice](destination-choice.qmd) utility: size weights, logsum
-coefficient, distance and intrazonal terms, and terms on land-use columns.
+coefficient, distance, time and intrazonal terms, and terms on land-use columns.
 
 | Function | Observations | Keys |
 | --- | --- | --- |
-| `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.logsum`, `.distance.linear`, `.distance.log`, `.intrazonal`, `.zone_columns.<column>` |
-| `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
-| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.intrazonal` |
+| `tour_destination(survey, purpose, alternatives=None)` | The purpose's tours with a destination | [tour_destination.yml](../files/tour-destination.qmd): `<purpose>.size.<column>`, `.logsum`, [`.distance.*`, `.time.*`](#distance-time), `.intrazonal`, `.zone_columns.<column>` |
+| `work_location(survey, alternatives=None, districts=None)` | Workers with a `work_zone_id` | [work_location.yml](../files/work-location.qmd): `commute.sector_size.<sector>.<column>`, `commute.logsum`, `commute.distance.*`, `commute.time.*`, `commute.intrazonal`, `commute.zone_columns.<column>` |
+| `school_location(survey, level, alternatives=None, districts=None)` | Students of the level with a `school_zone_id` | [school_location.yml](../files/school-location.qmd): `levels.<level>.size.<column>`, `.logsum`, `.distance.*`, `.time.*`, `.intrazonal` |
 
 `districts` names a land-use column of district ids: each district that someone chose gets a constant of its own, but
 the most chosen, estimated at fixed prices and not written to the coefficient files. Zone constants are
@@ -341,6 +341,38 @@ model's own probabilities at the files' coefficients, with the correction for th
 [@mcfadden1978; @benakiva1985; @frejinger2009]. The draws are keyed by the settings' seed, so they are the same every
 time. Above about 500 zones, use 100 to 200, and on a city of thousands of zones compare one purpose with and without
 sampling.
+
+### Distance and time terms {#distance-time}
+
+The `distance` and `time` terms take the [forms](../files/forms.qmd) of the coefficient files, and each coefficient is
+a key of its own, after the `<section>`: `commute`, `levels.<level>` or the purpose.
+
+| Term | Keys |
+| --- | --- |
+| `linear`, `log`, `box_cox` | `<section>.distance.value` |
+| `linear_log` | `<section>.distance.linear`, `.distance.log` |
+| `spline`, `bands` | `<section>.distance.values.0`, `.distance.values.1`, and so on |
+| [A segment's own](../files/tour-destination.qmd#segments) | `<section>.segments.<segment>.distance.value`, and so on by its form |
+
+The keys of `time` are alike, and a `time` that the file leaves out can be freed as `<section>.time.value`. A segment
+has keys only for the terms that the file gives it: its choosers take the others from the entry, and the entry's own
+coefficients are estimated from the choosers without one of their own. Road time and distance move together, so free
+both only where the standard errors bear it.
+
+The knots, edges, power and shift of a form are not estimated. To choose them, estimate with each candidate and compare
+the log-likelihoods.
+
+```python
+# tour_destination.yml, under shopping: distance: {form: spline, knots: [3, 7], values: [-0.4, -0.2, -0.1]}
+data = estimation.tour_destination(survey, "shopping")
+spec = estimation.Spec(data)
+spec.free("shopping.logsum", *(f"shopping.distance.values.{i}" for i in range(3)))
+estimation.estimate(data, spec).write("estimated")
+```
+
+`write` puts each term with an estimated coefficient back as a whole, with its form, fixed parameters and other
+coefficients, into the entry of the purpose or level. For a segment's term it writes the entry's `segments`, with all
+of its segments.
 
 ## Car ownership and tour frequency
 

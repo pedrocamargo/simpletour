@@ -116,6 +116,8 @@ EXPECTED: dict[str, tuple[str, ...]] = {
 STOP_ALTERNATIVES = {"outbound": (1, 3), "return": (2, 3)}
 IMPEDANCES = ("distance", "time")  # the terms of the location choices in what their zones are away
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
+# Smallest share left to them by the targets of out-of-home hours and modes, whose constants would otherwise all rise
+REST_FLOOR = 0.025
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 # Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
 OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency"), ("stops.yml", "number")}
@@ -181,21 +183,22 @@ def calibrate(
         found = dict(zip(summed, sums, strict=True))
         history.append(_measure(seen, targets, zones, groups, found, home_trips, home_based))
         goal = _goals(targets, history[-1])
-        goal, floor, common = _reachable(ctx, targets, goal, history[-1], warned, Path(targets_path).name)
+        goal, floor = _reachable(ctx, targets, goal, warned, Path(targets_path).name)
         errors = np.where(np.isnan(floor), 0.0, np.abs(history[-1] / goal - 1))
         error, median = errors.max(), np.median(errors)
         logger.info(
             "calibration iteration %d: largest relative error %.4f, median %.4f", len(history) - 1, error, median
         )
         if error <= tolerance or len(history) > max_iterations:
-            report = targets.assign(initial=history[0], final=history[-1])
+            met = np.where(np.isclose(goal, targets["target"], rtol=1e-9, atol=0), np.nan, goal)
+            report = targets.assign(goal=met, initial=history[0], final=history[-1])
             report.attrs["history"] = pd.DataFrame(np.column_stack(history), index=report.index).rename_axis(
                 columns="iteration"
             )
             return report
         before, side = side, np.sign(history[-1] - goal)
         exponent = np.where(side * before < 0, exponent / 2, np.minimum(2 * exponent, 2.0))
-        _adjust(seen, targets, zones, goal, history[-1], exponent, groups, home_trips, home_based, floor, common)
+        _adjust(seen, targets, zones, goal, history[-1], exponent, groups, home_trips, home_based, floor)
 
 
 # departure_mode.run with `expected` for parties, which it chooses for as they are: the sums of those of each size times
@@ -1176,14 +1179,13 @@ def _goals(targets: pd.DataFrame, model: np.ndarray) -> np.ndarray:
 # The goals, with those of out-of-home tours by hour and mode within what the stays and allowed modes permit, and of
 # each of those targets the share of the tours that can take none of the targeted hours or modes of its purpose. A
 # target of more than the share of the tours that can take it is skipped, with nan there. The others of a purpose are
-# rescaled together where the tours that can take only targeted ones, or none, leave them no other total. Where two or
-# more leave (nearly) nothing to the others, which have some, their goals are their shares among themselves, and
-# `common` is the mean of their shifts, to take from each so that their constants don't drift together
+# rescaled together where the tours that can take only targeted ones, or none, leave them no other total, or where they
+# leave less than REST_FLOOR to others that tours can take
 def _reachable(
-    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, model: np.ndarray, warned: set[int], file: str
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    ctx: ModelContext, targets: pd.DataFrame, goal: np.ndarray, warned: set[int], file: str
+) -> tuple[np.ndarray, np.ndarray]:
     settings = ctx.settings
-    goal, floor, common = goal.copy(), np.zeros(len(targets)), np.zeros(len(targets))
+    goal, floor = goal.copy(), np.zeros(len(targets))
     of_open = targets[targets["measure"].isin(ctx.out_of_home_open)]
     for (measure, purpose), own in of_open.groupby(["measure", "purpose"]):
         of_purpose, opened = ctx.out_of_home_open[measure]  # opened: (tours, hours from day_start or modes)
@@ -1211,14 +1213,11 @@ def _reachable(
         if not rows.size:
             continue
         least = np.mean(~opened[:, columns].any(axis=1))
-        rest = min(max(1 - wanted.sum(), least), np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
-        total, found = 1 - rest, model[rows].sum()
-        among = rows.size > 1 and 1 - least - total < MIN_REST and 0 < found < 1 - least - 1e-9
-        goal[rows] = wanted * ((found if among else total) / wanted.sum())
+        rest = max(1 - wanted.sum(), least, REST_FLOOR)
+        rest = min(rest, np.mean(np.delete(opened, columns, axis=1).any(axis=1)))
+        goal[rows] = wanted * ((1 - rest) / wanted.sum())
         floor[rows] = least
-        if among:
-            common[rows] = np.average(np.log(goal[rows] / np.maximum(model[rows], MIN_VALUE)), weights=goal[rows])
-    return goal, floor, common
+    return goal, floor
 
 
 def _adjust(
@@ -1232,14 +1231,12 @@ def _adjust(
     home_trips: str = HOME_TRIPS[0],
     home_based: set[str] | frozenset[str] = frozenset(),
     floor: np.ndarray | None = None,  # of _reachable
-    common: np.ndarray | None = None,  # of _reachable
 ) -> None:
     settings, coefficients = ctx.settings, ctx.coefficients
     departure, table = coefficients.departure_mode, settings._mode_table
     # Share of each group's tours or households in the alternatives without a target
     exclusive = [targets["measure"], targets["purpose"]]
     floor = np.zeros(len(targets)) if floor is None else floor
-    common = np.zeros(len(targets)) if common is None else common
     skipped = np.isnan(floor)
     # Less the tours that can take no targeted alternative, which no constant moves out of the rest
     rest_goal = 1 - floor - pd.Series(np.where(skipped, 0, goal)).groupby(exclusive).transform("sum").to_numpy()
@@ -1265,7 +1262,7 @@ def _adjust(
         shift = math.log(target / value)
         if measure in SHARES:
             # The logit update relative to the alternatives without a target, which don't move
-            shift -= math.log(max(rest_goal[i], MIN_REST) / max(rest_model[i], MIN_REST)) + float(common[i])
+            shift -= math.log(max(rest_goal[i], MIN_REST) / max(rest_model[i], MIN_REST))
         elif measure == "tour_rates":
             # A Newton step: near saturation the rate barely responds to ln(target / model)
             shift /= max(_sensitivity(ctx, purpose, _persons(ctx, category, group)), MIN_SENSITIVITY)

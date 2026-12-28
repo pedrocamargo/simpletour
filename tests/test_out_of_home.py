@@ -180,11 +180,7 @@ def test_targets_out_of_reach_are_skipped_and_the_others_met(demand_model, tmp_p
     report = demand_model.calibrate(path, max_iterations=10, tolerance=0.02)
 
     skipped = report["category"].isin([4, "car_driver"])
-    of_hours = ~skipped & (report["measure"] == "out_of_home_hours")
-    hours = report[of_hours]  # which add to nearly 1, so are met as their shares among themselves
-    found, wanted = hours["final"] / hours["final"].sum(), hours["target"] / hours["target"].sum()
-    assert (found - wanted).abs().max() <= 0.01, report  # about 9 of the 900 tours
-    assert (report["final"] - report["target"])[~skipped & ~of_hours].abs().max() <= 0.01, report
+    assert (report["final"] - report["target"])[~skipped].abs().max() <= 0.01, report  # about 9 of the 900 tours
     warnings = [record.getMessage() for record in caplog.records if "is skipped" in record.getMessage()]
     assert len(warnings) == 2
     assert "out_of_home_hours.all.4: the target of 0.014 is skipped" in warnings[0]
@@ -194,17 +190,34 @@ def test_targets_out_of_reach_are_skipped_and_the_others_met(demand_model, tmp_p
     assert np.abs(own["constant"]).max() <= 10
 
 
-def test_listed_hours_that_add_to_1_are_met_among_themselves(region, tmp_path):
-    # no constant of 10 to 14 can empty hour 17, so their constants would rise together to the bound
-    demand_model = model_with(region, tmp_path, ["departure", "all"], {12: 2.0, 17: 6.0})
+def calibrate_hours(region, tmp_path, departure: dict, hours: dict) -> tuple[pd.DataFrame, float]:
+    """100 iterations to out-of-home hour targets from the given departure constants: the report and the largest
+    constant"""
+    model = model_with(region, tmp_path, ["departure", "all"], departure)
     path = tmp_path / "targets.yml"
-    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": {10: 0.2, 12: 0.5, 14: 0.3}}}), encoding="utf-8")
-    report = demand_model.calibrate(path, max_iterations=100, tolerance=0.0)
+    path.write_text(yaml.safe_dump({"out_of_home_hours": {"all": hours}}), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=100, tolerance=0.0)
+    own = model._context.coefficients.out_of_home
+    return report, max(np.abs(own["departure"][anchor]).max() for anchor in own["anchors"])
 
-    assert report["final"].sum() < 0.5  # the other hours keep their share
-    np.testing.assert_allclose(report["final"] / report["final"].sum(), report["target"], atol=0.01)
-    own = demand_model._context.coefficients.out_of_home
-    assert max(np.abs(own["departure"][anchor]).max() for anchor in own["anchors"]) <= 6
+
+def test_listed_hours_that_add_to_1_leave_some_to_the_others(region, tmp_path):
+    # no constant of the listed hours can empty hour 17, so they would rise together to the bound
+    hours = {9: 0.1, 10: 0.2, 11: 0.2, 12: 0.2, 14: 0.2, 16: 0.1}
+    report, largest = calibrate_hours(region, tmp_path, {12: 2.0, 17: 6.0}, hours)
+    assert largest <= 9
+    assert report["goal"].sum() == pytest.approx(0.975)
+    assert report["final"].sum() == pytest.approx(0.975, abs=0.01)
+    np.testing.assert_allclose(report["final"], report["goal"], atol=0.005)
+
+
+def test_a_rare_listed_hour_keeps_the_listed_total(region, tmp_path):
+    departure = {10: -6.0, 12: 2.0, 13: 1.6, 17: 3.0}  # about half the tours leave in the listed hours at first
+    report, largest = calibrate_hours(region, tmp_path, departure, {10: 0.4, 12: 0.3, 13: 0.3})
+    assert report["initial"].sum() < 0.6
+    assert report["final"].sum() > 0.95
+    np.testing.assert_allclose(report["final"], report["goal"], atol=0.005)
+    assert largest <= 9
 
 
 @pytest.mark.parametrize(

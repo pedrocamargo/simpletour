@@ -20,6 +20,7 @@ ALLOWED = {"car_driver": ["car_driver", "walk"], "other": ["walk", "bike", "car_
 FILE = {
     "anchors": ["work", "education"],
     "max_per_tour": 2,
+    "number": {"all": {"constant": [-2.0, -4.0]}},
     "purpose": {"all": {"shopping": 1.0}},
     "destination": {"all": {"size": SIZE}},
     "mode": {"allowed": ALLOWED},

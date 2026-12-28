@@ -157,6 +157,15 @@ class _Places:
         return term, places
 
 
+def _number_constants(survey: Survey, anchors: list[int], most: int) -> list[float]:
+    """The constants of 1 to `most` out-of-home tours that give the survey's shares, half a tour added to each"""
+    tours = survey._tours
+    of = np.isin(tours.purpose, anchors) & (tours.destination >= 0)
+    made = np.minimum(np.bincount(out_of_home_tours(survey).tour, minlength=len(tours)), most)[of]
+    weights = np.bincount(made, survey.weights["tours"][of], most + 1) + 0.5
+    return [_six(float(np.log(weight / weights[0]))) for weight in weights[1:]]
+
+
 def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
     """Put the values of places into the data of `out_of_home.yml`, for `Result.write`
 
@@ -214,9 +223,10 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
                 node[key] = node.get(key) or {}
                 node = node[key]
             node[path[-1]] = _forms.plain(term)
-        # Without `all`, the model needs an entry of `number` for every anchor purpose
-        if (number := raw.get("number")) and any(purposes[r] not in number for r in anchors):
-            number.setdefault("all", {})
+        # The model loads no anchor purpose without constants: those of the survey's shares of the numbers of tours
+        number = raw["number"] = raw.get("number") or {}
+        if any("constant" not in _merge_purpose(number, purposes[r]) for r in anchors):
+            number["all"] = (number.get("all") or {}) | {"constant": _number_constants(survey, anchors, most)}
         # The size weights of a purpose replace those of `stops.yml`, so all of them go with any
         for purpose in {path[1] for path in out if path[2:3] == ("size",)}:
             for name in places.sizes if purpose == "all" else [purpose]:

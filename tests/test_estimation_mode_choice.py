@@ -66,6 +66,8 @@ def survey(region, tmp_path_factory):
         entries["utility"]["work"]["cost"] = [-0.25, -0.18, -0.1]
         entries["person_columns"] = {"walk": {"age": -0.01}, "walk_transit": {"age": AGE}}
         entries["zone_columns"] = {"walk": {"parking_cost": 0.08}}
+        bands = {"form": "bands", "edges": [3], "values": [0.0, -0.3]}
+        entries["zone_columns"]["car_passenger"] = {"parking_cost": bands}
 
     edit_coefficients(folder, bands_and_person_term)
     model = DemandModel(folder / region.name)

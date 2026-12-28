@@ -6,6 +6,8 @@ import yaml
 from region import SyntheticSupply, price_parking, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
+from simpletour._data.settings import load_coefficients
+from simpletour.estimation import _spec
 
 pytest.importorskip("biogeme")
 
@@ -112,7 +114,7 @@ def test_estimation_recovers_the_hour_terms(survey):
     assert result.converged and error.abs().max() < 3
 
 
-def test_estimation_recovers_the_shifts_of_a_mode(survey, tmp_path):
+def test_estimation_recovers_the_shifts_of_a_mode(survey, tmp_path, monkeypatch):
     data = estimation.departure_time(survey, "work")
     spec = estimation.Spec(data)
     spec.hours("work", **BASES)
@@ -140,5 +142,31 @@ def test_estimation_recovers_the_shifts_of_a_mode(survey, tmp_path):
             written.out_hour_mode[work, car], result.values["mode_departure.work.car_driver.out_hour"], rtol=1e-5
         )
         assert estimation.check_likelihood(estimation.departure_time(survey, "work")) < 1e-4
+
+        # A file without `mode_departure` gets mode_departure.csv, which a failed check removes
+        plain = shutil.copytree(folder, tmp_path / "plain")
+        entries = yaml.safe_load((plain / "departure_mode.yml").read_text())
+        del entries["mode_departure"]
+        (plain / "departure_mode.yml").write_text(yaml.safe_dump(entries, sort_keys=False))
+
+        def fail_the_check(settings, landuse, **kwargs):
+            if not kwargs:  # the reload of what was written
+                raise ValueError("a failed check")
+            return load_coefficients(settings, landuse, **kwargs)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(_spec, "load_coefficients", fail_the_check)
+            with pytest.raises(ValueError, match="a failed check"):
+                result.write(plain)
+        assert not (plain / "mode_departure.csv").exists()
+        result.write(plain)
+        written = model._context.coefficients.departure_mode
+        np.testing.assert_allclose(
+            written.out_hour_mode[work, car], result.values["mode_departure.work.car_driver.out_hour"], rtol=1e-5
+        )
+
+        written.out_hour_mode[work, car] += 0.1  # as calibration leaves them
+        with pytest.raises(ValueError, match="calibrated coefficients differ .* in mode_departure"):
+            result.write(tmp_path / "refused")
     finally:
         model.load_coefficients(folder)

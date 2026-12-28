@@ -62,7 +62,7 @@ def assert_recovers(data, spec, truth):
 
 def simulate(survey, purpose):
     """Replace the observed destinations of the purpose with draws from the utility of the model's coefficients, with
-    segments of income bands or of a person column"""
+    its segments"""
     ctx = survey._context()
     entry = ctx.coefficients.tour_destination[purpose]
     index = ctx.settings.purposes.index(purpose)
@@ -74,8 +74,14 @@ def simulate(survey, purpose):
     impedance = {field: _forms.evaluate(entry[field], values) for field, values in road.items()}
     by = entry["segments"]["by"]
     for code, own in entry["segments"]["values"].items():
-        value = ctx.population.income_band[household] + 1 if by == "income_band" else ctx.population.column(by, person)
-        mine = value == code
+        if by == "income_band":
+            mine = ctx.population.income_band[household] + 1 == code
+        elif by == "person_type":
+            mine = ctx.population.person_type[person] == ctx.settings.person_types.index(code)
+        elif by == "car_sufficiency":
+            mine = ctx.segment[household] == code
+        else:
+            mine = ctx.population.column(by, person) == code
         for field, term in own.items():
             impedance[field][mine] = _forms.evaluate(term, road[field][mine])
     position = logsums.need(ctx, index)
@@ -85,9 +91,9 @@ def simulate(survey, purpose):
     survey._tours.destination[rows] = np.argmax(v + np.random.default_rng(100).gumbel(size=v.shape), axis=1)
 
 
-def set_shopping(survey, **terms):
+def set_shopping(survey, entry="shopping", **terms):
     folder = survey.model.settings.coefficients_folder
-    edit(folder / "tour_destination.yml", lambda c: c["shopping"].update(terms))
+    edit(folder / "tour_destination.yml", lambda c: c[entry].update(terms))
     survey.model.load_coefficients(folder)
     simulate(survey, "shopping")
     return estimation.tour_destination(survey, "shopping")
@@ -113,10 +119,18 @@ def test_spline_distance_recovery(survey, tmp_path):
     assert loaded["values"] == [six(result.values[place]) for place in truth]
 
 
-@pytest.mark.parametrize(("by", "slopes"), [("income_band", {1: -0.5, 3: -0.05}), ("sex", {1: -0.6})])
+@pytest.mark.parametrize(
+    ("by", "slopes"),
+    [
+        ("income_band", {1: -0.5, 3: -0.05}),
+        ("sex", {1: -0.6}),
+        ("person_type", {"retired": -0.6}),
+        ("car_sufficiency", {0: -0.5, 2: -0.05}),
+    ],
+)
 def test_segment_distance_recovery(survey, tmp_path, by, slopes):
     segments = {"by": by, "values": {code: {"distance": slope} for code, slope in slopes.items()}}
-    data = set_shopping(survey, distance=-0.25, time=-0.02, segments=segments)
+    data = set_shopping(survey, "all", distance=-0.25, time=-0.02, segments=segments)  # shopping has none of its own
     assert estimation.check_likelihood(data) < 1e-4
     truth = {"shopping.distance": -0.25}
     truth |= {f"shopping.segments.{code}.distance": slope for code, slope in slopes.items()}
@@ -130,6 +144,7 @@ def test_segment_distance_recovery(survey, tmp_path, by, slopes):
     values = [loaded["distance"], *(loaded["segments"]["values"][code]["distance"] for code in slopes)]
     assert [term["value"] for term in values] == [six(result.values[place]) for place in truth]
     assert loaded["time"]["value"] == -0.02
+    assert survey.model._context.coefficients.tour_destination["social"]["distance"]["value"] == -0.25  # of `all`
 
 
 def test_zone_column_form_recovery(survey, tmp_path):
@@ -162,6 +177,9 @@ def test_forms_and_segments_are_the_engines(survey):
     np.testing.assert_allclose(forms.log_probability, data.log_probability, rtol=0, atol=1e-6)
     assert estimation.check_likelihood(forms) < 1e-4
     np.testing.assert_allclose(survey._context(expected_usual=True).usual_logsum["work"], expected, rtol=1e-6)
+
+    segments[2]["distance"] = spline | {"values": [-0.3] * 3}  # other slopes than the entry's
+    assert estimation.check_likelihood(estimation.work_location(survey)) < 1e-4
 
 
 def test_the_likelihood_is_the_engines(survey):
@@ -218,19 +236,29 @@ def test_school_location_recovery(survey):
     spec.free(*truth)
     assert_recovers(data, spec, truth)
 
+    level["zone_columns"] = {"parking_cost": {"form": "bands", "edges": [3.0], "values": [0.0, -0.8]}}
+    assert estimation.check_likelihood(estimation.school_location(survey, "primary")) < 1e-4
+
 
 def test_usual_location_profile_recovery(tmp_path):
     settings = make_region(tmp_path, n_zones=30, n_persons=12_000, n_stations=4, seed=7)
     model = DemandModel(settings)
     set_skims(model, SyntheticSupply(tmp_path))
+    commute = model._context.coefficients.work_location["commute"]
+    own = {"distance": {"form": "linear", "value": -0.3}}
+    commute["segments"] = {"by": "car_sufficiency", "values": {2: own}}
     model.run()
     survey = estimation.Survey(model, *write_survey(model, tmp_path, n_households=12_000))
-    truth = perturb(model._context.coefficients.work_location["commute"], "commute")
+    truth = perturb(commute, "commute")
+    truth["commute.segments.2.distance"] = own["distance"]["value"]
+    own["distance"] = {"form": "linear", "value": -0.1}
     model.run_long_term()  # the shadow prices of the wrong coefficients
 
     data = estimation.work_location(survey)
     spec = estimation.Spec(data)
     spec.free(*truth)
+    with pytest.raises(ValueError, match="without `districts`"):
+        estimation.estimate_usual_location(estimation.work_location(survey, districts="households"), spec)
     result = estimation.estimate_usual_location(data, spec)
     assert result.converged
     estimates = result.estimates.loc[list(truth)]

@@ -25,9 +25,12 @@ def demand_model(region, tmp_path) -> DemandModel:
     files = folder / "coefficients"
     frequency = yaml.safe_load((files / "tour_frequency.yml").read_text(encoding="utf-8"))
     frequency["shopping"] |= {"person_columns": {"age": AGE}, "income": INCOME}
+    frequency["shopping"]["zone_columns"] = {"parking_cost": {"form": "log", "value": -0.1}}
     (files / "tour_frequency.yml").write_text(yaml.safe_dump(frequency, sort_keys=False), encoding="utf-8")
     cars = yaml.safe_load((files / "car_ownership.yml").read_text(encoding="utf-8"))
     cars["household_columns"] = {"hh_size": SIZE}
+    slopes = cars["terms"]["work_accessibility"]
+    cars["terms"]["work_accessibility"] = {"form": "spline", "knots": [0], "values": [slopes, slopes]}
     (files / "car_ownership.yml").write_text(yaml.safe_dump(cars, sort_keys=False), encoding="utf-8")
     model = DemandModel(folder / region.name)
     set_skims(model, SyntheticSupply(folder))

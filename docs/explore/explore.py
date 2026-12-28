@@ -266,7 +266,7 @@ def _node(file: str, settings) -> str | None:
         return nodes[name]
     if Path(name).stem in charts.PAGES:
         return Path(name).stem
-    return "departure_mode" if name.endswith(".csv") else None  # the departure shifts by person type
+    return "departure_mode" if name.endswith(".csv") else None  # the departure shifts by person type or mode
 
 
 def _figure(title: str, figure) -> str:
@@ -531,17 +531,25 @@ def _departure_tables(path: Path, settings, d) -> list[dict]:
     columns = of_columns("person_columns", d.person_columns)
     zone_columns = of_columns("zone_columns", d.zone_columns)
     clock = [f"{(settings.day_start + h) % 24:02d}:00" for h in range(terms.HOURS)]
+    by_hour = (
+        ("Departure terms by hour of leaving", "out_hour", clock, "leaving {}"),
+        ("Departure terms by hour of returning", "ret_hour", clock, "returning {}"),
+        ("Departure terms by hours away", "duration", [str(h) for h in range(terms.HOURS)], "{} hours away"),
+    )
     hourly = [
         rows(
             title,
             [(label, f"departure.{{}}.{term}.{h}", getattr(d, term)[:, h].tolist()) for h, label in enumerate(labels)],
             collapsed=True,
         )
-        for title, term, labels in (
-            ("Departure terms by hour of leaving", "out_hour", clock),
-            ("Departure terms by hour of returning", "ret_hour", clock),
-            ("Departure terms by hours away", "duration", [str(h) for h in range(terms.HOURS)]),
-        )
+        for title, term, labels, _ in by_hour
+    ]
+    shifts = [
+        (f"{mode}, {at.format(label)}", f"mode_departure.{{}}.{mode}.{term}.{h}", values.tolist())
+        for m, mode in enumerate(table.names)
+        for _, term, labels, at in by_hour
+        for h, label in enumerate(labels)
+        if (values := getattr(d, f"{term}_mode")[:, m, h]).any()
     ]
     values = charts.time_values(path)
     by_term = zip(values.index, values.to_numpy().tolist(), strict=True)
@@ -556,6 +564,7 @@ def _departure_tables(path: Path, settings, d) -> list[dict]:
         rows("Nesting", nesting, "plain"),
         {"title": values_title, "kind": "plain", "columns": list(values.columns), "rows": vot},
         *hourly,
+        *([rows("Departure time shifts by mode", shifts, collapsed=True)] if shifts else []),
     ]
 
 
@@ -694,6 +703,9 @@ def _simulator(settings, landuse, coefficients) -> dict:
             "out": d.out_hour_pt.tolist(),
             "ret": d.ret_hour_pt.tolist(),
             "duration": d.duration_pt.tolist(),
+            "outMode": d.out_hour_mode.tolist(),
+            "retMode": d.ret_hour_mode.tolist(),
+            "durationMode": d.duration_mode.tolist(),
             "outAll": d.out_hour.tolist(),
             "retAll": d.ret_hour.tolist(),
             "durationAll": d.duration.tolist(),

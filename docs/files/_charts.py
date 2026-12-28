@@ -244,7 +244,8 @@ def destination_size_terms(settings_path: str | Path) -> Figure:
     """The share of each land-use column in the size term of each purpose, over all zones"""
     _, landuse, coefficients = _read(settings_path)
     totals = {name: values.sum() for name, values in landuse.columns.items()}
-    entries = coefficients.tour_destination
+    # the coefficients of size_form: separate have no shares
+    entries = {p: e for p, e in coefficients.tour_destination.items() if e["size_form"] != "separate"}
     parts = pd.DataFrame({p: {c: w * totals[c] for c, w in e["size"].items()} for p, e in entries.items()}).T
     parts = parts.fillna(0.0)
     parts.index = _spaced(entries)

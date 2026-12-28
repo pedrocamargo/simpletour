@@ -237,7 +237,7 @@ def _shadow_priced(
         def choose(rows: np.ndarray, is_open: np.ndarray) -> np.ndarray:
             return among(rows).choose(np.where(is_open, base + shadow, -np.inf), chooser_keys[rows])
 
-        moved = _cap(zone, travel, kind, room, _rng.uniforms(order, _rng.alt_keys(np.zeros(1)))[:, 0], choose)
+        moved = _cap(zone, travel, kind, room, _rng.uniforms(order, _rng.alt_keys(np.array([step])))[:, 0], choose)
         logger.info("%s location: %d choosers moved from full zones", usual, moved)
         if tier is not None:
             chosen[zone < 0] = FULL_TIME

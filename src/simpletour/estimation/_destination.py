@@ -224,6 +224,7 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
     current["shadow_pricing"] = current["shadow_pricing"] | {
         "tolerance": PRICE_TOLERANCE,
         "max_iterations": PRICE_ITERATIONS,
+        "method": "prices",  # the likelihood reads no cap
     }
     purpose = ctx.settings.usual_location.index("work" if work else "school")
 

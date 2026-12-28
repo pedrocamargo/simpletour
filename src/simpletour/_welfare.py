@@ -27,8 +27,8 @@ from simpletour import _terms as terms
 from simpletour._scenarios import between
 from simpletour._steps import destination, frequency, logsums, parking
 from simpletour._steps.cars import log_income
-from simpletour._steps.common import UNREACHABLE_KM, road_matrix
-from simpletour._steps.departure_mode import band_income_factors, money_slope
+from simpletour._steps.common import UNREACHABLE_KM, money_slope, road_matrix
+from simpletour._steps.departure_mode import band_income_factors
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext

@@ -36,6 +36,7 @@ def prepare(ctx: ModelContext, renew: bool) -> None:
     for name, measure in ctx.settings.accessibility.items():
         if measure.purpose is not None:
             zone_column(ctx, name)
+    ctx.measures_current = True
 
 
 def _logsum(ctx: ModelContext, measure: Measure) -> np.ndarray:

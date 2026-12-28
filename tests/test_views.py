@@ -1,6 +1,9 @@
 import re
 import shutil
+import subprocess
+import sys
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,6 +11,7 @@ from region import MODES
 from test_checks import city
 from test_settings import TWO_TYPES, edit
 
+import simpletour
 from simpletour import choice_tree, departure_shares, departure_terms, distance_decay, model_diagram, values_of_time
 
 
@@ -15,6 +19,16 @@ from simpletour import choice_tree, departure_shares, departure_terms, distance_
 def city_settings(region, tmp_path):
     """The settings file of the medium city"""
     return city(shutil.copytree(region.parent, tmp_path / "region"))
+
+
+def test_views_and_checks_import_without_the_engine():
+    # as on the Explore page, whose bundle of the package leaves out the compiled engine and replaces __init__
+    code = (
+        "import sys, types; package = types.ModuleType('simpletour'); package.__path__ = [sys.argv[1]]; "
+        "sys.modules.update({'simpletour': package, 'simpletour._engine': None}); "
+        "import simpletour._checks, simpletour._views"
+    )
+    subprocess.run([sys.executable, "-c", code, str(Path(simpletour.__file__).parent)], check=True)
 
 
 def tree_of(chart):

@@ -15,7 +15,7 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
-from simpletour._steps.common import update_shadow_prices
+from simpletour._steps.common import income_factor, update_shadow_prices
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -30,8 +30,6 @@ _PARK_AND_RIDE = terms.KINDS.index("park_and_ride")
 _PARKED = (_PARK_AND_RIDE, terms.KINDS.index("bike_and_ride"))  # the kinds that leave a vehicle at the station
 _ESTIMATED = [terms.MODE_TERMS.index(term) for term in terms.ESTIMATED_TERMS]
 _ELASTICITY = terms.MODE_TERMS.index("cost_income_elasticity")
-_INCOME_REFERENCE = terms.MODE_TERMS.index("income_reference")
-_INCOME_FLOOR = 0.1  # of income_reference: the lowest income that scales a cost coefficient
 
 
 def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> None:
@@ -50,6 +48,7 @@ def run(ctx: ModelContext, expected: bool = False, by_mode: bool = False) -> Non
     by_mode : bool, optional
         With `expected`, also its sums by mode and hour, `out_hour_mode` and `ret_hour_mode`.
     """
+    ctx.measures_current = False  # the lot prices move
     settings, tours = ctx.settings, ctx.tours
     candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
     coefficients = _by_segment(ctx.coefficients.departure_mode)
@@ -153,45 +152,8 @@ def band_income_factors(ctx: ModelContext, mode_terms: np.ndarray) -> np.ndarray
     income, band = ctx.population.income, ctx.band()
     band = np.zeros(len(income), np.int8) if band is None else band
     households = np.maximum(np.bincount(band, minlength=ctx.bands), 1)
-    factors = (_income_factor(mode_terms, r, income) for r in range(len(mode_terms)))
+    factors = (income_factor(mode_terms, r, income) for r in range(len(mode_terms)))
     return np.array([np.bincount(band, factor, ctx.bands) / households for factor in factors])
-
-
-# (income_reference / income) ^ cost_income_elasticity of the purpose of each value of `income`; 1 without an elasticity
-def _income_factor(mode_terms: np.ndarray, purpose: np.ndarray | int, income: np.ndarray) -> np.ndarray:
-    elasticity = mode_terms[purpose, _ELASTICITY]
-    reference = np.where(elasticity != 0, mode_terms[purpose, _INCOME_REFERENCE], 1.0)
-    return (reference / np.maximum(income, _INCOME_FLOOR * reference)) ** elasticity
-
-
-def money_slope(
-    mode_terms: np.ndarray,
-    cost: np.ndarray,
-    paid: np.ndarray | None = None,
-    km: np.ndarray | None = None,
-    income: np.ndarray | None = None,
-) -> np.ndarray:
-    """The change of the utility of departure time and mode with one more unit of currency of a payment, below 0 where
-    money makes a mode less attractive
-
-    `cost` is the cost term of each of the purposes of `mode_terms`, its first axis, and `paid`, the payment at which
-    `log_cost` counts, `km`, the road distance of the damping, and `income` broadcast with it. Without them it is the
-    slope of `cost` alone, at `cost_distance_reference` and `income_reference`.
-    """
-    purpose = np.arange(len(mode_terms)).reshape(-1, *[1] * (cost.ndim - 1))
-    log, alpha, d0, dmin = (
-        mode_terms[purpose, terms.MODE_TERMS.index(name)]
-        for name in ("log_cost", "cost_distance_elasticity", "cost_distance_reference", "cost_distance_minimum")
-    )
-    slope = cost
-    if paid is not None:
-        slope = slope + log / (1.0 + paid)
-    if km is not None:
-        damping = (np.maximum(km, dmin) / np.where(alpha != 0, d0, 1.0)) ** -alpha
-        slope = slope * np.where(np.isposinf(km), 1.0, damping)  # no road path: not damped
-    if income is not None:
-        slope = slope * _income_factor(mode_terms, purpose, income)
-    return slope
 
 
 # What the tour kernels take about the tours: the candidate stations, the zones' parking cost, the arrays by tour, from
@@ -222,7 +184,7 @@ def _kernel_inputs(
     candidates = station_candidates(ctx.stations, settings._mode_table)
     mode_terms, cost_scale = ctx.coefficients.departure_mode.mode_terms, None
     if mode_terms[:, _ELASTICITY].any():
-        cost_scale = _income_factor(mode_terms, tours.purpose, population.income[tours.household_index])
+        cost_scale = income_factor(mode_terms, tours.purpose, population.income[tours.household_index])
     return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours), cost_scale
 
 

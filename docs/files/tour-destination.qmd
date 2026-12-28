@@ -42,7 +42,7 @@ $$V_j = S_j + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj})
 | `intrazonal` | $\kappa$ | added for the home zone |
 | `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](#districts) |
 | `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, added from a home [district](#districts) to a destination district |
-| `zone_columns.<column>` | $\beta$ | terms on land-use columns: a number, or any [functional form](forms.qmd) of the column |
+| `zone_columns.<column>` | $\beta$ | terms on land-use columns or opportunity [measures](settings.qmd#accessibility): a number, or any [functional form](forms.qmd) of the column |
 | `zone_constants.<zone id>` | $\alpha_j$ | constant of one zone, also added in stop location for stops of the purpose |
 
 There are no shadow prices. A tour that reaches no zone with a size is dropped.

@@ -55,11 +55,11 @@ zone, with any [form](forms.qmd): the `zone_columns` of [car ownership](car-owne
 | `logsum`, `car_sufficiency` | the destination logsum of a purpose without a usual location, from the zone |
 
 `mode` is `car` (road time), `transit` (in-vehicle, waiting and walking minutes, of the transit group that is quickest),
-`walk` or `bike` (their distance at `skims.walk_speed_kmh` or `bike_speed_kmh`). `period` is that of the road or transit
-skims, `skims.reference_period` if omitted. Zones without a path don't count, nor does the zone itself by `transit`,
-whose skims have no trips within a zone. These measures are also `zone_columns` of the location choices:
-[work](work-location.qmd#commute), [school](school-location.qmd) and [tour destinations](tour-destination.qmd), at the
-destination.
+`walk` or `bike` (their distance at `skims.walk_speed_kmh` or `bike_speed_kmh`). `minutes` is above 0. `period` is that
+of the road or transit skims, `skims.reference_period` if omitted; `walk` and `bike` take none. Zones without a path
+don't count, nor does the zone itself by `transit`, whose skims have no trips within a zone. These measures are also
+`zone_columns` of the location choices: [work](work-location.qmd#commute), [school](school-location.qmd) and [tour
+destinations](tour-destination.qmd), at the destination.
 
 `logsum` is the logsum of [tour destination choice](tour-destination.qmd) that tour frequency takes as `accessibility`,
 for adults of the general fare and first income band in households of `car_sufficiency` (0 no car, 1 fewer cars than
@@ -79,7 +79,9 @@ zone_columns:
 ```
 
 The measures are computed once in each demand iteration, on the skims and, for a logsum, the lot prices that it starts
-with. [Estimation](../concepts/estimation.qmd) reads them as any column.
+with. Where `logsum_memory` holds the logsums of fewer purposes than the model has, a `logsum` measure of a purpose
+other than `shopping` can add one group of destination logsums, the costliest part of a run, to every demand iteration.
+[Estimation](../concepts/estimation.qmd) reads the measures as any column.
 
 ### `inputs` {#inputs}
 

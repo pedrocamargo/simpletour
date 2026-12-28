@@ -241,6 +241,10 @@ class Population:
         chooses"""
         return np.full(len(persons), -1, np.int8)
 
+    def must_drive(self, persons: np.ndarray) -> np.ndarray:
+        """bool: those of `persons` whose tours are all by car driver where their household has a car"""
+        return np.zeros(len(persons), bool)
+
     def car_sufficiency(self, cars: np.ndarray) -> np.ndarray:
         """Logsum segment per household (int8): 0 no car, 1 fewer cars than adults, 2 at least one per adult"""
         return np.where(cars == 0, 0, np.where(cars < self.adults, 1, 2)).astype(np.int8)

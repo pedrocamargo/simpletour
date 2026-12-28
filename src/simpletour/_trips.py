@@ -39,19 +39,20 @@ def _mode_classes(table: ModeTable) -> np.ndarray:
 def build(ctx: ModelContext) -> Trips:
     """Build the trips of `ctx.tours`, store them in `ctx.trips` and return them
 
-    A leg is one trip, or two through its stop or station, whose trips start or end at the station's centroid. Trips
-    are in tour order, then travel order; `trip_id` numbers them from 1 within the tour. A trip to a station has the
-    `dest_purpose` of the end of its leg (the tour purpose outbound, -1 on the return).
+    A leg is one trip, or one more for each of its stops or for its station, whose trips start or end at the station's
+    centroid. Trips are in tour order, then travel order; `trip_id` numbers them from 1 within the tour. A trip to a
+    station has the `dest_purpose` of the end of its leg (the tour purpose outbound, -1 on the return).
     """
     tours = ctx.tours
     station_centroid = np.append(ctx.stations.index, np.int32(-1))  # by station index; -1 for none
     classes = _mode_classes(ctx.settings._mode_table)
     threads = _rng.get_num_threads()
+    most = ctx.coefficients.stops["max_per_leg"]
     # Over chunks of tours, as numpy releases the GIL: several times faster than all at once on one core
     edges = np.linspace(0, len(tours), 4 * threads + 1, dtype=np.int64)
     with ThreadPoolExecutor(threads) as pool:
         parts = pool.map(
-            lambda i, j: _of_tours(tours.take(slice(i, j)), i, station_centroid, classes), edges[:-1], edges[1:]
+            lambda i, j: _of_tours(tours.take(slice(i, j)), i, station_centroid, classes, most), edges[:-1], edges[1:]
         )
         chunks = list(parts)
         columns = pool.map(lambda f: np.concatenate([getattr(chunk, f.name) for chunk in chunks]), fields(Trips))
@@ -59,41 +60,43 @@ def build(ctx: ModelContext) -> Trips:
     return ctx.trips
 
 
-# Trips of consecutive tours, the first of which is tour `first_tour`
-def _of_tours(tours: Tours, first_tour: int, station_centroid: np.ndarray, classes: np.ndarray) -> Trips:
-    n = len(tours)
-    # The centroid between the ends of each leg, its station or its stop; -1 if it is direct
-    out = np.where(tours.out_station >= 0, station_centroid[tours.out_station], tours.stop_out_zone)
-    ret = np.where(tours.ret_station >= 0, station_centroid[tours.ret_station], tours.stop_ret_zone)
-    # The four possible trips of every tour, (tours, 4); the second part of a direct leg is unused
-    used = np.column_stack([np.ones(n, bool), out >= 0, np.ones(n, bool), ret >= 0])
+# Trips of consecutive tours, the first of which is tour `first_tour`, with up to `most` stops on a leg
+def _of_tours(tours: Tours, first_tour: int, station_centroid: np.ndarray, classes: np.ndarray, most: int) -> Trips:
+    n, parts = len(tours), most + 1  # the possible trips of a leg
+    purposes, out, ret = [], [], []
+    for leg, (between, station) in enumerate(((out, tours.out_station), (ret, tours.ret_station))):
+        stops = tours.stops(leg)[:most]
+        purposes.append([purpose for purpose, _ in stops])
+        between += [zone for _, zone in stops]
+        # The centroid after the start of the leg, its station or its first stop; -1 if it is direct
+        between[0] = np.where(station >= 0, station_centroid[station], between[0])
+    # Every possible trip of every tour, (tours, 2 * parts); those after the centroids of a leg are unused
+    used = np.column_stack([np.ones(n, bool), *(c >= 0 for c in out), np.ones(n, bool), *(c >= 0 for c in ret)])
     tour = np.repeat(np.arange(n, dtype=np.int32), used.sum(axis=1))
 
-    def pick(first_out: np.ndarray, then_out: np.ndarray, first_ret: np.ndarray, then_ret: np.ndarray) -> np.ndarray:
-        return np.column_stack([first_out, then_out, first_ret, then_ret])[used]
+    def pick(*columns: np.ndarray) -> np.ndarray:  # those of the outbound trips, then those of the return
+        return np.column_stack(columns)[used]
+
+    def ends(between: list[np.ndarray], end: np.ndarray) -> list[np.ndarray]:
+        return [*(np.where(c >= 0, c, end) for c in between), end]
 
     return Trips(
         trip_id=tours.tour_id[tour] * 10 + used.cumsum(axis=1, dtype=np.int8)[used],
         tour_index=tour + np.int32(first_tour),
-        leg=np.broadcast_to(np.array([0, 0, 1, 1], np.int8), used.shape)[used],
-        origin=pick(tours.origin, out, tours.destination, ret),
-        destination=pick(
-            np.where(out >= 0, out, tours.destination),
-            tours.destination,
-            np.where(ret >= 0, ret, tours.origin),
-            tours.origin,
-        ),
-        period=pick(tours.out_period, tours.out_period, tours.ret_period, tours.ret_period),
-        hour=pick(tours.out_hour, tours.out_hour, tours.ret_hour, tours.ret_hour),
+        leg=np.broadcast_to(np.repeat(np.array([0, 1], np.int8), parts), used.shape)[used],
+        origin=pick(tours.origin, *out, tours.destination, *ret),
+        destination=pick(*ends(out, tours.destination), *ends(ret, tours.origin)),
+        period=pick(*[tours.out_period] * parts, *[tours.ret_period] * parts),
+        hour=pick(*[tours.out_hour] * parts, *[tours.ret_hour] * parts),
         mode=tours.mode[tour],
         purpose=tours.purpose[tour],
         dest_purpose=pick(
-            np.where(tours.stop_out_purpose >= 0, tours.stop_out_purpose, tours.purpose),
+            *(np.where(p >= 0, p, tours.purpose) for p in purposes[0]),
             tours.purpose,
-            tours.stop_ret_purpose,  # -1, home, without a stop
+            *purposes[1],  # -1, home, after the last stop
             np.full(n, -1, np.int8),
         ),
-        assignment_class=classes[tours.mode][used],
+        assignment_class=classes[tours.mode][:, np.repeat([0, 1, 2, 3], [1, most, 1, most])][used],
     )
 
 

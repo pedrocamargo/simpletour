@@ -130,7 +130,7 @@ pip has no such override.
 | Car ownership | Yes | [`car_ownership`](`~simpletour.estimation.car_ownership`) |
 | Tour frequency | Yes | [`tour_frequency`](`~simpletour.estimation.tour_frequency`) |
 | Work from home | Yes, though a survey of one day sees few full-time home workers; its shares are also [calibrated](../files/calibration-targets.qmd) | [`work_from_home`](`~simpletour.estimation.work_from_home`) |
-| Stops: their number, purpose and location | No: transferred, their rates calibrated by `stop_rates` | |
+| Stops: their number, purpose and location | No: transferred, calibrated by `stop_rates` and `stops_per_leg` | |
 
 `lot_scale`, `parking_share` and `passenger_cost_share` are imposed values that stay inside the engine's terms, and
 `commute_probability` and shadow prices are not behaviour that a survey shows: none of them is estimated.

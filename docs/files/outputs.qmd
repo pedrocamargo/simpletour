@@ -52,14 +52,15 @@ One row per tour, in the order of the persons, then of their tours.
 | `out_period`, `ret_period` | category | periods of the departures from home and back |
 | `out_hour`, `ret_hour` | int | their clock hours, 0 to 23 |
 | `out_station_id`, `ret_station_id` | int | the station of a [station-access mode](../concepts/park-and-ride.qmd) on each leg, the lot both ways where the mode parks |
-| `stop_out_purpose`, `stop_ret_purpose` | category | the purpose of the [stop](stops.qmd) on each leg |
+| `stop_out_purpose`, `stop_ret_purpose` | category | the purpose of the first [stop](stops.qmd) on each leg |
 | `stop_out_zone_id`, `stop_ret_zone_id` | int | its zone |
+| `stop_out2_purpose`, `stop_out2_zone_id`, `stop_ret2_purpose`, … | category, int | those of the second and third stops, in travel order, where [`max_per_leg`](stops.qmd#number) is above 1 |
 | `income_band` | int | the household's [income band](departure-mode.qmd#utility), from 1 |
 
 ## Trips {#trips}
 
-One row per trip, in tour order, then travel order. A leg is one trip, or two through its stop or station, so a tour
-has two to four.
+One row per trip, in tour order, then travel order. A leg is one trip, or two through its station, or one more for each of its
+stops, so a tour has two to four, and up to eight where [`max_per_leg`](stops.qmd#number) allows more stops.
 
 | Column | Type | Content |
 | --- | --- | --- |

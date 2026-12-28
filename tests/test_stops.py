@@ -5,7 +5,7 @@ import pytest
 import yaml
 from region import BIKE, CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, WALK, WALK_TRANSIT
 
-from simpletour import _forms
+from simpletour import _forms, _trips
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._context import ModelContext
@@ -52,13 +52,24 @@ def random_tours(ctx: ModelContext, n: int, modes: tuple[int, ...] = ALL_MODES) 
 
 
 def stops_of(tours: Tours):
-    """Tour rows, start, stop, end and stop purpose of each leg's stops"""
-    for zone, purpose, start, end in (
-        (tours.stop_out_zone, tours.stop_out_purpose, tours.origin, tours.destination),
-        (tours.stop_ret_zone, tours.stop_ret_purpose, tours.destination, tours.origin),
-    ):
-        rows = np.flatnonzero(zone >= 0)
-        yield rows, start[rows], zone[rows], end[rows], purpose[rows]
+    """Tour rows, start, stop, end and stop purpose of each leg's stops, the start being the stop before"""
+    for leg, (start, end) in enumerate(((tours.origin, tours.destination), (tours.destination, tours.origin))):
+        for purpose, zone in tours.stops(leg):
+            rows = np.flatnonzero(zone >= 0)
+            if rows.size:
+                yield rows, start[rows], zone[rows], end[rows], purpose[rows]
+            start = zone
+
+
+def several(ctx: ModelContext, constants: list[float]) -> None:
+    """Allow as many stops on a leg as there are `constants` of their number"""
+    n = len(constants)
+    stops = ctx.coefficients.stops
+    stops["max_per_leg"] = n
+    zero = _forms.Term(width=n).parse(None, "test")
+    for entry in stops["number"].values():
+        entry.update(constant=constants, transit=[0.0] * n, active=[0.0] * n, return_leg=[0.0] * n)
+        entry.update(duration=zero, return_hour=zero, distance=zero)
 
 
 def test_frequency_and_purpose_follow_their_probabilities(ctx):
@@ -154,6 +165,57 @@ def test_stronger_impedance_shortens_detours(ctx):
     strong = added_time()
     assert (strong <= weak + 1e-3).all()  # fixed errors: no stop moves further away
     assert strong.mean() < 0.9 * weak.mean()
+
+
+def test_more_stops_follow_the_constants_and_keep_the_legs_and_first_stops_of_one(ctx):
+    tours = random_tours(ctx, 40_000)
+    stops.run(ctx)
+    before = [getattr(tours, name).copy() for name in STOP_FIELDS]
+    assert not tours.stop_count(0).max() > 1
+    several(ctx, [0.0, -0.5, -1.0])
+    stops.run(ctx)
+    for name, value in zip(STOP_FIELDS, before, strict=True):
+        np.testing.assert_array_equal(getattr(tours, name), value)
+
+    number = np.concatenate([tours.stop_count(0), tours.stop_count(1)])
+    count = np.bincount(number)[1:]
+    share = np.exp([0.0, -0.5, -1.0])
+    share /= share.sum()
+    # a few further stops have no available zone, and are dropped
+    np.testing.assert_allclose(count / count.sum(), share, atol=0.02)
+
+    trips = _trips.build(ctx)
+    made = 2 + tours.stop_count(0) + tours.stop_count(1) + (tours.out_station >= 0) + (tours.ret_station >= 0)
+    np.testing.assert_array_equal(np.bincount(trips.tour_index, minlength=len(tours)), made)
+    same = trips.tour_index[1:] == trips.tour_index[:-1]
+    np.testing.assert_array_equal(trips.origin[1:][same], trips.destination[:-1][same])
+    of = trips.tour_index
+    np.testing.assert_array_equal(trips.hour, np.where(trips.leg == 0, tours.out_hour[of], tours.ret_hour[of]))
+    assert np.diff(trips.trip_id)[same].tolist() == [1] * int(same.sum())
+
+
+def test_further_stops_follow_from_the_stop_before(ctx):
+    several(ctx, [-20.0, -20.0, 0.0])  # three on every leg that has stops
+    tours = random_tours(ctx, 20_000)
+    stops.run(ctx)
+    assert (tours.stop_out3_zone >= 0).sum() > 1_000
+    distance = ctx.skims._active
+    for rows, start, stop, end, _ in stops_of(tours):
+        transit = tours.mode[rows] == WALK_TRANSIT
+        served = (ctx.skims._transit[0, 3] > 0) | np.eye(len(ctx.landuse.zone_ids), dtype=bool)
+        assert served[start, stop][transit].all() and served[stop, end][transit].all()
+        max_km = ctx.settings._mode_table.max_km
+        for active, mode in enumerate((WALK, BIKE)):
+            used = tours.mode[rows] == mode
+            assert (distance[active][start, stop][used] <= np.float32(max_km[mode])).all()
+            assert (distance[active][stop, end][used] <= np.float32(max_km[mode])).all()
+
+    first = [getattr(tours, name).copy() for name in ("stop_out2_zone", "stop_out3_zone", "stop_ret3_zone")]
+    impedance = ctx.coefficients.stops["location"]["impedance"]
+    impedance.update({mode: as_spline(term) for mode, term in impedance.items()})
+    stops.run(ctx)  # the same utility as a form of the detour from the stop before
+    for name, before in zip(("stop_out2_zone", "stop_out3_zone", "stop_ret3_zone"), first, strict=True):
+        assert (getattr(tours, name) == before).mean() > 0.98
 
 
 def as_spline(term: dict) -> dict:

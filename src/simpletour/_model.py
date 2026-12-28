@@ -20,7 +20,7 @@ from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
 from simpletour._data.centroids import Stations, read_centroids
-from simpletour._data.containers import Trips
+from simpletour._data.containers import STOP_NAMES, Trips
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.modes import ModeTable
 from simpletour._data.population import Population
@@ -313,9 +313,10 @@ class DemandModel:
         `ret_period`, those of the departures from home and back; `out_hour` and `ret_hour`, their clock hours;
         `out_station_id` and `ret_station_id`, the station of a station-access mode on each leg (the lot both ways where
         the mode parks); the purpose and zone of the stop on each leg, `stop_out_purpose`, `stop_out_zone_id`,
-        `stop_ret_purpose` and `stop_ret_zone_id`; and `income_band`, the household's, from 1. Purposes, modes and
-        periods are categoricals in the order of the settings, missing where there is none; ids are -1 where there is
-        none.
+        `stop_ret_purpose` and `stop_ret_zone_id`, with those of the further stops where stops.yml has a
+        `max_per_leg` above 1, `stop_out2_purpose` onwards; and `income_band`, the household's, from 1. Purposes,
+        modes and periods are categoricals in the order of the settings, missing where there is none; ids are -1 where
+        there is none.
         """
         return pd.DataFrame(self._tour_columns())
 
@@ -325,6 +326,12 @@ class DemandModel:
         population, settings = ctx.population, ctx.settings
         zone_ids, station_ids, purposes = self.zone_ids, ctx.stations.centroid_id, settings.purposes
         periods = [period.name for period in settings.periods]
+        further = {}  # the stops of each leg after the first
+        for k in range(1, ctx.coefficients.stops["max_per_leg"]):
+            for leg, names in enumerate(STOP_NAMES):
+                purpose, zone = tours.stops(leg)[k]
+                further[f"stop_{names[k]}_purpose"] = _named(purpose, purposes)
+                further[f"stop_{names[k]}_zone_id"] = _ids(zone_ids, zone)
         return {
             "tour_id": tours.tour_id,
             "person_id": population.person_id[tours.person_index],
@@ -344,6 +351,7 @@ class DemandModel:
             "stop_out_zone_id": _ids(zone_ids, tours.stop_out_zone),
             "stop_ret_purpose": _named(tours.stop_ret_purpose, purposes),
             "stop_ret_zone_id": _ids(zone_ids, tours.stop_ret_zone),
+            **further,
             "income_band": population.income_band[tours.household_index] + 1,
         }
 

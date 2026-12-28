@@ -34,7 +34,8 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour | outbound hour terms |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour | return hour terms |
 | `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure | duration terms |
-| `stop_rates` | yes | `outbound`, `return` | stops per tour on the leg; a leg has at most one stop, so below 1 | stop frequency constants |
+| `stop_rates` | yes | `outbound`, `return` | share of the purpose's tours with stops on the leg, below 1 | stop frequency constants |
+| `stops_per_leg` | yes, or `all` | 0 to [`max_per_leg`](stops.qmd#number) stops | share of the purpose's legs with this many [stops](#stops-per-leg) | stop number constants and, with 0, frequency constants |
 | `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households | car ownership constants, relative to no car |
 | `work_from_home` | no | `home` and [hybrid tiers](work-location.qmd#hybrid-tiers), or `worked_at_home`, see [work from home](#work-from-home) | share of workers | their constants, relative to commuting on every working day |
 | `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone | zone constants of tour destination and stop location |
@@ -42,7 +43,7 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `trip_distances` | yes | a number | mean road km of the purpose's [trips](#trips), in the reference period | as `tour_distances` |
 | `trip_departure_hours` | yes | clock hours 0 to 23 | share of the purpose's [trips](#trips) departing in the hour | outbound and return hour terms |
 
-Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1, those of each section and
+Shares of mode, hour, duration, stops per leg, car ownership and work from home targets add up to at most 1, those of each section and
 purpose on their own. The modes, hours, numbers of cars or ways of working not listed share what the listed ones leave.
 Where none of those is available, as when the targets name every mode of the model, the listed shares are rescaled to
 add up to 1.
@@ -60,6 +61,25 @@ mode_shares:
 stop_rates:
   work: {outbound: 0.15, return: 0.3}
 car_ownership: {0: 0.06, 1: 0.37, 2: 0.38, 3: 0.19}
+```
+
+## Stops per leg {#stops-per-leg}
+
+`stop_rates` sets how many tours stop on each leg and `stops_per_leg` how often they stop there, which a survey's trips
+depend on where [`max_per_leg`](stops.qmd#number) is above 1. A purpose's entry, or `all`, which goes without entries by
+purpose, takes one of two forms:
+
+- without `0`, shares of the legs with stops, both legs together. They move the stop number constants only, and go with
+  `stop_rates`;
+- with `0`, shares of every leg of the purpose's tours, two a tour. `0` also moves the stop frequency constants of both
+  legs alike, so it can't go with `stop_rates` of the purpose.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+stop_rates:
+  work: {outbound: 0.15, return: 0.3}
+stops_per_leg:
+  work: {1: 0.7, 2: 0.22, 3: 0.08}                 # of the legs with stops
+  shopping: {0: 0.8, 1: 0.15, 2: 0.04, 3: 0.01}    # of all legs
 ```
 
 ## Trips and tours {#trips}
@@ -357,6 +377,8 @@ district](#groups) by the same steps:
 - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day, and
   for `worked_at_home` all of them alike, by the change of the log-odds of the share of workers at home on the day;
 - stop frequency constants of a leg by the change of the log-odds of a stop on it;
+- the stop number constants like mode constants, against the numbers of stops without a target, and by `0` of
+  `stops_per_leg` the frequency constants of both legs by the change of the log-odds of a leg with stops;
 - the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share;
 - the zone constants of a zone target's purposes by ln(target / model);
 - destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
@@ -374,7 +396,7 @@ The rest stays as estimated or transferred:
   sufficiency set them;
 - the shape of the distance and time terms, whose coefficients are scaled together, and the intrazonal term;
 - size weights, logsum coefficients, level-of-service terms, nest scales, `commute_probability` and, but for their
-  rates, the stop models.
+  rates and numbers of stops, the stop models.
 
 ## Distance and time terms {#distance-terms}
 

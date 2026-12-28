@@ -111,6 +111,37 @@ def test_calibration_reaches_the_targets_and_is_written(demand_model, tmp_path, 
     assert demand_model.coefficients == {file.stem: yaml.safe_load(file.read_text(encoding="utf-8")) for file in files}
 
 
+def test_the_stops_per_leg_are_calibrated_with_the_stop_rates(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    edit(folder / "coefficients" / "stops.yml", ["max_per_leg"], 3)
+    model = DemandModel(folder / region.name)
+    set_skims(model, SyntheticSupply(folder))
+    targets = {
+        "stop_rates": {"shopping": {"outbound": 0.3, "return": 0.4}},
+        "stops_per_leg": {"work": {0: 0.6, 1: 0.25, 2: 0.1, 3: 0.05}, "shopping": {2: 0.25, 3: 0.1}},
+    }
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20, tolerance=0.02)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.02, report
+
+    model.write_coefficients(tmp_path / "coefficients")
+    ctx = model._context
+    written = load_coefficients(replace(ctx.settings, coefficients_folder=tmp_path / "coefficients"), ctx.landuse)
+    assert written.stops == ctx.coefficients.stops
+
+    model.run()
+    tours, trips = model.tours, model.trips
+    stops = [c for c in tours if c.startswith("stop_") and c.endswith("zone_id")]
+    assert len(stops) == 6
+    between = [*stops, "out_station_id", "ret_station_id"]
+    assert len(trips) == 2 * len(tours) + int((tours[between] >= 0).sum().sum())
+
+    path.write_text(yaml.safe_dump(targets | {"stop_rates": {"work": {"outbound": 0.3}}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="of the same quantity"):
+        model.calibrate(path)
+
+
 def test_mode_and_hour_shares_are_expected_values(demand_model, tmp_path):
     path = tmp_path / "targets.yml"
     path.write_text(yaml.safe_dump(MODES_AND_HOURS | {"return_hours": {"work": {17: 0.5}}}), encoding="utf-8")

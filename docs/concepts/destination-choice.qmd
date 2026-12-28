@@ -146,7 +146,8 @@ where car ownership is [fixed](index.qmd#long-and-short-term).
 ## Stop locations
 
 A detour's zone depends on the added impedance $O \to S + S \to D$ of the tour's mode, and origin-destination pairs are
-too many to group. Because the utility is linear in one impedance per mode, the weights factorise:
+too many to group. A leg with [several stops](../files/stops.qmd#number) places them in turn, each with the stop before
+it as its $O$. Because the utility is linear in one impedance per mode, the weights factorise:
 
 $$w_j = S_j\, X_{Oj}\, X_{jD}, \qquad X = \exp(\beta \cdot \text{impedance})$$
 

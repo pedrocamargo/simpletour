@@ -48,6 +48,7 @@ MEASURES = (
     "return_hours",
     "tour_durations",
     "stop_rates",
+    "stops_per_leg",
     "car_ownership",
     "work_from_home",
     "zone_arrivals",
@@ -62,7 +63,7 @@ MEASURES = (
 MODE_HOURS = ("mode_departure_hours", "mode_return_hours")
 # Of alternatives that exclude each other
 SHARES = ("mode_shares", "departure_hours", "return_hours", "tour_durations", "car_ownership", "work_from_home")
-SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS)
+SHARES += ("trip_mode_shares", "trip_departure_hours", *MODE_HOURS, "stops_per_leg")
 MODE_SHARES = ("mode_shares", "trip_mode_shares")
 DISTANCES = ("tour_distances", "trip_distances")
 # Of one number a purpose or group, whose group the report names in its category, not in its purpose
@@ -96,7 +97,7 @@ IMPEDANCES = ("distance", "time")  # the terms of the location choices in what t
 MIN_REST = 0.005  # smallest share taken for the alternatives without a target
 MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 # Sections by purpose that a file may leave out, and that then need an entry for every purpose or `all`
-OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency")}
+OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency"), ("stops.yml", "number")}
 MAX_STEP = 2.0  # largest step of one adjustment, in logs of the share, rate or odds
 MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
 
@@ -259,6 +260,8 @@ def _current_files(ctx: ModelContext) -> tuple[dict[str, dict], set[str], dict[s
             )
         stops, before = new.stops["frequency"][purpose], old.stops["frequency"][purpose]
         compare("stops.yml", ("frequency", purpose, "constant"), stops["constant"], before["constant"])
+        number, before = new.stops["number"][purpose], old.stops["number"][purpose]
+        compare("stops.yml", ("number", purpose, "constant"), number["constant"], before["constant"])
         for m, mode in enumerate(settings._mode_table.names):
             asc, before = new.departure_mode.asc[r, :, m], old.departure_mode.asc[r, :, m]
             compare("departure_mode.yml", ("constants", purpose, mode), asc.tolist(), before.tolist())
@@ -349,8 +352,9 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                 by_mode |= {f"{purpose}.{mode}": hours for mode, hours in modes.items()}
             section = by_mode
         else:
-            # Mode shares also of the tours or trips of every purpose together, under `all`
-            allowed = (*settings.purposes, "all") if measure in MODE_SHARES else settings.purposes
+            # Mode shares and stops per leg also of every purpose together, under `all`
+            of_all = (*MODE_SHARES, "stops_per_leg")
+            allowed = (*settings.purposes, "all") if measure in of_all else settings.purposes
             section = check_mapping(section, f"{file}: {measure}", allowed, what="purpose")
         for purpose, value in section.items():
             where = f"{file}: {measure}.{purpose}"
@@ -370,6 +374,7 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
                     rows.append((measure, label, category, target))
     if not rows:
         raise ValueError(f"{file}: no targets")
+    _check_stops(raw, file)
     for of_trips, others in OF_TOURS.items():
         for measure in others:
             if both := [purpose for purpose in raw.get(of_trips, {}) if purpose in raw.get(measure, {})]:
@@ -393,6 +398,17 @@ def _read_targets(path: Path, ctx: ModelContext) -> tuple[pd.DataFrame, dict[int
             where = f"{file}: {purpose}: targets of distances and same-district shares by {' and '.join(sorted(by))}"
             raise ValueError(f"{where}: a location entry has one `by` of segments")
     return pd.DataFrame(rows, columns=["measure", "purpose", "category", "target"]), zones, groups
+
+
+# The targets of the stops per leg against those of the share of legs with stops, and `all` against purposes
+def _check_stops(raw: dict, file: str) -> None:
+    numbers, rates = raw.get("stops_per_leg", {}), raw.get("stop_rates", {})
+    if "all" in numbers and len(numbers) > 1:
+        raise ValueError(f"{file}: stops_per_leg: under `all` and under a purpose, which would fight each other")
+    for purpose, shares in numbers.items():
+        if 0 in shares and (rates if purpose == "all" else purpose in rates):
+            where = f"{file}: stops_per_leg.{purpose}.0 and stop_rates"
+            raise ValueError(f"{where}: of the same quantity, which would fight each other")
 
 
 # Of the entry of a purpose of a measure, the targets by category of every chooser (group None) and of each group that
@@ -452,12 +468,14 @@ def _entries(ctx: ModelContext, measure: str, value: object, where: str) -> dict
         return entries
     if measure == "stop_rates":
         return check_mapping(value, where, tuple(STOP_ALTERNATIVES), what="leg")
-    # by clock hour, hours of duration or number of cars
+    # by number of stops, clock hour, hours of duration or number of cars
     allowed, what = range(terms.HOURS), "clock hour"
     if measure == "tour_durations":
         what = "number of hours"
     elif measure == "car_ownership":
         allowed, what = range(N_CARS), "number of cars"
+    elif measure == "stops_per_leg":
+        allowed, what = range(ctx.coefficients.stops["max_per_leg"] + 1), "number of stops"
     entries = check_mapping(value, where)
     for key in entries:
         if key not in allowed:
@@ -474,7 +492,7 @@ def _checked(settings: Settings, measure: str, entries: dict, where: str) -> dic
     if measure in SHARES and sum(entries.values()) > 1.001:
         raise ValueError(f"{where}: the shares add up to more than 1")
     if measure == "stop_rates" and any(target >= 1 for target in entries.values()):
-        raise ValueError(f"{where}: a leg has at most one stop, so its rate is below 1")
+        raise ValueError(f"{where}: the rate is of the tours with a stop on the leg, so below 1")
     if measure == "same_district_shares":
         if settings.districts is None:
             raise ValueError(f"{where}: needs districts in {settings.file}")
@@ -665,9 +683,9 @@ def _arrivals(ctx: ModelContext, zone: int, purposes: list[str], mode: int | Non
 # tours simulated in it
 def _expected_trips(ctx: ModelContext, name: str, table: np.ndarray, rows: np.ndarray | slice) -> np.ndarray:
     tours = ctx.tours
-    out, ret = tours.stop_out_zone[rows] >= 0, tours.stop_ret_zone[rows] >= 0
+    out, ret = tours.stop_count(0)[rows], tours.stop_count(1)[rows]
     if name == "mode":
-        column, legs, stops_made = tours.mode, 2, out.astype(np.int8) + ret
+        column, legs, stops_made = tours.mode, 2, out + ret
     elif name == "out_hour":
         column, legs, stops_made = tours.out_hour, 1, out
     else:
@@ -677,16 +695,18 @@ def _expected_trips(ctx: ModelContext, name: str, table: np.ndarray, rows: np.nd
     return table * (legs + mean.reshape(table.shape))
 
 
-# The road km of the trips of every tour, and their number: a leg through its stop is two trips, any other one
+# The road km of the trips of every tour, and their number: a leg is one trip, and one more for each of its stops
 def _trip_km(ctx: ModelContext, road_km: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     tours = ctx.tours
     km, count = np.zeros(len(tours)), np.full(len(tours), 2)
-    for start, stop, end in (
-        (tours.origin, tours.stop_out_zone, tours.destination),
-        (tours.destination, tours.stop_ret_zone, tours.origin),
-    ):
-        km += np.where(stop >= 0, road_km[start, stop] + road_km[stop, end], road_km[start, end])
-        count += stop >= 0
+    for leg, (start, end) in enumerate(((tours.origin, tours.destination), (tours.destination, tours.origin))):
+        length = np.zeros(len(tours), road_km.dtype)
+        for _, stop in tours.stops(leg):
+            made = stop >= 0
+            length = np.where(made, length + road_km[start, stop], length)
+            start = np.where(made, stop, start)
+            count += made
+        km += length + road_km[start, end]
     return km, count
 
 
@@ -705,6 +725,8 @@ def _measure(
     if "trip_distances" in set(targets["measure"]):
         km, n_trips = _trip_km(ctx, road_km)
     tables = {}  # of the expected measures, by purpose, of every chooser and of groups
+    # The purposes whose stops per leg are shares of all legs, those with a target of none; else of the legs with stops
+    of_all_legs = set(targets["purpose"][(targets["measure"] == "stops_per_leg") & (targets["category"] == 0)])
     values = []
     for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
         group = groups.get(i)
@@ -757,6 +779,12 @@ def _measure(
             else:  # a clock hour, counted from day_start in the table
                 column = (category - settings.day_start) % terms.HOURS
             values.append(sums[column] / sums.sum() if sums.any() else 0.0)
+            continue
+        if measure == "stops_per_leg":
+            rows = slice(None) if purpose == "all" else tours.purpose == settings.purposes.index(purpose)
+            number = np.concatenate([tours.stop_count(0)[rows], tours.stop_count(1)[rows]])
+            legs = int(number.size if purpose in of_all_legs else np.count_nonzero(number))
+            values.append(np.count_nonzero(number == category) / max(legs, 1))
             continue
         r = settings.purposes.index(purpose)
         of_purpose = tours.purpose == r
@@ -839,6 +867,8 @@ def _adjust(
             shift /= max(_sensitivity(ctx, purpose, _persons(ctx, category, group)), MIN_SENSITIVITY)
         elif measure in ("stop_rates", "same_district_shares"):
             shift -= math.log((1 - target) / max(1 - value, MIN_REST))  # the change of the log-odds
+        if measure == "stops_per_leg" and category == 0:  # against every number of stops, targeted or not
+            shift = math.log(target / value) - math.log(max(1 - target, MIN_REST) / max(1 - value, MIN_REST))
         shift = min(max(shift, -MAX_STEP), MAX_STEP)
         if measure in DISTANCES:
             shift = -float(exponent[i]) * shift  # the log of the factor, (model / target) ** exponent
@@ -857,6 +887,16 @@ def _adjust(
             # The same shift keeps the odds of the tiers against each other, which worked_at_home can't tell apart
             for name in tiers if category == "worked_at_home" else [category]:
                 tiers[name]["constant"] += shift
+            continue
+        if measure == "stops_per_leg":
+            for name in settings.purposes if purpose == "all" else (purpose,):
+                if category:  # of the legs with stops
+                    coefficients.stops["number"][name]["constant"][category - 1] += shift
+                else:  # fewer legs with stops, as the share of none rises
+                    constant = coefficients.stops["frequency"][name]["constant"]
+                    for alternatives in STOP_ALTERNATIVES.values():
+                        for alternative in alternatives:
+                            constant[alternative] -= shift
             continue
         if measure == "zone_arrivals":
             for name in zones[category][0]:

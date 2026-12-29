@@ -64,8 +64,10 @@ It comes from the transportation theme of Overture Maps, release 2026-12-16.0, w
 
 It was cut to the study area, converted to an AequilibraE network with the posted speed limits and turn restrictions
 of the segments, given zone and external station centroids with their connectors, and cleared of the links that no trip
-would use. Its zone polygons are ABS SA1s, and the slopes of its links come from Geoscience Australia's elevation models
-(both CC BY 4.0, below).
+would use. Footways beside city streets were then closed to walking, except where a shortest walk between two zones
+still uses them when links closed to cars cost 20% more. Its zone polygons are ABS SA1s, and the slopes of its links
+come from Geoscience Australia's elevation models (both CC BY 4.0, below). The zones' `rigid_truck_factor` triples
+the rigid truck trips of the zones where few people live or work.
 
 ## Other data (CC BY 4.0)
 

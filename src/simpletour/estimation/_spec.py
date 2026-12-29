@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import gc
 import re
 import shutil
 from collections.abc import Callable, Sequence
@@ -24,6 +25,7 @@ from simpletour._data.settings import (
     Settings,
     load_coefficients,
 )
+from simpletour.estimation import _by_rows
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
@@ -432,7 +434,8 @@ class Result:
     converged : bool
         Whether the optimiser converged.
     raw : object
-        Biogeme's own results object, or SciPy's `OptimizeResult` of `estimate_usual_location`.
+        Biogeme's own results object, or SciPy's `OptimizeResult` of `estimate_usual_location` and of `estimate` with
+        `rows_at_a_time`.
     data : EstimationData
         The data, whose model and file `write` takes.
     """
@@ -812,27 +815,42 @@ def _biogeme_object(data: EstimationData, formulas: dict[str, Any], table: pd.Da
     return estimator
 
 
-def check_likelihood(data: EstimationData) -> float:
+def check_likelihood(data: EstimationData, *, rows_at_a_time: int | None = None) -> float:
     """The largest difference between the log-likelihood at the file's values and the engine's `log_probability`
 
-    The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4.
+    The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4. `rows_at_a_time` evaluates
+    that many rows at a time rather than all at once, as in `estimate`.
     """
-    estimator = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, data.table)
+    table = data.table if rows_at_a_time is None else data.table.iloc[:1]
+    estimator = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, table)
     # a likelihood's own betas, such as the district constants, are at their starting values
-    simulated = estimator.simulate(estimator.expressions_registry.free_betas_init_values)
-    return float(np.max(np.abs(simulated["log_like"].to_numpy() - data.log_probability)))
+    if rows_at_a_time is None:
+        simulated = estimator.simulate(estimator.expressions_registry.free_betas_init_values)["log_like"].to_numpy()
+        del estimator
+        gc.collect()  # it holds a float64 copy of the table, in a reference cycle
+    else:
+        simulated = _by_rows.log_likelihoods(estimator, data.table, rows_at_a_time)
+    return float(np.max(np.abs(simulated - data.log_probability)))
 
 
 def to_biogeme(data: EstimationData, spec: Spec) -> Any:
     """The `BIOGEME` object of a specification, without running it, for Biogeme's own options"""
     from biogeme.expressions import Variable
 
-    # weights of mean 1: the standard errors are those of the observations, whatever the weights add up to
-    table = data.table.assign(weight=data.table["weight"] / data.table["weight"].mean())
     formulas = {"log_like": data.loglike(spec), "weight": Variable("weight")}
-    if spec._columns:  # that the survey terms and the likelihood added
-        table = pd.concat([table, pd.DataFrame(spec._columns, index=table.index)], axis=1)
-    return _biogeme_object(data, formulas, table)
+    return _biogeme_object(data, formulas, _with_columns(spec, data.table.assign(weight=_weights(data))))
+
+
+def _with_columns(spec: Spec, table: pd.DataFrame) -> pd.DataFrame:
+    """`table` and the columns that the survey terms and the likelihood added to the spec"""
+    if not spec._columns:
+        return table
+    return pd.concat([table, pd.DataFrame(spec._columns, index=table.index)], axis=1)
+
+
+def _weights(data: EstimationData) -> pd.Series:
+    """Of mean 1: the standard errors are those of the observations, whatever the weights add up to"""
+    return data.table["weight"] / data.table["weight"].mean()
 
 
 def _values(spec: Spec, betas: dict[str, float]) -> dict[str, float | list[float]]:
@@ -852,29 +870,62 @@ def _values(spec: Spec, betas: dict[str, float]) -> dict[str, float | list[float
     return values
 
 
-def estimate(data: EstimationData, spec: Spec) -> Result:
-    """Estimate the free betas with Biogeme, weighted and without writing files
+def estimate(data: EstimationData, spec: Spec, *, rows_at_a_time: int | None = None) -> Result:
+    """Estimate the free betas of the data's Biogeme likelihood, weighted and without writing files
 
     Runs `check_likelihood` first, and raises a ValueError above the tolerance.
+
+    Parameters
+    ----------
+    data : EstimationData
+        What a data function returned.
+    spec : Spec
+        The specification of its keys.
+    rows_at_a_time : int, optional
+        For large surveys. Biogeme's maximisation evaluates all the rows at once. With a number, SciPy maximises the
+        same Biogeme expression that many rows at a time, and the memory of the evaluation is that of so many rows:
+        1000 is a good start, fewer takes less. The estimates and robust standard errors are Biogeme's, except that a
+        beta that the likelihood doesn't move with has the largest float for its error. `converged` then says that a
+        Newton step expects to gain less than 1e-8 in log-likelihood, and `Result.raw` is SciPy's `OptimizeResult`:
+        its `fun` and `jac` are of minus the log-likelihood, `message`, `nit` and `nfev` are L-BFGS-B's, and it has
+        `newton_steps` and, in the order of the estimates, `loglike_hessian`, `bhhh` and the robust `covariance`.
+
+    Returns
+    -------
+    Result
     """
-    if not (difference := check_likelihood(data)) <= TOLERANCE:  # a NaN fails too
+    difference = check_likelihood(data, rows_at_a_time=rows_at_a_time)
+    if not difference <= TOLERANCE:  # a NaN fails too
         raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
 
-    from biogeme.results_processing import get_pandas_estimated_parameters
+    if rows_at_a_time is None:
+        from biogeme.results_processing import get_pandas_estimated_parameters
 
-    results = to_biogeme(data, spec).estimate()
-    table = get_pandas_estimated_parameters(estimation_results=results)["Estimated parameters"].set_index("Name")
-    values = _values(spec, results.get_beta_values())
+        raw = to_biogeme(data, spec).estimate()
+        table = get_pandas_estimated_parameters(estimation_results=raw)["Estimated parameters"].set_index("Name")
+        columns = {"Value": "value", "Robust std err.": "robust_std_err", "Robust t-stat.": "robust_t_stat"}
+        table = table[list(columns)].rename(columns=columns).rename_axis("name")
+        betas = raw.get_beta_values()
+        loglike, initial = float(raw.final_log_likelihood), float(raw.initial_log_likelihood)
+        converged = bool(raw.algorithm_has_converged)
+    else:
+        formulas = {"log_like": data.loglike(spec)}  # first: the likelihood adds its columns to the spec
+        rows = _with_columns(spec, data.table)
+        # the expressions alone, on one row: no copy of the table
+        estimator = _biogeme_object(data, formulas, rows.iloc[:1])
+        table, betas, loglike, initial, converged, raw = _by_rows.maximise(
+            estimator, rows, _weights(data).to_numpy(), rows_at_a_time
+        )
+    values = _values(spec, betas)
     if data.finish:
         values |= data.finish(values)
-    columns = {"Value": "value", "Robust std err.": "robust_std_err", "Robust t-stat.": "robust_t_stat"}
     return Result(
-        estimates=table[list(columns)].rename(columns=columns).rename_axis("name"),
+        estimates=table,
         values=values,
-        loglike=float(results.final_loglikelihood),
-        initial_loglike=float(results.initial_log_likelihood),
+        loglike=loglike,
+        initial_loglike=initial,
         observations=len(data.table),
-        converged=bool(results.algorithm_has_converged),
-        raw=results,
+        converged=converged,
+        raw=raw,
         data=data,
     )

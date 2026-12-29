@@ -1,3 +1,5 @@
+import copy
+import dataclasses
 import shutil
 
 import numpy as np
@@ -210,6 +212,23 @@ def test_estimation_recovers_the_mode_choice(survey):
     work = survey.model.settings.purposes.index("work")
     hours = survey.model._context.coefficients.departure_mode.out_hour[work]
     np.testing.assert_allclose(result.values["departure.work.out_hour"], hours * scale / 0.6)
+
+
+def test_rows_at_a_time_gives_biogemes_mode_choice(survey):
+    data = estimation.mode_choice(survey)
+    difference = estimation.check_likelihood(data)
+    assert abs(estimation.check_likelihood(data, rows_at_a_time=1000) - difference) < 1e-10
+    data = dataclasses.replace(data, table=data.table.iloc[:2000], log_probability=data.log_probability[:2000])
+    spec = estimation.Spec(data)
+    spec.free("utility.all.car_time", "utility.all.walk_time")
+    spec.free("nesting.all.nest_scale.car", "nesting.all.time_scale", lower=0.05, upper=1.0)
+    by_rows = estimation.estimate(data, copy.deepcopy(spec), rows_at_a_time=300)
+    result = estimation.estimate(data, spec)
+    assert by_rows.converged and result.converged
+    np.testing.assert_allclose(by_rows.loglike, result.loglike, rtol=1e-8)
+    ours, theirs = by_rows.estimates, result.estimates
+    assert (np.abs(ours.value - theirs.value) <= 0.01 * theirs.robust_std_err).all()
+    np.testing.assert_allclose(ours.robust_std_err, theirs.robust_std_err, rtol=0.01)
 
 
 def test_forms_are_written_back(survey, tmp_path):

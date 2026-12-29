@@ -120,8 +120,8 @@ for ax in axes:
 # %% [markdown]
 # ## The coefficients
 #
-# [Estimation](estimation.ipynb) and [calibration](calibration.ipynb) move the coefficients, not the knots or edges.
-# Each has its own estimation key, numbered from 0:
+# [Estimation](estimation_destinations.ipynb) and [calibration](calibration.ipynb) move the coefficients, not the
+# knots or edges. Each has its own estimation key, numbered from 0:
 
 # %%
 pd.DataFrame(

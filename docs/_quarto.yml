@@ -141,9 +141,14 @@ website:
         - section: "Synthetic populations"
           contents:
             - examples/synthetic_population.ipynb
-        - section: "Estimation and calibration"
+        - section: "Estimation"
           contents:
-            - examples/estimation.ipynb
+            - examples/estimation_survey.ipynb
+            - examples/estimation_departure_mode.ipynb
+            - examples/estimation_destinations.ipynb
+            - examples/estimation_usual_locations.ipynb
+        - section: "Calibration"
+          contents:
             - examples/calibration.ipynb
   page-footer:
     left:

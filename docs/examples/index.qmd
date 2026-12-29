@@ -102,7 +102,9 @@ Drawing households and persons from zone totals and tables, with [`simpletour.sy
 ## Estimation
 
 [`simpletour.estimation`](`~simpletour.estimation.Survey`) estimates the coefficients from a household travel survey,
-with Biogeme, on data that the model's own code computes ([estimation](../concepts/estimation.qmd)).
+with Biogeme, on data that the model's own code computes ([estimation](../concepts/estimation.qmd)). Mount Isa has no
+survey, so these examples take a sample of a run of the model as one. To run them, also install
+[Biogeme](../concepts/estimation.qmd#installing-biogeme).
 
 ::: {#estimate}
 :::

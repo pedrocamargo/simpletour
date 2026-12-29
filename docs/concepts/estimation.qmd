@@ -154,7 +154,7 @@ Parquet or CSV:
 - The survey keeps the model, not a copy of its coefficients: every data function reads the model's current ones.
 
 A sample of a model's own run is a valid survey, which is what the [estimation
-example](../examples/estimation.ipynb) uses.
+examples](../examples/estimation_survey.ipynb) use.
 
 ## Visitor surveys {#visitors}
 

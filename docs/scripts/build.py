@@ -115,7 +115,14 @@ def example(script: Path) -> str:
         "[Mount Isa model](../downloads/mount_isa.7z), to unpack beside them",
     ]
     nb.cells.append(nbformat.v4.new_markdown_cell(f"## Download\n\n{' | '.join(links)}"))
-    NotebookClient(nb, timeout=600, kernel_name="python3", resources={"metadata": {"path": str(folder)}}).execute()
+    resources = {"metadata": {"path": str(folder)}}
+    for attempt in range(3):  # kernels started at once on Windows can take the same port, and die before they start
+        try:
+            NotebookClient(nb, timeout=600, kernel_name="python3", resources=resources).execute()
+            break
+        except RuntimeError as error:
+            if "Kernel died before replying" not in str(error) or attempt == 2:
+                raise
 
     images = [
         output["data"]["image/png"]

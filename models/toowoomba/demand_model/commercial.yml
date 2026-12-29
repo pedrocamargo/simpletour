@@ -6,6 +6,8 @@
 # https://rosap.ntl.bts.gov/view/dot/67831) gives the same trip rates.
 
 # On every trip rate, by class: as many rigid (mcv) and articulated trucks (hcv) at the count sites as counted
+# mcv was fitted with three times the rigid trucks in the 23 zones with at most 100 people and 100 jobs per km2
+# (zone_factors), which needs a zones column that this database doesn't have: without it, heavy vehicles are 6% short
 scale: {lcv: 0.94, mcv: 1.109, hcv: 0.195}
 
 # QRFM table 4.1: daily trips from a zone, and as many to it, per job and per household, by land-use column. Jobs of

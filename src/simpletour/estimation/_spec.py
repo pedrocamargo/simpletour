@@ -784,9 +784,10 @@ def to_biogeme(data: EstimationData, spec: Spec) -> Any:
 
     # weights of mean 1: the standard errors are those of the observations, whatever the weights add up to
     table = data.table.assign(weight=data.table["weight"] / data.table["weight"].mean())
-    if spec._columns:
+    formulas = {"log_like": data.loglike(spec), "weight": Variable("weight")}
+    if spec._columns:  # that the survey terms and the likelihood added
         table = pd.concat([table, pd.DataFrame(spec._columns, index=table.index)], axis=1)
-    return _biogeme_object(data, {"log_like": data.loglike(spec), "weight": Variable("weight")}, table)
+    return _biogeme_object(data, formulas, table)
 
 
 def _values(spec: Spec, betas: dict[str, float]) -> dict[str, float | list[float]]:

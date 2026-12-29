@@ -331,7 +331,8 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 | `utility.<purpose>.<term>` | The coefficient of the term: times, cost, `log_cost` and boardings |
 | `utility.<purpose>.cost[b]` | The cost coefficient of the tours of VoT band `b`, where the file gives the cost by band |
 | `utility.<purpose>.parking_share`, `.passenger_cost_share` | Fixed: inside the cost term, and `parking_share` in the [hourly charge](#parking) too |
-| `utility.<purpose>.cost_income_elasticity` and the other keys of the [forms of cost](../files/departure-mode.qmd#cost-forms) | Fixed: inside the terms of `cost` and `log_cost` |
+| `utility.<purpose>.cost_income_elasticity`, `.cost_distance_elasticity` | The [elasticities of cost](#cost-elasticities), in `mode_choice` |
+| `utility.<purpose>.income_reference`, `.cost_distance_reference`, `.cost_distance_minimum` | Fixed |
 | `constants.<purpose>.<mode>[s]` | The mode's constant for car sufficiency `s` |
 | `person_columns.<mode>.<column>` | The mode's term on a person or household column; of a [form](../files/forms.qmd), a key per coefficient, such as `.values.1` |
 | `zone_columns.<mode>.<column>` | The mode's term on a land-use column of the destination; of a form, a key per coefficient |
@@ -343,6 +344,16 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 | `person_type_departure`, `segment_departure` | Fixed: data |
 | `mode_departure.<purpose>.<mode>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | Added to the mode's $X_{h_1 h_2}$, in `departure_time`; of the CSV table |
 
+[**The elasticities of cost.**]{#cost-elasticities} Both [forms of cost](../files/departure-mode.qmd#cost-forms)
+factors can be estimated with `cost` and `log_cost`, freed from the file's value or from 0:
+
+```python
+spec.free("utility.all.cost_distance_elasticity", "utility.all.cost_income_elasticity")
+```
+
+The file must give what the factor needs: `income_reference` for the income elasticity, and
+`cost_distance_reference` and `cost_distance_minimum` for the distance one, also where it starts at 0.
+
 The scales must satisfy the [order that the model checks](../files/checks.qmd). Biogeme only bounds each one,
 so where a result breaks the order, `write` fails: tie or fix a scale. `spec.free` also bounds a `time_scale` below by
 the file's `lot_scale`; a beta of your own that you set there needs that bound.
@@ -352,7 +363,8 @@ the file's `lot_scale`; a beta of your own that you set there needs that bound.
 
 **Station-access modes.** The legs of [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) are a log-sum
 over candidate stations, which is not linear in the coefficients. Their data holds each term averaged over the stations
-by the shares of the files' coefficients, plus a fixed remainder: exact in value, and in slope in `cost`, at those coefficients.
+by the shares of the files' coefficients, plus a fixed remainder: exact in value, and in slope in `cost` and the
+elasticities, at those coefficients.
 After an estimation moves them, building the data again and estimating again brings the two together, which the order
 of work [above](#from-a-survey-to-coefficient-files) does anyway.
 

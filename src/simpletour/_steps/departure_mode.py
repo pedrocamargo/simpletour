@@ -108,7 +108,7 @@ def run(
 
 
 def observed(
-    ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None), must_drive: bool = True
+    ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None), must_drive: bool = True, paid: bool = False
 ) -> dict[str, np.ndarray]:
     """The estimation data of observed tours, as `_departure_mode.observed_tours` returns it.
 
@@ -122,6 +122,8 @@ def observed(
         The tours to return, whole persons: a person's earlier tours take hours from the later ones.
     must_drive : bool, optional
         Close the other modes to the tours that must be by car driver, as `run` does.
+    paid : bool, optional
+        Split the money terms by what is paid on the way out, back and once a tour.
     """
     tours = tours.take(rows)
     coefficients = _by_segment(ctx.coefficients.departure_mode)
@@ -142,6 +144,7 @@ def observed(
         parking=hourly_parking,
         free_parking=parks_free,
         cost_scale=cost_scale,
+        paid=paid,
     )
 
 

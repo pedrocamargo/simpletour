@@ -1352,6 +1352,9 @@ struct Observed {
     double* parking_hours;    // n, 24: the utility of the hourly charge of a car driver by the hours away; come with 0
     double* parking_pairs;    // n, pairs: what that charge adds to the departure term of a car driver; come with 0
     double* shift_pairs;      // n, Modes::n, pairs: what a mode's shifts add to its departure term; come with 0
+    // n, Modes::n, pairs, (cost, log_cost), 3: what of those terms the outbound legs, the return legs and what is paid
+    // once a tour hold, which are damped by different distances; come with 0, or null
+    double* paid;
 };
 
 struct DrawKeys {
@@ -1543,7 +1546,7 @@ public:
             const double* D_parking = placed && pays_hourly(i) ? D_parking_.data() : nullptr;
             if (placed) {
                 split_legs(i, probe, window, seen.terms + i * M_ * n_pairs * N_ESTIMATED,
-                           seen.offset + i * M_ * n_pairs);
+                           seen.offset + i * M_ * n_pairs, seen.paid ? seen.paid + i * M_ * n_pairs * 6 : nullptr);
             }
             if (D_parking) {
                 for (int n = 0; n < HOURS; ++n) seen.parking_hours[i * HOURS + n] = g_[n] * model_.time_scale[r];
@@ -1974,7 +1977,7 @@ private:
     // theorem gives the slope of its log-sum, and the rest of the log-sum goes to the offset. A car driver's hourly
     // charge is split in the same way: cost and log_cost take their mean over the pair's free hour pairs under the car
     // driver's own probabilities, and the offset the rest of what the charge adds to the departure term D
-    void split_legs(int64_t i, TourWorker& probe, const Window& window, double* terms, double* offset) {
+    void split_legs(int64_t i, TourWorker& probe, const Window& window, double* terms, double* offset, double* paid) {
         const Modes& modes = model_.modes;
         const int r = tours_.purpose[i], type = tours_.person_type[i], n_pairs = setup_.n_pairs, K = N_ESTIMATED;
         const int band = tours_.band ? tours_.band[i] : 0;
@@ -2048,9 +2051,10 @@ private:
                 for (int k = 0; k < n_pairs; ++k) {
                     if (offset[m * n_pairs + k] == NEG_INF) continue;
                     const int p = setup_.pair_p[k], q = setup_.pair_q[k];
-                    double x = 0.0;
+                    double out = 0.0, ret = 0.0, once = 0.0;  // of the legs and of what is paid once a tour
                     if (slot < 0) {
-                        x = probe.out_[m * P_ + p] + probe.ret_[m * P_ + q];
+                        out = probe.out_[m * P_ + p];
+                        ret = probe.ret_[m * P_ + q];
                     } else {
                         const Station& station = stations_[slot];
                         const Station& legs = probe.stations_[slot];
@@ -2059,23 +2063,33 @@ private:
                         for (int l = 0; l < n; ++l) {  // a lot or station without a share may be out of reach
                             if (modes.parks(m)) {
                                 const double w = share[k * n + l];
-                                if (w > 0.0) x += w * (legs.out[l * P_ + p] + legs.ret[l * P_ + q] + legs.cost[l]);
+                                if (w > 0.0) {
+                                    out += w * legs.out[l * P_ + p];
+                                    ret += w * legs.ret[l * P_ + q];
+                                    once += w * legs.cost[l];
+                                }
                             } else {
                                 const double w_out = share[p * n + l], w_ret = share[(P_ + q) * n + l];
-                                if (w_out > 0.0) x += w_out * legs.out[l * P_ + p];
-                                if (w_ret > 0.0) x += w_ret * legs.ret[l * P_ + q];
+                                if (w_out > 0.0) out += w_out * legs.out[l * P_ + p];
+                                if (w_ret > 0.0) ret += w_ret * legs.ret[l * P_ + q];
                             }
                         }
                     }
                     if ((term == COST || term == LOG_COST) && modes.kind[m] == CAR_DRIVER && !free) {
                         const int64_t at = (m * P_ + p) * P_ + q;
                         if (probe.formed_) {
-                            x += probe.once(share * model_.parking_cost[d]) + mean_money[at];
+                            once += probe.once(share * model_.parking_cost[d]) + mean_money[at];
                         } else {
-                            x += share * (model_.parking_cost[d] + mean_charge[at]);
+                            once += share * (model_.parking_cost[d] + mean_charge[at]);
                         }
                     }
-                    terms[(m * n_pairs + k) * K + t] = x;
+                    terms[(m * n_pairs + k) * K + t] = out + ret + once;
+                    if (paid && (term == COST || term == LOG_COST)) {
+                        double* to = paid + ((m * n_pairs + k) * 2 + (term == LOG_COST)) * 3;
+                        to[0] = out;
+                        to[1] = ret;
+                        to[2] = once;
+                    }
                 }
             }
         }

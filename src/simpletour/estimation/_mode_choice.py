@@ -11,7 +11,8 @@ from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.settings import DEPARTURE_TERMS
 from simpletour._steps import departure_mode
-from simpletour._steps.common import UNREACHABLE_KM, road_matrix, term_codes
+from simpletour._steps.common import _INCOME_FLOOR, UNREACHABLE_KM, road_matrix, term_codes
+from simpletour._terms import ROAD_FIELDS
 from simpletour.estimation._linear import power_columns, term_columns
 from simpletour.estimation._spec import EstimationData, by_alternative
 
@@ -22,18 +23,26 @@ if TYPE_CHECKING:
 _COST = terms.ESTIMATED_TERMS.index("cost")
 _ROOT = -1  # of the tree's nodes, which are the modes by their rows, then the nests, then this
 _AWAY = -2  # what a nest's logit chooses in the rows whose chosen mode is not below it: alone there, so ln P is 0
+# The terms that the income factor and the distance damping multiply, in the order of the kernel's `paid`, and their
+# elasticities with the parameters that each needs
+_MONEY = ("cost", "log_cost")
+_ELASTICITIES = {
+    "cost_income_elasticity": ("income_reference",),
+    "cost_distance_elasticity": ("cost_distance_reference", "cost_distance_minimum"),
+}
 
 
 def mode_choice(survey: Survey) -> EstimationData:
     """The nested logit over the mode table's tree of the tours with an observed destination and mode, all purposes
 
     Its places are the level-of-service terms, constants, `person_columns` and `zone_columns` and `distance` terms and
-    scales of `departure_mode.yml`. Where `time_scale` moves, the hour terms of the purpose move with it.
+    scales of `departure_mode.yml`, and the income and distance elasticities of cost. Where `time_scale` moves, the
+    hour terms of the purpose move with it.
     """
     ctx, tours = survey._context(), survey._tours
     coefficients, settings, population = ctx.coefficients.departure_mode, ctx.settings, ctx.population
     modes = settings._mode_table
-    observed = departure_mode.observed(ctx, tours)
+    observed = departure_mode.observed(ctx, tours, paid=True)
 
     log_probability = observed["log_probability"][:, 0]
     reasons = {
@@ -60,6 +69,8 @@ def mode_choice(survey: Survey) -> EstimationData:
     x = np.where(open_pairs[..., None], observed["terms"][keep], 0.0)  # (n, modes, pairs, terms)
     departure = np.where(np.isfinite(departure), departure, 0.0)
     n_pairs = departure.shape[1]
+    # (n, modes, pairs, money terms, out, back and once), for the elasticities of cost
+    paid = np.where(open_pairs[..., None, None], observed["paid"][keep], 0.0).astype(np.float32)
 
     # The tree that some tour reaches: each node's parent, and the nodes under each nest and the root
     n_modes = len(modes.names)
@@ -146,6 +157,34 @@ def mode_choice(survey: Survey) -> EstimationData:
         for n in nests:
             values[f"nesting.{purpose}.nest_scale.{modes.nests[n]}"] = float(coefficients.nest_scale[r, n])
         values[f"nesting.{purpose}.time_scale"] = float(coefficients.time_scale[r])
+        if any(terms.ESTIMATED_TERMS[t] in _MONEY for t in in_use):
+            for elasticity in _ELASTICITIES:
+                values[f"utility.{purpose}.{elasticity}"] = float(
+                    coefficients.mode_terms[r, terms.MODE_TERMS.index(elasticity)]
+                )
+
+    # What the elasticities of cost multiply: ln of the income factor's base, and of the damping's on the legs out and
+    # back by period and on what is paid once a tour, 0 without a road path
+    def parameter(name: str) -> np.ndarray:
+        return coefficients.mode_terms[sample.purpose, terms.MODE_TERMS.index(name)]
+
+    y0, d0, dmin = (parameter(name) for names in _ELASTICITIES.values() for name in names)
+    income, ref = population.income[household], settings._reference_index
+    road = ctx.skims._road[:, ROAD_FIELDS.index("distance")]  # periods, Z, Z
+    with np.errstate(divide="ignore", invalid="ignore"):
+        log_income = np.where(y0 > 0, np.log(y0 / np.maximum(income, _INCOME_FLOOR * y0)), 0.0)
+
+        def log_km(km: np.ndarray) -> np.ndarray:
+            damped = (d0 > 0) & (dmin > 0) & np.isfinite(km)
+            return np.where(damped, np.log(np.maximum(km, dmin) / d0), 0.0)
+
+        there = log_km(road[:, sample.origin, sample.destination])  # periods, n
+        back = log_km(road[:, sample.destination, sample.origin])
+        once = log_km(road[ref, sample.origin, sample.destination])
+    elastic = {"paid.income": log_income, "paid.once": once}
+    elastic |= {f"paid.out.{p}": there[p] for p in range(len(road))}
+    elastic |= {f"paid.back.{p}": back[p] for p in range(len(road))}
+
     of_column: dict[int, dict[str, str]] = {m: {} for m in offered}  # the table's column of each column term's place
     powered: dict[str, tuple[str, list[str]]] = {}  # of the columns of the box_cox terms
     sections = {
@@ -206,7 +245,7 @@ def mode_choice(survey: Survey) -> EstimationData:
 
     def loglike(spec: Spec) -> Any:
         from biogeme import models
-        from biogeme.expressions import MultipleSum, Numeric, Variable, WeightedLogSumExp
+        from biogeme.expressions import MultipleSum, Numeric, Variable, WeightedLogSumExp, exp
 
         for r in shifted:
             place = f"nesting.{settings.purposes[r]}.time_scale"
@@ -244,12 +283,73 @@ def mode_choice(survey: Survey) -> EstimationData:
             beta[_COST] = pick("cost", costs)
         time_scale = by_purpose("nesting.{}.time_scale")
 
+        # The money terms at other elasticities than the file's: what was paid, times the damping and the income factor
+        # to the power of the change
+        change = {}  # of the elasticities that any purpose moves
+        for elasticity, needs in _ELASTICITIES.items():
+            at_file, held = {}, {}
+            for r, purpose in purposes.items():
+                if (place := f"utility.{purpose}.{elasticity}") not in values:
+                    continue
+                at_file[r], held[r] = values[place], spec._at(place)
+                if isinstance(held[r], (int, float)) and held[r] == at_file[r]:
+                    continue
+                if missing := [n for n in needs if not coefficients.mode_terms[r, terms.MODE_TERMS.index(n)] > 0]:
+                    raise ValueError(
+                        f"departure_mode.yml: utility.{purpose}: {elasticity} moves only with {' and '.join(missing)} "
+                        "above 0 in the file"
+                    )
+                change[elasticity] = None
+            if elasticity in change:
+                change[elasticity] = pick("purpose", held) - pick("purpose", at_file)
+        income_change, distance_change = (change.get(elasticity) for elasticity in _ELASTICITIES)
+        if change:
+            spec._columns |= elastic
+        if income_change is not None:
+            income_factor = exp(income_change * Variable("paid.income"))
+        if distance_change is not None:
+            damp_once = exp(-distance_change * Variable("paid.once"))
+            damp_out, damp_back = (
+                [exp(-distance_change * Variable(f"paid.{way}.{p}")) for p in range(len(road))]
+                for way in ("out", "back")
+            )
+
+        # What the terms of mode m add in period pair k. At other elasticities of cost than the file's, the money terms
+        # are what was paid, by damping, times the dampings and the income factor to the power of the change
+        def legs_of(m: int, k: int) -> list[Any]:
+            name = modes.names[m]
+            money = [t for t in used[m] if change and terms.ESTIMATED_TERMS[t] in _MONEY]
+
+            def term(t: int) -> Any:
+                return beta[t] * Variable(f"x.{name}.{terms.ESTIMATED_TERMS[t]}.{k}")
+
+            legs = [term(t) for t in used[m] if t not in money]
+            if distance_change is None:
+                damped = [term(t) for t in money]
+            else:
+                p, q = settings._pairs[k]
+                damped = []
+                for way, damp in enumerate((damp_out[p], damp_back[q], damp_once)):
+                    parts = []
+                    for t in money:
+                        of_way = paid[:, m, k, _MONEY.index(terms.ESTIMATED_TERMS[t]), way]
+                        if of_way.any():
+                            column = f"paid.{name}.{terms.ESTIMATED_TERMS[t]}.{k}.{way}"
+                            spec._columns[column] = of_way
+                            parts.append(beta[t] * Variable(column))
+                    if parts:
+                        damped.append(MultipleSum(parts) * damp)
+            if damped:
+                total = MultipleSum(damped)
+                legs.append(total if income_change is None else total * income_factor)
+            return legs
+
         node_value = {}  # of each node: its constant and inclusive value
         for m in offered:
             name = modes.names[m]
             pairs = []  # the utility of each period pair over time_scale
             for k in range(n_pairs):
-                legs = [beta[t] * Variable(f"x.{name}.{terms.ESTIMATED_TERMS[t]}.{k}") for t in used[m]]
+                legs = legs_of(m, k)
                 if m in with_offset:
                     legs.append(Variable(f"offset.{name}.{k}"))
                 pairs.append(Variable(f"d.{k}") + MultipleSum(legs) / time_scale if legs else Variable(f"d.{k}"))

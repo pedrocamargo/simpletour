@@ -667,15 +667,19 @@ def _biogeme_object(data: EstimationData, formulas: dict[str, Any], table: pd.Da
     return estimator
 
 
-def check_likelihood(data: EstimationData) -> float:
+def check_likelihood(data: EstimationData, *, rows_at_a_time: int | None = None) -> float:
     """The largest difference between the log-likelihood at the file's values and the engine's `log_probability`
 
-    The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4.
+    The legs are single precision in the kernel, so the tolerance of `estimate` is 1e-4. `rows_at_a_time` evaluates
+    that many rows at a time rather than all at once, as in `estimate`.
     """
     estimator = _biogeme_object(data, {"log_like": data.loglike(Spec(data))}, data.table)
     # a likelihood's own betas, such as the district constants, are at their starting values
-    simulated = estimator.simulate(estimator.expressions_registry.free_betas_init_values)
-    return float(np.max(np.abs(simulated["log_like"].to_numpy() - data.log_probability)))
+    if rows_at_a_time is None:
+        simulated = estimator.simulate(estimator.expressions_registry.free_betas_init_values)["log_like"].to_numpy()
+    else:
+        simulated = _by_rows.log_likelihoods(estimator, rows_at_a_time)
+    return float(np.max(np.abs(simulated - data.log_probability)))
 
 
 def to_biogeme(data: EstimationData, spec: Spec) -> Any:
@@ -725,7 +729,8 @@ def estimate(data: EstimationData, spec: Spec, *, rows_at_a_time: int | None = N
     -------
     Result
     """
-    if not (difference := check_likelihood(data)) <= TOLERANCE:  # a NaN fails too
+    difference = check_likelihood(data, rows_at_a_time=rows_at_a_time)
+    if not difference <= TOLERANCE:  # a NaN fails too
         raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
 
     estimator = to_biogeme(data, spec)

@@ -6,6 +6,7 @@ its JAX function of one row is evaluated a chunk of rows at a time, and SciPy ma
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import numpy as np
@@ -13,6 +14,35 @@ import pandas as pd
 
 DIRECTIONS = 16  # columns of the Hessian evaluated at a time
 TOLERANCE = 1e-8  # the gain in log-likelihood that a Newton step still expects at the maximum
+
+
+def _row_function(estimator: Any, rows_at_a_time: int) -> tuple[Callable, Callable[[], Iterator[np.ndarray]]]:
+    """The JAX function of one row of the estimator's `log_like`, and its rows in chunks of one shape"""
+    _ = estimator.expressions_registry  # which numbers the betas and the columns of the expressions
+    row = estimator.log_like.recursive_construct_jax_function(numerically_safe=estimator.numerically_safe)
+    values = estimator.database.dataframe.to_numpy()
+    n = len(values)
+    size = min(rows_at_a_time, n)
+
+    def chunks():
+        for start in range(0, n, size):
+            # the last chunk is filled up with the first rows: every chunk has one shape, and one compilation
+            yield values[np.arange(start, start + size) % n]
+
+    return row, chunks
+
+
+def log_likelihoods(estimator: Any, rows_at_a_time: int) -> np.ndarray:
+    """float64 (n): the `log_like` of each row of a `BIOGEME` object at the betas' starting values"""
+    import jax
+    import jax.numpy as jnp
+
+    row, chunks = _row_function(estimator, rows_at_a_time)
+    theta = np.array(list(estimator.expressions_registry.free_betas_init_values.values()))
+    none = jnp.zeros(0)
+    per_row = jax.jit(jax.vmap(row, in_axes=(None, 0, None, None)))
+    out = np.concatenate([np.asarray(per_row(theta, rows, none, none)) for rows in chunks()])
+    return out[: len(estimator.database.dataframe)]
 
 
 def maximise(estimator: Any, rows_at_a_time: int) -> tuple[pd.DataFrame, dict[str, float], float, float, bool, Any]:
@@ -35,30 +65,29 @@ def maximise(estimator: Any, rows_at_a_time: int) -> tuple[pd.DataFrame, dict[st
     import jax.numpy as jnp
     from scipy.optimize import minimize
 
-    registry = estimator.expressions_registry  # which numbers the betas and the columns of the expressions
+    registry = estimator.expressions_registry
     names = registry.free_betas_names
-    row = estimator.log_like.recursive_construct_jax_function(numerically_safe=estimator.numerically_safe)
-    table = estimator.database.dataframe
-    values, weight = table.to_numpy(), table["weight"].to_numpy()
+    row, rows_in_chunks = _row_function(estimator, rows_at_a_time)
+    weight = estimator.database.dataframe["weight"].to_numpy()
     none = jnp.zeros(0)  # the draws and random variables, of which these likelihoods have none
-    n = len(values)
-    size = min(rows_at_a_time, n)
+    size = min(rows_at_a_time, len(weight))
+    weights = np.pad(weight, (0, -len(weight) % size)).reshape(-1, size)  # 0 for the rows that fill the last chunk
 
     def chunks():
-        for start in range(0, n, size):
-            at = np.arange(start, start + size)
-            # the last chunk is filled with rows of no weight: every chunk has one shape, and one compilation
-            yield values[at % n], np.where(at < n, weight[at % n], 0.0)
+        return zip(rows_in_chunks(), weights, strict=True)
 
     per_row = jax.jit(jax.vmap(jax.value_and_grad(row), in_axes=(None, 0, None, None)))
 
+    # Hessian-vector products in blocks of one shape, zero directions filling the last: it compiles much faster than
+    # the whole Hessian of a chunk at once
+    directions = np.pad(np.eye(len(names)), ((0, -len(names) % DIRECTIONS), (0, 0))).reshape(-1, DIRECTIONS, len(names))
+
     @jax.jit
-    def chunk_hessian(theta, rows, w):
+    def products(theta, rows, w, block):
         def total(theta):
             return jnp.dot(w, jax.vmap(row, in_axes=(None, 0, None, None))(theta, rows, none, none))
 
-        product = jax.linearize(jax.grad(total), theta)[1]
-        return jax.lax.map(product, jnp.eye(len(names)), batch_size=DIRECTIONS)
+        return jax.vmap(lambda direction: jax.jvp(jax.grad(total), (theta,), (direction,))[1])(block)
 
     def evaluate(theta):
         """The log-likelihood, its gradient and the BHHH matrix of the rows' scores"""
@@ -72,7 +101,10 @@ def maximise(estimator: Any, rows_at_a_time: int) -> tuple[pd.DataFrame, dict[st
         return value, gradient, bhhh
 
     def hessian(theta):
-        return sum(np.asarray(chunk_hessian(theta, rows, w)) for rows, w in chunks())
+        out = np.zeros((directions.size // len(names), len(names)))
+        for rows, w in chunks():
+            out += np.concatenate([products(theta, rows, w, block) for block in directions])
+        return out[: len(names)]
 
     start = np.array(list(registry.free_betas_init_values.values()))
     lower = np.array([-np.inf if low is None else low for low, _ in registry.bounds])

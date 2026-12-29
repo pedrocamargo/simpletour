@@ -129,9 +129,9 @@ social:
 
 `same_district` is the term to try first, when the survey's share of tours staying in the home district is above the
 model's: [calibrate it](calibration-targets.qmd#same-district) to that share. `district_pairs` are for the few flows
-between districts that stay wrong, such as across a harbour or a range. Calibration does not move them: set them by hand,
-and check the flows of a run. A pair from a district to itself adds to `same_district` there, and pairs given twice add
-up. Every id must be in the column.
+between districts that stay wrong, such as across a harbour or a range: [calibrate
+them](calibration-targets.qmd#district-pairs) to their shares, or set them by hand. A pair from a district to itself adds
+to `same_district` there, and pairs given twice add up. Every id must be in the column.
 
 Both are [merged](index.qmd#merging-purpose-entries) like any key, so a purpose's `district_pairs` replaces the list of
 `all`, and both are also keys of the `commute` entry of [work location](work-location.qmd) and of each level of [school

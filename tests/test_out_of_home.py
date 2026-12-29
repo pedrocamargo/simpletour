@@ -148,6 +148,7 @@ def test_targets_of_trips_can_leave_out_of_home_tours_out(demand_model, region, 
         "trip_distances": {"shopping": 3.0},
         "trip_departure_hours": {"work": {12: 0.02}},
         "trip_dest_purpose_shares": {"all": {"shopping": 0.2}},
+        "mode_trip_distances": {"walk": 1.0, "car_driver": 5.0},
     }
     path = tmp_path / "targets.yml"
 

@@ -85,6 +85,9 @@ def formed_survey(region, tmp_path_factory):
     most of the log cost"""
     folder = shutil.copytree(region.parent, tmp_path_factory.mktemp("forms") / "region")
     price_parking(folder)
+    land = pd.read_parquet(folder / "landuse.parquet")  # and by the tour at every other zone without an hourly rate
+    land.loc[(land.parking_rate == 0) & (land.index % 2 == 0), "parking_cost"] = 3.0
+    land.to_parquet(folder / "landuse.parquet", index=False)
 
     def forms(entries):
         entries["utility"]["all"] |= {

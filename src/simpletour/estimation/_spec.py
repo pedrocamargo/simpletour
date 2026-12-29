@@ -275,7 +275,7 @@ class Spec:
             `tour_destination`, `work_location` and `school_location`: zone ids.
         name : str, optional
             The beta's, by default `survey.<column>.<alternatives>`: no key of the data, and of one term only. The same
-            call again returns the same beta and adds nothing.
+            call again, its alternatives in any order, returns the same beta and adds nothing.
         start, lower, upper : float, optional
             As `beta` takes them.
 
@@ -290,10 +290,11 @@ class Spec:
             raise ValueError(f"survey term of {column!r}: name the alternatives whose utility it enters")
         numbers = (int(a) if isinstance(a, float) and a.is_integer() else a for a in alternatives)
         names = list(dict.fromkeys(map(str, numbers)))
-        name = name or f"survey.{column}.{'.'.join(names)}"
+        term = (column, *sorted(names))
+        named = (given for given, (had, _) in self._survey_terms.items() if had == term)
+        name = name or next(named, f"survey.{column}.{'.'.join(names)}")
         if _element(name)[0] in self._known:
             raise ValueError(f"survey term of {column!r}: {name!r} is a key of the data, whose beta it would share")
-        term = (column, *sorted(names))
         if name in self._survey_terms:
             had, beta = self._survey_terms[name]
             if had != term:
@@ -610,7 +611,8 @@ class Result:
         raw = _unshared(yaml.safe_load(original) or {}) if original else {}
         assert self.data._write is not None
         written = self.data._write(raw, {place: _six(value) for place, value in self.values.items()})
-        path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
+        text = yaml.safe_dump(_unshared(raw), sort_keys=False, default_flow_style=None, width=120)  # no aliases
+        path.write_text(text, encoding="utf-8")
         try:
             loaded = getattr(load_coefficients(settings, ctx.landuse), name)
             for keys, term in written.items():

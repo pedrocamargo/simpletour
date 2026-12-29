@@ -13,6 +13,8 @@ from simpletour._steps.cars import log_income
 from simpletour.estimation._linear import linear, probes, zeroed
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from simpletour.estimation._spec import EstimationData
     from simpletour.estimation._survey import Survey
 
@@ -77,24 +79,47 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
         **{name: {column: zeroed(term) for column, term in section[name].items()} for name in by_column},
     }
 
-    def probe(place: str, name: str, one: float | dict) -> None:
+    def probe(name: str, one: float | dict) -> np.ndarray:
         ctx.coefficients = dataclasses.replace(coefficients, tour_frequency={purpose: zero | {name: one}})
+        return frequency.utility(ctx, *arguments)[row]
+
+    powers = {}  # of the box_cox coefficients
+
+    def add(place: str, name: str, one: float | dict) -> None:
         places.append(f"{purpose}.{place}")
-        columns.append(frequency.utility(ctx, *arguments)[row])
+        columns.append(probe(name, one))
+
+    # The coefficients of the term at `stem`, which `within` puts into the section's entry
+    def add_term(stem: str, name: str, term: dict, within: Callable[[dict], dict]) -> None:
+        of_coefficient = {_forms.places(stem, term)[k]: (s, p) for s, (k, p) in _forms.powers(term).items()}
+        for place, one in probes(stem, term, 1.0):
+            add(place, name, within(one))
+            if place in of_coefficient:
+                suffix, power = of_coefficient[place]
+                # at power 1 the probe is x + shift - 1 where the coefficient enters, and 0 elsewhere
+                shifted = probe(name, within(_forms.unit_power(one))) + 1
+                alternatives = np.column_stack([np.ones(len(row)), shifted])
+                powers[f"{purpose}.{place}"] = (f"{purpose}.{stem}.{suffix}", power, alternatives)
 
     for name in section:
         if name == "person_type":
             for key in zero[name]:
-                probe(f"{name}.{key}", name, zero[name] | {key: 1.0})
+                add(f"{name}.{key}", name, zero[name] | {key: 1.0})
         elif name == "log_income":
-            probe(name, name, 1.0)
+            add(name, name, 1.0)
         elif name in by_column:
             for column, term in zero[name].items():
-                for place, one in probes(f"{name}.{column}", term, 1.0):
-                    probe(place, name, zero[name] | {column: one})
+                add_term(f"{name}.{column}", name, term, lambda one, c=column, of=zero[name]: of | {c: one})
         elif name != "constant":
-            for place, one in probes(name, zero[name], 1.0):
-                probe(place, name, one)
+            add_term(name, name, zero[name], lambda one: one)
+
+    # A term of the i-th tour is of the i-th instance's rows, on the utility of making it
+    def survey_terms(column: str, names: list[str]) -> dict[int, np.ndarray]:
+        tours_made = {str(i): i for i in range(1, most + 1)}
+        if unknown := [n for n in names if n not in tours_made]:
+            raise ValueError(f"unknown tour {unknown[0]!r}; expected 1 to {most}")
+        x = survey._values(column, persons=persons[row])
+        return {1: x * np.isin(instance, [tours_made[n] for n in names])}
 
     weight = survey.weights["persons"][persons][row]
     return linear(
@@ -111,4 +136,6 @@ def tour_frequency(survey: Survey, purpose: str) -> EstimationData:
             "household_id": population.household_id[household[persons][row]],
             "person_id": population.person_id[persons][row],
         },
+        survey_terms,
+        powers,
     )

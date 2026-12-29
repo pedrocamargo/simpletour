@@ -12,7 +12,7 @@ from simpletour import _forms
 from simpletour.estimation._spec import EstimationData, Spec, _element, _loaded
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from simpletour._model import DemandModel
 
@@ -40,6 +40,17 @@ def term_columns(place: str, term: dict, x: np.ndarray, codes: np.ndarray | None
     return dict(zip(_forms.places(place, term), _forms.basis(term, x, codes), strict=True))
 
 
+def power_columns(
+    place: str, term: dict, x: np.ndarray, codes: np.ndarray | None = None
+) -> dict[str, tuple[str, float, np.ndarray]]:
+    """Of each box_cox coefficient of the term at `place`, by the coefficient's place: the place of its power, the
+    file's power, and x + shift where the coefficient enters, 1 elsewhere, of x's shape"""
+    if not (found := _forms.powers(term)):
+        return {}
+    places, bases = _forms.places(place, term), _forms.basis(_forms.unit_power(term), x, codes)
+    return {places[k]: (f"{place}.{suffix}", power, bases[k] + 1) for suffix, (k, power) in found.items()}
+
+
 def linear(
     model: DemandModel,
     name: str,
@@ -51,6 +62,8 @@ def linear(
     log_probability: np.ndarray,
     dropped: dict[str, int],
     ids: dict[str, np.ndarray],
+    survey: Callable[[str, list[str]], dict[Any, np.ndarray]] | None = None,
+    powers: dict[str, tuple[str, float, np.ndarray]] | None = None,
 ) -> EstimationData:
     """A logit whose utility of alternative `a` is the sum of `spec[place] * columns[i][:, a]`
 
@@ -75,12 +88,18 @@ def linear(
         The observations left out, by reason.
     ids : dict
         int64 (n) by name, such as `household_id`: the first columns of the table.
+    survey : callable, optional
+        `EstimationData._survey`, by alternative.
+    powers : dict, optional
+        Of the places that are box_cox coefficients, by place: the place of the power, the file's power and x + shift,
+        float64 (n, alternatives), 1 where the coefficient doesn't enter; as `power_columns` gives them.
     """
     ctx = model._context
     alternatives = columns[0].shape[1]
     table = ids | {"choice": choice, "weight": weight}
     values = {}
     used: dict[str, list[int]] = {}  # the alternatives that each place enters
+    powered: dict[str, tuple[str, list[str]]] = {}
     for place, column in zip(places, columns, strict=True):
         stem, i = _element(place)
         value = _loaded(ctx.coefficients, ctx.settings, file, stem)
@@ -96,6 +115,10 @@ def linear(
         for element, (number, own) in parts.items():
             values[element], used[element] = number, own
             table |= {f"x.{element}.{a}": column[:, a] for a in own}
+            if powers and element in powers:
+                power_place, values[power_place], shifted = powers[element]
+                table |= {f"shift.{element}.{a}": shifted[:, a] for a in own}
+                powered |= {f"x.{element}.{a}": (power_place, [f"shift.{element}.{a}"]) for a in own}
 
     def loglike(spec: Spec) -> Any:
         from biogeme import models
@@ -104,7 +127,10 @@ def linear(
         utilities: dict[int, Any] = {a: Numeric(0.0) for a in range(alternatives)}
         for place, entered in used.items():
             for a in entered:
-                utilities[a] = utilities[a] + spec._at(place) * Variable(f"x.{place}.{a}")
+                utilities[a] = utilities[a] + spec._at(place) * spec._variable(f"x.{place}.{a}")
+        for a in utilities:
+            for extra in spec._extra(a):
+                utilities[a] = utilities[a] + extra
         return models.loglogit(utilities, None, Variable("choice"))
 
     return EstimationData(
@@ -116,4 +142,6 @@ def linear(
         dropped=dropped,
         values=values,
         loglike=loglike,
+        _powers=powered,
+        _survey=survey,
     )

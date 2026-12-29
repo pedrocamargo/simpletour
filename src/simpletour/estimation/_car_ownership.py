@@ -10,6 +10,7 @@ import numpy as np
 from simpletour import _forms
 from simpletour._steps import cars, logsums
 from simpletour.estimation._linear import linear, probes, zeroed
+from simpletour.estimation._spec import by_alternative
 
 if TYPE_CHECKING:
     from simpletour.estimation._spec import EstimationData
@@ -32,6 +33,7 @@ def car_ownership(survey: Survey) -> EstimationData:
         for section, entries in coefficients.items()
     }
     places, columns = [], []
+    powers = {}  # of the box_cox coefficients
     unreachable = np.zeros(len(choice), bool)  # households without a destination for a logsum of a term
     elements = np.eye(cars.N_CARS).tolist()  # one element 1, everything else 0
 
@@ -47,9 +49,11 @@ def car_ownership(survey: Survey) -> EstimationData:
                     places.append(f"{section}.{name}[{c}]")
                     columns.append(probe(section, name, element))
                 continue
+            stem = f"{section}.{name}"
+            of_coefficient = {_forms.places(stem, term)[k]: (s, p) for s, (k, p) in _forms.powers(term).items()}
             for c, element in enumerate(elements):
                 used = any(coefficient[c] for coefficient in _forms.coefficients(term))
-                for place, one in probes(f"{section}.{name}", term, element):
+                for place, one in probes(stem, term, element):
                     column = probe(section, name, one)
                     if not used:  # as the engine, which skips a zero term: the logsum may be -inf
                         column[np.isinf(column)] = 0.0
@@ -57,6 +61,11 @@ def car_ownership(survey: Survey) -> EstimationData:
                         unreachable |= np.isinf(column).any(axis=1)
                     places.append(f"{place}[{c}]")
                     columns.append(column)
+                    if place in of_coefficient:
+                        suffix, power = of_coefficient[place]
+                        # at power 1 the probe is x + shift - 1 where the coefficient enters, and 0 elsewhere
+                        shifted = probe(section, name, _forms.unit_power(one)) + 1
+                        powers[f"{place}[{c}]"] = (f"{stem}.{suffix}", power, shifted)
 
     keep = ~unreachable
     weight = survey.weights["households"][keep]
@@ -72,4 +81,9 @@ def car_ownership(survey: Survey) -> EstimationData:
         log_probability[keep],
         dropped,
         {"household_id": ctx.population.household_id[keep]},
+        by_alternative(
+            lambda column: survey._values(column, households=np.flatnonzero(keep)),
+            {str(c): c for c in range(cars.N_CARS)},
+        ),
+        {place: (power_place, power, shifted[keep]) for place, (power_place, power, shifted) in powers.items()},
     )

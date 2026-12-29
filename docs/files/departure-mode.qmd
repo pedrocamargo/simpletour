@@ -124,9 +124,9 @@ side_by_side({p: merged(f["nesting"], p) for p in purposes()})
 | `parking_share` | multiplier: share of the destination's [parking](#parking), per tour and by the hour, that a tour pays |
 | `passenger_cost_share` | multiplier: share of the operating cost and tolls that a car passenger pays |
 | `log_cost` | $\lambda$, per unit of ln(1 + currency) of each payment, beside `cost` ([forms of cost](#cost-forms)) |
-| `cost_income_elasticity` | $\eta$, elasticity of the cost coefficients to household income; fixed |
+| `cost_income_elasticity` | $\eta$, elasticity of the cost coefficients to household income |
 | `income_reference` | $y_0$, in the households' income unit; needed with `cost_income_elasticity` |
-| `cost_distance_elasticity` | $\alpha$, elasticity of the cost coefficients to road distance; fixed |
+| `cost_distance_elasticity` | $\alpha$, elasticity of the cost coefficients to road distance |
 | `cost_distance_reference` | $d_0$, km; needed with `cost_distance_elasticity` |
 | `cost_distance_minimum` | $d_{min}$, km, above 0: shorter legs are damped as legs of this length; 1 if left out |
 
@@ -194,8 +194,8 @@ When to use each:
   for which it gives 0.248 for commuting and 0.315 for other trips. Keep it below 1, so that a longer drive never costs
   less, and set `cost_distance_minimum` to keep short trips from becoming very sensitive.
 
-[Mode choice estimation](../concepts/estimation.qmd) estimates `log_cost` with the other coefficients, and holds the
-other keys at the file's values.
+[Mode choice estimation](../concepts/estimation.qmd#cost-elasticities) estimates `log_cost` and the two elasticities
+with the other coefficients, and holds the other keys at the file's values.
 
 With `cost_income_elasticity` the model has a VoT band for every income band. Tours take the factor of their own
 household; destination logsums, and the choices and welfare that read them, the mean factor of the households of the

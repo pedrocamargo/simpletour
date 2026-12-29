@@ -60,7 +60,7 @@ docs = [
     "py7zr",  # packs the example models for download
     # makes the example models' synthetic populations; the release on PyPI needs numpy<2
     "populationsim @ git+https://github.com/ActivitySim/populationsim@64449c8a0c34",
-    "biogeme==3.3.5; python_version >= '3.12'",  # for the estimation example
+    "biogeme==3.3.5; python_version >= '3.12'",  # for the estimation examples
 ]
 lint = ["ruff==0.17.8", "ty==1.5.0", "overturemaps", { include-group = "docs" }]  # ty reads docs/ and the examples' imports
 

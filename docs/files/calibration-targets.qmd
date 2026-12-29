@@ -406,9 +406,9 @@ A `same_district_shares` target is the share of a purpose's tours whose primary 
 usual location, is in the district of the home zone, as a survey or the Census journey-to-work flows give it. The
 districts are those of [`districts`](settings.qmd) in the settings, which the target needs. Calibration moves the
 purpose's [`same_district`](tour-destination.qmd#districts), from 0 where the file has none, and those of its segments
-by the same amount, by the change of the log-odds of the share; `district_pairs` stay, unless [pair
-shares](#district-pairs) move them. Use it where the model sends too many, or too few, tours out of their district while
-their mean distance is about right: both can have a target.
+by the same amount, by the change of the log-odds of the share, between -10 and 10; `district_pairs` stay, unless
+[pair shares](#district-pairs) move them. Use it where the model sends too many, or too few, tours out of their district
+while their mean distance is about right: both can have a target.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 same_district_shares:
@@ -434,8 +434,8 @@ district_pair_shares:
 Calibration moves the value of the pair in [`district_pairs`](tour-destination.qmd#districts), from 0 where the file has
 none and between -10 and 10, by the change of the log-odds of the share; with several pairs from a district, against its
 destinations without a target, as mode constants are. Pairs without a target keep their values. A home district without
-a tour of the purpose is an error, and a pair whose share is still 0 after two steps is skipped with a warning. In the
-report, `category` is the pair, such as `1->2`.
+a tour of the purpose is an error, and a pair whose share is still 0 after two steps is skipped with a warning and keeps
+the value it had. In the report, `category` is the pair, such as `1->2`.
 
 The steps of pairs and of same-district shares, which move one another, are halved when a share crosses its target, and
 doubled back while it stays on one side.
@@ -446,10 +446,12 @@ they set the share staying in it. Where they do so from every home district, not
 which is then an error: leave it out with a whole matrix of flows.
 
 For commuting, the Census journey-to-work flows by district of residence and of work give the shares: divide each flow
-by all the commuters living in `from`, those who stay included. Shadow pricing fills every zone's jobs and school
-places, so the flows of work and education into a district can't exceed what it holds. The model's shares are of
-simulated, whole tours (a worker with two work tours counts twice, and one who doesn't commute that day not at all), so
-a small flow may not reach the tolerance.
+by all the commuters living in `from`, those who stay included. Under shadow pricing the flows of work and education
+into a district are fixed by its jobs or places, so the pair targets must agree with them, as census flows do where the
+land use comes from the same census. A district's shadow prices trade off against its pairs, so calibrated work pair
+values can differ from the true ones while every share is met. The model's shares are of simulated, whole tours (a
+worker with two work tours counts twice, and one who doesn't commute that day not at all), so a small flow may not reach
+the tolerance.
 
 ## Work from home
 

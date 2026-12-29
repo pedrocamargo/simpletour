@@ -1,9 +1,9 @@
 # %% [raw]
 # ---
 # title: "Calibrating a base year"
-# description: "Calibrate on the skims of a base run, save the coefficients and run the calibrated model."
+# description: "Calibrate on the skims of a base run, run the calibrated model, and calibrate to the other targets."
 # categories: [Calibration]
-# order: 14
+# order: 15
 # ---
 
 # %% [markdown]
@@ -14,6 +14,7 @@
 # %%
 import logging
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -24,6 +25,8 @@ from aequilibrae.project.project import Project
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
+sys.path.insert(0, str(root))  # for the run module
+from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 # %% [markdown]
 # ## The base run
@@ -47,12 +50,17 @@ with Project.open(root) as project:
 # | `tour_distances` | mean road km to the primary destination | destination distance terms |
 # | `departure_hours`, `return_hours` | share of a purpose's departures and returns by clock hour | hour terms |
 # | `tour_durations` | share of a purpose's tours by hours from the outbound to the return departure | duration terms |
-# | `stop_rates` | stops per tour on the way out and back | stop frequency constants |
+# | `stop_rates` | share of tours with stops on the way out and back | stop frequency constants |
+# | `stops_per_leg` | share of legs with 0 to 3 stops | stop number constants and, with 0, frequency constants |
 # | `car_ownership` | share of households with 0, 1, 2 and 3 or more cars | car ownership constants |
 # | `zone_arrivals` | trips per day arriving at a zone (special generators) | destination and stop zone constants |
 # | `work_from_home` | share of workers at home, full time, by hybrid tier or on the day | work-from-home constants |
+# | `trip_mode_shares`, `trip_distances`, `trip_departure_hours` | the same of trips | as those of tours |
+# | `out_of_home_rates`, `_purposes`, `_mode_shares`, `_distances`, `_hours` | of out-of-home tours | their values |
 #
 # Targets are positive, and shares add up to at most 1; the modes, hours or numbers of cars not listed share the rest.
+# Several of them can also be by segment, column or district. The [reference](../files/calibration-targets.qmd) has
+# every section.
 
 # %% [markdown]
 # The example's targets are the mode shares of the journey to work in the 2021 Census.
@@ -117,17 +125,19 @@ _ = ax.set(title="Relative error over all targets", xlabel="iteration of both ro
 # %% [markdown]
 # ## The report
 #
-# One row per target, with the model value before the first round and after the last.
+# One row per target, with the model value before the first round and after the last. `goal` is the value that a
+# target was met against where that differs from the target, as where listed shares are rescaled.
 
 # %%
+report["goal"] = report.goal.fillna(report.target)
 report.round(4)
 
 # %%
 # thumbnail: 2
-values = report.set_index(report.purpose + ": " + report.category)[["target", "initial", "final"]]
+values = report.set_index(report.purpose + ": " + report.category)[["goal", "initial", "final"]]
 ax = values.plot.barh(figsize=(8, 1 + 0.5 * len(values)), width=0.8)
 ax.invert_yaxis()
-_ = ax.set(title="Targets, and the model before and after", ylabel="")
+_ = ax.set(title="Goals, and the model before and after", ylabel="")
 
 # %% [markdown]
 # ## What changed
@@ -177,3 +187,38 @@ both.round(3)
 ax = both.plot.barh(figsize=(8, 1 + 0.35 * len(both)), width=0.8)
 ax.invert_yaxis()
 _ = ax.set(title="Mode shares of the calibrated run", xlabel="share of the purpose's tours", ylabel="")
+
+# %% [markdown]
+# ## Other targets
+#
+# A second file has targets of the other kinds: by the household's car sufficiency and by person type, stops per leg,
+# trips, with the trips of [out-of-home tours](out_of_home.ipynb) left out or counted, and out-of-home tours. Their
+# values are assumptions, not data of Mount Isa.
+
+# %%
+more = root / "development" / "calibration_targets_features.yml"
+print(more.read_text(encoding="utf-8"))
+
+# %% [markdown]
+# It goes on from the calibrated coefficients, on the skims of the calibrated run:
+
+# %%
+model = last_run(root)
+model.load_coefficients(files / "calibrated")
+report = model.calibrate(more, max_iterations=30)
+report["goal"] = report.goal.fillna(report.target)
+report.round(4)
+
+# %% [markdown]
+# The relative error of each target against its goal, before and after. A share of a few hundred tours, such as those
+# of the hours of the out-of-home tours, may stay a tour or two from its goal, outside the tolerance of 1%:
+
+# %%
+labels = report.measure + ": " + report.purpose + " " + report.category.astype(str)
+error = pd.DataFrame(
+    {name: (report[column] / report.goal - 1).abs() for name, column in (("before", "initial"), ("after", "final"))}
+).set_index(labels)
+ax = error.plot.barh(figsize=(8, 1 + 0.3 * len(error)), width=0.8)
+ax.axvline(0.01, color="grey", linestyle=":")
+ax.invert_yaxis()
+_ = ax.set(title="Error of each target", xlabel="|model / goal - 1|", ylabel="")

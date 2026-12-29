@@ -1,0 +1,37 @@
+# Targets of the calibration example, to show the kinds of target. But for the work mode shares of the Census, their
+# values are not data of Mount Isa: they are assumptions, near what the example model gives.
+
+mode_shares: # share of the purpose's tours, as in calibration_targets.yml
+  work: {car_driver: 0.8490, car_passenger: 0.0956, walk: 0.0480, bike: 0.0074}
+
+tour_rates: # tours per person and day, of all persons and by the household's car sufficiency
+  shopping: {all: 0.1, by: car_sufficiency, values: {0: 0.08, 1: 0.09}}
+
+tour_distances: # mean road km from home, of all tours and of those of one person type
+  shopping: {all: 2.0, by: person_type, values: {retired: 1.8}}
+
+stops_per_leg: # share of the legs with stops, over all purposes, with 1, 2 and 3 stops
+  all: {1: 0.75, 2: 0.19, 3: 0.06}
+
+trip_mode_shares: # share of the purpose's trips
+  out_of_home: left_out # without the two trips of each out-of-home tour
+  social: {car_driver: 0.45, walk: 0.22}
+
+trip_distances: # mean road km of the purpose's trips
+  out_of_home: counted # with them, the default
+  work: 2.8
+
+out_of_home_rates: # out-of-home tours per anchor tour
+  work: 0.10
+
+out_of_home_purposes: # share of the out-of-home tours from work
+  work: {work: 0.6, shopping: 0.1}
+
+out_of_home_mode_shares: # share of all out-of-home tours
+  all: {car_driver: 0.75, walk: 0.16}
+
+out_of_home_distances: # mean road km from the anchor
+  all: 2.0
+
+out_of_home_hours: # share of the out-of-home tours from work leaving in the clock hour
+  work: {12: 0.22, 13: 0.16}

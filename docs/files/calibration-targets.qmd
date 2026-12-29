@@ -475,7 +475,8 @@ zone_arrivals:
 ## Example
 
 The example model's targets are the mode shares of the journey to work in the 2021 Census. It is not calibrated to them;
-the [calibration example](../examples/calibration.ipynb) does that.
+the [calibration example](../examples/calibration.ipynb) does that. It goes on to
+`development/calibration_targets_features.yml`, with targets of the other kinds, whose values are assumptions.
 
 ```{python}
 code("development/calibration_targets.yml", example())

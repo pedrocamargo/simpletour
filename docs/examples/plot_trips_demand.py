@@ -3,11 +3,11 @@
 # title: "Trips and demand matrices"
 # description: "Turn tours into trips and trips into the demand matrices of each period."
 # categories: [Step by step]
-# order: 8
+# order: 9
 # ---
 
 # %% [markdown]
-# A tour is two legs, and a leg with a stop is two trips. Car driver trips are vehicle trips; the other modes are person
+# A tour is two legs, and each stop on a leg adds a trip. Car driver trips are vehicle trips; the other modes are person
 # trips. The matrices of each period go to assignment.
 
 # %%

@@ -75,7 +75,7 @@ The land use, in the `zones` layer of `project_database.sqlite`:
 Travel Survey, Toowoomba 2019-20, State of Queensland (Department of Transport and Main Roads).
 
 `development/calibration_targets.yml`: based on Australian Bureau of Statistics data, Census 2021, General Community
-Profile, table G62.
+Profile, table G62. `development/calibration_targets_features.yml` has its work mode shares, and assumed values.
 
 ## Also consulted, not reproduced
 

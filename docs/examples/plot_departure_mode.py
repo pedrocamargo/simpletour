@@ -1,7 +1,7 @@
 # %% [raw]
 # ---
 # title: "Departure time and mode"
-# description: "Mode shares and departure hours of every tour, and the response to a parking charge."
+# description: "Mode shares and departure hours of every tour, departure terms by mode, and a parking charge."
 # categories: [Step by step]
 # order: 6
 # ---
@@ -23,6 +23,8 @@ import pandas as pd
 import yaml
 from aequilibrae.project.project import Project
 
+from simpletour import departure_shares
+
 temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # removed when the example ends
 root = Path(shutil.copytree("mount_isa", Path(temporary.name) / "mount_isa"))  # a copy of the example's project
 files = root / "demand_model"  # the demand model's files
@@ -31,7 +33,8 @@ from run.simpletour_aequilibrae import last_run  # noqa: E402  # ty: ignore
 
 # %% [markdown]
 # The coefficients are those of [`departure_mode.yml`](../files/departure-mode.qmd), whose page prints the example's:
-# nesting, level of service, constants by car sufficiency and the hourly terms of each purpose.
+# nesting, level of service, constants by car sufficiency, the hourly terms of each purpose and the
+# [shifts of them by mode](../files/departure-mode.qmd#mode-departure), here of the car driver's departure hours.
 
 # %% [markdown]
 # ## Run
@@ -93,6 +96,55 @@ ax.set(title="Work tours", xlabel="return", ylabel="outbound")
 _ = fig.colorbar(image, ax=ax, label="share")
 
 # %% [markdown]
+# ## Departure terms by mode
+#
+# The hourly terms are shared by every mode, so modes differ in timing only as far as their times and costs differ by
+# period. `mode_departure` names a CSV file that shifts them by mode, here the car driver's departure hours of escort,
+# shopping, personal business and social tours. What the terms alone give, as though travel times were the same all day
+# ([](`~simpletour.departure_shares`) with a `mode`):
+
+# %%
+purposes = ["escort", "shopping", "personal_business", "social"]
+fig, axes = plt.subplots(1, 4, figsize=(12, 3.2), sharey=True, layout="constrained")
+for ax, purpose in zip(axes, purposes, strict=True):
+    for mode, label in ((None, "other modes"), ("car_driver", "car driver")):
+        shares = departure_shares(files / "settings.yml", purpose, mode=mode)
+        ax.plot(shares.sum(axis=1).to_numpy(), label=label)
+    ax.set(title=purpose.replace("_", " "), xlabel="outbound hour")
+    ax.set_xticks(range(0, 24, 4), shares.index[::4], rotation=45, fontsize=8)
+axes[0].set_ylabel("share of tours")
+_ = axes[0].legend(fontsize=8)
+
+# %% [markdown]
+# In a run, the shifts also act in the destination logsums, as they change what the mode is worth. Without them, on the
+# same skims: the car driver's tours leaving home in each period.
+
+# %%
+settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
+shutil.copytree(files / "coefficients", files / "unshifted")
+file = files / "unshifted" / "departure_mode.yml"
+coefficients = yaml.safe_load(file.read_text(encoding="utf-8"))
+del coefficients["mode_departure"]
+_ = file.write_text(yaml.safe_dump(coefficients, sort_keys=False), encoding="utf-8")
+settings["coefficients"] = "unshifted"
+_ = (files / "settings_unshifted.yml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
+
+
+def run(settings_file):
+    """A run of the demand model on the skims of the run above"""
+    demand_model = last_run(root, files / settings_file)
+    demand_model.run()
+    return demand_model.tours
+
+
+shifted, unshifted = run("settings.yml"), run("settings_unshifted.yml")
+both = {
+    name: t[t.purpose.isin(purposes) & (t["mode"] == "car_driver")].out_period.value_counts(sort=False)
+    for name, t in (("without shifts", unshifted), ("with shifts", shifted))
+}
+pd.DataFrame(both).assign(change=lambda t: t["with shifts"] - t["without shifts"])
+
+# %% [markdown]
 # ## A parking charge
 #
 # Add 10, in the model's currency, to the daily parking cost of the five zones with most jobs, and run the model again
@@ -106,18 +158,11 @@ charged = landuse[[f"emp_{sector}" for sector in model.settings.sectors]].sum(ax
 landuse.loc[charged, model.settings.parking_cost_column] += 10
 landuse.reset_index().to_parquet(files / "landuse_charged.parquet")
 settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
+settings["coefficients"] = "coefficients"
 settings["inputs"]["landuse"] = "landuse_charged.parquet"
 _ = (files / "settings_charged.yml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
 
-
-def run(settings_file):
-    """A run of the demand model on the skims of the run above"""
-    demand_model = last_run(root, files / settings_file)
-    demand_model.run()
-    return demand_model.tours
-
-
-before, after = run("settings.yml"), run("settings_charged.yml")
+before, after = shifted, run("settings_charged.yml")
 pd.DataFrame(
     {
         name: t["mode"][t.destination_id.isin(charged)].value_counts(sort=False)

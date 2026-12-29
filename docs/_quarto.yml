@@ -150,6 +150,7 @@ website:
             - examples/estimation_destinations.ipynb
             - examples/estimation_box_cox.ipynb
             - examples/estimation_survey_terms.ipynb
+            - examples/estimation_large_survey.ipynb
         - section: "Calibration"
           contents:
             - examples/calibration.ipynb

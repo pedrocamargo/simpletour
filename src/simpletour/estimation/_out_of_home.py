@@ -17,6 +17,7 @@ from simpletour._data.settings import OUT_OF_HOME_DURATIONS as DURATIONS
 from simpletour._data.settings import OUT_OF_HOME_MOST, _merge_purpose, usual_purposes
 from simpletour._steps import measures, parking
 from simpletour._steps.common import zone_constants
+from simpletour.estimation._linear import power_columns
 from simpletour.estimation._spec import EstimationData, Result, _element, _purpose_key, _six
 
 if TYPE_CHECKING:
@@ -146,7 +147,8 @@ class _Places:
 
     def __init__(self) -> None:
         self.values: dict[str, float | list[float]] = {}
-        self.slots: dict[str, tuple[tuple, int]] = {}  # the path of its term in the file, and its position there
+        # The path of its term in the file, and its position there, or the suffix of a power
+        self.slots: dict[str, tuple[tuple, int | str]] = {}
         self.terms: dict[tuple, dict] = {}
         self.sizes: dict[str, dict] = {}  # the size weights of each purpose
 
@@ -159,6 +161,10 @@ class _Places:
             self.values[place], self.slots[place] = coefficient, (path, k)
         self.terms[path] = term
         return term, places
+
+    def power(self, path: tuple, place: str, power: float) -> None:
+        """Add the place of a power of the term at `path`"""
+        self.values[place], self.slots[place] = power, (path, place.removeprefix(".".join(map(str, path)) + "."))
 
 
 def _number_constants(survey: Survey, anchor: int, anchors: list[int], most: int) -> list[float]:
@@ -212,7 +218,8 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
 
         out: dict[tuple, dict] = {}  # the terms to put, by path
         removed = []  # the paths of purposes that a value of `all` replaces
-        for place, value in values.items():
+        # The powers last: they go to the term that has the coefficients
+        for place, value in sorted(values.items(), key=lambda item: item[0].endswith(".power")):
             stem, i = _element(place)
             keys = stem.split(".")
             by_purpose = _purpose_key("out_of_home", stem)
@@ -222,6 +229,11 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
                 targets = [target for target in concrete if target in places.slots]
             for target in targets:
                 path, k = places.slots[target]
+                if isinstance(k, str):  # a power: of the term of `all`, where only that one is written
+                    of_all = (*path[:1], "all", *path[2:])
+                    at = of_all if of_all in out and path not in out else path
+                    _forms.set_power(out.setdefault(at, copy.deepcopy(places.terms[path])), k, value)
+                    continue
                 at = path
                 if by_purpose is not None and target != stem and i is None:  # the whole of it, under `all`
                     at = (*path[:by_purpose], "all", *path[by_purpose + 1 :])
@@ -271,6 +283,7 @@ def _logit(
     dropped: dict[str, int],
     sizes: Sequence[tuple[str, int, str]] = (),
     offset: np.ndarray | None = None,
+    powered: dict[str, tuple[str, list[str]]] | None = None,
 ) -> EstimationData:
     """A logit whose utility of alternative j is its offset, the sum of coefficient k of each entry's place times its
     column, and with `sizes` the ln of the sum of their places times their columns
@@ -283,6 +296,8 @@ def _logit(
         Place, alternative and column of the terms of the size.
     available : np.ndarray
         bool (n, alternatives).
+    powered : dict, optional
+        `EstimationData._powers`.
     """
     n, alternatives = available.shape
     offset = np.zeros((n, alternatives)) if offset is None else np.where(available, offset, 0.0)
@@ -321,7 +336,7 @@ def _logit(
         for place, k, j, column in entries:
             coefficient = held(place, k)
             if not (isinstance(coefficient, (int, float)) and coefficient == 0):
-                utilities[j] = utilities[j] + coefficient * Variable(column)
+                utilities[j] = utilities[j] + coefficient * spec._variable(column)
         if sizes:
             for j in range(alternatives):
                 size = sum(held(place, None) * Variable(column) for place, of, column in sizes if of == j)
@@ -338,6 +353,7 @@ def _logit(
         values=places.values,
         loglike=loglike,
         _write=_writer(survey, places),
+        _powers=powered or {},
     )
 
 
@@ -382,7 +398,7 @@ def out_of_home_number(survey: Survey) -> EstimationData:
 
     person, zone = tours.person_index[rows], tours.destination[rows]
     measures.prepare(ctx, False)
-    places, columns, entries = _Places(), {}, []
+    places, columns, entries, powered = _Places(), {}, [], {}
 
     def add(path: tuple, node: Any, x: np.ndarray, of_purpose: np.ndarray) -> None:
         term, names = places.term(path, node, most)
@@ -390,6 +406,12 @@ def out_of_home_number(survey: Survey) -> EstimationData:
             columns[place] = np.zeros(len(rows))
             columns[place][of_purpose] = basis
             entries.extend((place, k, k + 1, place) for k in range(most))
+        stem = ".".join(map(str, path))
+        for place, (power_place, power, shifted) in power_columns(stem, term, x[of_purpose]).items():
+            places.power(path, power_place, power)
+            columns[f"shift.{place}"] = np.ones(len(rows))
+            columns[f"shift.{place}"][of_purpose] = shifted
+            powered[place] = (power_place, [f"shift.{place}"])
 
     for r in np.unique(tours.purpose[rows]).tolist():
         purpose = settings.purposes[r]
@@ -420,6 +442,7 @@ def out_of_home_number(survey: Survey) -> EstimationData:
         weight,
         _ids(survey, rows),
         dropped,
+        powered=powered,
     )
 
 
@@ -540,6 +563,7 @@ def out_of_home_destination(survey: Survey, *, alternatives: int | None = None) 
     km = road[anchor[:, None], zones]
     km = np.where(np.isfinite(km), km, 0)
     places, columns, entries, sizes = _Places(), {}, [], []
+    powered = {}
 
     def add(place: str, values: np.ndarray, k: int | None = None) -> None:
         for j in range(width):
@@ -550,9 +574,15 @@ def out_of_home_destination(survey: Survey, *, alternatives: int | None = None) 
     for r in np.unique(purpose).tolist():
         name = settings.purposes[r]
         of = (purpose == r)[:, None]
-        term, names = places.term(("destination", name, "distance"), entry[r].get("distance"))
+        path = ("destination", name, "distance")
+        term, names = places.term(path, entry[r].get("distance"))
         for place, basis in zip(names, _forms.basis(term, km), strict=True):
             add(place, np.where(of, basis, 0))
+        for place, (power_place, power, shifted) in power_columns(".".join(path), term, km).items():
+            places.power(path, power_place, power)
+            for j in range(width):
+                columns[f"shift.{place}.{j}"] = np.where(of, shifted, 1)[:, j]
+                powered[f"{place}.{j}"] = (power_place, [f"shift.{place}.{j}"])
         _, names = places.term(("destination", name, "same_zone"), entry[r].get("same_zone"))
         add(names[0], (of & (zones == anchor[:, None])).astype(np.float64))
         places.sizes[name] = entry[r]["size"]
@@ -576,6 +606,7 @@ def out_of_home_destination(survey: Survey, *, alternatives: int | None = None) 
         dropped,
         sizes=sizes,
         offset=const[purpose[:, None], zones] + correction,
+        powered=powered,
     )
 
 

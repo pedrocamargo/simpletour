@@ -197,6 +197,7 @@ A parameter is a **key** of a coefficient file, dotted, such as `utility.all.wal
 | `spec[key]` | What the key holds now |
 | `spec.hours(purpose, out_hour, ret_hour, duration)` | The 72 hour terms of a purpose on three bases |
 | `spec.mode_hours(purpose, mode, out_hour, ret_hour, duration)` | The 72 [shifts of a mode](../files/departure-mode.qmd#mode-departure) on three bases |
+| `spec.survey_term(column, *alternatives, name=None, start=0.0, lower=None, upper=None)` | A [term of the estimation alone](#survey-terms) |
 
 A key under `all` sets every purpose, and a later call for one purpose overrides it, as in the
 [files](../files/index.qmd#merging-purpose-entries). The keys are those of the data: a purpose that it doesn't hold raises a
@@ -229,6 +230,73 @@ spec.hours(
 
 [`to_biogeme`](`~simpletour.estimation.to_biogeme`) returns the `BIOGEME` object of a specification without running it,
 for Biogeme's own options.
+
+## Box-Cox powers {#box-cox}
+
+The power of a [`box_cox` term](../files/forms.qmd#box_cox) of the file is a key too: the place of the term followed by
+`.power`. Freed, it is estimated jointly with the other betas, with Biogeme's `BoxCox` of $x + s$, and starts at the
+file's power. `write` puts the estimate back into the term.
+
+```python
+# departure_mode.yml: distance: {walk: {form: box_cox, power: 0.5, value: -0.6}}
+data = estimation.mode_choice(survey)
+spec = estimation.Spec(data)
+spec.free("distance.walk.value", "distance.walk.power")
+```
+
+| Data | Terms whose power is a key | Such as |
+| --- | --- | --- |
+| `mode_choice` | `distance`, `person_columns`, `zone_columns` | `distance.walk.power` |
+| `tour_destination`, `work_location`, `school_location` | `distance`, `time`, `zone_columns`, also of segments | `shopping.distance.power`, `commute.segments.1.time.power` |
+| `car_ownership` | `terms`, `household_columns`, `zone_columns` | `terms.income.power` |
+| `tour_frequency` | `tours_so_far`, `income`, `person_columns`, `household_columns`, `zone_columns` | `shopping.income.power` |
+| `work_from_home` | `income_100k`, `person_columns`, `zone_columns` | `work_from_home.income_100k.power` |
+| `out_of_home_number`, `out_of_home_destination` | the terms of `number`; `distance` | `number.work.stay_hours.power` |
+
+- A term has one power for all its coefficients: the numbers of cars of car ownership, the two legs of a mode's
+  distance.
+- Of a term [`by`](../files/forms.qmd#by) code, each code's `box_cox` has its own: `<term>.by.<code>.power`.
+- $x + s$ must be positive wherever the term enters, or `free` raises: with `shift` 0, a distance of 0 won't do.
+- The power and the coefficient are correlated, and a term with little variation in $x$ identifies neither well. Check
+  the standard errors, and bound the power with `lower` and `upper` where it runs away.
+
+The `utility` terms of departure time and mode, such as `cost`, take no form, so they have no power.
+
+## Terms of the estimation alone {#survey-terms}
+
+Where surveys are pooled, or a survey has a quirk of its own, a term can take it up in the estimation without becoming
+part of the model, such as a constant by survey:
+
+```python
+# households.csv has wave_2024, 1 for the households of the later survey
+data = estimation.mode_choice(survey)
+spec = estimation.Spec(data)
+spec.survey_term("wave_2024", "walk")  # one constant on walk
+spec.survey_term("wave_2024", "walk_transit", "pnr", "knr", name="transit_2024")  # one for three modes
+spec.free("constants.all.walk")
+result = estimation.estimate(data, spec)
+result.estimates.loc[["survey.wave_2024.walk", "transit_2024"]]
+result.write("estimated")  # the files, without the survey terms
+```
+
+[`spec.survey_term(column, *alternatives)`](`~simpletour.estimation.Spec.survey_term`) adds a beta times the column to
+the utility of the alternatives. `estimate` reports it with the others, `write` writes nothing of it, and the model has
+no such term: it behaves as if the column were 0, so **code the column 0 for what the model is to represent**.
+
+The column is a numeric one of the survey's `tours`, `persons` or `households` table, in that order: the tours where the
+data is of tours, the persons where it is of tours or persons. A dummy for one purpose alone is a column of the tours.
+
+| Data | Alternatives |
+| --- | --- |
+| `mode_choice` | modes, for every purpose |
+| `departure_time` | `out_hour.<clock hour>`, `ret_hour.<clock hour>`, `duration.<hours>`: the beta enters, once, every hour pair that matches one, and is in the units of the hour terms |
+| `car_ownership` | `0` to `3` cars |
+| `tour_frequency` | the number of the tour made: `1` the first, `2` the second |
+| `work_from_home` | `commute`, `home`, and the hybrid tiers |
+| `tour_destination`, `work_location`, `school_location` | zone ids |
+
+A term on every alternative of a choice is not identified. The out-of-home data take no survey terms, and neither does
+`estimate_usual_location`, whose likelihood is not that of the data's table.
 
 ## Departure time and mode
 
@@ -395,8 +463,8 @@ both only where the standard errors bear it.
 A term on a column of the destination is `<section>.zone_columns.<column>`, and one of a [form](../files/forms.qmd) has
 a key per coefficient, such as `<section>.zone_columns.<column>.values.1`.
 
-The knots, edges, power and shift of a form are not estimated. To choose them, estimate with each candidate and compare
-the log-likelihoods.
+The [power](#box-cox) of a `box_cox` term can be estimated. The knots, edges and shift of a form are not: to choose
+them, estimate with each candidate and compare the log-likelihoods.
 
 ```python
 # tour_destination.yml, under shopping: distance: {form: spline, knots: [3, 7], values: [-0.4, -0.2, -0.1]}
@@ -412,7 +480,8 @@ of its segments.
 
 ## Car ownership and tour frequency
 
-Both are linear in their coefficients, whatever the [forms](../files/forms.qmd) of their terms. [`car_ownership`](`~simpletour.estimation.car_ownership`) has a row per
+Both are linear in their coefficients, whatever the [forms](../files/forms.qmd) of their terms (a freed
+[power](#box-cox) aside). [`car_ownership`](`~simpletour.estimation.car_ownership`) has a row per
 household, over 0, 1, 2 and 3 or more cars. [`tour_frequency`](`~simpletour.estimation.tour_frequency`) has a row per
 step of a purpose's chain of binary logits: whether a person with $i - 1$ tours makes an $i$-th.
 
@@ -424,8 +493,8 @@ step of a purpose's chain of binary logits: whether a person with $i - 1$ tours 
 The key of a linear term is the term itself. A term of another form has a key per coefficient, below the term's:
 `.value` (`log`, `box_cox`), `.linear` and `.log` (`linear_log`), `.values.<i>` for the pieces of a `spline` or the
 bands of `bands`, numbered from 0, and `.values.<category>` (`categories`); in car ownership, followed by `[c]`. Knots,
-edges, powers and shifts are not estimated. `write` writes each estimated term whole, into the purpose's entry of
-`tour_frequency.yml`.
+edges and shifts are not estimated; [Box-Cox powers](#box-cox) can be. `write` writes each estimated term whole, into
+the purpose's entry of `tour_frequency.yml`.
 
 ```python
 data = estimation.tour_frequency(survey, "shopping")

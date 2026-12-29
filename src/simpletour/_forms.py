@@ -23,6 +23,7 @@ data `codes` of those.
 
 from __future__ import annotations
 
+import copy
 import math
 from typing import Any
 
@@ -219,6 +220,35 @@ def set_coefficient(term: dict, k: int, value: float | list[float]) -> None:
         term["values"][k] = value
     else:
         term["values"][list(term["values"])[k]] = value
+
+
+def powers(term: dict) -> dict[str, tuple[int, float]]:
+    """Of each box_cox part of `term`: the place of its power after that of the term, `power` or `by.<code>.power`,
+    with the position of its coefficient among `coefficients` and the power"""
+    labels = [None, *term["values"]] if term["form"] == "by" else [None]
+    out, k = {}, 0
+    for label, (_, part) in zip(labels, parts(term), strict=True):
+        if part["form"] == "box_cox":
+            out["power" if label is None else f"by.{_label(label)}.power"] = (k, part["power"])
+        k += len(coefficients(part))
+    return out
+
+
+def set_power(term: dict, suffix: str, value: float) -> None:
+    """Set the power at `suffix`, one of `powers`"""
+    if term["form"] == "by":
+        of_codes = {f"by.{_label(label)}.power": part for label, part in term["values"].items()}
+        term = of_codes.get(suffix, term["term"])
+    term["power"] = value
+
+
+def unit_power(term: dict) -> dict:
+    """A copy of the term with every box_cox power 1, whose box_cox basis functions are x + shift - 1, and so 0 where
+    the part is not a chooser's"""
+    out = copy.deepcopy(term)
+    for suffix in powers(out):
+        set_power(out, suffix, 1.0)
+    return out
 
 
 def scale(term: dict, factor: float) -> None:

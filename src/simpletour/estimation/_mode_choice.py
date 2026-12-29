@@ -12,8 +12,8 @@ from simpletour import _terms as terms
 from simpletour._data.settings import DEPARTURE_TERMS
 from simpletour._steps import departure_mode
 from simpletour._steps.common import UNREACHABLE_KM, road_matrix, term_codes
-from simpletour.estimation._linear import term_columns
-from simpletour.estimation._spec import EstimationData
+from simpletour.estimation._linear import power_columns, term_columns
+from simpletour.estimation._spec import EstimationData, by_alternative
 
 if TYPE_CHECKING:
     from simpletour.estimation._spec import Spec
@@ -147,6 +147,7 @@ def mode_choice(survey: Survey) -> EstimationData:
             values[f"nesting.{purpose}.nest_scale.{modes.nests[n]}"] = float(coefficients.nest_scale[r, n])
         values[f"nesting.{purpose}.time_scale"] = float(coefficients.time_scale[r])
     of_column: dict[int, dict[str, str]] = {m: {} for m in offered}  # the table's column of each column term's place
+    powered: dict[str, tuple[str, list[str]]] = {}  # of the columns of the box_cox terms
     sections = {
         "person_columns": (coefficients.person_columns, "column", named),
         "zone_columns": (coefficients.zone_columns, "zone", zonal),
@@ -165,6 +166,10 @@ def mode_choice(survey: Survey) -> EstimationData:
                 for (key, column), coefficient in zip(basis.items(), _forms.coefficients(term), strict=True):
                     columns[f"basis.{key}"] = column
                     values[key], of_column[m][key] = coefficient, f"basis.{key}"
+                of_power = power_columns(place, term, columns[f"{prefix}.{name}"], codes)
+                for key, (power_place, power, shifted) in of_power.items():
+                    columns[f"shift.{key}"], values[power_place] = shifted, power
+                    powered[f"basis.{key}"] = (power_place, [f"shift.{key}"])
     # The distance terms: each basis function at the road km of the leg there plus at that of the leg back
     road = road_matrix(ctx, "distance")
     legs = road[sample.origin, sample.destination], road[sample.destination, sample.origin]
@@ -175,6 +180,14 @@ def mode_choice(survey: Survey) -> EstimationData:
         for key, out, ret, coefficient in zip(places, there, back, _forms.coefficients(term), strict=True):
             columns[f"basis.{key}"] = out + ret
             values[key], of_column[m][key] = coefficient, f"basis.{key}"
+        # A Box-Cox is of each leg: 1, whose transform is 0, where there is no path
+        of_legs = [power_columns(f"distance.{modes.names[m]}", term, km) for km in legs]
+        for key, (power_place, power, _) in of_legs[0].items():
+            names = [f"shift.{key}.{leg}" for leg in ("out", "ret")]
+            for name, km, own in zip(names, legs, of_legs, strict=True):
+                columns[name] = np.where(km < UNREACHABLE_KM, own[key][2], 1)
+            values[power_place] = power
+            powered[f"basis.{key}"] = (power_place, names)
 
     # X is (hours + shift) / time_scale, and the shifts of a person type's, segment's or mode's table stay: the
     # purposes with shifts keep their scale. Also those without a tour, which a scale under `all` moves
@@ -248,7 +261,9 @@ def mode_choice(survey: Survey) -> EstimationData:
             for place, column in of_column[m].items():
                 coefficient = spec._at(place)
                 if not (isinstance(coefficient, (int, float)) and coefficient == 0):
-                    value = value + coefficient * Variable(column)
+                    value = value + coefficient * spec._variable(column)
+            for extra in spec._extra(m):
+                value = value + extra
             opened: list[Any] = [Variable(f"open.{name}.{k}") for k in range(n_pairs)]
             node_value[m] = value + time_scale * WeightedLogSumExp(pairs, opened)
 
@@ -295,4 +310,9 @@ def mode_choice(survey: Survey) -> EstimationData:
         loglike=loglike,
         finish=finish,
         floors=floors,
+        _powers=powered,
+        _survey=by_alternative(
+            lambda column: survey._values(column, persons=sample.person_index, tours=np.flatnonzero(keep)),
+            {modes.names[m]: m for m in offered},
+        ),
     )

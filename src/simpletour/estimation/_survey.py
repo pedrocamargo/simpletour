@@ -87,7 +87,7 @@ class Survey:
             ids = columns.get(f"{usual}_zone_id", unknown)
             zones = _zone_index(own.landuse.zone_ids, ids, f"{where}: unknown {usual}_zone_id")
             self._zones[usual] = np.where(has, zones, -1).astype(np.int32)
-        self._tours, tour_weights = self._read_tours(tours)
+        self._tours, tour_weights, self._tour_columns = self._read_tours(tours)
         if trips is not None and not isinstance(trips, pd.DataFrame):
             trips = Path(trips)
         self._trips = None if trips is None else self._read_trips(trips)
@@ -185,8 +185,33 @@ class Survey:
         )
         return trips.sort_values("person", kind="stable", ignore_index=True)
 
-    def _read_tours(self, path: Path | pd.DataFrame) -> tuple[Tours, np.ndarray]:
-        """The observed tours in the order of the engine's, and their weights"""
+    def _values(
+        self,
+        column: str,
+        *,
+        households: np.ndarray | None = None,
+        persons: np.ndarray | None = None,
+        tours: np.ndarray | None = None,
+    ) -> np.ndarray:
+        """float64: a column of the survey's tables at the rows of some data: of their `tours`, else of their
+        `persons`, else of their households; each int row indices, `households` needed without `persons`"""
+        population = self._population
+        if tours is not None and column in self._tour_columns:
+            values = self._tour_columns[column][tours]
+        elif persons is not None and column in population.person_columns:
+            values = population.person_columns[column][persons]
+        elif column in population.hh_columns:
+            of_rows = population.household_index[persons] if households is None else households
+            values = population.hh_columns[column][of_rows]
+        else:
+            tables = ["tours"] * (tours is not None) + ["persons"] * (persons is not None) + ["households"]
+            raise ValueError(f"no numeric column {column!r} in the survey's {', '.join(tables)}")
+        if missing := int(np.count_nonzero(~np.isfinite(values))):
+            raise ValueError(f"survey column {column!r} is missing for {missing} of the observations")
+        return values
+
+    def _read_tours(self, path: Path | pd.DataFrame) -> tuple[Tours, np.ndarray, dict[str, np.ndarray]]:
+        """The observed tours in the order of the engine's, their weights and the table's numeric columns"""
         own, population, where = self.model._context, self._population, getattr(path, "name", "tours")
         settings, modes = own.settings, own.settings._mode_table
         table = read_table(path, ("person_id",), "tours")
@@ -223,7 +248,9 @@ class Survey:
         code = settings._purpose_codes[tours.purpose]
         tours.tour_id[:] = population.person_id[tours.person_index] * 100 + code * 10 + tours.instance
         weights = table["weight"].to_numpy(np.float64, na_value=1) if "weight" in table else np.ones(len(table))
-        return tours, np.nan_to_num(weights, nan=1.0)[order]
+        numeric = table.select_dtypes(["number", "bool"])
+        columns = {str(name): values.to_numpy(np.float64, na_value=np.nan)[order] for name, values in numeric.items()}
+        return tours, np.nan_to_num(weights, nan=1.0)[order], columns
 
     def _context(self, *, expected_usual: bool = False) -> ModelContext:
         """A new context for the steps, with the survey's population and the model's current coefficients

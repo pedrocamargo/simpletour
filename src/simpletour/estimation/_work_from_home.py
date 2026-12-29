@@ -10,7 +10,8 @@ from simpletour._data.settings import wfh_tiers
 from simpletour._steps import destination, location, logsums, measures
 from simpletour._steps.common import term_codes
 from simpletour.estimation._destination import _require_prices
-from simpletour.estimation._linear import linear, term_columns
+from simpletour.estimation._linear import linear, power_columns, term_columns
+from simpletour.estimation._spec import by_alternative
 
 if TYPE_CHECKING:
     from simpletour.estimation._spec import EstimationData
@@ -24,7 +25,8 @@ def work_from_home(survey: Survey) -> EstimationData:
     The observed choice is `works_from_home` of the survey's persons, and with hybrid tiers `wfh_tier`, coded as in
     the outputs. The commute logsum is that of the location choice with the model's shadow prices: call `run_long_term`
     first, and after each `load_coefficients` or `load_state`, or this raises. A linear term has one place, such as
-    `work_from_home.income_100k`; a form one per coefficient, such as `work_from_home.income_100k.values.1`.
+    `work_from_home.income_100k`; a form one per coefficient, such as `work_from_home.income_100k.values.1`, and a
+    box_cox its power too, `work_from_home.income_100k.power`.
     """
     _require_prices(survey, "work_from_home")
     ctx = survey._context()
@@ -64,13 +66,16 @@ def work_from_home(survey: Survey) -> EstimationData:
     persons, commute = workers[keep], logsum[keep]
     household = population.household_index[persons]
     income = population.income[household] / 100_000
-    places, columns = [], []
+    places, columns, powers = [], [], {}
+
+    def of_codes(tier: int, x: np.ndarray, rest: float = 0.0) -> np.ndarray:
+        out = np.full((len(persons), 1 + len(tiers)), rest)
+        out[:, tier] = x
+        return out
 
     def add(place: str, tier: int, x: np.ndarray) -> None:
-        of_codes = np.zeros((len(persons), 1 + len(tiers)))
-        of_codes[:, tier] = x
         places.append(place)
-        columns.append(of_codes)
+        columns.append(of_codes(tier, x))
 
     for tier, (name, coefficients) in enumerate(tiers.items(), 1):
         prefix = "work_from_home" if name == "home" else f"work_from_home.hybrid.{name}"
@@ -86,8 +91,11 @@ def work_from_home(survey: Survey) -> EstimationData:
             x = measures.zone_column(ctx, zone_column)[population.home_zone[household]]
             terms[f"zone_columns.{zone_column}"] = (term, x)
         for key, (term, x) in terms.items():
-            for place, values in term_columns(f"{prefix}.{key}", term, x, term_codes(ctx, term, persons)).items():
+            stem, codes = f"{prefix}.{key}", term_codes(ctx, term, persons)
+            for place, values in term_columns(stem, term, x, codes).items():
                 add(place, tier, values)
+            for place, (power_place, power, shifted) in power_columns(stem, term, x, codes).items():
+                powers[place] = (power_place, power, of_codes(tier, shifted, 1.0))
 
     weight = survey.weights["persons"][persons]
     return linear(
@@ -101,4 +109,9 @@ def work_from_home(survey: Survey) -> EstimationData:
         log_probability,
         {reason: n for reason, n in dropped.items() if n},
         {"household_id": population.household_id[household], "person_id": population.person_id[persons]},
+        by_alternative(
+            lambda column: survey._values(column, persons=persons),
+            {"commute": 0} | {name: code for code, name in enumerate(tiers, 1)},
+        ),
+        powers,
     )

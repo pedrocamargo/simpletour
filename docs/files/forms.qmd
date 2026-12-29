@@ -104,8 +104,9 @@ subsection("coefficients/tour_frequency.yml", "social", "income")
 ## Fixed parameters and coefficients
 
 The fixed parameters (`shift`, `power`, `knots`, `edges` and the categories) are yours: they make the basis functions of
-the term, one per coefficient, and neither [estimation](../concepts/estimation.qmd) nor
-[calibration](calibration-targets.qmd) changes them. To compare knots or powers, estimate the model once with each.
+the term, one per coefficient, and [calibration](calibration-targets.qmd) changes none of them.
+[Estimation](../concepts/estimation.qmd) can [estimate the power of a `box_cox` term](../concepts/estimation.qmd#box-cox),
+and holds the others: to compare knots, estimate the model once with each.
 
 The coefficients are what estimation estimates and calibration moves. Calibration to mean tour distances multiplies every
 coefficient of a location choice's distance and time terms, those of its segments included, by one factor, so their

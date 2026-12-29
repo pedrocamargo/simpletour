@@ -115,6 +115,22 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
         for place, term in zip(shift_places[name], DEPARTURE_TERMS, strict=True):
             values[place] = getattr(coefficients, f"{term}_mode")[r, m].tolist()
 
+    # A survey term enters every hour pair that one of its alternatives names, once
+    clock = (np.arange(terms.HOURS) + settings.day_start) % terms.HOURS
+    labels = [
+        {f"out_hour.{clock[a]}", f"ret_hour.{clock[b]}", f"duration.{b - a}"}
+        for a, b in zip(h1.tolist(), h2.tolist(), strict=True)
+    ]
+
+    def survey_terms(column: str, names: list[str]) -> dict[int, np.ndarray]:
+        if unknown := [name for name in names if not any(name in of_pair for of_pair in labels)]:
+            raise ValueError(
+                f"unknown alternative {unknown[0]!r}; expected out_hour.<clock hour>, ret_hour.<clock hour> or "
+                "duration.<hours>"
+            )
+        x = survey._values(column, persons=sample.person_index, tours=rows[own])
+        return {j: x for j, of_pair in enumerate(labels) if of_pair.intersection(names)}
+
     def loglike(spec: Spec) -> Any:
         from biogeme import models
         from biogeme.expressions import Variable
@@ -128,6 +144,9 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
             j: out[a] + ret[b] + duration[b - a] + Variable(f"offset{j}")
             for j, (a, b) in enumerate(zip(h1.tolist(), h2.tolist(), strict=True))
         }
+        for j in utility:
+            for extra in spec._extra(j):
+                utility[j] = utility[j] + extra / scale
         for name, by_term in shift_places.items():
             shifts = [spec._at(place) for place in by_term]
             if all(isinstance(value, (int, float)) and value == 0 for values in shifts for value in values):
@@ -148,4 +167,5 @@ def departure_time(survey: Survey, purpose: str) -> EstimationData:
         dropped=dropped,
         values=values,
         loglike=loglike,
+        _survey=survey_terms,
     )

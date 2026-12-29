@@ -9,7 +9,7 @@ import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -35,7 +35,8 @@ TOLERANCE = 1e-4  # of `check_likelihood`, in a log-probability
 class EstimationData:
     """What every data function returns.
 
-    A key is a dotted key of the coefficient file, such as `utility.all.walk_time`.
+    A key is a dotted key of the coefficient file, such as `utility.all.walk_time`. The power of a `box_cox` term is a
+    key too, that of the term followed by `.power`, such as `distance.walk.power`.
 
     Attributes
     ----------
@@ -78,7 +79,27 @@ class EstimationData:
     _usual: tuple[Any, str] | None = field(default=None, repr=False)
     # The places that are coefficients of the distance and time terms of a location entry: the entry's section, the
     # segment (None: the entry's own), "distance" or "time", and the coefficient's position in the term
-    _terms: dict[str, tuple[str, Any, str, int]] = field(default_factory=dict, repr=False)
+    _terms: dict[str, tuple[str, Any, str, int | str]] = field(default_factory=dict, repr=False)
+    # Of the table's columns that are box_cox basis functions: the place of the power, and the columns of x + shift (1
+    # where the term doesn't enter) whose Box-Cox transforms add up to the column
+    _powers: dict[str, tuple[str, list[str]]] = field(default_factory=dict, repr=False)
+    # What a survey term of a column and some alternatives multiplies, by the utility that the likelihood adds it to
+    _survey: Callable[[str, list[str]], dict[Any, np.ndarray]] | None = field(default=None, repr=False)
+
+
+def by_alternative(
+    values: Callable[[str], np.ndarray], alternatives: dict[str, Any]
+) -> Callable[[str, list[str]], dict[Any, np.ndarray]]:
+    """`EstimationData._survey` of a likelihood whose alternative `name` has the utility `alternatives[name]`, where
+    `values(column)` is the column's value of each row"""
+
+    def of(column: str, names: list[str]) -> dict[Any, np.ndarray]:
+        if unknown := [name for name in names if name not in alternatives]:
+            raise ValueError(f"unknown alternative {unknown[0]!r}; expected one of {', '.join(alternatives)}")
+        x = values(column)
+        return {alternatives[name]: x for name in names}
+
+    return of
 
 
 def _element(place: str) -> tuple[str, int | None]:
@@ -128,6 +149,9 @@ class Spec:
         self._data_name = data.name
         self._day_start = data.model.settings.day_start
         self._floors = data.floors
+        self._powered, self._table, self._survey = data._powers, data.table, data._survey
+        self._columns: dict[str, np.ndarray] = {}  # that the survey terms add to the data's table
+        self._extras: dict[Any, list[tuple[Any, str]]] = {}  # the beta and column of each, by utility
         # Both by element, so that a list and its elements `place[i]` are the same places
         self._file: dict[str, float] = {}
         self._set: dict[str, Any] = {}
@@ -164,7 +188,8 @@ class Spec:
         """A Beta of its own for each key, named after it, starting at `start` or else at the file's value
 
         A key that holds a list gets one per element, named `key[i]`. A `time_scale` is also bounded below by the
-        file's `lot_scale`.
+        file's `lot_scale`. The `.power` of a `box_cox` term is estimated with the other betas, and needs x + shift > 0
+        wherever the term enters.
         """
         for key in keys:
             elements = self._elements(key)
@@ -185,6 +210,9 @@ class Spec:
         place = key
         elements = self._elements(place)  # a ValueError for a key that the data doesn't have
         values = value if isinstance(value, list | tuple | np.ndarray) else [value] * len(elements)
+        for power, shifted in self._powered.values():
+            if place in (power, _with_purpose(self._name, power, "all")) and (self._table[shifted] <= 0).any(axis=None):
+                raise ValueError(f"{place}: a set or estimated power needs x + shift > 0 wherever its term enters")
         replaced = {place, *elements}
         shared = place.split(".")
         if (at := _purpose_key(self._name, place)) is not None and shared[at] == "all":
@@ -196,6 +224,72 @@ class Spec:
             self._places.pop(other, None)
         self._set.update(zip(elements, values, strict=True))
         self._places[place] = None
+
+    def survey_term(
+        self,
+        column: str,
+        *alternatives: str | int,
+        name: str | None = None,
+        start: float = 0.0,
+        lower: float | None = None,
+        upper: float | None = None,
+    ) -> Any:
+        """A term of the estimation alone: a beta times a column of the survey, added to the utility of alternatives
+
+        Such as a constant by survey where surveys are pooled. `estimate` reports the beta with the others, `write`
+        writes nothing of it and the model has no such term, which is as if the column were 0.
+
+        Parameters
+        ----------
+        column : str
+            A numeric column of the survey's tables: of the tours, for data of tours, of the persons, for data of
+            tours or persons, or of the households; the first of these that has it.
+        *alternatives : str or int
+            Those whose utility the beta enters, once each. `mode_choice`: modes. `departure_time`:
+            `out_hour.<clock hour>`, `ret_hour.<clock hour>` and `duration.<hours>`, which enter every hour pair that
+            matches one, in the units of the hour terms. `car_ownership`: 0 to 3 cars. `tour_frequency`: the number of
+            the tour made, 1 the first. `work_from_home`: `commute`, `home` and the hybrid tiers.
+            `tour_destination`, `work_location` and `school_location`: zone ids.
+        name : str, optional
+            The beta's, by default `survey.<column>.<alternatives>`. Terms of one name share their beta.
+        start, lower, upper : float, optional
+            As `beta` takes them.
+
+        Returns
+        -------
+        Expression
+            The beta.
+        """
+        if self._survey is None:
+            raise ValueError(f"{self._data_name}: these data take no survey terms")
+        if not alternatives:
+            raise ValueError(f"survey term of {column!r}: name the alternatives whose utility it enters")
+        names = list(dict.fromkeys(map(str, alternatives)))
+        added = self._survey(column, names)
+        beta = self.beta(name or f"survey.{column}.{'.'.join(names)}", start, lower, upper)
+        stored: dict[int, str] = {}  # one column of the table for the utilities that share their values
+        for utility, values in added.items():
+            if id(values) not in stored:
+                stored[id(values)] = f"survey.{len(self._columns)}"
+                self._columns[stored[id(values)]] = values
+            self._extras.setdefault(utility, []).append((beta, stored[id(values)]))
+        return beta
+
+    # What the survey terms add to a utility of the likelihood
+    def _extra(self, utility: Any) -> list[Any]:
+        from biogeme.expressions import Variable
+
+        return [beta * Variable(column) for beta, column in self._extras.get(utility, ())]
+
+    # What a coefficient multiplies for a column of the table: the Box-Cox at the power, where that is set
+    def _variable(self, column: str) -> Any:
+        from biogeme.expressions import BoxCox, MultipleSum, Variable
+
+        if column not in self._powered or not self._is_set(self._powered[column][0]):
+            return Variable(column)
+        place, shifted = self._powered[column]
+        power = self._at(place)
+        return MultipleSum([BoxCox(Variable(x), power) for x in shifted])
 
     def __getitem__(self, key: str) -> Any:
         """What the key holds now, a number, an expression or a list of them
@@ -375,6 +469,9 @@ class Result:
                 if term_place not in forms:
                     forms[term_place] = copy.deepcopy(_loaded(before, settings, name, term_place))
                 term = forms[term_place]
+                if isinstance(k, str):
+                    _forms.set_power(term, k, number)
+                    continue
                 if i is not None:
                     number, element = list(_forms.coefficients(term)[k]), number
                     number[i] = element
@@ -560,13 +657,15 @@ def _term_root(coefficients: Coefficients, file: str) -> Any:
     return getattr(coefficients, file)
 
 
-def _form_coefficient(node: Any, place: str) -> tuple[str, int] | None:
-    """For a coefficient of a functional form, the place of its term and its position among the term's coefficients;
-    None for other places, among them the linear terms"""
+def _form_coefficient(node: Any, place: str) -> tuple[str, int | str] | None:
+    """For a coefficient of a functional form, the place of its term and its position among the term's coefficients, or
+    for a power its suffix (`_forms.powers`); None for other places, among them the linear terms"""
     keys = place.split(".")
     for j, key in enumerate(keys):
         if isinstance(node, dict) and _form(node) not in (None, "linear"):
-            return ".".join(keys[:j]), _forms.suffixes(node).index(".".join(keys[j:]))
+            suffix = ".".join(keys[j:])
+            of_term = suffix if suffix in _forms.powers(node) else _forms.suffixes(node).index(suffix)
+            return ".".join(keys[:j]), of_term
         node = node.get(key, node.get(_key(key))) if isinstance(node, dict) else None
     return None
 
@@ -576,10 +675,13 @@ def _term(entry: dict, segment: Any, part: str) -> Any:
     return entry[part] if segment is None else entry["segments"]["values"][segment][part]
 
 
-def _set_term(entry: dict, segment: Any, part: str, k: int, value: Any) -> None:
-    """Set coefficient `k` of a term of a location entry, or of one of its segments, as `_term` gives it"""
+def _set_term(entry: dict, segment: Any, part: str, k: int | str, value: Any) -> None:
+    """Set coefficient `k` of a term of a location entry, or of one of its segments, as `_term` gives it; a str `k` is
+    the suffix of a power"""
     own = entry if segment is None else entry["segments"]["values"][segment]
-    if isinstance(own[part], dict):
+    if isinstance(k, str):
+        _forms.set_power(own[part], k, value)
+    elif isinstance(own[part], dict):
         _forms.set_coefficient(own[part], k, value)
     else:
         own[part] = value
@@ -590,7 +692,7 @@ def _loaded(coefficients: Coefficients, settings: Settings, file: str, place: st
     keys = place.split(".")
     if found := _form_coefficient(_term_root(coefficients, file), place):
         term, k = found
-        return _forms.coefficients(_loaded(coefficients, settings, file, term))[k]
+        return _forms.coefficients(_loaded(coefficients, settings, file, term))[cast("int", k)]
     if file != "departure_mode" or keys[0] in ("person_columns", "zone_columns", "distance"):
         node: Any = _term_root(coefficients, file)
         for key in keys:
@@ -682,6 +784,8 @@ def to_biogeme(data: EstimationData, spec: Spec) -> Any:
 
     # weights of mean 1: the standard errors are those of the observations, whatever the weights add up to
     table = data.table.assign(weight=data.table["weight"] / data.table["weight"].mean())
+    if spec._columns:
+        table = pd.concat([table, pd.DataFrame(spec._columns, index=table.index)], axis=1)
     return _biogeme_object(data, {"log_like": data.loglike(spec), "weight": Variable("weight")}, table)
 
 

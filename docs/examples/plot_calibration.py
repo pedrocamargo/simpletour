@@ -48,6 +48,7 @@ with Project.open(root) as project:
 # | `tour_rates` | tours per person and day, overall or by person type | frequency constants or person-type terms |
 # | `mode_shares` | share of a purpose's tours by mode; under `all`, of all tours | mode constants |
 # | `tour_distances` | mean road km to the primary destination | destination distance terms |
+# | `same_district_shares`, `district_pair_shares` | share of tours within a district, or between two | district terms |
 # | `departure_hours`, `return_hours` | share of a purpose's departures and returns by clock hour | hour terms |
 # | `tour_durations` | share of a purpose's tours by hours from the outbound to the return departure | duration terms |
 # | `stop_rates` | share of tours with stops on the way out and back | stop frequency constants |
@@ -191,9 +192,10 @@ _ = ax.set(title="Mode shares of the calibrated run", xlabel="share of the purpo
 # %% [markdown]
 # ## Other targets
 #
-# A second file has targets of the other kinds: by the household's car sufficiency and by person type, stops per leg,
-# trips, with the trips of [out-of-home tours](out_of_home.ipynb) left out or counted, and out-of-home tours. Their
-# values are assumptions, not data of Mount Isa.
+# A second file has targets of the other kinds: by the household's car sufficiency and by person type, shares of tours
+# staying in their [district](tour_destination.ipynb) and going from one to another, stops per leg, trips, with the
+# trips of [out-of-home tours](out_of_home.ipynb) left out or counted, and out-of-home tours. Their values are
+# assumptions, not data of Mount Isa.
 
 # %%
 more = root / "development" / "calibration_targets_features.yml"

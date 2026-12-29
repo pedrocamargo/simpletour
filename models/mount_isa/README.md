@@ -11,7 +11,9 @@ Toowoomba model, and its results are illustrations.
 Besides a tour-based model of six purposes, the example uses these features. None of its values was estimated on Mount
 Isa data, and they are only roughly sensible there. Those from Toowoomba come from its model with simpletour 0.7,
 estimated on the Queensland Household Travel Survey and calibrated to it and the Census; the survey's public transport
-is left out. The district terms of that model are not used, as the whole study area is one SA2.
+is left out. The whole study area is one SA2, so the districts are not areas of any authority: they are illustrative
+groupings made for the example from the zones' shapes, the city west of the Leichhardt River, the city east of it and
+the outlying zones (`inputs/districts.csv`).
 
 | Feature | In `demand_model/coefficients/` | Values |
 | --- | --- | --- |
@@ -22,6 +24,7 @@ is left out. The district terms of that model are not used, as the whole study a
 | [Spline](https://pedrocamargo.github.io/simpletour/files/forms.html) and linear plus log destination distance | `tour_destination.yml`: splines for escort, personal business and social tours | fitted to an earlier estimate of Toowoomba |
 | Car ownership rising with income up to $150,000 a year, a spline | `terms.log_income` of `car_ownership.yml` | Toowoomba's slope; the cap is an assumption |
 | Social tours by household income, in bands | `social.income` of `tour_frequency.yml` | assumptions, not from Toowoomba |
+| [District terms](https://pedrocamargo.github.io/simpletour/files/tour-destination.html#districts): staying in the home district, and a river crossing | `same_district` and `district_pairs` of `tour_destination.yml`, shopping and social | assumptions |
 
 The other coefficients are transferred from an earlier estimation of the Toowoomba model.
 

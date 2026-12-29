@@ -7,7 +7,7 @@ execute:
 ---
 
 ```{python}
-from _model import code, load, merged, purposes, side_by_side
+from _model import code, excerpt, load, merged, purposes, side_by_side
 ```
 
 `tour_destination.yml` is read by [step 4](../concepts/index.qmd#daily-per-person), for the purposes without a usual
@@ -117,14 +117,12 @@ Distance alone does not hold trips within a town, a suburb or a council area: pe
 their own centre more often than the distances say. Two terms do, over the district ids of the land-use column that
 [`districts`](settings.qmd) names, which both need.
 
-```{.yaml filename="coefficients/tour_destination.yml (format only)"}
-all:
-  same_district: 0.4 # a zone in the home zone's district
-social:
-  same_district: 0.6
-  district_pairs: # from the home district to the destination district, one direction each
-    - {from: 3, to: 1, value: 0.25}
-    - {from: 1, to: 3, value: -0.5}
+The example's districts are [illustrative](../examples/tour_destination.ipynb): the city west of the Leichhardt River
+(1), east of it (2) and the outlying zones (3), in `inputs/districts.csv`. Its shopping and social tours have assumed
+terms, the social tours a pair too, which holds for one direction only:
+
+```{python}
+excerpt("coefficients/tour_destination.yml", "social")
 ```
 
 `same_district` is the term to try first, when the survey's share of tours staying in the home district is above the
@@ -188,5 +186,5 @@ BIC with the logsum coefficient between 0 and 1.
 
 The example changes one thing in them, to show a [functional form](forms.qmd): the distance terms of escort, personal
 business and social tours are splines, fitted by least squares to the estimated log of distance over the distances
-between its zones. Toowoomba's file also has [`same_district`](#districts) terms, calibrated to the surveyed shares of
-tours that stay in their home SA2. The example has none, as its study area is a single SA2.
+between its zones. The [`same_district`](#districts) terms are not Toowoomba's, which are calibrated to the
+surveyed shares of tours that stay in their home SA2, but assumed ones for the example's own districts.

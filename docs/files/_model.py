@@ -138,10 +138,13 @@ def summary(frame: pd.DataFrame) -> Markdown:
 def input_table(name: str) -> pd.DataFrame:
     """An input table of the example model's settings"""
     source = load()["inputs"][name]
-    if isinstance(source, dict):  # the land use, a table of the project database, with AequilibraE's own columns
-        table = read_table(_model_file(source["database"]), ("zone_id",), "inputs.landuse", table=source["table"])
-        return table.drop(columns="ogc_fid").select_dtypes("number")
-    return pd.read_parquet(_model_file(source))
+    if not isinstance(source, list):
+        return pd.read_parquet(_model_file(source))
+    # the land use: a table of the project database, with AequilibraE's own columns, and a file joined to it
+    layer, extra = source
+    zones = read_table(_model_file(layer["database"]), ("zone_id",), "inputs.landuse", table=layer["table"])
+    zones = zones.drop(columns="ogc_fid").merge(read_table(_model_file(extra), ("zone_id",), "inputs.landuse"))
+    return zones.select_dtypes("number")
 
 
 def sample_zones(zones: pd.DataFrame) -> pd.DataFrame:

@@ -10,6 +10,13 @@ tour_rates: # tours per person and day, of all persons and by the household's ca
 tour_distances: # mean road km from home, of all tours and of those of one person type
   shopping: {all: 2.0, by: person_type, values: {retired: 1.8}}
 
+same_district_shares: # share of the purpose's tours that stay in their home district
+  social: 0.8
+
+district_pair_shares: # share of the purpose's tours from one district that go to another: 1 west of the river, 2 east
+  social:
+    - {from: 1, to: 2, value: 0.25}
+
 stops_per_leg: # share of the legs with stops, over all purposes, with 1, 2 and 3 stops
   all: {1: 0.75, 2: 0.19, 3: 0.06}
 

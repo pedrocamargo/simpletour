@@ -4,11 +4,14 @@ seed: 20261222
 threads: 0 # OpenMP threads; 0 = all cores
 
 inputs:
-  landuse: {database: ../project_database.sqlite, table: zones} # the columns of the zones layer
+  landuse:
+    - {database: ../project_database.sqlite, table: zones} # the columns of the zones layer
+    - ../inputs/districts.csv # illustrative districts, for the district terms
   households: ../demand_results/households.parquet # made by the run, as population.yml says
   persons: ../demand_results/persons.parquet
 coefficients: coefficients
 
+districts: district # the land-use column of district ids
 day_start: 3
 periods:
   - {name: early, start: 3, transit_period: offpeak}

@@ -3,7 +3,7 @@ import shutil
 import numpy as np
 import pytest
 import yaml
-from region import SyntheticSupply, price_parking, set_skims, write_survey
+from region import SyntheticSupply, estimate_both_ways, price_parking, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
 from simpletour._data.settings import load_coefficients
@@ -104,7 +104,7 @@ def test_estimation_recovers_the_hour_terms(survey):
     spec = estimation.Spec(data)
     assert survey.model.settings.day_start == DAY_START
     spec.hours("work", **BASES)
-    result = estimation.estimate(data, spec)
+    result = estimate_both_ways(data, spec, rows_at_a_time=300)
     # The generating values of the columns that the hour pairs identify, which Spec.hours kept: the same utility of
     # every hour pair, up to a constant
     h1, h2 = np.triu_indices(24)

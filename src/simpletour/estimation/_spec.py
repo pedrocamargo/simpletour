@@ -24,6 +24,7 @@ from simpletour._data.settings import (
     Settings,
     load_coefficients,
 )
+from simpletour.estimation import _by_rows
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
@@ -302,7 +303,8 @@ class Result:
     converged : bool
         Whether the optimiser converged.
     raw : object
-        Biogeme's own results object, or SciPy's `OptimizeResult` of `estimate_usual_location`.
+        Biogeme's own results object, or SciPy's `OptimizeResult` of `estimate_usual_location` and of `estimate` with
+        `rows_at_a_time`.
     data : EstimationData
         The data, whose model and file `write` takes.
     """
@@ -702,29 +704,53 @@ def _values(spec: Spec, betas: dict[str, float]) -> dict[str, float | list[float
     return values
 
 
-def estimate(data: EstimationData, spec: Spec) -> Result:
+def estimate(data: EstimationData, spec: Spec, *, rows_at_a_time: int | None = None) -> Result:
     """Estimate the free betas with Biogeme, weighted and without writing files
 
     Runs `check_likelihood` first, and raises a ValueError above the tolerance.
+
+    Parameters
+    ----------
+    data : EstimationData
+        What a data function returned.
+    spec : Spec
+        The specification of its keys.
+    rows_at_a_time : int, optional
+        For large surveys. Biogeme's maximisation evaluates all the rows at once. With a number, SciPy maximises the
+        same Biogeme expression that many rows at a time, which bounds the memory: 1000 is a good start, fewer takes
+        less. The estimates and robust standard errors are Biogeme's, and `Result.raw` is SciPy's `OptimizeResult`,
+        with the `hessian` and `bhhh` matrices and the robust `covariance` of the betas in the order of the estimates.
+
+    Returns
+    -------
+    Result
     """
     if not (difference := check_likelihood(data)) <= TOLERANCE:  # a NaN fails too
         raise ValueError(f"{data.name}: the likelihood differs from the engine's by up to {difference:.2g}")
 
-    from biogeme.results_processing import get_pandas_estimated_parameters
+    estimator = to_biogeme(data, spec)
+    if rows_at_a_time is None:
+        from biogeme.results_processing import get_pandas_estimated_parameters
 
-    results = to_biogeme(data, spec).estimate()
-    table = get_pandas_estimated_parameters(estimation_results=results)["Estimated parameters"].set_index("Name")
-    values = _values(spec, results.get_beta_values())
+        raw = estimator.estimate()
+        table = get_pandas_estimated_parameters(estimation_results=raw)["Estimated parameters"].set_index("Name")
+        columns = {"Value": "value", "Robust std err.": "robust_std_err", "Robust t-stat.": "robust_t_stat"}
+        table = table[list(columns)].rename(columns=columns).rename_axis("name")
+        betas = raw.get_beta_values()
+        loglike, initial = float(raw.final_log_likelihood), float(raw.initial_log_likelihood)
+        converged = bool(raw.algorithm_has_converged)
+    else:
+        table, betas, loglike, initial, converged, raw = _by_rows.maximise(estimator, rows_at_a_time)
+    values = _values(spec, betas)
     if data.finish:
         values |= data.finish(values)
-    columns = {"Value": "value", "Robust std err.": "robust_std_err", "Robust t-stat.": "robust_t_stat"}
     return Result(
-        estimates=table[list(columns)].rename(columns=columns).rename_axis("name"),
+        estimates=table,
         values=values,
-        loglike=float(results.final_loglikelihood),
-        initial_loglike=float(results.initial_log_likelihood),
+        loglike=loglike,
+        initial_loglike=initial,
         observations=len(data.table),
-        converged=bool(results.algorithm_has_converged),
-        raw=results,
+        converged=converged,
+        raw=raw,
         data=data,
     )

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import SyntheticSupply, price_parking, set_skims, write_survey
+from region import SyntheticSupply, estimate_both_ways, price_parking, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
 
@@ -131,7 +131,7 @@ def test_estimation_recovers_the_mode_choice(survey):
         for mode, shift in shifts.items():
             place = f"constants.{purpose}.{mode}"
             spec.set(place, [value + shift for value in spec[place]])
-    result = estimation.estimate(data, spec)
+    result = estimate_both_ways(data, spec, rows_at_a_time=1000)
 
     truth = TRUTH | {f"{mode}_shift": -shift for mode, shift in SHIFTED.items()}
     estimates = result.estimates.loc[list(truth)]

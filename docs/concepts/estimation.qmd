@@ -184,6 +184,19 @@ Each data function returns an [`EstimationData`](`~simpletour.estimation.Estimat
 observations, with the ids of the households, persons and tours, the engine's `log_probability` of each, the file's
 `values` at the keys that the likelihood reads, and `dropped`, the observations left out, counted by reason.
 
+## Large surveys {#large-surveys}
+
+Biogeme evaluates the likelihood and its derivatives on all the rows at once, so its memory grows with the survey, and
+the mode choice of a large one may not fit. With `rows_at_a_time`, [`estimate`](`~simpletour.estimation.estimate`)
+takes the same Biogeme expression that many rows at a time and maximises it with SciPy:
+
+```python
+result = estimation.estimate(data, spec, rows_at_a_time=1000)
+```
+
+The estimates and robust standard errors are Biogeme's. Fewer rows at a time take less memory. `result.raw` is SciPy's
+`OptimizeResult`, with the robust `covariance` of the betas.
+
 ## Specifications
 
 A parameter is a **key** of a coefficient file, dotted, such as `utility.all.walk_time` or `constants.work.walk`. In a

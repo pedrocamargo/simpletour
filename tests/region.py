@@ -6,6 +6,7 @@ Modes and nests it has bus, light rail and rail, three ways to reach rail statio
 bike-and-ride) and an e-bike, with the files of `region_files/medium_city`.
 """
 
+import copy
 import shutil
 from collections.abc import Iterable
 from pathlib import Path
@@ -15,7 +16,7 @@ import pandas as pd
 import yaml
 from aequilibrae.matrix import AequilibraeMatrix
 
-from simpletour import DemandModel
+from simpletour import DemandModel, estimation
 from simpletour._terms import ACTIVE_FIELDS, ROAD_FIELDS, TRANSIT_FIELDS
 
 FILES = Path(__file__).with_name("region_files")  # settings, coefficients and calibration targets
@@ -262,6 +263,23 @@ def matrix(ids: np.ndarray, cores: tuple[str, ...], values: Iterable[np.ndarray]
     """An AequilibraeMatrix over `ids` with the arrays of `values`, (len(cores), N, N), as its cores"""
     result = AequilibraeMatrix(index=ids)
     result.update(dict(zip(cores, values, strict=True)))
+    return result
+
+
+def estimate_both_ways(
+    data: estimation.EstimationData, spec: estimation.Spec, rows_at_a_time: int
+) -> estimation.Result:
+    """Biogeme's estimate, once that with `rows_at_a_time`, from the same start, agrees with it"""
+    by_rows = estimation.estimate(data, copy.deepcopy(spec), rows_at_a_time=rows_at_a_time)
+    result = estimation.estimate(data, spec)
+    assert by_rows.converged and result.converged
+    np.testing.assert_allclose(by_rows.initial_loglike, result.initial_loglike, rtol=1e-10)
+    np.testing.assert_allclose(by_rows.loglike, result.loglike, rtol=1e-8)
+    ours, theirs = by_rows.estimates, result.estimates
+    assert list(ours.index) == list(theirs.index)
+    assert (np.abs(ours.value - theirs.value) <= 0.01 * theirs.robust_std_err).all()
+    identified = np.diag(by_rows.raw.hessian) != 0  # of the others both report rounding noise
+    np.testing.assert_allclose(ours.robust_std_err[identified], theirs.robust_std_err[identified], rtol=0.01)
     return result
 
 

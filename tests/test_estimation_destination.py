@@ -1,9 +1,10 @@
 import shutil
+from functools import partial
 
 import numpy as np
 import pytest
 import yaml
-from region import SyntheticSupply, make_region, set_skims, write_survey
+from region import SyntheticSupply, estimate_both_ways, make_region, set_skims, write_survey
 
 from simpletour import DemandModel, _forms, estimation
 from simpletour._steps import destination, logsums
@@ -51,8 +52,8 @@ def perturb(section, place):
     return truth
 
 
-def assert_recovers(data, spec, truth):
-    result = estimation.estimate(data, spec)
+def assert_recovers(data, spec, truth, estimate=estimation.estimate):
+    result = estimate(data, spec)
     assert result.converged
     estimates = result.estimates.loc[list(truth)]
     error = np.abs(estimates["value"] - list(truth.values()))
@@ -237,7 +238,7 @@ def test_tour_destination_recovery_with_sampled_alternatives(survey):
     spec = estimation.Spec(data)
     spec.free("shopping.logsum", "shopping.distance.linear", "shopping.distance.log", "shopping.intrazonal")
     spec.free("shopping.size.emp_service", lower=0.0)
-    assert_recovers(data, spec, truth)
+    assert_recovers(data, spec, truth, partial(estimate_both_ways, rows_at_a_time=1000))
 
 
 def test_work_location_recovery(survey, tmp_path):

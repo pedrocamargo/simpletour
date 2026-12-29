@@ -11,6 +11,8 @@
 # takes up what belongs to the survey and not to the model, such as a difference between pooled surveys. This example
 # pools two surveys [drawn from runs](estimation_survey.ipynb) of the model: half of the households from the model as it
 # is, and half from a model whose walk constants are all 0.8 higher, as a later survey that records more walking.
+# `sample_survey.load_changed` writes a changed copy of the coefficient files and loads it into the model with
+# [`load_coefficients`](`~simpletour.DemandModel.load_coefficients`).
 
 # %%
 import pandas as pd
@@ -45,10 +47,20 @@ for wave, shift in enumerate((0.0, 0.8)):
     households = households[households.household_id % 2 == wave].assign(wave_2024=wave)
     persons = persons[persons.household_id.isin(households.household_id)]
     waves.append((households, persons, tours[tours.person_id.isin(persons.person_id)]))
-households, persons, tours = (pd.concat(tables) for tables in zip(*waves, strict=True))
+households, persons, tours = (pd.concat(tables, ignore_index=True) for tables in zip(*waves, strict=True))
 
 model.load_coefficients(root / "demand_model" / "coefficients")
 survey = estimation.Survey(model, households, persons, tours)
+
+# %% [markdown]
+# The later wave walks more:
+
+# %%
+of_household = households.set_index("household_id").wave_2024
+wave = tours.person_id.map(persons.set_index("person_id").household_id).map(of_household).rename("wave_2024")
+walked = (tours["mode"] == "walk").groupby([tours.purpose, wave]).mean().unstack()
+ax = walked.plot.bar(figsize=(8, 3.8), rot=0)
+_ = ax.set(title="Share of tours made on foot", xlabel="", ylabel="share")
 
 # %% [markdown]
 # ## The estimation
@@ -70,6 +82,9 @@ for purpose in model.settings.purposes:
 result = estimation.estimate(data, spec)
 comparison = sample_survey.compare(truth, result)
 comparison.round(3)
+
+# %% [markdown]
+# The standard errors are far smaller than [a real survey's](estimation_survey.ipynb#the-survey) would be.
 
 # %%
 sample_survey.plot_errors(comparison)

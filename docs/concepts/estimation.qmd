@@ -235,7 +235,7 @@ for Biogeme's own options.
 
 The power of a [`box_cox` term](../files/forms.qmd#box_cox) of the file is a key too: the place of the term followed by
 `.power`. Freed, it is estimated jointly with the other betas and starts at the file's power. `write` puts the
-estimate back into the term.
+estimate back into the term. The [Box-Cox example](../examples/estimation_box_cox.ipynb) recovers one.
 
 ```python
 # departure_mode.yml: distance: {walk: {form: box_cox, power: 0.5, value: -0.6}}
@@ -265,7 +265,8 @@ The `utility` terms of departure time and mode, such as `cost`, take no form, so
 ## Terms of the estimation alone {#survey-terms}
 
 Where surveys are pooled, or a survey has a quirk of its own, a term can take it up in the estimation without becoming
-part of the model, such as a constant by survey:
+part of the model, such as a constant by survey, as in the
+[pooled surveys example](../examples/estimation_survey_terms.ipynb):
 
 ```python
 # households.csv has wave_2024, 1 for the households of the later survey
@@ -351,6 +352,8 @@ factors can be estimated with `cost` and `log_cost`, freed from the file's value
 ```python
 spec.free("utility.all.cost_distance_elasticity", "utility.all.cost_income_elasticity")
 ```
+
+The [elasticities example](../examples/estimation_cost_elasticities.ipynb) recovers both.
 
 The file must give what the factor needs: `income_reference` for the income elasticity and
 `cost_distance_reference` for the distance one, also where it starts at 0.

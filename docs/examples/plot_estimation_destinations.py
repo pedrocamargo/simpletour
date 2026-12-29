@@ -34,17 +34,17 @@ estimated = root / "demand_model" / "estimated"
 # %%
 data = estimation.tour_destination(survey, "shopping")
 spec = estimation.Spec(data)
-spec.set("shopping.logsum", spec.beta("logsum", 1.0))
-spec.set("shopping.distance.log", spec.beta("log of distance"))
-spec.set("shopping.intrazonal", spec.beta("intrazonal"))
+spec.set("shopping.logsum", spec.beta("shopping logsum", 1.0))
+spec.set("shopping.distance.log", spec.beta("shopping log of distance"))
+spec.set("shopping.intrazonal", spec.beta("shopping intrazonal"))
 destination = estimation.estimate(data, spec)
 destination.write(estimated)
 
 shopping = generating["shopping"]
 truth = {
-    "logsum": shopping["logsum"],
-    "log of distance": shopping["distance"]["log"],
-    "intrazonal": shopping["intrazonal"],
+    "shopping logsum": shopping["logsum"],
+    "shopping log of distance": shopping["distance"]["log"],
+    "shopping intrazonal": shopping["intrazonal"],
 }
 
 # %% [markdown]
@@ -95,9 +95,9 @@ _ = ax.legend()
 # %% [markdown]
 # ## Estimates against the generating values
 #
-# An estimate from a sample is not the generating value: it should be within about two robust standard errors of it.
-# The logsum is the least known of the destination's, as it and the log of the distance both tell near zones from far
-# ones.
+# The estimates should be within about two robust standard errors of the generating values, errors far smaller here
+# than [a real survey's](estimation_survey.ipynb#the-survey). The logsum is the least known of the destination's, here
+# not distinguishable from 0, as it and the log of the distance both tell near zones from far ones.
 
 # %%
 comparison = sample_survey.compare(truth, destination, spline)

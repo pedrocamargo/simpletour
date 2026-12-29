@@ -1,6 +1,7 @@
 """The survey of the estimation examples and their comparisons. Mount Isa has no survey, so they take a sample of a run
 of its model as one: the coefficients that generated the choices are then known, to compare the estimates with."""
 
+import logging
 import shutil
 import sys
 import tempfile
@@ -28,10 +29,13 @@ def run() -> tuple[Path, DemandModel]:
     sys.path.insert(0, str(root))  # for the run module
     from run.simpletour_aequilibrae import last_run  # ty: ignore
 
+    log = logging.getLogger("simpletour")
+    log.setLevel(logging.ERROR)  # without the check warnings of the example's model, such as a logsum coefficient of 0
     with Project.open(root) as project:
         project.run["demand_model"]()
     model = last_run(root)
     model.run()
+    log.setLevel(logging.NOTSET)
     return root, model
 
 

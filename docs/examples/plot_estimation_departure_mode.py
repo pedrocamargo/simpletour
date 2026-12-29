@@ -1,7 +1,7 @@
 # %% [raw]
 # ---
 # title: "Estimating departure hours and modes"
-# description: "Estimate the departure hours and modes of shopping tours, and run the model with the estimates."
+# description: "Estimate departure hours, mode constants and walk and bike times, and run the model with them."
 # categories: [Estimation]
 # order: 30
 # ---
@@ -49,7 +49,8 @@ departure.write(estimated)
 # %% [markdown]
 # The hours don't identify each of the three curves, only their sum for a pair of departure and return, and that up to a
 # constant. So compare the sum: the utility of leaving at each hour and returning an hour later, less its mean, with the
-# estimated coefficients and with those that generated the survey.
+# estimated coefficients and with those that generated the survey. The two curves differ: the bases can't follow the
+# generating one exactly, and the standard errors of the hour terms are about 0.5 to 1.5.
 
 # %%
 generating = sample_survey.coefficients(root, "departure_mode")
@@ -101,7 +102,8 @@ mode_result.write(estimated)
 # ## Estimates against the generating values
 #
 # An estimate from a sample is not the generating value: it should be within about two robust standard errors of it.
-# The wider the standard error, the less this survey says about the coefficient.
+# The wider the standard error, the less this survey says about the coefficient. With
+# [most of the population surveyed](estimation_survey.ipynb#the-survey), they are far smaller than a real survey's.
 
 # %%
 comparison = sample_survey.compare(truth, mode_result)
@@ -114,7 +116,7 @@ sample_survey.plot_errors(comparison)
 # ## The estimated model
 #
 # The model already holds the estimates, so it runs with them. Shares of the modes of the shopping tours, next to the
-# survey's:
+# survey's, which are close by construction, as the persons and their draws are the same:
 
 # %%
 model.run()

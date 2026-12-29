@@ -25,8 +25,12 @@ from simpletour import estimation
 # %% [markdown]
 # ## The run
 #
-# Estimation works on the skims of a run. `sample_survey.run` runs a copy of the example's project, then lets the model
-# make its choices once more on the saved skims, those that the estimation will use.
+# Estimation works on the skims of a run. `sample_survey.run` runs a copy of the example's project, loads the model of
+# that run with the run module's `last_run`, and lets it make its choices once more on the saved skims, those that the
+# estimation will use:
+
+# %%
+Markdown(f"```python\n{inspect.getsource(sample_survey.run)}```")
 
 # %%
 root, model = sample_survey.run()
@@ -41,6 +45,10 @@ root, model = sample_survey.run()
 # %%
 Markdown(f"```python\n{inspect.getsource(sample_survey.tables)}```")
 
+# %% [markdown]
+# The sample is 4,000 of the run's roughly 6,300 households, around 60%, where a household travel survey has 1 to 3%.
+# The standard errors in these examples are therefore several times smaller than those of a real survey of the town.
+
 # %%
 households, persons, tours = sample_survey.tables(model)
 survey = estimation.Survey(model, households, persons, tours)  # tables, or the paths of Parquet or CSV files
@@ -54,7 +62,8 @@ tours.head()
 
 # %%
 departures = tours.groupby(["out_hour", "purpose"]).size().unstack(fill_value=0)
-ax = departures.plot.bar(stacked=True, figsize=(8, 3.8), width=0.8)
+departures = departures.reindex([(model.settings.day_start + hour) % 24 for hour in range(24)], fill_value=0)
+ax = departures.plot.bar(stacked=True, figsize=(8, 3.8), width=0.8, rot=0)
 _ = ax.set(title="Tours of the survey by hour of departure", xlabel="hour of departure", ylabel="tours")
 
 # %% [markdown]
@@ -81,6 +90,12 @@ pd.DataFrame(
     ],
     columns=["step", "observations", "dropped", "largest difference"],
 ).set_index("step")
+
+# %% [markdown]
+# The usual work location leaves these out:
+
+# %%
+steps["usual work location"].dropped
 
 # %% [markdown]
 # The other estimation examples free some of the coefficients and estimate them.

@@ -3,7 +3,7 @@
 # title: "Estimating usual locations and car ownership"
 # description: "Estimate the usual work location with its shadow prices, and car ownership."
 # categories: [Estimation]
-# order: 50
+# order: 38
 # ---
 
 # %% [markdown]
@@ -25,13 +25,13 @@ estimated = root / "demand_model" / "estimated"
 # The shadow prices of the usual locations depend on the coefficients being estimated, so
 # [`estimate_usual_location`](`~simpletour.estimation.estimate_usual_location`) prices the zones again at every trial
 # value and takes the likelihood at those prices. It needs the prices of the current coefficients to start from, which
-# `run_long_term` gives. Free are the log of the distance and the intrazonal constant.
+# `run_long_term` gives. Free are the log of the distance and the intrazonal constant, from 0.
 
 # %%
 model.run_long_term()
 data = estimation.work_location(survey)
 spec = estimation.Spec(data)
-spec.free("commute.distance.log", "commute.intrazonal")
+spec.free("commute.distance.log", "commute.intrazonal", start=0.0)
 work = estimation.estimate_usual_location(data, spec)
 work.write(estimated)
 
@@ -58,7 +58,8 @@ truth |= {f"terms.workers[{i}]": workers[i] for i in (1, 2, 3)}
 # %% [markdown]
 # ## Estimates against the generating values
 #
-# An estimate from a sample is not the generating value: it should be within about two robust standard errors of it.
+# The estimates should be within about two robust standard errors of the generating values, errors far smaller here
+# than [a real survey's](estimation_survey.ipynb#the-survey).
 
 # %%
 comparison = sample_survey.compare(truth, work, cars)

@@ -647,7 +647,7 @@ def _data(
             raise ValueError(f"unknown zone {unknown[0]}")
         x = survey._values(column, persons=person, tours=tours)
         of_names = np.isin(zones, [ids[name] for name in names])
-        return {a: x * of_names[:, a] for a in range(width)}
+        return {a: x * of_names[:, a] for a in np.flatnonzero(of_names.any(axis=0)).tolist()}
 
     def loglike(spec: Spec) -> Any:
         from biogeme.expressions import Elem, Variable, log

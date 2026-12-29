@@ -73,8 +73,10 @@ class EstimationData:
     loglike: Callable[[Spec], Any]
     finish: Callable[[dict], dict] | None = None
     floors: dict[str, float] = field(default_factory=dict)
+    # Why a place can't leave the file's value
+    _needs: dict[str, str] = field(default_factory=dict, repr=False)
     # Puts values into the data of a file that isn't one of purposes' entries, in place: `out_of_home`
-    _write: Callable[[dict, dict], None] | None = field(default=None, repr=False)
+    _write: Callable[[dict, dict], dict] | None = field(default=None, repr=False)
     # Of `work_location` and `school_location`: the survey and "work" or the school level, for estimate_usual_location
     _usual: tuple[Any, str] | None = field(default=None, repr=False)
     # The places that are coefficients of the distance and time terms of a location entry: the entry's section, the
@@ -100,6 +102,18 @@ def by_alternative(
         return {alternatives[name]: x for name in names}
 
     return of
+
+
+def _box_cox(x: Any, power: Any) -> Any:
+    """(x ** power - 1) / power of x > 0, and ln x at power 0: by its series near 0, where the quotient loses its
+    digits. Biogeme's BoxCox has a wrong series there."""
+    from biogeme.expressions import Elem, exp, log
+
+    ln = log(x)
+    if isinstance(power, (int, float)):
+        return ln if power == 0 else (exp(power * ln) - 1) / power
+    series = ln * (1 + power * ln / 2 * (1 + power * ln / 3 * (1 + power * ln / 4)))
+    return Elem({0: (exp(power * ln) - 1) / power, 1: series}, power * power < 1e-6)
 
 
 def _element(place: str) -> tuple[str, int | None]:
@@ -148,10 +162,11 @@ class Spec:
         self._name = data.file
         self._data_name = data.name
         self._day_start = data.model.settings.day_start
-        self._floors = data.floors
+        self._floors, self._needs = data.floors, data._needs
         self._powered, self._table, self._survey = data._powers, data.table, data._survey
         self._columns: dict[str, np.ndarray] = {}  # that the survey terms add to the data's table
         self._extras: dict[Any, list[tuple[Any, str]]] = {}  # the beta and column of each, by utility
+        self._survey_terms: dict[str, tuple[tuple, Any]] = {}  # the column and alternatives, and the beta, by name
         # Both by element, so that a list and its elements `place[i]` are the same places
         self._file: dict[str, float] = {}
         self._set: dict[str, Any] = {}
@@ -212,7 +227,15 @@ class Spec:
         values = value if isinstance(value, list | tuple | np.ndarray) else [value] * len(elements)
         for power, shifted in self._powered.values():
             if place in (power, _with_purpose(self._name, power, "all")) and (self._table[shifted] <= 0).any(axis=None):
-                raise ValueError(f"{place}: a set or estimated power needs x + shift > 0 wherever its term enters")
+                x = self._table[shifted]
+                raise ValueError(
+                    f"{place}: a set or estimated power needs x + shift > 0 wherever its term enters, but it goes down "
+                    f"to {x.min(axis=None):g}, in {(x <= 0).any(axis=1).sum()} rows"
+                )
+        for needs, why in self._needs.items():
+            moved = not (isinstance(value, (int, float)) and value == self._file[needs])
+            if moved and place in (needs, _with_purpose(self._name, needs, "all")):
+                raise ValueError(why)
         replaced = {place, *elements}
         shared = place.split(".")
         if (at := _purpose_key(self._name, place)) is not None and shared[at] == "all":
@@ -251,7 +274,8 @@ class Spec:
             the tour made, 1 the first. `work_from_home`: `commute`, `home` and the hybrid tiers.
             `tour_destination`, `work_location` and `school_location`: zone ids.
         name : str, optional
-            The beta's, by default `survey.<column>.<alternatives>`. Terms of one name share their beta.
+            The beta's, by default `survey.<column>.<alternatives>`: no key of the data, and of one term only. The same
+            call again returns the same beta and adds nothing.
         start, lower, upper : float, optional
             As `beta` takes them.
 
@@ -264,9 +288,20 @@ class Spec:
             raise ValueError(f"{self._data_name}: these data take no survey terms")
         if not alternatives:
             raise ValueError(f"survey term of {column!r}: name the alternatives whose utility it enters")
-        names = list(dict.fromkeys(map(str, alternatives)))
+        numbers = (int(a) if isinstance(a, float) and a.is_integer() else a for a in alternatives)
+        names = list(dict.fromkeys(map(str, numbers)))
+        name = name or f"survey.{column}.{'.'.join(names)}"
+        if _element(name)[0] in self._known:
+            raise ValueError(f"survey term of {column!r}: {name!r} is a key of the data, whose beta it would share")
+        term = (column, *sorted(names))
+        if name in self._survey_terms:
+            had, beta = self._survey_terms[name]
+            if had != term:
+                raise ValueError(f"survey term of {column!r}: the name {name!r} is of another survey term")
+            return beta
         added = self._survey(column, names)
-        beta = self.beta(name or f"survey.{column}.{'.'.join(names)}", start, lower, upper)
+        beta = self.beta(name, start, lower, upper)
+        self._survey_terms[name] = term, beta
         stored: dict[int, str] = {}  # one column of the table for the utilities that share their values
         for utility, values in added.items():
             if id(values) not in stored:
@@ -283,13 +318,13 @@ class Spec:
 
     # What a coefficient multiplies for a column of the table: the Box-Cox at the power, where that is set
     def _variable(self, column: str) -> Any:
-        from biogeme.expressions import BoxCox, MultipleSum, Variable
+        from biogeme.expressions import MultipleSum, Variable
 
         if column not in self._powered or not self._is_set(self._powered[column][0]):
             return Variable(column)
         place, shifted = self._powered[column]
         power = self._at(place)
-        return MultipleSum([BoxCox(Variable(x), power) for x in shifted])
+        return MultipleSum([_box_cox(Variable(x), power) for x in shifted])
 
     def __getitem__(self, key: str) -> Any:
         """What the key holds now, a number, an expression or a list of them
@@ -574,10 +609,18 @@ class Result:
         original = path.read_bytes() if path.is_file() else None
         raw = _unshared(yaml.safe_load(original) or {}) if original else {}
         assert self.data._write is not None
-        self.data._write(raw, {place: _six(value) for place, value in self.values.items()})
+        written = self.data._write(raw, {place: _six(value) for place, value in self.values.items()})
         path.write_text(yaml.safe_dump(raw, sort_keys=False, default_flow_style=None, width=120), encoding="utf-8")
         try:
-            load_coefficients(settings, ctx.landuse)
+            loaded = getattr(load_coefficients(settings, ctx.landuse), name)
+            for keys, term in written.items():
+                if keys[0] not in ("number", "destination"):  # the others aren't loaded as the file holds them
+                    continue
+                node = loaded
+                for key in keys:
+                    node = node[key]
+                if (_forms.plain(node) if isinstance(node, dict) else node) != _forms.plain(term):
+                    raise ValueError(f"{path.name}: {'.'.join(keys)} loads as {node}, not as written: {term}")
         except Exception:  # the folder loads again
             if original is None:
                 path.unlink()

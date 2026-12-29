@@ -27,8 +27,8 @@ _AWAY = -2  # what a nest's logit chooses in the rows whose chosen mode is not b
 # elasticities with the parameters that each needs
 _MONEY = ("cost", "log_cost")
 _ELASTICITIES = {
-    "cost_income_elasticity": ("income_reference",),
-    "cost_distance_elasticity": ("cost_distance_reference", "cost_distance_minimum"),
+    "cost_income_elasticity": "income_reference",
+    "cost_distance_elasticity": "cost_distance_reference",
 }
 
 
@@ -42,7 +42,9 @@ def mode_choice(survey: Survey) -> EstimationData:
     ctx, tours = survey._context(), survey._tours
     coefficients, settings, population = ctx.coefficients.departure_mode, ctx.settings, ctx.population
     modes = settings._mode_table
-    observed = departure_mode.observed(ctx, tours, paid=True)
+    money = [terms.MODE_TERMS.index(term) for term in _MONEY]
+    priced = bool(coefficients.mode_terms[:, money].any() or coefficients.cost_by_band.any())
+    observed = departure_mode.observed(ctx, tours, paid=priced)
 
     log_probability = observed["log_probability"][:, 0]
     reasons = {
@@ -69,8 +71,9 @@ def mode_choice(survey: Survey) -> EstimationData:
     x = np.where(open_pairs[..., None], observed["terms"][keep], 0.0)  # (n, modes, pairs, terms)
     departure = np.where(np.isfinite(departure), departure, 0.0)
     n_pairs = departure.shape[1]
-    # (n, modes, pairs, money terms, out, back and once), for the elasticities of cost
-    paid = np.where(open_pairs[..., None, None], observed["paid"][keep], 0.0).astype(np.float32)
+    if priced:  # (n, modes, pairs, money terms, out, back and once), for the elasticities of cost
+        paid = observed["paid"][keep]
+        paid[~open_pairs] = 0
 
     # The tree that some tour reaches: each node's parent, and the nodes under each nest and the root
     n_modes = len(modes.names)
@@ -146,6 +149,7 @@ def mode_choice(survey: Survey) -> EstimationData:
 
     purposes = {int(r): settings.purposes[r] for r in np.unique(sample.purpose)}
     values: dict[str, float | list[float]] = {}
+    needs: dict[str, str] = {}  # why an elasticity stays at the file's value
     for r, purpose in purposes.items():
         for t in in_use:
             value = coefficients.mode_terms[r, terms.MODE_TERMS.index(terms.ESTIMATED_TERMS[t])]
@@ -157,25 +161,28 @@ def mode_choice(survey: Survey) -> EstimationData:
         for n in nests:
             values[f"nesting.{purpose}.nest_scale.{modes.nests[n]}"] = float(coefficients.nest_scale[r, n])
         values[f"nesting.{purpose}.time_scale"] = float(coefficients.time_scale[r])
-        if any(terms.ESTIMATED_TERMS[t] in _MONEY for t in in_use):
-            for elasticity in _ELASTICITIES:
-                values[f"utility.{purpose}.{elasticity}"] = float(
-                    coefficients.mode_terms[r, terms.MODE_TERMS.index(elasticity)]
-                )
+        if priced and any(terms.ESTIMATED_TERMS[t] in _MONEY for t in in_use):
+            for elasticity, reference in _ELASTICITIES.items():
+                place = f"utility.{purpose}.{elasticity}"
+                values[place] = float(coefficients.mode_terms[r, terms.MODE_TERMS.index(elasticity)])
+                if not coefficients.mode_terms[r, terms.MODE_TERMS.index(reference)] > 0:
+                    needs[place] = f"departure_mode.yml: utility.{purpose}: {elasticity} needs {reference} above 0"
 
     # What the elasticities of cost multiply: ln of the income factor's base, and of the damping's on the legs out and
     # back by period and on what is paid once a tour, 0 without a road path
     def parameter(name: str) -> np.ndarray:
         return coefficients.mode_terms[sample.purpose, terms.MODE_TERMS.index(name)]
 
-    y0, d0, dmin = (parameter(name) for names in _ELASTICITIES.values() for name in names)
+    y0, d0 = (parameter(name) for name in _ELASTICITIES.values())
+    dmin = parameter("cost_distance_minimum")
+    dmin = np.where(dmin > 0, dmin, 1.0)  # 1 km, as the loader has it with an elasticity and none in the file
     income, ref = population.income[household], settings._reference_index
     road = ctx.skims._road[:, ROAD_FIELDS.index("distance")]  # periods, Z, Z
     with np.errstate(divide="ignore", invalid="ignore"):
         log_income = np.where(y0 > 0, np.log(y0 / np.maximum(income, _INCOME_FLOOR * y0)), 0.0)
 
         def log_km(km: np.ndarray) -> np.ndarray:
-            damped = (d0 > 0) & (dmin > 0) & np.isfinite(km)
+            damped = (d0 > 0) & np.isfinite(km)
             return np.where(damped, np.log(np.maximum(km, dmin) / d0), 0.0)
 
         there = log_km(road[:, sample.origin, sample.destination])  # periods, n
@@ -286,7 +293,7 @@ def mode_choice(survey: Survey) -> EstimationData:
         # The money terms at other elasticities than the file's: what was paid, times the damping and the income factor
         # to the power of the change
         change = {}  # of the elasticities that any purpose moves
-        for elasticity, needs in _ELASTICITIES.items():
+        for elasticity in _ELASTICITIES:
             at_file, held = {}, {}
             for r, purpose in purposes.items():
                 if (place := f"utility.{purpose}.{elasticity}") not in values:
@@ -294,11 +301,6 @@ def mode_choice(survey: Survey) -> EstimationData:
                 at_file[r], held[r] = values[place], spec._at(place)
                 if isinstance(held[r], (int, float)) and held[r] == at_file[r]:
                     continue
-                if missing := [n for n in needs if not coefficients.mode_terms[r, terms.MODE_TERMS.index(n)] > 0]:
-                    raise ValueError(
-                        f"departure_mode.yml: utility.{purpose}: {elasticity} moves only with {' and '.join(missing)} "
-                        "above 0 in the file"
-                    )
                 change[elasticity] = None
             if elasticity in change:
                 change[elasticity] = pick("purpose", held) - pick("purpose", at_file)
@@ -408,6 +410,7 @@ def mode_choice(survey: Survey) -> EstimationData:
         dropped=dropped,
         values=values,
         loglike=loglike,
+        _needs=needs,
         finish=finish,
         floors=floors,
         _powers=powered,

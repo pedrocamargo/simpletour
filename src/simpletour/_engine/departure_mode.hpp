@@ -1354,7 +1354,7 @@ struct Observed {
     double* shift_pairs;      // n, Modes::n, pairs: what a mode's shifts add to its departure term; come with 0
     // n, Modes::n, pairs, (cost, log_cost), 3: what of those terms the outbound legs, the return legs and what is paid
     // once a tour hold, which are damped by different distances; come with 0, or null
-    double* paid;
+    float* paid;
 };
 
 struct DrawKeys {
@@ -1977,7 +1977,7 @@ private:
     // theorem gives the slope of its log-sum, and the rest of the log-sum goes to the offset. A car driver's hourly
     // charge is split in the same way: cost and log_cost take their mean over the pair's free hour pairs under the car
     // driver's own probabilities, and the offset the rest of what the charge adds to the departure term D
-    void split_legs(int64_t i, TourWorker& probe, const Window& window, double* terms, double* offset, double* paid) {
+    void split_legs(int64_t i, TourWorker& probe, const Window& window, double* terms, double* offset, float* paid) {
         const Modes& modes = model_.modes;
         const int r = tours_.purpose[i], type = tours_.person_type[i], n_pairs = setup_.n_pairs, K = N_ESTIMATED;
         const int band = tours_.band ? tours_.band[i] : 0;
@@ -2085,10 +2085,10 @@ private:
                     }
                     terms[(m * n_pairs + k) * K + t] = out + ret + once;
                     if (paid && (term == COST || term == LOG_COST)) {
-                        double* to = paid + ((m * n_pairs + k) * 2 + (term == LOG_COST)) * 3;
-                        to[0] = out;
-                        to[1] = ret;
-                        to[2] = once;
+                        float* to = paid + ((m * n_pairs + k) * 2 + (term == LOG_COST)) * 3;
+                        to[0] = static_cast<float>(out);
+                        to[1] = static_cast<float>(ret);
+                        to[2] = static_cast<float>(once);
                     }
                 }
             }

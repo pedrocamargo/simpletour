@@ -179,17 +179,17 @@ def _number_constants(survey: Survey, anchor: int, anchors: list[int], most: int
     return [_six(float(np.log(weight / weights[0]))) for weight in weights[1:]]
 
 
-def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
+def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], dict]:
     """Put the values of places into the data of `out_of_home.yml`, for `Result.write`
 
     With them go `anchors`, `max_per_tour`, `mode.allowed` without the modes that `_allowed` leaves out and, where the
     file has none, what the model doesn't load it without: by anchor purpose its purpose weights and number constants,
-    the survey's shares.
+    the survey's shares. It returns the term that the files must load with at each path that it set.
     """
     purposes = survey.model.settings.purposes
     _, anchors, most = _file(survey)
 
-    def write(raw: dict, values: dict) -> None:
+    def write(raw: dict, values: dict) -> dict:
         raw |= {"anchors": [purposes[r] for r in anchors], "max_per_tour": most}
         raw["mode"] = raw.get("mode") or {}
         listed, allowed = _listed(survey, raw), _allowed(survey, raw)
@@ -216,10 +216,10 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
             if not isinstance(value, dict):
                 constants[name] = {"all": value}
 
+        terms_of: dict[tuple, dict] = {}  # the term of each path with all of its values
         out: dict[tuple, dict] = {}  # the terms to put, by path
-        removed = []  # the paths of purposes that a value of `all` replaces
-        # The powers last: they go to the term that has the coefficients
-        for place, value in sorted(values.items(), key=lambda item: item[0].endswith(".power")):
+        shared: dict[tuple, tuple] = {}  # the path under `all` of each path that a value of `all` replaces
+        for place, value in values.items():
             stem, i = _element(place)
             keys = stem.split(".")
             by_purpose = _purpose_key("out_of_home", stem)
@@ -229,21 +229,26 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
                 targets = [target for target in concrete if target in places.slots]
             for target in targets:
                 path, k = places.slots[target]
-                if isinstance(k, str):  # a power: of the term of `all`, where only that one is written
-                    of_all = (*path[:1], "all", *path[2:])
-                    at = of_all if of_all in out and path not in out else path
-                    _forms.set_power(out.setdefault(at, copy.deepcopy(places.terms[path])), k, value)
-                    continue
-                at = path
-                if by_purpose is not None and target != stem and i is None:  # the whole of it, under `all`
-                    at = (*path[:by_purpose], "all", *path[by_purpose + 1 :])
-                    removed.append(path)
-                term = out.setdefault(at, copy.deepcopy(places.terms[path]))
-                coefficient = value
-                if i is not None:
-                    coefficient = list(_forms.coefficients(term)[k])
-                    coefficient[i] = value
-                _forms.set_coefficient(term, k, coefficient)
+                changed = [terms_of.setdefault(path, copy.deepcopy(places.terms[path]))]
+                # the whole of a coefficient, or a power, under `all`
+                if by_purpose is not None and target != stem and i is None:
+                    shared[path] = of_all = (*path[:by_purpose], "all", *path[by_purpose + 1 :])
+                    changed.append(out.setdefault(of_all, copy.deepcopy(places.terms[path])))
+                for term in changed:
+                    if isinstance(k, str):
+                        _forms.set_power(term, k, value)
+                        continue
+                    coefficient = value
+                    if i is not None:
+                        coefficient = list(_forms.coefficients(term)[k])
+                        coefficient[i] = value
+                    _forms.set_coefficient(term, k, coefficient)
+        removed = []  # the paths of purposes that the entry of `all` replaces
+        for path, term in terms_of.items():
+            if path in shared and _forms.plain(term) == _forms.plain(out[shared[path]]):
+                removed.append(path)
+            else:  # its own entry, such as where its power isn't that of `all`
+                out[path] = term
         for path in removed:
             node = raw
             for key in path[:-1]:
@@ -266,6 +271,7 @@ def _writer(survey: Survey, places: _Places) -> Callable[[dict, dict], None]:
                 entry = raw["destination"].setdefault(name, {})
                 shared = (raw["destination"].get("all") or {}).get("size") or {}
                 entry["size"] = places.sizes[name] | shared | (entry.get("size") or {})
+        return terms_of
 
     return write
 
@@ -467,10 +473,10 @@ def out_of_home_purposes(survey: Survey) -> Result:
             log_probability[of & chose] = np.log(share)
     write = _writer(survey, places)
 
-    def replace(raw: dict, values: dict) -> None:  # without the weights that an anchor purpose had
+    def replace(raw: dict, values: dict) -> dict:  # without the weights that an anchor purpose had
         for name in {"all", *(place.split(".")[1] for place in values)}:
             (raw.get("purpose") or {}).pop(name, None)
-        write(raw, values)
+        return write(raw, values)
 
     data = EstimationData(
         name="out_of_home_purposes",

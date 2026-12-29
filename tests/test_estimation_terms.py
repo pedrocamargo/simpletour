@@ -41,6 +41,21 @@ def test_estimation_recovers_a_box_cox_power(region, tmp_path):
     error = (estimates.value - [VALUE, POWER]) / estimates.robust_std_err
     assert result.converged and np.abs(error).max() < 3, error
     assert estimates.robust_std_err[places[1]] < 0.2
+    # At a power of 0, where the transform is ln x, the slope in the power is that of the likelihood around it
+    spec = estimation.Spec(data)
+    spec.free(places[0])
+    spec.free(places[1], start=0.0)
+    estimator = estimation.to_biogeme(data, spec)
+    at = {
+        power: estimator.function_evaluator.evaluate(
+            {places[0]: VALUE, places[1]: power}, gradient=True, hessian=False, bhhh=False
+        )
+        for power in (-2e-3, 0.0, 2e-3)
+    }
+    slope = (at[2e-3].function - at[-2e-3].function) / 4e-3
+    assert at[0.0].gradient[estimator.expressions_registry.free_betas_names.index(places[1])] == pytest.approx(
+        slope, rel=1e-3
+    )
 
     result.write(tmp_path / "estimated")
     term = model._context.coefficients.tour_destination["shopping"]["distance"]

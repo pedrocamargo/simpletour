@@ -234,8 +234,8 @@ for Biogeme's own options.
 ## Box-Cox powers {#box-cox}
 
 The power of a [`box_cox` term](../files/forms.qmd#box_cox) of the file is a key too: the place of the term followed by
-`.power`. Freed, it is estimated jointly with the other betas, with Biogeme's `BoxCox` of $x + s$, and starts at the
-file's power. `write` puts the estimate back into the term.
+`.power`. Freed, it is estimated jointly with the other betas and starts at the file's power. `write` puts the
+estimate back into the term.
 
 ```python
 # departure_mode.yml: distance: {walk: {form: box_cox, power: 0.5, value: -0.6}}
@@ -345,14 +345,18 @@ multiplied by the new scale over the old one. The shifts of `person_type_departu
 | `mode_departure.<purpose>.<mode>.out_hour[h]`, `.ret_hour[h]`, `.duration[h]` | Added to the mode's $X_{h_1 h_2}$, in `departure_time`; of the CSV table |
 
 [**The elasticities of cost.**]{#cost-elasticities} Both [forms of cost](../files/departure-mode.qmd#cost-forms)
-factors can be estimated with `cost` and `log_cost`, freed from the file's value or from 0:
+factors can be estimated with `cost` and `log_cost`, freed from the file's value or from 0, where the file has a
+`cost` or `log_cost` coefficient:
 
 ```python
 spec.free("utility.all.cost_distance_elasticity", "utility.all.cost_income_elasticity")
 ```
 
-The file must give what the factor needs: `income_reference` for the income elasticity, and
-`cost_distance_reference` and `cost_distance_minimum` for the distance one, also where it starts at 0.
+The file must give what the factor needs: `income_reference` for the income elasticity and
+`cost_distance_reference` for the distance one, also where it starts at 0.
+
+With [station-access modes](#station-access) the likelihood is exact only at the files' coefficients. After an
+estimation, `write`, build the data again and estimate again until the elasticities stop moving.
 
 The scales must satisfy the [order that the model checks](../files/checks.qmd). Biogeme only bounds each one,
 so where a result breaks the order, `write` fails: tie or fix a scale. `spec.free` also bounds a `time_scale` below by
@@ -361,7 +365,7 @@ the file's `lot_scale`; a beta of your own that you set there needs that bound.
 ::: {.callout-note collapse="true"}
 ## Station-access modes and parking
 
-**Station-access modes.** The legs of [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) are a log-sum
+[**Station-access modes.**]{#station-access} The legs of [park-and-ride, kiss-and-ride and bike-and-ride](park-and-ride.qmd) are a log-sum
 over candidate stations, which is not linear in the coefficients. Their data holds each term averaged over the stations
 by the shares of the files' coefficients, plus a fixed remainder: exact in value, and in slope in `cost` and the
 elasticities, at those coefficients.
@@ -371,7 +375,8 @@ of work [above](#from-a-survey-to-coefficient-files) does anyway.
 [**Parking.**]{#parking} For a car driver who pays an [hourly charge](departure-time.qmd#parking), `departure_time` has
 the charge of each hour pair as data, so that the hour terms are estimated net of it. In `mode_choice`, the charge is
 inside a log-sum, so it is split as the station legs are: its mean over the hours of each period pair joins the cost
-term, and the rest is a fixed offset, exact in value, and in slope in `cost`, at the files' coefficients. Away from them the error
+term, and the rest is a fixed offset, exact in value, and in slope in `cost` and the elasticities, at the files'
+coefficients. Away from them the error
 is second order in the spread of the charge within a period pair: where the charge is large and `cost` or `time_scale`
 moved far, estimate again from the written files.
 

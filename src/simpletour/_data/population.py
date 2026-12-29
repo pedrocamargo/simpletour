@@ -69,7 +69,7 @@ def _applies(rule: PersonTypeRule, age: np.ndarray, worker: np.ndarray, student:
 
 
 def _numeric_columns(table: pd.DataFrame, ids: tuple[str, ...]) -> dict[str, np.ndarray]:
-    numeric = table.drop(columns=list(ids), errors="ignore").select_dtypes(["number", "bool"])
+    numeric = table.drop(columns=list(ids), errors="ignore").select_dtypes(["number", "bool", "boolean"])
     return {str(name): values.to_numpy(np.float64, na_value=np.nan) for name, values in numeric.items()}
 
 

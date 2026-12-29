@@ -122,7 +122,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         double* parking_hours
         double* parking_pairs
         double* shift_pairs
-        double* paid
+        float* paid
 
     cdef struct DrawKeys:
         uint64_t seed, step_mode, step_lot, step_knr, step_hours
@@ -555,7 +555,7 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
           `out_hour` to `ret_hour`; 0 for a tour that pays none.
         - `parking_pairs`: float64 (n, pairs), what that charge adds to `departure` for a car driver; 0 for a tour that
           pays none.
-        - `paid`, with `paid`: float64 (n, modes, pairs, 2, 3), what of the `cost` and `log_cost` terms the outbound
+        - `paid`, with `paid`: float32 (n, modes, pairs, 2, 3), what of the `cost` and `log_cost` terms the outbound
           legs, the return legs and what is paid once a tour hold.
 
         A tour without a destination has no legs: its `terms` are 0, its `offset` -inf and its `log_probability` NaN.
@@ -595,8 +595,8 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
     observed.shift_pairs = <double*>_data(keep, result["shift_pairs"], np.float64)
     observed.paid = NULL
     if paid:
-        result["paid"] = np.zeros((n, n_modes, n_pairs, 2, 3))
-        observed.paid = <double*>_data(keep, result["paid"], np.float64)
+        result["paid"] = np.zeros((n, n_modes, n_pairs, 2, 3), np.float32)
+        observed.paid = <float*>_data(keep, result["paid"], np.float32)
     with nogil:
         observed_tours_kernel(model, probe, tours, observed)
     return result

@@ -248,7 +248,7 @@ class Survey:
         code = settings._purpose_codes[tours.purpose]
         tours.tour_id[:] = population.person_id[tours.person_index] * 100 + code * 10 + tours.instance
         weights = table["weight"].to_numpy(np.float64, na_value=1) if "weight" in table else np.ones(len(table))
-        numeric = table.select_dtypes(["number", "bool"])
+        numeric = table.select_dtypes(["number", "bool", "boolean"])
         columns = {str(name): values.to_numpy(np.float64, na_value=np.nan)[order] for name, values in numeric.items()}
         return tours, np.nan_to_num(weights, nan=1.0)[order], columns
 

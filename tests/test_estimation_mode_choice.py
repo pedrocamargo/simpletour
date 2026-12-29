@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import SyntheticSupply, price_parking, set_skims, write_survey
+from region import ROAD_FIELDS, SyntheticSupply, matrix, price_parking, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
 
@@ -135,9 +135,50 @@ def test_estimation_recovers_the_elasticities_of_cost(formed_survey, tmp_path):
         estimates = result.estimates.loc[places]
         error = (estimates.value - [0.3, 0.5, -0.8]) / estimates.robust_std_err
         assert result.converged and np.abs(error).max() < 3 and estimates.robust_std_err.max() < 0.2, estimates
+        assert result.initial_loglike == pytest.approx(data.table.weight @ data.log_probability, rel=1e-5)
         result.write(tmp_path / "estimated")  # which compares what loads with the estimates
     finally:
         model.load_coefficients(files)
+
+
+def test_the_elasticities_of_cost_damp_each_leg_by_its_own_road(formed_survey, tmp_path):
+    # Road km that differ by period and by direction: without station access or an hourly charge, the likelihood at
+    # other elasticities than the file's is the engine's at them
+    model = formed_survey.model
+    files = model.settings.coefficients_folder
+    supply = SyntheticSupply(files.parent)
+    ids, road = model.centroid_ids, supply.free_flow_road()
+    longer = np.where(np.arange(len(ids))[:, None] < np.arange(len(ids)), 1.3, 1.0)
+    for p, period in enumerate(model.settings.periods):
+        fields = dict(zip(ROAD_FIELDS, road, strict=True))
+        fields["distance"] = fields["distance"] * (1 + 0.4 * p) * longer
+        model.skims.set_road(period.name, matrix(ids, ROAD_FIELDS, fields.values()))
+    moved = {"cost_distance_elasticity": 0.9, "cost_income_elasticity": 1.2}
+    try:
+        data = estimation.mode_choice(formed_survey)
+        spec = estimation.Spec(data)
+        for key, value in moved.items():
+            spec.set(f"utility.all.{key}", value)
+        estimator = estimation.to_biogeme(data, spec)
+        found = estimator.simulate(estimator.expressions_registry.free_betas_init_values)["log_like"].to_numpy()
+
+        folder = shutil.copytree(files, tmp_path / "coefficients")
+        path = folder / "departure_mode.yml"
+        entries = yaml.safe_load(path.read_text())
+        entries["utility"]["all"] |= moved
+        path.write_text(yaml.safe_dump(entries, sort_keys=False))
+        model.load_coefficients(folder)
+        exact = estimation.mode_choice(formed_survey).log_probability
+
+        tours = pd.Series(formed_survey._tours.destination, index=formed_survey._tours.tour_id)
+        plain = model._context.landuse.column("parking_rate")[tours[data.table.tour_id].to_numpy()] == 0
+        for mode in ("pnr", "knr"):
+            plain &= data.table[f"av.{mode}"].to_numpy() == 0
+        assert plain.sum() > 100
+        np.testing.assert_allclose(found[plain], exact[plain], rtol=0, atol=1e-5)
+    finally:
+        model.load_coefficients(files)
+        set_skims(model, supply)
 
 
 def test_the_data_has_the_engines_likelihood(survey):

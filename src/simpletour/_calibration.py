@@ -128,7 +128,7 @@ MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency"), ("stops.yml", "number")}
 MAX_STEP = 2.0  # largest step of one adjustment, in logs of the share, rate or odds
 MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
-MAX_CONSTANT = 10.0  # largest size of the constants of the hours and modes of out-of-home tours that targets move
+MAX_CONSTANT = 10.0  # largest size of district pair values and of out-of-home hour and mode constants that targets move
 
 logger = logging.getLogger(__name__)
 
@@ -190,10 +190,18 @@ def calibrate(
                 if not _choosers(seen, measure, purpose, Group(purpose, district, label, True)):
                     where = _place(Path(targets_path).name, measure, purpose)
                     raise ValueError(f"{where}: no tour has a home in {district} {label}")
+            _check_every_pair(seen, targets, Path(targets_path).name)
         found = dict(zip(summed, sums, strict=True))
         history.append(_measure(seen, targets, zones, groups, found, home_trips, home_based))
         goal = _goals(targets, history[-1])
         goal, floor = _reachable(ctx, targets, goal, history[0], warned, Path(targets_path).name)
+        if len(history) > 2:  # a pair whose share two steps have left at 0 is skipped
+            for i in np.flatnonzero((targets["measure"] == PAIRS) & ~np.any(history[-3:], axis=0)).tolist():
+                floor[i] = np.nan
+                if i not in warned:
+                    warned.add(i)
+                    where = f"{Path(targets_path).name}: {PAIRS}.{targets['purpose'][i]}.{targets['category'][i]}"
+                    logger.warning("%s: the target of %g is skipped, as its share stays 0", where, goal[i])
         errors = np.where(np.isnan(floor), 0.0, np.abs(history[-1] / goal - 1))
         error, median = errors.max(), np.median(errors)
         logger.info(
@@ -474,6 +482,9 @@ def _read_targets(
                 home_trips = section.pop("home_trips", home_trips)
                 if home_trips not in HOME_TRIPS:
                     raise ValueError(f"{file}: {measure}.home_trips: expected one of {', '.join(HOME_TRIPS)}")
+            if measure == "mode_trip_distances" and "out_of_home" in settings._mode_table.names:
+                where = f"{file}: {measure}.out_of_home"
+                raise ValueError(f"{where}: a keyword of the targets, so a mode can't have this name")
             out_of_home = section.pop("out_of_home", OUT_OF_HOME_TRIPS[0])
             if out_of_home not in OUT_OF_HOME_TRIPS:
                 raise ValueError(f"{file}: {measure}.out_of_home: expected one of {', '.join(OUT_OF_HOME_TRIPS)}")
@@ -538,6 +549,7 @@ def _read_targets(
         raise ValueError(f"{where}: of the trips' km twice, which would fight each other")
     _check_dest_purposes(ctx, rows, file)
     _check_out_of_home(ctx, rows, file)
+    _check_pairs(ctx, rows, file)
     segmented: dict[str, set] = {}  # by purpose, the `by` of its targets that move its location entries
     for i, group in groups.items():
         if rows[i][0] in (*DISTANCES, "same_district_shares"):
@@ -598,6 +610,16 @@ def _check_out_of_home(ctx: ModelContext, rows: list[tuple], file: str) -> None:
                 if (form := own["destination"][name]["distance"]["form"]) in ("log", "box_cox"):  # can't take a slope
                     here = f"destination.{name}.distance of out_of_home.yml has the form {form}"
                     raise ValueError(f"{where}: {here}; the target needs linear, linear_log, spline or bands")
+
+
+# Refuse pairs to a district that the tours of the purpose can't go to
+def _check_pairs(ctx: ModelContext, rows: list[tuple], file: str) -> None:
+    for measure, purpose, category, _ in rows:
+        if measure == PAIRS:
+            a, b = _pair(category)
+            if not (destination.zone_districts(ctx)[_open_zones(ctx, purpose)] == b).any():
+                where = f"{file}: {PAIRS}.{purpose}: from {a} to {b}"
+                raise ValueError(f"{where}: no zone of district {b} has a size, jobs or places for {purpose} tours")
 
 
 # Refuse targets of destination purposes that no stop purpose weight moves, or that fight each other, and of the stops
@@ -738,6 +760,38 @@ def _pair_entries(ctx: ModelContext, value: object, where: str) -> dict:
     return entries
 
 
+# Which zones the tours of a purpose can go to: those with a size and, of a usual location, jobs or places
+def _open_zones(ctx: ModelContext, purpose: str) -> np.ndarray:
+    settings, landuse, coefficients = ctx.settings, ctx.landuse, ctx.coefficients
+    usual = settings.usual_location[settings.purposes.index(purpose)]
+    if usual == "work":
+        commute = coefficients.work_location["commute"]
+        kinds = [(commute, commute["sector_size"][name], f"emp_{name}") for name in settings.sectors]
+    elif usual == "school":
+        levels = coefficients.school_location["levels"]
+        kinds = [(levels[name], levels[name]["size"], f"enrol_{name}") for name in settings.school_levels]
+    else:
+        entry = coefficients.tour_destination[purpose]
+        return np.isfinite(size_utility(landuse, entry, entry["size"]))
+    found = [np.isfinite(size_utility(landuse, e, size)) & (landuse.column(column) > 0) for e, size, column in kinds]
+    return np.any(found, axis=0)
+
+
+# Refuse a same-district share of a purpose whose pairs name every other district from every home district, which leave
+# nothing for it to set
+def _check_every_pair(ctx: ModelContext, targets: pd.DataFrame, file: str) -> None:
+    of_pairs = targets[targets["measure"] == PAIRS]
+    stay = set(targets["purpose"][targets["measure"] == "same_district_shares"])
+    for purpose, own in of_pairs[of_pairs["purpose"].isin(stay)].groupby("purpose"):
+        district = destination.zone_districts(ctx)
+        homes = district[ctx.tours.origin[ctx.tours.purpose == ctx.settings.purposes.index(purpose)]]
+        reached = set(district[_open_zones(ctx, purpose)].tolist())
+        pairs = set(map(_pair, own["category"]))
+        if all((a, b) in pairs for a in set(homes.tolist()) for b in reached if a != b):
+            where = f"{file}: same_district_shares.{purpose} and {PAIRS}.{purpose}"
+            raise ValueError(f"{where}: the pairs name every other district, so they set the share staying already")
+
+
 # The districts of the category of a district pair share
 def _pair(category: str) -> tuple[int, int]:
     a, _, b = category.partition("->")
@@ -760,11 +814,9 @@ def _checked(settings: Settings, measure: str, entries: dict, where: str) -> dic
         if entries["all"] >= 1:
             raise ValueError(f"{where}: a share is below 1")
     if measure == PAIRS:
-        if any(target >= 1 for target in entries.values()):
-            raise ValueError(f"{where}: a share is below 1")
         for origin in {_pair(category)[0] for category in entries}:
-            if sum(share for category, share in entries.items() if _pair(category)[0] == origin) > 1.001:
-                raise ValueError(f"{where}: the shares from district {origin} add up to more than 1")
+            if sum(share for category, share in entries.items() if _pair(category)[0] == origin) > 1 - 1e-9:
+                raise ValueError(f"{where}: the shares from district {origin} leave none staying")
     return entries
 
 
@@ -1298,7 +1350,10 @@ def _adjust(
     of_groups: dict[tuple, dict] = {}
     of_modes: dict[tuple, dict] = {}  # the shifts of the hours of modes, by (purpose, table), mode and clock hour
     rated: dict[str, set] = {}  # by purpose, the tour rate targets of all persons ("all") and of person types
-    for i, (measure, purpose, category, _) in enumerate(targets.itertuples(index=False)):
+    rows = list(targets.itertuples(index=False))
+    # District pairs last, as their step counts that of same_district
+    for i in np.argsort(targets["measure"] == PAIRS, kind="stable").tolist():
+        measure, purpose, category, _ = rows[i]
         value, target = float(model[i]), float(goal[i])
         group = groups.get(i)
         if group:
@@ -1311,7 +1366,11 @@ def _adjust(
         shift = math.log(target / value)
         if measure in SHARES or measure == PAIRS:
             # The logit update relative to the alternatives without a target, which don't move
-            shift -= math.log(max(rest_goal[i], MIN_REST) / max(rest_model[i], MIN_REST))
+            rest = rest_model[i]
+            if measure == PAIRS and (stay := moved.get(("same_district", purpose, None))):
+                # Staying in the home district is in the rest, and its utility moves too
+                rest += _staying(ctx, purpose, _pair(category)[0]) * math.expm1(stay)
+            shift -= math.log(max(rest_goal[i], MIN_REST) / max(rest, MIN_REST))
         elif measure == "tour_rates":
             # A Newton step: near saturation the rate barely responds to ln(target / model)
             shift /= max(_sensitivity(ctx, purpose, _persons(ctx, category, group)), MIN_SENSITIVITY)
@@ -1325,6 +1384,8 @@ def _adjust(
         if measure == "stops_per_leg" and category == 0:  # against every number of stops, targeted or not
             shift = math.log(target / value) - math.log(max(1 - target, MIN_REST) / max(1 - value, MIN_REST))
         shift = min(max(shift, -MAX_STEP), MAX_STEP)
+        if measure in (PAIRS, "same_district_shares"):  # these move together: halved as distance steps are
+            shift *= float(exponent[i]) / 2
         if measure in OUT_OF_HOME:
             _adjust_out_of_home(ctx, measure, purpose, category, shift, float(exponent[i]) / 2)
             continue
@@ -1727,12 +1788,19 @@ def _lots_full(ctx: ModelContext, m: int) -> bool:
     return bool((price[(capacity > 0) & used] < 0).all())
 
 
+# The share of a purpose's tours from a home district that stay in it
+def _staying(ctx: ModelContext, purpose: str, origin: int) -> float:
+    district, tours = destination.zone_districts(ctx), ctx.tours
+    of = (tours.purpose == ctx.settings.purposes.index(purpose)) & (district[tours.origin] == origin)
+    return float(np.mean(district[tours.destination[of]] == origin)) if of.any() else 0.0
+
+
 # Add `shift` to the value of a pair in a location entry's `district_pairs`, which is added where there is none
 def _move_pair(entry: dict, pair: tuple[int, int], shift: float) -> None:
     values: dict[tuple, float] = {}
     for a, b, value in entry["district_pairs"]:
         values[a, b] = values.get((a, b), 0.0) + value
-    values[pair] = values.get(pair, 0.0) + shift
+    values[pair] = min(max(values.get(pair, 0.0) + shift, -MAX_CONSTANT), MAX_CONSTANT)
     entry["district_pairs"] = tuple((*key, value) for key, value in values.items())
 
 

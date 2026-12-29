@@ -55,7 +55,7 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `out_of_home_hours` | anchor purposes, or `all` | clock hours 0 to 23 | share of the out-of-home tours leaving the anchor in the hour | `departure` constants |
 
 Shares of mode, hour, duration, stops per leg, destination purpose, car ownership and work from home targets add up to
-at most 1, those of each section and purpose (and, of district pairs, home district) on their own. The modes, hours,
+at most 1, those of each section and purpose on their own. The modes, hours,
 numbers of stops, purposes, numbers of cars or ways of working not listed share what the listed ones leave.
 Where none of those is available, as when the targets name every mode of the model, the listed shares are rescaled to
 add up to 1.
@@ -109,7 +109,7 @@ out_of_home_hours:
 
 The `trip_` measures and `mode_trip_distances`, unless their section says [`out_of_home: left_out`](#trips), count
 the two trips of an out-of-home tour with its purpose and mode, but move only the values of home-based tours and stops.
-The `tour_`, `mode_shares`, hour and stop measures leave out-of-home tours out.
+The `tour_`, `mode_shares`, district share, hour and stop measures leave out-of-home tours out.
 
 ## Stops per leg {#stops-per-leg}
 
@@ -420,8 +420,9 @@ same_district_shares:
 
 A `district_pair_shares` target is the share of a purpose's tours from home district `from` whose primary destination,
 for work and education the usual location, is in district `to`. A purpose's entry is a list, with each pair once and
-`from` and `to` two different [districts](settings.qmd); the share staying in the home district is a [same-district
-share](#same-district).
+`from` and `to` two different [districts](settings.qmd), where `to` has zones that the purpose can go to; the share
+staying in the home district is a [same-district share](#same-district). The shares from a district add up to less than
+1.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 district_pair_shares:
@@ -431,18 +432,24 @@ district_pair_shares:
 ```
 
 Calibration moves the value of the pair in [`district_pairs`](tour-destination.qmd#districts), from 0 where the file has
-none, by the change of the log-odds of the share; with several pairs from a district, against its destinations without a
-target, as mode constants are. Pairs without a target keep their values. A home district without a tour of the purpose
-is an error. In the report, `category` is the pair, such as `1->2`.
+none and between -10 and 10, by the change of the log-odds of the share; with several pairs from a district, against its
+destinations without a target, as mode constants are. Pairs without a target keep their values. A home district without
+a tour of the purpose is an error, and a pair whose share is still 0 after two steps is skipped with a warning. In the
+report, `category` is the pair, such as `1->2`.
+
+The steps of pairs and of same-district shares, which move one another, are halved when a share crosses its target, and
+doubled back while it stays on one side.
 
 A purpose can also have a `same_district_shares` target: it moves the share of all tours staying at home, the pairs the
-flows out of single districts, both in every iteration. The pairs from a district and the share staying in it can't add
-up to more than 1, so pairs that name most other districts leave less room for it.
+flows out of single districts, both in every iteration. Where the pairs from a home district name every other district,
+they set the share staying in it. Where they do so from every home district, nothing is left for a same-district share,
+which is then an error: leave it out with a whole matrix of flows.
 
-For commuting, the Census journey-to-work flows by district of residence and of work give the shares: divide each flow by
-all the commuters living in `from`, those who stay included. Shadow pricing fills every zone's jobs and school places,
-so the flows of work and education into a district can't exceed what it holds. Shares are of simulated, whole tours, so a
-small flow may not reach the tolerance.
+For commuting, the Census journey-to-work flows by district of residence and of work give the shares: divide each flow
+by all the commuters living in `from`, those who stay included. Shadow pricing fills every zone's jobs and school
+places, so the flows of work and education into a district can't exceed what it holds. The model's shares are of
+simulated, whole tours (a worker with two work tours counts twice, and one who doesn't commute that day not at all), so
+a small flow may not reach the tolerance.
 
 ## Work from home
 
@@ -542,7 +549,8 @@ district](#groups) by the same steps:
 - [stop purpose weights](#destination-purposes) by the ratio of the stops that the share needs to those made, against the
   stops of the purposes without a target; a purpose's step is halved when its share crosses the target, and doubled back
   while it stays on one side;
-- the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share;
+- the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share; its step, and that
+  of a district pair, is halved when the share crosses its target, and doubled back while it stays on one side;
 - the [`district_pairs`](#district-pairs) values of a purpose by the change of the log-odds of each pair's share, against
   the destinations from the home district without a target;
 - the zone constants of a zone target's purposes by ln(target / model);

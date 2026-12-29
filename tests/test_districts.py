@@ -121,7 +121,7 @@ def test_calibration_reaches_district_pair_shares(folder, tmp_path):
         ([{"from": 1, "to": 1, "value": 0.3}], "from 1 to 1: .* a same_district_shares target"),
         ([{"from": 1, "to": 9, "value": 0.3}], "from 1 to 9: no zone of district 9"),
         ([{"from": 1, "to": 2, "value": 0.3}] * 2, "given twice"),
-        ([{"from": 1, "to": 2, "value": 0.7}, {"from": 1, "to": 3, "value": 0.4}], "from district 1 add up to more"),
+        ([{"from": 1, "to": 2, "value": 0.7}, {"from": 1, "to": 3, "value": 0.3}], "district 1 leave none staying"),
     ],
 )
 def test_wrong_district_pair_shares_are_refused(folder, tmp_path, pairs, message):
@@ -131,11 +131,23 @@ def test_wrong_district_pair_shares_are_refused(folder, tmp_path, pairs, message
         load(folder).calibrate(path)
 
 
+def test_same_district_share_beside_every_pair_is_refused(folder, tmp_path):
+    pairs = [{"from": a, "to": b, "value": 0.1} for a in range(1, 5) for b in range(1, 5) if a != b]
+    path = tmp_path / "targets.yml"
+    targets = {"district_pair_shares": {"social": pairs}, "same_district_shares": {"social": 0.7}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match="the pairs name every other district"):
+        load(folder).calibrate(path)
+
+
 def test_district_terms_are_checked(folder):
     path = folder / "coefficients" / "tour_destination.yml"
     edit(path, ["social", "same_district"], 4.0)
     warnings = check_model(folder / "settings.yml").set_index("key").message
     assert "home district" in warnings["social.same_district"]
+
+    edit(path, ["social", "district_pairs"], [{"from": 1, "to": 2, "value": -4.0}])
+    assert "from district 1" in check_model(folder / "settings.yml").set_index("key").message["social.district_pairs"]
 
     edit(path, ["social", "district_pairs"], [{"from": 1, "to": 9, "value": 0.3}])
     with pytest.raises(ValueError, match=r"social.district_pairs: no zone of district 9"):

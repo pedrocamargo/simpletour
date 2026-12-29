@@ -31,7 +31,7 @@ escort:
   household_columns: {children: 0.5859}
   zone_columns: {}
 shopping:
-  constant: [-3.745, -5.143]
+  constant: [-3.805, -5.203] # 0.06 lower, to offset the logsum of the district terms of tour_destination.yml
   person_type: {part_time_worker: 0.8604, university_student: 0.69, non_worker: 1.138, retired: 1.216, school_child: -0.05203,
     driving_age_student: -0.05203, preschool: -0.1024}
   accessibility: 0.2899
@@ -51,12 +51,13 @@ personal_business:
   household_columns: {hh_size: 0.1081}
   zone_columns: {}
 social:
-  constant: [-5.598, -6.386]
+  constant: [-5.693, -6.481] # 0.095 lower, likewise
   person_type: {part_time_worker: 0.6835, university_student: 0.7406, non_worker: 0.7544, retired: 1.027, school_child: 0.7132,
     driving_age_student: 0.7132, preschool: 1.416}
   accessibility: 0.3547
   tours_so_far: 0.0
   log_income: 0.0
+  income: {form: bands, edges: [50000, 100000], values: [-0.2, 0.0, 0.1]} # by the household's income a year
   person_columns: {licence: 0.7532}
   household_columns: {}
   zone_columns: {}

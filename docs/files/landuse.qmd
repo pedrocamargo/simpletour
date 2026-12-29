@@ -28,6 +28,7 @@ zones in ascending order of `zone_id`, and writes ids in its outputs.
 | parking rate | number, currency per hour parked, 0 or more | no: named by `skims.parking_rate_column` | car driver's [charge by the hour](#parking) there |
 | parking cap | number, currency, 0 or more; 0 is no cap | no: named by `skims.parking_cap_column`, only with a rate | the most a tour pays of the hourly charge |
 | free parking | number, 0 to 1 | no: named by `skims.free_parking_column` | share of the zone's workers who [park free](#parking) |
+| district | integer id | no: named by [`districts`](settings.qmd) | [district terms](tour-destination.qmd#districts) and district share targets |
 | `fare_zone` | integer code | with [`skims.fare.zones`](settings.qmd#fare-zones) | transit fares between fare zones |
 | any other | number | when a coefficient file names it | [size terms](tour-destination.qmd) and `zone_columns`, also [by mode](departure-mode.qmd#person-columns) |
 
@@ -48,14 +49,13 @@ zone_id,households,emp_retail,parking_cost,parking_rate,parking_cap,free_parking
 
 `inputs.landuse` is a file, a table of a SQLite database, or a list of them. A model in an AequilibraE project can keep
 its zonal data in the zones layer of the project database, where it can be seen and edited with the zones in QGIS, and
-keep the rest in a file:
+keep the rest in a file, as the example does with its [districts](tour-destination.qmd#districts):
 
 ```{.yaml filename="settings.yml"}
 inputs:
   landuse:
-    - database: ../project_database.sqlite  # the zones layer of the project
-      table: zones
-    - ../inputs/landuse_extra.parquet       # columns kept outside it
+    - {database: ../project_database.sqlite, table: zones}  # the zones layer of the project
+    - ../inputs/districts.csv  # columns kept outside it
 ```
 
 - Every source needs `zone_id`, and all of them the same zones. The columns of the sources join on `zone_id`; a column

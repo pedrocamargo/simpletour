@@ -129,6 +129,7 @@ website:
             - examples/tour_destination.ipynb
             - examples/departure_mode.ipynb
             - examples/stops.ipynb
+            - examples/out_of_home.ipynb
             - examples/trips_demand.ipynb
             - examples/skim_averaging.ipynb
             - examples/keyed_draws.ipynb
@@ -136,6 +137,7 @@ website:
         - section: "Model parameters"
           contents:
             - examples/parameter_views.ipynb
+            - examples/utility_forms.ipynb
         - section: "Synthetic populations"
           contents:
             - examples/synthetic_population.ipynb

@@ -1,9 +1,9 @@
 # %% [raw]
 # ---
 # title: "Estimating from a survey"
-# description: "Estimate departure hours, modes, destinations, work locations and cars, and recover known values."
+# description: "Estimate departure hours, modes, destinations with a distance spline, work locations and cars."
 # categories: [Estimation]
-# order: 14
+# order: 16
 # ---
 
 # %% [markdown]
@@ -11,7 +11,7 @@
 # Biogeme, on data that the model's own code computes ([estimation](../concepts/estimation.qmd)). Mount Isa has no
 # survey, so this example takes a sample of a run of the model as one. The coefficients that generated the choices are
 # then known, and the estimates should be close to them. It goes through the departure hours, mode and destination of
-# shopping tours, the usual work location and car ownership.
+# shopping tours, the distance spline of escort tours, the usual work location and car ownership.
 
 # %%
 import shutil
@@ -171,6 +171,51 @@ truth |= {
 }
 
 # %% [markdown]
+# ## A distance spline
+#
+# A term with a [form](../files/forms.qmd) has a key for each coefficient
+# ([distance and time terms](../concepts/estimation.qmd#distance-time)). Escort tours have a spline of distance with
+# knots at 1, 2.5 and 5 km, so four slopes, `escort.distance.values.0` to `.3`. Free them and the intrazonal constant,
+# from 0.
+# The knots are fixed: to choose them, estimate with each candidate and compare the log-likelihoods.
+
+# %%
+data = estimation.tour_destination(survey, "escort")
+spec = estimation.Spec(data)
+keys = [f"escort.distance.values.{i}" for i in range(4)]
+spec.free(*keys, "escort.intrazonal", start=0.0)
+spline = estimation.estimate(data, spec)
+spline.write(estimated)
+
+escort = yaml.safe_load((files / "coefficients" / "tour_destination.yml").read_text(encoding="utf-8"))["escort"]
+truth |= dict(zip(keys, escort["distance"]["values"], strict=True)) | {"escort.intrazonal": escort["intrazonal"]}
+
+# %% [markdown]
+# The utility of distance that the estimates give, next to the generating one:
+
+# %%
+knots = escort["distance"]["knots"]
+km = np.linspace(0, 10, 201)
+limits = [0, *knots, np.inf]
+
+
+def distance_utility(slopes):
+    """The spline with these slopes, at `km`"""
+    return sum(
+        slope * np.clip(km - low, 0, high - low)
+        for low, high, slope in zip(limits[:-1], limits[1:], slopes, strict=True)
+    )
+
+
+fig, ax = plt.subplots(figsize=(8, 3.8))
+ax.plot(km, distance_utility(escort["distance"]["values"]), label="generating")
+ax.plot(km, distance_utility([spline.values[key] for key in keys]), "--", label="estimated")
+for knot in knots:
+    ax.axvline(knot, color="grey", linestyle=":", linewidth=0.8)
+ax.set(title="Escort tours: utility of distance", xlabel="road km from home", ylabel="utility")
+_ = ax.legend()
+
+# %% [markdown]
 # ## Usual work location
 #
 # The shadow prices of the usual locations depend on the coefficients being estimated, so
@@ -214,13 +259,13 @@ truth |= {f"terms.workers[{i}]": workers[i] for i in (1, 2, 3)}
 # destination's, as it and the log of the distance both tell near zones from far ones.
 
 # %%
-results = pd.concat([mode_result.estimates, destination.estimates, work.estimates, cars.estimates])
+results = pd.concat([mode_result.estimates, destination.estimates, spline.estimates, work.estimates, cars.estimates])
 comparison = results[["value", "robust_std_err"]].assign(generating=pd.Series(truth))
 comparison["errors_away"] = (comparison.value - comparison.generating) / comparison.robust_std_err
 comparison.round(3)
 
 # %%
-fig, ax = plt.subplots(figsize=(8, 4.5))
+fig, ax = plt.subplots(figsize=(8, 6))
 ax.axvspan(-2, 2, color="grey", alpha=0.15, label="within 2 standard errors")
 ax.axvline(0, color="grey", linewidth=0.8)
 ax.plot(comparison.errors_away, comparison.index, "o")
@@ -235,7 +280,7 @@ _ = ax.legend(loc="lower right", fontsize=8)
 
 # %%
 written = yaml.safe_load((estimated / "tour_destination.yml").read_text(encoding="utf-8"))
-print(yaml.safe_dump({"shopping": written["shopping"]}, sort_keys=False, default_flow_style=None))
+print(yaml.safe_dump({p: written[p] for p in ("shopping", "escort")}, sort_keys=False, default_flow_style=None))
 
 # %% [markdown]
 # The model already holds them, so it runs with them. Shares of the modes of the shopping tours, next to the survey's:

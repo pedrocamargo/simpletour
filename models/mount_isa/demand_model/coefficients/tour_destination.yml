@@ -2,6 +2,7 @@
 # Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0).
 # The distance terms of escort, personal business and social are splines (slopes per km below, between and beyond the
 # knots), fitted to the estimated log of distance over the distances between zones.
+# The district terms are assumed values, to show the terms.
 escort:
   size: {households: 1.0, enrol_primary: 4.083, enrol_secondary: 1.447}
   logsum: 0.0
@@ -13,6 +14,7 @@ shopping:
   logsum: 0.415
   distance: {linear: 0.0, log: -2.36}
   intrazonal: -0.8467
+  same_district: 0.3 # a zone of the home zone's district
   zone_columns: {}
 personal_business:
   size: {emp_service: 1.0, emp_retail: 1.294, households: 0.2667}
@@ -25,4 +27,6 @@ social:
   logsum: 0.0
   distance: {form: spline, knots: [1, 2.5, 5], values: [-1.151, -0.572, -0.34, -0.2]}
   intrazonal: 0.0
+  same_district: 0.4
+  district_pairs: [{from: 1, to: 2, value: -0.3}] # from west of the river across it
   zone_columns: {}

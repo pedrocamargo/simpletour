@@ -1,7 +1,14 @@
 ---
 title: "Out-of-home tours"
 description: "out_of_home.yml: tours from work or school and back, their number, purpose, destination, hours and mode."
+jupyter: python3
+execute:
+  echo: false
 ---
+
+```{python}
+from _model import code
+```
 
 An out-of-home tour starts and ends at the primary destination of a home-based tour, the **anchor tour**, during the
 stay there: a business meeting or a lunch trip from work, or a trip around a university campus. It goes to one
@@ -12,45 +19,12 @@ assignment.
 
 ## Example
 
-```{.yaml filename="out_of_home.yml"}
-anchors: [work, education]
-max_per_tour: 2
-
-number:
-  all:
-    constant: [-2.2, -4.5]
-    stay_hours: [0.1, 0.18]
-  work:
-    by_mode: {car_driver: [0.5, 0.6]}
-
-purpose:
-  work: {work: 0.45, shopping: 0.15, personal_business: 0.2, social: 0.2}
-  education: {shopping: 0.3, personal_business: 0.3, social: 0.4}
-
-destination:
-  all:
-    distance: {linear: -0.2, log: -0.8}
-    same_zone: 0.5
-  work:
-    size: {emp_office: 1.0, emp_service: 1.0, emp_industrial: 0.5}
-
-departure:
-  all: {11: 0.8, 12: 2.0, 13: 1.6, 14: 0.8}
-
-duration:
-  all: [0.0, -0.8, -2.0, -3.0]
-
-mode:
-  allowed:
-    car_driver: [car_driver, walk]
-    other: [walk, bike, walk_transit, car_passenger]
-  constant: {walk: {all: 0.8, work: 1.0}, car_driver: 1.0, car_passenger: -0.5, bike: -1.5, walk_transit: -1.0}
-  time: -0.06
-  cost: -0.2
+```{python}
+code("coefficients/out_of_home.yml")
 ```
 
-The values only show the format. [Estimation](../concepts/estimation.qmd) on a survey's trips and
-[calibration](calibration-targets.qmd#out-of-home) give a model its own.
+The example's values are Toowoomba's, rounded, without its bus. [Estimation](../concepts/estimation.qmd) on a survey's
+trips and [calibration](calibration-targets.qmd#out-of-home) give a model its own.
 
 ## Keys
 

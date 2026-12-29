@@ -7,7 +7,7 @@ execute:
 ---
 
 ```{python}
-from _model import code, load, merged, purposes, side_by_side
+from _model import code, excerpt, load, merged, purposes, side_by_side
 ```
 
 `tour_destination.yml` is read by [step 4](../concepts/index.qmd#daily-per-person), for the purposes without a usual
@@ -117,21 +117,24 @@ Distance alone does not hold trips within a town, a suburb or a council area: pe
 their own centre more often than the distances say. Two terms do, over the district ids of the land-use column that
 [`districts`](settings.qmd) names, which both need.
 
-```{.yaml filename="coefficients/tour_destination.yml (format only)"}
-all:
-  same_district: 0.4 # a zone in the home zone's district
-social:
-  same_district: 0.6
-  district_pairs: # from the home district to the destination district, one direction each
-    - {from: 3, to: 1, value: 0.25}
-    - {from: 1, to: 3, value: -0.5}
+The example's districts are [illustrative](../examples/tour_destination.ipynb): the city west of the Leichhardt River
+(1), east of it (2) and the outlying zones (3), in `inputs/districts.csv`. Its shopping and social tours have assumed
+terms, the social tours a pair too, which holds for one direction only:
+
+```{python}
+excerpt("coefficients/tour_destination.yml", "social")
 ```
 
 `same_district` is the term to try first, when the survey's share of tours staying in the home district is above the
 model's: [calibrate it](calibration-targets.qmd#same-district) to that share. `district_pairs` are for the few flows
-between districts that stay wrong, such as across a harbour or a range. Calibration does not move them: set them by hand,
-and check the flows of a run. A pair from a district to itself adds to `same_district` there, and pairs given twice add
-up. Every id must be in the column.
+between districts that stay wrong, such as across a harbour or a range: [calibrate
+them](calibration-targets.qmd#district-pairs) to their shares, or set them by hand. A whole matrix of flows, as from a
+census, can be calibrated too, without a `same_district_shares` target beside it, as its pairs set the shares that stay.
+A pair from a district to itself adds to `same_district` there, and pairs given twice add up. Every id must be in the
+column.
+
+Positive terms also raise the logsum of a destination choice, which tour frequency and car ownership may read, and so
+add tours: calibrate tour rates along with district shares, or offset the frequency constants, as the example does.
 
 Both are [merged](index.qmd#merging-purpose-entries) like any key, so a purpose's `district_pairs` replaces the list of
 `all`, and both are also keys of the `commute` entry of [work location](work-location.qmd) and of each level of [school
@@ -186,5 +189,6 @@ BIC with the logsum coefficient between 0 and 1.
 
 The example changes one thing in them, to show a [functional form](forms.qmd): the distance terms of escort, personal
 business and social tours are splines, fitted by least squares to the estimated log of distance over the distances
-between its zones. Toowoomba's file also has [`same_district`](#districts) terms, calibrated to the surveyed shares of
-tours that stay in their home SA2.
+between its zones. The [`same_district`](#districts) terms are not Toowoomba's, which are calibrated to the
+surveyed shares of tours that stay in their home SA2, but assumed ones, like the `district_pairs`, for the example's own
+districts.

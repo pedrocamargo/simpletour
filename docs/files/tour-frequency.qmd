@@ -58,11 +58,14 @@ shopping:
 
 ## By purpose
 
-The merged values that the example applies:
+The merged values that the example applies, but for the income bands of social tours, in the file above:
 
 ```{python}
 f = load("coefficients/tour_frequency.yml")
-side_by_side({purpose: merged(f, purpose) for purpose in purposes()}, missing=0.0)
+entries = {purpose: merged(f, purpose) for purpose in purposes()}
+for entry in entries.values():
+    entry.pop("income", None)
+side_by_side(entries, missing=0.0)
 ```
 
 ## Parameter views
@@ -84,4 +87,6 @@ _ = tour_frequency(settings_file())
 
 The example's file, shown above, is a copy of Toowoomba's estimates of each purpose's chain, from the surveyed persons. Person types explain most; licence holders make more tours,
 escort tours rise with the children of the household, and accessibility is positive for shopping, social, escort and,
-weakly, work.
+weakly, work. The bands of household income of social tours are not from Toowoomba: they show the form, with assumed
+values. The shopping and social constants are lowered by 0.06 and 0.095, to offset what the
+[district terms](tour-destination.qmd#districts) of the example add to the logsum.

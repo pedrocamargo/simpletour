@@ -9,7 +9,7 @@ execute:
 ---
 
 ```{python}
-from _model import code, load, merged, purposes, side_by_side, table
+from _model import code, head, load, merged, subsection, purposes, side_by_side, table
 
 settings = load()
 f = load("coefficients/departure_mode.yml")
@@ -231,9 +231,16 @@ kind but `categories`, without `by`. It is for what times and costs don't explai
 match the survey: a spline where each further km of a walk deters more or less than the minutes say, or bands for a
 transit mode that short trips avoid.
 
+The example's walks of more than 1 km take Toowoomba's slope per km for each further km of a leg:
+
+```{python}
+subsection("coefficients/departure_mode.yml", "distance")
+```
+
+Bands suit a mode that short trips avoid:
+
 ```{.yaml filename="departure_mode.yml (format only)"}
 distance:
-  walk: {form: spline, knots: [1, 2], values: [0.0, -0.8, -0.4]} # slope per km below 1, to 2 and beyond
   bus: {form: bands, edges: [2, 5], values: [-0.5, 0.0, 0.3]} # below 2 km, to 5 and beyond
 ```
 
@@ -358,17 +365,12 @@ calibration and estimation, which move the purpose's terms under them. One table
 The hourly terms are the same for every mode, so that modes differ in timing only as far as their times and costs differ
 by period. A CSV table that `mode_departure` names, relative to the file's folder, shifts them by mode, for example to
 move car trips out of a peak, or to have more bus trips at midday. Its columns and rules are those of the person types'
-table, with `mode`, a mode of the settings, in place of `person_type`:
+table, with `mode`, a mode of the settings, in place of `person_type`.
 
-```{.yaml filename="departure_mode.yml (excerpt, format only)"}
-mode_departure: mode_departure.csv
-```
+The example names a table of shifts of the car driver's departure hours, from Toowoomba:
 
-```{.text filename="mode_departure.csv (format only)"}
-purpose,mode,term,hour,value
-work,car_driver,out_hour,4,-0.3
-work,car_driver,out_hour,5,-0.2
-shopping,bus,duration,1,0.4
+```{python}
+head("coefficients/mode_departure.csv", 8)
 ```
 
 A mode's $X$ adds its shifts to the purpose's terms (and to the person type's and segment's shifts), so its departure
@@ -461,4 +463,6 @@ The example's file, shown above, is a copy of Toowoomba's estimates, made with B
   cycling by women are estimated;
 - in-vehicle time, waiting, boarding, the value of time and parking shares are taken from published models, as the
   survey can't identify them;
+- the car driver's shifts of departure hours, and the slope of the walk distance term, are from Toowoomba's model with
+  simpletour 0.7, estimated on the survey and calibrated; that the term starts at 1 km is an assumption;
 - `time_scale` is tied to the car nest scale: the travel times barely differ between periods, so they don't identify it.

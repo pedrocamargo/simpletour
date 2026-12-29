@@ -2,5 +2,6 @@ Estimated on the Household Travel Survey, Toowoomba 2019-20, and calibrated on 2
 development/calibration_targets_all.yml (the survey and the Census; no traffic counts). Estimated: among others, the
 destinations of escort, shopping and social tours with a distance spline and a same-district term, those of personal
 business tours with a same-district term, up to three stops a leg (stops.yml) and the tours from work or school and back
-(out_of_home.yml; only one surveyed tour is from school, so nothing is estimated for campus tours). Set by hand: the
-logsum coefficient of work places, 0.4.
+(out_of_home.yml; only one surveyed tour is from school, so nothing is estimated for campus tours). Set by hand, as the
+survey cannot identify them: the logsum coefficient of work places, 0.4, and the parking share of costs
+(departure_mode.yml).

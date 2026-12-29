@@ -64,8 +64,8 @@ It comes from the transportation theme of Overture Maps, release 2026-12-16.0, w
 
 It was cut to the study area, converted to an AequilibraE network with the posted speed limits and turn restrictions
 of the segments, given zone and external station centroids with their connectors, and cleared of the links that no trip
-would use. Footways beside city streets were then closed to walking, except where a shortest walk between two zones
-still uses them when links closed to cars cost 20% more. Its zone polygons are ABS SA1s, and the slopes of its links
+would use. Links closed to cars (mostly footways, the sidewalks drawn beside city streets) were then taken out of the
+walking network, except where a shortest walk between two zones still uses them when such links cost 20% more. Its zone polygons are ABS SA1s, and the slopes of its links
 come from Geoscience Australia's elevation models (both CC BY 4.0, below). The zones' `rigid_truck_factor` triples
 the rigid truck trips of the zones where few people live or work.
 
@@ -105,7 +105,8 @@ Queensland (Department of Transport and Main Roads), and the Census 2021 of the 
 ## Parameters from publications
 
 - Route choice of cyclists (`demand_model/cycling.yml`): Broach, Gliebe and Dill (2011), table 2.
-- Commercial vehicle trips (`demand_model/commercial.yml`) and the truck trips of a zone (`external.yml`): Federal
-  Highway Administration, Quick Response Freight Manual (1996) and Quick Response Freight Manual II (2007).
+- Commercial vehicle trip rates (`demand_model/commercial.yml`) and the rigid truck trips of a zone (`external.yml`):
+  Federal Highway Administration, Quick Response Freight Manual (1996) and Quick Response Freight Manual II (2007).
+  Their scales and `rigid_truck_factor` are fitted to the traffic counts.
 - Passenger-car equivalents of trucks: Department of Transport and Main Roads, Cost-benefit Analysis Manual.
 - Delay function of the roads: Akçelik (1991), Travel time functions for transport planning purposes.

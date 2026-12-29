@@ -51,6 +51,6 @@ transit: # run/transit.py
   projected_crs: EPSG:7856
 feedback:
   max_iterations: 15
-  skim_change: 0.01
+  skim_change: 0.005
   demand_change: 0.005
   last_iteration_only: false # true keeps only the last iteration's assignments and demand

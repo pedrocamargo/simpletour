@@ -1,27 +1,37 @@
 escort:
-  size: {households: 1.0, enrol_primary: 4.083, enrol_secondary: 1.447}
+  size: {households: 1.0, enrol_primary: 3.74274, enrol_secondary: 1.47024}
   logsum: 0.0
-  distance: {linear: 0.0, log: -2.3227293840702723}
-  intrazonal: -0.7265
+  distance:
+    form: spline
+    knots: [2.0, 5.0, 10.0]
+    values: [-0.6228861373836974, -0.5667759064025591, -0.2288000773308453, -0.13863327315416804]
+  intrazonal: -0.275566
   zone_columns: {}
-  same_district: 0.096
+  same_district: 0.4845066578385054
 shopping:
   size: {emp_retail: 1.0}
-  logsum: 0.415
-  distance: {linear: 0.0, log: -2.391550104247624}
-  intrazonal: -0.8467
+  logsum: 0.733899
+  distance:
+    form: spline
+    knots: [2.0, 5.0, 10.0]
+    values: [-0.5028058027660866, -0.5348688106195171, -0.20144588537021815, -0.05273605119270003]
+  intrazonal: -0.436144
   zone_columns: {}
-  same_district: 0.23
+  same_district: 0.7777569693937263
 personal_business:
-  size: {emp_service: 1.0, emp_retail: 1.294, households: 0.2667}
-  logsum: 0.6943
-  distance: {linear: 0.0, log: -0.9120684971528982}
+  size: {emp_service: 1.0, emp_retail: 1.2918, households: 0.260977}
+  logsum: 0.766364
+  distance: {linear: 0.0, log: -0.8040315999071942}
   intrazonal: 0.0
   zone_columns: {}
+  same_district: 0.07113679573119792
 social:
-  size: {households: 1.0, emp_service: 0.7221, emp_retail: 2.827}
-  logsum: 0.0
-  distance: {linear: 0.0, log: -1.5981694043335997}
+  size: {households: 1.0, emp_service: 0.755924, emp_retail: 2.9206}
+  logsum: 0.115081
+  distance:
+    form: spline
+    knots: [2.0, 5.0, 10.0]
+    values: [-0.393719800466567, -0.2965079461603048, -0.1584884601033844, -0.10630193630789775]
   intrazonal: 0.0
   zone_columns: {}
-  same_district: 0.438
+  same_district: 0.4237924175611855

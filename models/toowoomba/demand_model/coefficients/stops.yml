@@ -4,37 +4,41 @@ frequency:
     transit: [0.0, -0.4556, -0.6664, -0.4449]
     active: [0.0, -1.35, -1.757, -1.823]
   work:
-    constant: [0.0, -1.7164305496993226, -0.5068507564913461, -1.254481306190668]
+    constant: [0.0, -1.715621913527082, -0.5059225779544342, -1.2527444914815162]
     duration: [0.0, -0.0434, -0.1199, -0.0782]
   education:
-    constant: [0.0, -3.6126090365985872, -1.7174450626536852, -4.106054099252272]
+    constant: [0.0, -3.61460521741324, -1.7153360755713547, -4.105941292984592]
   escort:
-    constant: [0.0, -3.221, -2.277466822199558, -5.84746682219956]
+    constant: [0.0, -2.864087354499152, -2.269182153618454, -5.482269508117616]
   shopping:
-    constant: [0.0, -1.6089560307560407, -2.0572887585828075, -2.918244789338849]
+    constant: [0.0, -1.6099563153410066, -2.0498422433170296, -2.9117985586580373]
   personal_business:
-    constant: [0.0, -2.666264701223235, -1.4593325512320934, -3.4695972524553294]
+    constant: [0.0, -2.6635623034073865, -1.4613993387342432, -3.468961642141631]
   social:
-    constant: [0.0, -2.391957623199467, -2.0585610316261884, -3.383518654825655]
+    constant: [0.0, -2.3944224980313007, -2.0552360872808326, -3.3826585853121323]
 purpose:
   work:
-    outbound: {work: 0.1724, escort: 0.624, shopping: 0.0554, personal_business: 0.0802, social: 0.0681}
-    return: {work: 0.1451, education: 0.0025, escort: 0.3291, shopping: 0.1805, personal_business: 0.0922, social: 0.2506}
+    outbound: {work: 0.12156848925911307, escort: 0.6841510543157604, shopping: 0.06059781526193808, personal_business: 0.08040376806357016,
+      social: 0.05327887309961836}
+    return: {work: 0.10760847873830576, education: 0.0018540399506944483, escort: 0.37948150502686634, shopping: 0.20764416400863533,
+      personal_business: 0.09721387977550326, social: 0.20619793249999485}
   education:
-    outbound: {education: 0.0724, escort: 0.7172, shopping: 0.0373, personal_business: 0.1305, social: 0.0426}
-    return: {education: 0.0504, escort: 0.3743, shopping: 0.1153, personal_business: 0.099, social: 0.361}
+    outbound: {education: 0.0693773105914895, escort: 0.7311169272867707, shopping: 0.03574273045666517, personal_business: 0.12505164409101352,
+      social: 0.038711387574061173}
+    return: {education: 0.05013791794746637, escort: 0.3961167889846959, shopping: 0.11470043530442207, personal_business: 0.0984851959682375,
+      social: 0.3405596617951782}
   escort:
     outbound: {escort: 1.0}
     return: {escort: 1.0}
   shopping:
-    outbound: {escort: 0.4281, shopping: 0.2113, personal_business: 0.2846, social: 0.076}
-    return: {escort: 0.1994, shopping: 0.3429, personal_business: 0.1809, social: 0.2768}
+    outbound: {escort: 0.5166835743564421, shopping: 0.1360271386753967, personal_business: 0.29547742582006786, social: 0.051811861148093365}
+    return: {escort: 0.28720992181882543, shopping: 0.26344405841512875, personal_business: 0.22414178966162598, social: 0.2252042301044198}
   personal_business:
-    outbound: {escort: 0.6252, shopping: 0.1252, personal_business: 0.1554, social: 0.0942}
-    return: {escort: 0.282, shopping: 0.2926, personal_business: 0.2014, social: 0.2239}
+    outbound: {escort: 0.6431578538306805, shopping: 0.10653841341681024, personal_business: 0.16493000096495194, social: 0.08537373178755735}
+    return: {escort: 0.3035284145909677, shopping: 0.2605120731540425, personal_business: 0.22364528698075067, social: 0.2123142252742391}
   social:
-    outbound: {escort: 0.3841, shopping: 0.1372, personal_business: 0.1281, social: 0.3507}
-    return: {escort: 0.1046, shopping: 0.3201, personal_business: 0.1493, social: 0.426}
+    outbound: {escort: 0.4301606463722056, shopping: 0.1433371013354517, personal_business: 0.1412120019300961, social: 0.28529025036224664}
+    return: {escort: 0.12168350302092133, shopping: 0.34737921597887705, personal_business: 0.1709605625459268, social: 0.3599767184542748}
 location:
   impedance: {car: -0.1018, transit: -0.01982, walk: -1.036, bike: -1.036}
   size:
@@ -45,3 +49,19 @@ location:
     shopping: {emp_retail: 1.0, emp_service: 0.001, households: 0.08301}
     personal_business: {emp_service: 1.0, emp_retail: 5.599, emp_office: 0.001, households: 1.837}
     social: {households: 1.0, emp_service: 0.6878, emp_retail: 1.913}
+max_per_leg: 3
+number:
+  all:
+    constant: [0.0, -1.4548, -2.3684]
+  work:
+    constant: [0.0, -1.5080216281475147, -2.315142957107713]
+  education:
+    constant: [0.0, -1.5080216281475147, -2.315142957107713]
+  escort:
+    constant: [0.0, -1.5080216281475147, -2.315142957107713]
+  shopping:
+    constant: [0.0, -1.5080216281475147, -2.315142957107713]
+  personal_business:
+    constant: [0.0, -1.5080216281475147, -2.315142957107713]
+  social:
+    constant: [0.0, -1.5080216281475147, -2.315142957107713]

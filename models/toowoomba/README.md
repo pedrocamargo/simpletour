@@ -3,13 +3,37 @@
 A tour-based model of Toowoomba, Queensland, for simpletour (https://github.com/pedrocamargo/simpletour): 350 zones and
 12 external stations, base year 2021, an average weekday. It is an AequilibraE project: simpletour makes the demand,
 AequilibraE 2.0 the skims and the assignments of cars, trucks, public transport and bicycles, and the code in `run/`
-joins them in a feedback loop. Its coefficients were estimated on the Household Travel Survey, Toowoomba 2019-20, and
-calibrated to it and to the Census. **The bus timetable is of 2027**, not of the base year: Translink's feed as
-downloaded in December 2026, on the service day 10 February 2027.
+joins them in a feedback loop. **The bus timetable is of 2027**, not of the base year: Translink's feed as downloaded in
+December 2026, on the service day 10 February 2027.
 
-It shows simpletour's [district terms](https://pedrocamargo.github.io/simpletour/files/tour-destination.html#districts):
-the zones have their SA2 in `district` (`inputs/districts.csv`), and escort, shopping and social tours have a
-`same_district` term, calibrated to the share of the survey's tours that stay in the home SA2.
+## What it has
+
+- A synthetic population, work from home, usual work and school locations and car ownership.
+- Tours of six purposes by car driver, car passenger, bus, walking and bicycle, with up to three stops a leg.
+- Tours from work or school and back.
+- Light, rigid and articulated commercial vehicles and external traffic, assigned with the residents' cars in eight
+  periods; buses, paid parking and cyclists' route choice.
+
+It uses these features of simpletour 0.7:
+
+- [Distance splines](https://pedrocamargo.github.io/simpletour/files/forms.html) for the destinations of escort,
+  shopping and social tours.
+- [District terms](https://pedrocamargo.github.io/simpletour/files/tour-destination.html#districts): the zones have
+  their SA2 in `district` (`inputs/districts.csv`), and usual places and tour destinations have a `same_district` term.
+- [Up to three stops a leg](https://pedrocamargo.github.io/simpletour/files/stops.html) and
+  [out-of-home tours](https://pedrocamargo.github.io/simpletour/files/out-of-home.html) (`out_of_home.yml`).
+- A [distance term](https://pedrocamargo.github.io/simpletour/files/departure-mode.html) of walking, and departure and
+  return hour terms by mode (`mode_departure.csv`).
+- [Calibration targets](https://pedrocamargo.github.io/simpletour/files/calibration-targets.html) on, among others,
+  tour durations, hours by mode, stops per leg, the purpose of trips' destinations, the length of walk trips,
+  same-district shares and out-of-home tours.
+
+## Where the parameters come from
+
+The demand coefficients were estimated on the Household Travel Survey, Toowoomba 2019-20, of the Queensland Department of
+Transport and Main Roads, and calibrated to it and to the Census, not to traffic counts
+(`development/calibration_targets_all.yml`; `demand_model/coefficients/SOURCE`). Traffic counts give the external
+traffic and calibrate the trucks and the road delay (`demand_model/`).
 
 ## Running it
 
@@ -20,6 +44,7 @@ folder that holds this one:
 ```
 aeq -p toowoomba run demand_model            # the synthetic population, then the model
 aeq -p toowoomba run synthesise_population   # the population alone
+aeq -p toowoomba run calibrate               # after a run: to development/calibrated/
 ```
 
 A run makes the synthetic population first, from the tables of `inputs/population/`, and writes its results in

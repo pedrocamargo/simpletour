@@ -4,14 +4,17 @@ levels:
     logsum: 0.6488
     distance: {linear: 0.0, log: -1.6952155147376542}
     intrazonal: 0.0
+    same_district: 0.004300674614337098
   secondary:
     size: {enrol_secondary: 1.0}
     logsum: 0.796
     distance: {linear: 0.0, log: -0.8927556236608815}
     intrazonal: 0.0
+    same_district: 0.004300674614337098
   tertiary:
     size: {enrol_tertiary: 1.0}
     logsum: 0.0
     distance: {linear: 0.0, log: -0.9373437845149285}
     intrazonal: 0.0
+    same_district: 0.004300674614337098
 shadow_pricing: {max_iterations: 20, tolerance: 0.01, damping: 1.0}

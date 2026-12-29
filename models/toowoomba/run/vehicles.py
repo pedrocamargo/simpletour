@@ -193,8 +193,8 @@ class ExternalTrips:
 class CommercialVehicles:
     """Commercial vehicle trips between zones, from the parameters of `commercial.yml` and the land use
 
-    Daily trips of each zone from its jobs and households, the share of each period, and AequilibraE's doubly
-    constrained synthetic gravity model on the times between zones.
+    Daily trips of each zone from its jobs and households, times its `zone_factors`, the share of each period, and
+    AequilibraE's doubly constrained synthetic gravity model on the times between zones.
 
     Attributes: `rates`, trips per unit of land use and class; `ends`, daily trips by zone and class; `shares` of the
     day by period and class.
@@ -210,6 +210,8 @@ class CommercialVehicles:
         self.rates = rates * (pd.Series(scale) if isinstance(scale, dict) else scale)
         ends = np.column_stack([landuse[column] for column in self.rates.index]) @ self.rates.to_numpy()
         self.ends = pd.DataFrame(ends, model.zone_ids, self.rates.columns)
+        for name, column in parameters.get("zone_factors", {}).items():
+            self.ends[name] *= landuse[column]
         periods = [period.name for period in model.periods]
         self.shares = pd.DataFrame(
             {name: share_of_periods(model, parameters["hourly"][name]) for name in self.ends}, periods

@@ -75,6 +75,8 @@ class RoadNetwork:
         tolls = list(dict.fromkeys(toll for _, toll, _ in self.classes.values() if toll))
         self.skim_fields = [settings["distance_field"], *([self.toll] if self.toll else [])]
         vdf_fields = [value for value in settings["vdf_parameters"].values() if isinstance(value, str)]
+        if any("of" in (entry or {}) for entry in (settings.get("link_types") or {}).values()):
+            vdf_fields.append("speed")
         fields = [settings["time_field"], settings["capacity_field"], *self.skim_fields, *vdf_fields, *tolls]
         network = project.road.build_network(fields=list(dict.fromkeys(fields)), modes=[settings["mode"]])
         if (missing := np.setdiff1d(self.centroid_ids, network.lonlat.index)).size:
@@ -216,8 +218,16 @@ def apply_link_types(links: pd.DataFrame, road: dict) -> tuple[pd.DataFrame, dic
 
     The entry of a VDF parameter multiplies it if `vdf_parameters` gives a link field, and replaces it if a number. The
     result gets columns of its own, so that a field also read for something else keeps its values.
+
+    An entry with `of` takes the links of those types whose posted `speed` is at least its `min_speed`.
     """
     entries = {link_type: entry or {} for link_type, entry in road["link_types"].items()}
+    links = links.copy()
+    for link_type, entry in entries.items():
+        if "of" in entry:
+            speed = links[link_columns(links, "speed")]
+            fast = speed.where(speed > 0).min(axis=1) >= entry["min_speed"]
+            links["link_type"] = links["link_type"].mask(fast & links["link_type"].isin(entry["of"]), link_type)
     if missing := sorted(entries.keys() - set(links["link_type"])):
         raise ValueError(f"assignment.yml: road.link_types: no link of mode {road['mode']!r} has the type {missing}")
 

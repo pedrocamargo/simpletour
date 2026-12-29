@@ -1,0 +1,55 @@
+anchors: [work, education]
+max_per_tour: 2
+number:
+  education:
+    constant: [-6.868451490619425, -7.968451490619425]
+  work:
+    by_mode:
+      car_driver: [1.30465, 1.30465]
+    constant: [-5.274053971771708, -9.387673971771706]
+    stay_hours: [0.179647, 0.439705]
+destination:
+  all:
+    distance: {linear: 0.0, log: -1.0}
+    same_zone: 0.0
+  work:
+    distance: {linear: -0.03247408439035414, log: -1.52221}
+    same_zone: 0.366773
+  escort:
+    distance: {linear: -0.03247408439035414, log: -1.52221}
+    same_zone: 0.366773
+  shopping:
+    distance: {linear: -0.03247408439035414, log: -1.52221}
+    same_zone: 0.366773
+  personal_business:
+    distance: {linear: -0.03247408439035414, log: -1.52221}
+    same_zone: 0.366773
+  social:
+    distance: {linear: -0.03247408439035414, log: -1.52221}
+    same_zone: 0.366773
+  education:
+    distance: {linear: -0.03247408439035414, log: -1.0}
+duration:
+  all: [0.0, 0.0, 0.0, 0.0]
+  work: [0.0, 0.227976, -0.999301, -0.224474]
+mode:
+  allowed:
+    car_driver: [car_driver, car_passenger, walk]
+    car_passenger: [car_passenger, walk, walk_transit]
+    other: [walk, walk_transit, car_passenger]
+  time: -0.0926238
+  cost: -0.0848
+  constant:
+    walk: {work: 0.38389944231078627, education: -0.10819355768921385, escort: 0.38389944231078627, shopping: 0.38389944231078627,
+      personal_business: 0.38389944231078627, social: 0.38389944231078627}
+    car_passenger: {work: -2.6554251905067265, education: -0.5481351905067269, escort: -2.6554251905067265, shopping: -2.6554251905067265,
+      personal_business: -2.6554251905067265, social: -2.6554251905067265}
+purpose:
+  work: {work: 0.576291055067174, escort: 0.05780757643219036, shopping: 0.08422194365597807, personal_business: 0.09917168076419043,
+    social: 0.18250774408046713}
+  education: {social: 1.0}
+departure:
+  work: {0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.719875, 6: 4.944980359308585, 7: 4.240910470280202, 8: 3.762913353898575,
+    9: 3.129678333469245, 10: 3.287960143003238, 11: 2.572434286320355, 12: 3.6752646282194896, 13: 3.4581988129580394, 14: 2.2167382561685174,
+    15: 1.8844386578201051, 16: -1.900734149597741, 17: -0.707795, 18: -0.707795, 19: -0.707795, 20: -0.707795, 21: 0.0, 22: 0.0,
+    23: 0.0}

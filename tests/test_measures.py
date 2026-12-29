@@ -104,6 +104,7 @@ def test_measures_change_choices_and_estimate(folder, tmp_path):
     assert model.persons.works_from_home.sum() < base.persons.works_from_home.sum()
     assert len(model.tours) != len(base.tours)
 
+    pytest.importorskip("biogeme")
     survey = estimation.Survey(model, *write_survey(model, tmp_path))
     model.run_long_term()
     for data in (

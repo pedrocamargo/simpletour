@@ -42,7 +42,7 @@ code("settings.yml")
 
 Optional. Each entry names a measure with one value per zone, which the coefficient files read as a column of the home
 zone, with any [form](forms.qmd): the `zone_columns` of [car ownership](car-ownership.qmd),
-[work from home](work-location.qmd#work-from-home), [tour frequency](tour-frequency.qmd) and
+[work from home](work-location.qmd#work_from_home), [tour frequency](tour-frequency.qmd) and
 [stop frequency](stops.qmd). A name may not be that of a land-use column. There are two kinds of measure:
 
 | Keys | Measure |

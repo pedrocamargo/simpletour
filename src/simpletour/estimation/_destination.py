@@ -34,8 +34,8 @@ def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None =
     The size term has `<purpose>.size.<column>`, weights or, with `size_form: separate`, coefficients, and, with
     `size_form: log_sum`, `<purpose>.size_scale`. The distance and time terms have a place per coefficient, such as
     `<purpose>.distance.linear`, `<purpose>.time` (linear), `<purpose>.distance.values.0` of a spline and, for those
-    of a segment, `<purpose>.segments.<segment>.distance.linear`; their knots and other fixed parameters are not
-    estimated.
+    of a segment, `<purpose>.segments.<segment>.distance.linear`; the power of a box_cox term is
+    `<purpose>.distance.power`, and the other fixed parameters, such as knots, are not estimated.
 
     Parameters
     ----------
@@ -54,7 +54,7 @@ def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None =
     of_purpose = tours.purpose == index
     known = of_purpose & (tours.destination >= 0)
     return _data(
-        survey.model,
+        survey,
         ctx,
         "tour_destination",
         index,
@@ -62,6 +62,7 @@ def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None =
         chosen=tours.destination[known],
         weight=survey.weights["tours"][known],
         kind=np.zeros(np.count_nonzero(known), np.int64),
+        tours=np.flatnonzero(known),
         base=destination.zone_utility(ctx, entry)[None],
         section=purpose,
         coefficients=entry,
@@ -69,7 +70,6 @@ def tour_destination(survey: Survey, purpose: str, *, alternatives: int | None =
         constants=destination.zone_constants(ctx.landuse, entry)[None],
         dropped={"no destination": int(np.count_nonzero(of_purpose & ~known))},
         alternatives=alternatives,
-        tour_id=tours.tour_id[known],
     )
 
 
@@ -101,7 +101,7 @@ def _work_inputs(survey: Survey, ctx: ModelContext) -> dict[str, Any]:
     known = zone >= 0
     persons = choice.persons[known]
     return {
-        "model": survey.model,
+        "survey": survey,
         "ctx": ctx,
         "name": "work_location",
         "purpose": ctx.settings.usual_location.index("work"),
@@ -146,7 +146,7 @@ def _school_inputs(survey: Survey, ctx: ModelContext, level: str) -> dict[str, A
     entry = choice.coefficients[row]
     prices = np.broadcast_to(ctx.shadow_prices.get("school", 0.0), choice.base.shape)[[row]]
     return {
-        "model": survey.model,
+        "survey": survey,
         "ctx": ctx,
         "name": "school_location",
         "purpose": ctx.settings.usual_location.index("school"),
@@ -201,6 +201,8 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
             f"{data.name}: estimate_usual_location takes data built without `districts`, whose constants the shadow "
             "prices stand for"
         )
+    if spec._extras:
+        raise ValueError(f"{data.name}: estimate_usual_location takes no survey terms")
     survey, usual = data._usual
     model, ctx = survey.model, survey.model._context
     work = usual == "work"
@@ -242,6 +244,9 @@ def estimate_usual_location(data: EstimationData, spec: Spec) -> Result:
             for key in keys:
                 node = node[key]
             node[last] = value
+        if any(p.endswith(".power") for p in spec._places):  # the basis functions kept are of earlier powers
+            ctx.od_terms.clear()
+            observed.od_terms.clear()
         logsums.need(ctx, purpose)
         model._step("location", lambda c: choose(c, c.segment))
         observed.shadow_prices = dict(ctx.shadow_prices)
@@ -312,6 +317,9 @@ class _Column(NamedTuple):
     basis: np.ndarray  # float32 [Z, Z]; [D, D] where `district` is given
     codes: list[int]  # of `destination.term_segment`: the choosers whom it enters
     district: np.ndarray | None = None  # int32 [Z]: the district index of each zone, by which `basis` is
+    # Of a box_cox coefficient: its term's place under the section, the power's suffix (`_forms.powers`), the file's
+    # power and x + shift - 1, as `basis`
+    power: tuple[str, str, float, np.ndarray] | None = None
 
 
 def _columns(ctx: ModelContext, coefficients: dict) -> list[_Column]:
@@ -338,8 +346,19 @@ def _columns(ctx: ModelContext, coefficients: dict) -> list[_Column]:
             (code, basis) for code, part in _forms.parts(term) for basis in destination.od_basis(ctx, field, part)
         ]
         parts = zip(_forms.places(stem, term), _forms.coefficients(term), basis_of_zones, strict=True)
+        powers = {k: (stem, suffix, power) for suffix, (k, power) in _forms.powers(term).items()}
+        if powers:
+            unit = _forms.parts(_forms.unit_power(term))
+            unit = [basis for _, part in unit for basis in destination.od_basis(ctx, field, part)]
         columns += [
-            _Column(name, (segment, field, k), coefficient, basis, enters(field, segment, code))
+            _Column(
+                name,
+                (segment, field, k),
+                coefficient,
+                basis,
+                enters(field, segment, code),
+                power=(*powers[k], unit[k]) if k in powers else None,
+            )
             for k, (name, coefficient, (code, basis)) in enumerate(parts)
         ]
     return columns
@@ -358,6 +377,7 @@ class _ZoneColumn(NamedTuple):
     term: tuple[str, int]  # the column, and the coefficient's position
     coefficient: float
     basis: np.ndarray  # float64 [Z]
+    power: tuple[str, str, float, np.ndarray] | None = None  # as `_Column.power`
 
 
 def _zone_columns(ctx: ModelContext, coefficients: dict) -> list[_ZoneColumn]:
@@ -366,8 +386,16 @@ def _zone_columns(ctx: ModelContext, coefficients: dict) -> list[_ZoneColumn]:
         basis_of_zones = _forms.basis(term, measures.zone_column(ctx, column))
         parts = zip(_forms.names(term), _forms.coefficients(term), basis_of_zones, strict=True)
         linear = term["form"] == "linear"  # whose key is the term's own
+        powers = {k: (column, suffix, power) for suffix, (k, power) in _forms.powers(term).items()}
+        unit = _forms.basis(_forms.unit_power(term), measures.zone_column(ctx, column)) if powers else []
         out += [
-            _ZoneColumn(column if linear else f"{column}.{name}", (column, k), coefficient, basis)
+            _ZoneColumn(
+                column if linear else f"{column}.{name}",
+                (column, k),
+                coefficient,
+                basis,
+                (*powers[k], unit[k]) if k in powers else None,
+            )
             for k, (name, coefficient, basis) in enumerate(parts)
         ]
     return out
@@ -461,7 +489,7 @@ def _require_prices(survey: Survey, name: str) -> None:
 
 
 def _data(
-    model: Any,
+    survey: Survey,
     ctx: ModelContext,
     name: str,
     purpose: int,
@@ -477,7 +505,7 @@ def _data(
     dropped: dict[str, int],
     alternatives: int | None,
     districts: str | None = None,
-    tour_id: np.ndarray | None = None,
+    tours: np.ndarray | None = None,
 ) -> EstimationData:
     """The data of the grouped destination choice of some choosers
 
@@ -487,8 +515,8 @@ def _data(
         The purpose whose destination logsums the choice reads.
     person, chosen, weight, kind : np.ndarray
         [n]: the person index, observed zone index, weight and kind of each chooser.
-    tour_id : np.ndarray, optional
-        [n]: the tour of each chooser, for the table's ids.
+    tours : np.ndarray, optional
+        [n]: the row of each chooser's tour among the survey's.
     base : np.ndarray
         float64 (K, Z): what the step gives its kernel for each kind.
     section : str
@@ -513,7 +541,10 @@ def _data(
     )
     population = ctx.population
     keys = {"household_id": population.household_id[population.household_index[person]]}
-    keys |= {"person_id": population.person_id[person]} | ({} if tour_id is None else {"tour_id": tour_id[open_]})
+    keys |= {"person_id": population.person_id[person]}
+    if tours is not None:
+        tours = tours[open_]
+        keys["tour_id"] = survey._tours.tour_id[tours]
     n = person.size
 
     def utility(rows: np.ndarray, zones: np.ndarray) -> tuple[np.ndarray, dict[str, np.ndarray]]:
@@ -569,7 +600,13 @@ def _data(
     of_zones = {f"size.{column}": enters(ctx.landuse.column(column)) for size in sizes.values() for column in size}
     zone_columns = _zone_columns(ctx, coefficients)
     of_zones |= {f"zone.{column.name}": column.basis for column in zone_columns}
+    # x + shift of the box_cox terms where they enter, and 1, whose transform is 0, elsewhere
+    of_zones |= {f"shift.zone.{c.name}": c.power[3] + 1 for c in zone_columns if c.power}
     terms |= {key: values[zones] for key, values in of_zones.items()}
+    for column in columns:
+        if column.power:
+            enters = np.isin(group, column.codes)[:, None]
+            terms[f"shift.{column.name}"] = np.where(enters, column.power[3][origin[:, None], zones], 0) + 1.0
     if districts is not None:
         ids, district = np.unique(ctx.landuse.column(districts), return_inverse=True)
         picked = np.bincount(district[chosen], minlength=len(ids))
@@ -582,13 +619,35 @@ def _data(
     table |= {f"{key}.{a}": values[:, a] for a in range(width) for key, values in terms.items()}
 
     values = _places(section, coefficients, columns, sizes, zone_columns)
-    term_places = {f"{section}.{column.name}": (section, *column.term) for column in columns}
+    term_places: dict[str, tuple[str, Any, str, int | str]] = {
+        f"{section}.{column.name}": (section, *column.term) for column in columns
+    }
     term_places |= {
         f"{section}.zone_columns.{column.name}": (f"{section}.zone_columns", None, *column.term)
         for column in zone_columns
     }
     term_names = [column.name for column in columns]
     zone_names = [column.name for column in zone_columns]
+
+    # The powers are places of the box_cox terms too
+    powered = {}
+    named: list[tuple[str, Any, str, tuple]] = [(column.name, column, section, column.term) for column in columns]
+    named += [(f"zone.{c.name}", c, f"{section}.zone_columns", (None, *c.term)) for c in zone_columns]
+    for key, column, of_section, (of_segment, field, _) in named:
+        if column.power:
+            stem, suffix, power, _ = column.power
+            place = f"{of_section}.{stem}.{suffix}"
+            values[place], term_places[place] = power, (of_section, of_segment, field, suffix)
+            powered |= {f"{key}.{a}": (place, [f"shift.{key}.{a}"]) for a in range(width)}
+
+    # A survey term of some zones enters the alternatives that are one of them
+    def survey_terms(column: str, names: list[str]) -> dict[int, np.ndarray]:
+        ids = {str(int(z)): i for i, z in enumerate(ctx.landuse.zone_ids)}
+        if unknown := [name for name in names if name not in ids]:
+            raise ValueError(f"unknown zone {unknown[0]}")
+        x = survey._values(column, persons=person, tours=tours)
+        of_names = np.isin(zones, [ids[name] for name in names])
+        return {a: x * of_names[:, a] for a in np.flatnonzero(of_names.any(axis=0)).tolist()}
 
     def loglike(spec: Spec) -> Any:
         from biogeme.expressions import Elem, Variable, log
@@ -613,7 +672,9 @@ def _data(
             else:  # A closed zone may have no size: 1 keeps the log, and its gradient, finite
                 scale = spec._at(f"{section}.size_scale")
                 utility_a = scale * log(size[0] + (1 - available[a])) + Variable(f"offset.{a}")
-            utilities[a] = utility_a + sum(c * Variable(f"{key}.{a}") for key, c in shared.items())
+            utilities[a] = utility_a + sum(c * spec._variable(f"{key}.{a}") for key, c in shared.items())
+            for extra in spec._extra(a):
+                utilities[a] = utilities[a] + extra
             if districts is not None:
                 utilities[a] += Elem(by_district, Variable(f"district.{a}"))
         return loglogit(utilities, available, Variable("choice"))
@@ -621,7 +682,7 @@ def _data(
     return EstimationData(
         name=name,
         file=name,
-        model=model,
+        model=survey.model,
         table=pd.DataFrame(table),
         log_probability=log_probability,
         dropped={reason: count for reason, count in dropped.items() if count},
@@ -629,6 +690,8 @@ def _data(
         loglike=loglike,
         floors={} if separate else {f"{section}.size_scale": 1e-6},  # the loader takes values above 0
         _terms=term_places,
+        _powers=powered,
+        _survey=survey_terms,
     )
 
 

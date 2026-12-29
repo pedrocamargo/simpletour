@@ -7,7 +7,7 @@ execute:
 ---
 
 ```{python}
-from _model import code, load, merged, purposes, side_by_side, table
+from _model import code, excerpt, load, merged, purposes, side_by_side, table
 
 f = load("coefficients/stops.yml")
 ```
@@ -81,8 +81,13 @@ $$P(n \mid \text{the leg has stops}) \propto \exp V_n, \qquad n = 1, \dots, N$$
 
 with $N$ the `max_per_leg`.
 
-A tour can so have 0 to `max_per_leg` stops out and as many back. For example, up to three, more of them on longer tours
-and on the way back:
+A tour can so have 0 to `max_per_leg` stops out and as many back. The example allows three, with Toowoomba's constants:
+
+```{python}
+excerpt("coefficients/stops.yml", "number")
+```
+
+Terms can also differ by purpose and leg. For example, more stops on longer tours and on the way back:
 
 ```yaml
 max_per_leg: 3
@@ -185,7 +190,8 @@ _ = stop_numbers(settings_file())
 
 ## Where the values come from
 
-The example's file, shown above, is a copy of Toowoomba's estimates of the three parts, from the surveyed tours. Longer tours more often have stops, except work tours, and tours on
+The example's file, shown above, is a copy of Toowoomba's estimates of the three parts, from the surveyed tours, and
+of its constants of the number of stops. Longer tours more often have stops, except work tours, and tours on
 foot, by bike and, weakly, by transit have fewer. The stop purposes are the observed shares by tour purpose and leg.
 Stop location is estimated with Biogeme, with a size term for each stop purpose and one impedance per km for walking and
 cycling.

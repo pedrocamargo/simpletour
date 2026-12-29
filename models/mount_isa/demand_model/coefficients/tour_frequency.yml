@@ -57,6 +57,7 @@ social:
   accessibility: 0.3547
   tours_so_far: 0.0
   log_income: 0.0
+  income: {form: bands, edges: [50000, 100000], values: [-0.2, 0.0, 0.1]} # by the household's income a year
   person_columns: {licence: 0.7532}
   household_columns: {}
   zone_columns: {}

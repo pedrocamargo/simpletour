@@ -20,6 +20,10 @@ frequency:
     constant: [0.0, -2.734, -1.38, -3.458]
   social:
     constant: [0.0, -2.432, -2.115, -3.48]
+max_per_leg: 3
+number: # 1, 2 and 3 stops on a leg with stops
+  all:
+    constant: [0.0, -1.508, -2.315]
 purpose:
   work:
     outbound: {work: 0.1724, escort: 0.624, shopping: 0.0554, personal_business: 0.0802, social: 0.0681}

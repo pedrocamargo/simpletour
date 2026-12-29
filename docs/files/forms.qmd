@@ -1,7 +1,14 @@
 ---
 title: "Functional forms"
 description: "The forms a term of a coefficient file can take: linear, log, linear plus log, Box-Cox, spline, bands and categories."
+jupyter: python3
+execute:
+  echo: false
 ---
+
+```{python}
+from _model import subsection
+```
 
 A term of a coefficient file is a number, its coefficient times the variable $x$, or a mapping with a `form`: a
 transformation of $x$ that is linear in its coefficients. [Where forms are accepted](#where-forms-are-accepted) lists the
@@ -44,8 +51,10 @@ distance: {form: log, value: -1.4, shift: 0.5}
 
 A mapping of `linear` and `log` needs no `form`.
 
-```{.yaml filename="format only"}
-distance: {linear: -0.12, log: -0.35}
+The distance of the example's shopping tours:
+
+```{python}
+subsection("coefficients/tour_destination.yml", "shopping", "distance")
 ```
 
 ### `box_cox`
@@ -62,8 +71,16 @@ distance: {form: box_cox, power: 0.5, value: -0.6}
 value the slope beyond the last knot. A last value of 0 caps the term. Up to the first knot the term is `values[0]`
 times $x$, so it is not 0 at $x = 0$ where a knot is negative.
 
-```{.yaml filename="format only"}
-distance: {form: spline, knots: [2, 8], values: [-0.5, -0.2, -0.05]}
+The distance of the example's escort tours, where each further km deters less:
+
+```{python}
+subsection("coefficients/tour_destination.yml", "escort", "distance")
+```
+
+Its car ownership has a spline of the log of income with a last slope of 0, one coefficient per number of cars:
+
+```{python}
+subsection("coefficients/car_ownership.yml", "terms", "log_income")
 ```
 
 ### `bands`
@@ -72,8 +89,10 @@ distance: {form: spline, knots: [2, 8], values: [-0.5, -0.2, -0.05]}
 between alternatives that differ in $x$, such as destinations, only the differences between bands matter, so one band
 is usually left at 0.
 
-```{.yaml filename="format only"}
-distance: {form: bands, edges: [1, 5], values: [0.6, 0.0, -1.1]}
+The example's social tours, by the household's income a year:
+
+```{python}
+subsection("coefficients/tour_frequency.yml", "social", "income")
 ```
 
 ### `categories`

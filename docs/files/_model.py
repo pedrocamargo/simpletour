@@ -53,6 +53,12 @@ def code(file: str, root: Path | None = None, language: str = "yaml") -> Markdow
     return _block(_model_file(file, root).read_text(encoding="utf-8"), file, language)
 
 
+def head(file: str, rows: int) -> Markdown:
+    """The first `rows` lines of a table of the example model's folder"""
+    lines = _model_file(file).read_text(encoding="utf-8").splitlines()[:rows]
+    return _block("\n".join(lines), f"{file} (first lines)", "text")
+
+
 def subsection(file: str, *path: str) -> Markdown:
     """One nested entry of a YAML file under its keys; comments are left out"""
     node = get(load(file), *path)

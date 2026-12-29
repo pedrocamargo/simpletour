@@ -187,4 +187,4 @@ BIC with the logsum coefficient between 0 and 1.
 The example changes one thing in them, to show a [functional form](forms.qmd): the distance terms of escort, personal
 business and social tours are splines, fitted by least squares to the estimated log of distance over the distances
 between its zones. Toowoomba's file also has [`same_district`](#districts) terms, calibrated to the surveyed shares of
-tours that stay in their home SA2.
+tours that stay in their home SA2. The example has none, as its study area is a single SA2.

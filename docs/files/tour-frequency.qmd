@@ -84,4 +84,5 @@ _ = tour_frequency(settings_file())
 
 The example's file, shown above, is a copy of Toowoomba's estimates of each purpose's chain, from the surveyed persons. Person types explain most; licence holders make more tours,
 escort tours rise with the children of the household, and accessibility is positive for shopping, social, escort and,
-weakly, work.
+weakly, work. The bands of household income of social tours are not from Toowoomba: they show the form, with assumed
+values.

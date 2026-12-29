@@ -90,3 +90,6 @@ _ = car_ownership(settings_file())
 The example's file, shown above, is a copy of Toowoomba's estimates, made with Biogeme on the surveyed households: more adults, workers and income mean more cars, and denser
 home zones fewer. Children add nothing once adults and workers are counted. Every form of accessibility gave a negative
 coefficient of work accessibility, likely because central zones have households with fewer cars, so none is kept.
+
+The example changes one term, to show a spline: income raises car ownership up to $150,000 a year only, an
+assumption.

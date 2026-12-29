@@ -60,7 +60,9 @@ Use simpletour when you want
 
 It is not an activity-based model. There is no daily activity pattern, household interaction, joint tour, escorting
 arrangement, subtour or activity scheduling; for those, use a model such as ActivitySim
-[@activitysim]. Commercial vehicles, external and visitor demand stay outside: they are fixed matrices or models of their own.
+[@activitysim] or ChoiceGraph [@choicegraph].
+
+Commercial vehicles, external and visitor demand stay outside: they are fixed matrices or models of their own.
 
 ## Design requirements
 

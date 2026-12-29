@@ -63,9 +63,9 @@ def compare(truth: dict[str, float], *results: estimation.Result) -> pd.DataFram
 def plot_errors(comparison: pd.DataFrame) -> None:
     """Each estimate's difference from the generating value, in robust standard errors"""
     fig, ax = plt.subplots(figsize=(8, 1.8 + 0.25 * len(comparison)))
-    ax.axvspan(-2, 2, color="grey", alpha=0.15, label="within 2 standard errors")
+    ax.axvspan(-2, 2, color="grey", alpha=0.15)
     ax.axvline(0, color="grey", linewidth=0.8)
     ax.plot(comparison.errors_away, comparison.index, "o")
     ax.invert_yaxis()
-    ax.set(title="Estimate less generating value", xlabel="robust standard errors", xlim=(-4, 4))
-    ax.legend(loc="lower right", fontsize=8)
+    title = "Estimate less generating value, shaded within 2 standard errors"
+    ax.set(title=title, xlabel="robust standard errors", xlim=(-4, 4))

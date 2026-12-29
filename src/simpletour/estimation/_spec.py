@@ -663,10 +663,6 @@ def _biogeme_object(data: EstimationData, formulas: dict[str, Any], table: pd.Da
         generate_yaml=False,
         save_iterations=False,
         second_derivatives=0.0,  # quasi-Newton iterations; the Hessian only for the standard errors
-        # which is taken in blocks of rows and of betas: the same figures in much less memory
-        analytical_hessian_mode="chunked",
-        hessian_observation_batch_size=1000,
-        hessian_parameter_block_size=16,
     )
     estimator.model_name = data.name
     return estimator

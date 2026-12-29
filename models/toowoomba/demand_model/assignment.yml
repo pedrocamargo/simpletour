@@ -18,6 +18,7 @@ road:
     motorway: {capacity: 1.0, speed: 1.0, tau: 1.6}
     trunk: {capacity: 0.5, speed: 0.85, tau: 51.2}
     primary: {capacity: 0.6, speed: 0.85, tau: 51.2}
+    highway: {of: [trunk, primary], min_speed: 90, capacity: 1.0, speed: 0.85, tau: 1.6} # few signals: delay of motorways
     secondary: {capacity: 0.5, speed: 0.85, tau: 51.2}
     tertiary: {capacity: 0.6429, speed: 0.85, tau: 51.2}
     unclassified: {capacity: 0.5, speed: 0.85, tau: 102.4}
@@ -30,10 +31,11 @@ vehicles: # made in the run, besides the residents' cars
   commercial: commercial.yml
   classes: # passenger-car equivalent, or with the toll and value of time of the class
     light: 1.0
-    heavy: {pce: 2.03, toll_field: toll_heavy, value_of_time: 66.62}
     lcv: {pce: 1.00, toll_field: toll_car, value_of_time: 69.01}
     mcv: {pce: 1.40, toll_field: toll_heavy, value_of_time: 50.35}
     hcv: {pce: 3.21, toll_field: toll_heavy, value_of_time: 96.70}
+    external_rigid: {pce: 1.40, toll_field: toll_heavy, value_of_time: 50.35}
+    external_articulated: {pce: 3.21, toll_field: toll_heavy, value_of_time: 96.70}
 walk_mode: w
 bike_mode: b
 bike_routes: cycling.yml
@@ -49,6 +51,6 @@ transit: # run/transit.py
   projected_crs: EPSG:7856
 feedback:
   max_iterations: 15
-  skim_change: 0.01
+  skim_change: 0.005
   demand_change: 0.005
   last_iteration_only: false # true keeps only the last iteration's assignments and demand

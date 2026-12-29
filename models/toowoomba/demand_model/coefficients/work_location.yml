@@ -7,7 +7,7 @@ work_from_home:
   person_columns: {}
 commute:
   logsum: 0.4
-  distance: {linear: 0.0, log: -0.23863701469705415}
+  distance: {linear: 0.0, log: -0.3148656204786634}
   intrazonal: 0.0
   sector_size:
     retail: {emp_retail: 1.0, emp_service: 0.08068, emp_office: 0.08068, emp_industrial: 0.08068, emp_other: 0.08068}
@@ -16,4 +16,5 @@ commute:
     industrial: {emp_retail: 0.08068, emp_service: 0.08068, emp_office: 0.08068, emp_industrial: 1.0, emp_other: 0.08068}
     other: {emp_retail: 0.08068, emp_service: 0.08068, emp_office: 0.08068, emp_industrial: 0.08068, emp_other: 1.0}
   zone_columns: {}
+  same_district: -0.188246580329704
 shadow_pricing: {max_iterations: 20, tolerance: 0.01, damping: 1.0}

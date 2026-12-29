@@ -1,5 +1,7 @@
-# Calibration targets from the Household Travel Survey, with the Census car ownership and the
-# education rates of the school types per person
+# Calibration targets of the model: the Household Travel Survey with the Census car ownership, no traffic counts.
+# tour_distances, same_district_shares and mode_trip_distances are means over the whole population: the model's mean
+# times the survey's value over the model's value for the surveyed home zones. The hours of out-of-home tours have hour 4
+# folded into 6 and add to 0.975.
 tour_rates:
   work:
     full_time_worker: 0.7185
@@ -34,40 +36,38 @@ tour_rates:
     retired: 0.3517
     school_child: 0.1841
 mode_shares:
+  all:
+    bike: 0.0105
   work:
     car_driver: 0.9001
     car_passenger: 0.071
-    bike: 0.0105
   education:
     car_passenger: 0.698
     walk: 0.0906
     walk_transit: 0.1424
-    bike: 0.0105
   escort:
     car_driver: 0.5936
     car_passenger: 0.3381
-    bike: 0.0105
+    walk: 0.0683
   shopping:
     car_driver: 0.6302
     car_passenger: 0.2276
     walk: 0.0969
-    bike: 0.0105
+    walk_transit: 0.0306
   personal_business:
     car_driver: 0.6457
     car_passenger: 0.3009
-    bike: 0.0105
+    walk: 0.0422
   social:
     car_driver: 0.4643
     car_passenger: 0.3251
     walk: 0.1887
-    bike: 0.0105
 tour_distances:
-  work: 7.06
-  education: 4.8
-  escort: 3.94
-  shopping: 3.24
-  personal_business: 5.5
-  social: 4.8
+  work: 7.9648
+  escort: 4.154
+  shopping: 3.612
+  personal_business: 6.3367
+  social: 5.228
 departure_hours:
   work:
     5: 0.0669
@@ -79,36 +79,6 @@ departure_hours:
   education:
     7: 0.3124
     8: 0.6325
-  escort:
-    7: 0.1548
-    8: 0.2736
-    14: 0.2102
-    15: 0.1
-    16: 0.0816
-  shopping:
-    8: 0.1511
-    9: 0.1403
-    10: 0.1647
-    11: 0.0769
-  personal_business:
-    8: 0.1397
-    9: 0.1501
-    10: 0.0975
-    14: 0.0849
-    15: 0.0839
-  social:
-    5: 0.056
-    6: 0.0331
-    7: 0.0513
-    8: 0.0909
-    9: 0.1026
-    10: 0.0577
-    11: 0.0414
-    15: 0.0615
-    16: 0.1119
-    17: 0.1552
-    18: 0.1051
-    19: 0.043
 return_hours:
   work:
     12: 0.0402
@@ -120,46 +90,6 @@ return_hours:
     18: 0.0702
   education:
     15: 0.8173
-  escort:
-    8: 0.2524
-    15: 0.3079
-    17: 0.1338
-  shopping:
-    9: 0.0834
-    10: 0.123
-    11: 0.1347
-    12: 0.1025
-    13: 0.0671
-    14: 0.071
-    15: 0.0766
-    16: 0.095
-  personal_business:
-    9: 0.0877
-    10: 0.0905
-    11: 0.1108
-    12: 0.0793
-    14: 0.1082
-    15: 0.1151
-    16: 0.1063
-  social:
-    6: 0.048
-    7: 0.0385
-    10: 0.0744
-    11: 0.051
-    12: 0.0591
-    13: 0.0555
-    16: 0.0845
-    17: 0.1109
-    18: 0.1163
-    19: 0.0742
-    20: 0.069
-    21: 0.0483
-# Tours staying in the home SA2, of those within the study area (inputs/district_flows.csv). Personal business tours
-# match theirs, 0.234, without a same_district term.
-same_district_shares:
-  escort: 0.461
-  shopping: 0.411
-  social: 0.364
 stop_rates:
   work:
     outbound: 0.1811
@@ -183,3 +113,186 @@ car_ownership:
   1: 0.3702
   2: 0.3778
   3: 0.1933
+tour_durations:
+  work:
+    1: 0.0333
+    3: 0.0347
+    4: 0.0446
+    5: 0.0577
+    6: 0.056
+    7: 0.0568
+    8: 0.1141
+    9: 0.2795
+    10: 0.1731
+    11: 0.068
+  escort:
+    0: 0.4829
+    1: 0.3609
+  social:
+    0: 0.1684
+    1: 0.34
+    2: 0.211
+    3: 0.1524
+    4: 0.0815
+  education:
+    7: 0.5524
+    8: 0.2748
+  personal_business:
+    0: 0.2174
+    1: 0.366
+    2: 0.2012
+    3: 0.0703
+  shopping:
+    0: 0.3024
+    1: 0.3915
+    2: 0.1741
+same_district_shares:
+  education: 0.3753
+  escort: 0.487
+  personal_business: 0.2406
+  shopping: 0.4742
+  social: 0.3198
+  work: 0.1342
+mode_departure_hours:
+  escort:
+    car_driver:
+      7: 0.1014
+      8: 0.2411
+      14: 0.2304
+      15: 0.1309
+      16: 0.0934
+  shopping:
+    car_driver:
+      8: 0.1611
+      9: 0.1152
+      10: 0.1683
+      11: 0.0932
+      13: 0.0651
+      14: 0.0662
+      15: 0.0586
+      17: 0.0587
+  personal_business:
+    car_driver:
+      7: 0.0638
+      8: 0.1524
+      9: 0.1566
+      10: 0.1118
+      11: 0.0564
+      13: 0.0648
+      14: 0.0813
+      15: 0.0708
+      16: 0.0705
+  social:
+    car_driver:
+      7: 0.0449
+      8: 0.1199
+      9: 0.0981
+      10: 0.0557
+      11: 0.0569
+      12: 0.0373
+      15: 0.0532
+      16: 0.0905
+      17: 0.1246
+      18: 0.1207
+      19: 0.0463
+mode_return_hours:
+  escort:
+    car_driver:
+      8: 0.2751
+      15: 0.3342
+      17: 0.094
+  shopping:
+    car_driver:
+      8: 0.0617
+      9: 0.0898
+      10: 0.125
+      11: 0.1359
+      12: 0.1006
+      13: 0.0639
+      14: 0.0753
+      15: 0.0698
+      16: 0.0741
+      17: 0.0668
+  personal_business:
+    car_driver:
+      9: 0.0844
+      10: 0.1024
+      11: 0.1123
+      12: 0.0975
+      13: 0.0538
+      14: 0.101
+      15: 0.1197
+      16: 0.0944
+      17: 0.0591
+  social:
+    car_driver:
+      10: 0.0803
+      11: 0.0637
+      12: 0.0569
+      13: 0.0619
+      14: 0.0473
+      15: 0.0425
+      16: 0.086
+      17: 0.0921
+      18: 0.0881
+      19: 0.0631
+      20: 0.0801
+      21: 0.0724
+stops_per_leg:
+  all:
+    2: 0.169
+    3: 0.0737
+trip_dest_purpose_shares:
+  home_trips: place_left
+  work:
+    escort: 0.1501
+    personal_business: 0.0302
+    shopping: 0.0521
+    social: 0.0535
+  education:
+    escort: 0.132
+    social: 0.0714
+  shopping:
+    escort: 0.0946
+    personal_business: 0.0621
+    social: 0.0333
+  personal_business:
+    escort: 0.1021
+    shopping: 0.0605
+    social: 0.0497
+  social:
+    escort: 0.0462
+    personal_business: 0.0301
+    shopping: 0.0525
+  out_of_home: left_out
+mode_trip_distances:
+  walk: 1.0922
+out_of_home_rates:
+  work: 0.104055
+  education: 0.00242102
+out_of_home_purposes:
+  work:
+    work: 0.58509
+    escort: 0.0574684
+    shopping: 0.0860955
+    personal_business: 0.0903801
+    social: 0.180966
+out_of_home_mode_shares:
+  all:
+    car_passenger: 0.0946712
+    walk: 0.0837802
+out_of_home_distances:
+  all: 4.29403
+out_of_home_hours:
+  work:
+    6: 0.034355
+    7: 0.076986
+    8: 0.126909
+    9: 0.091336
+    10: 0.112285
+    11: 0.056454
+    12: 0.191999
+    13: 0.16445
+    14: 0.062294
+    15: 0.051473
+    16: 0.006458

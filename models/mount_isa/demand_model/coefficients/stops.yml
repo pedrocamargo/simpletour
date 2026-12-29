@@ -1,6 +1,7 @@
 # Transferred from an earlier estimation of a model of Toowoomba, Queensland: not estimated on Mount Isa data.
 # Detours: stop frequency per tour, stop purpose, stop location.
 # Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0).
+# `max_per_leg` and `number` come from that model with simpletour 0.7.
 
 frequency:
   all:

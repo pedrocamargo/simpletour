@@ -516,7 +516,7 @@ zone_arrivals:
 
 The example model's targets are the mode shares of the journey to work in the 2021 Census. It is not calibrated to them;
 the [calibration example](../examples/calibration.ipynb) does that. It goes on to
-`development/calibration_targets_features.yml`, with targets of the other kinds, whose values are assumptions.
+`development/calibration_targets_features.yml`, with targets of the other kinds, whose values, but for the Census work shares, are assumptions.
 
 ```{python}
 code("development/calibration_targets.yml", example())
@@ -556,6 +556,8 @@ district](#groups) by the same steps:
   of a district pair, is halved when the share crosses its target, and doubled back while it stays on one side;
 - the [`district_pairs`](#district-pairs) values of a purpose by the change of the log-odds of each pair's share, against
   the destinations from the home district without a target;
+- the [out-of-home](#out-of-home) mode and departure constants by the same logit update; a target's step is halved when
+  its share crosses the target, and doubled back while it stays on one side;
 - the zone constants of a zone target's purposes by ln(target / model);
 - destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
   distance responds weakly to them: the mode logsum also deters distance. In large regions it responds more strongly and
@@ -628,7 +630,7 @@ model.write_coefficients("mount_isa/demand_model/calibrated")
 
 `max_iterations` (default 10) and `tolerance` (default 0.01, relative to each target) set when it stops. The model keeps
 the calibrated coefficients, and the report's `attrs["history"]` holds the model value of every target at every
-iteration.
+iteration. A warning says how many targets are outside the tolerance when `max_iterations` stops it.
 
 Each code with a target of shares, hours or durations runs departure time and mode once more over its persons' tours in
 every iteration, so a `by` whose codes hold everyone adds about one such pass.

@@ -57,7 +57,8 @@ with Project.open(root) as project:
 # | `zone_arrivals` | trips per day arriving at a zone (special generators) | destination and stop zone constants |
 # | `work_from_home` | share of workers at home, full time, by hybrid tier or on the day | work-from-home constants |
 # | `trip_mode_shares`, `trip_distances`, `trip_departure_hours` | the same of trips | as those of tours |
-# | `out_of_home_rates`, `_purposes`, `_mode_shares`, `_distances`, `_hours` | of out-of-home tours | their values |
+# | `out_of_home_rates`, `_purposes` | out-of-home tours per anchor, and their purposes | number constants, weights |
+# | `out_of_home_mode_shares`, `_distances`, `_hours` | of out-of-home tours | mode, distance and departure terms |
 #
 # Targets are positive, and shares add up to at most 1; the modes, hours or numbers of cars not listed share the rest.
 # Several of them can also be by segment, column or district. The [reference](../files/calibration-targets.qmd) has
@@ -209,18 +210,21 @@ model = last_run(root)
 model.load_coefficients(files / "calibrated")
 report = model.calibrate(more, max_iterations=30)
 report["goal"] = report.goal.fillna(report.target)
+largest = (report.final / report.goal - 1).abs().max()
+print(f"{report.attrs['history'].shape[1] - 1} iterations, largest error {largest:.2%}")
 report.round(4)
 
 # %% [markdown]
-# The relative error of each target against its goal, before and after. A share of a few hundred tours, such as those
-# of the hours of the out-of-home tours, may stay a tour or two from its goal, outside the tolerance of 1%:
+# The relative error of each target against its goal, before and after, on a log scale: all end within the tolerance of
+# 1%. A target of a small group is coarse, as one tour of the households without a car is 4% of their shopping tour
+# rate, so such a target may stay outside the tolerance; `calibrate` then warns.
 
 # %%
 labels = report.measure + ": " + report.purpose + " " + report.category.astype(str)
 error = pd.DataFrame(
     {name: (report[column] / report.goal - 1).abs() for name, column in (("before", "initial"), ("after", "final"))}
 ).set_index(labels)
-ax = error.plot.barh(figsize=(8, 1 + 0.3 * len(error)), width=0.8)
+ax = error.plot.barh(figsize=(8, 1 + 0.3 * len(error)), width=0.8, logx=True)
 ax.axvline(0.01, color="grey", linestyle=":")
 ax.invert_yaxis()
 _ = ax.set(title="Error of each target", xlabel="|model / goal - 1|", ylabel="")

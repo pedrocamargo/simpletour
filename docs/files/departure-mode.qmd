@@ -365,7 +365,7 @@ calibration and estimation, which move the purpose's terms under them. One table
 The hourly terms are the same for every mode, so that modes differ in timing only as far as their times and costs differ
 by period. A CSV table that `mode_departure` names, relative to the file's folder, shifts them by mode, for example to
 move car trips out of a peak, or to have more bus trips at midday. Its columns and rules are those of the person types'
-table, with `mode`, a mode of the settings, in place of `person_type`:
+table, with `mode`, a mode of the settings, in place of `person_type`.
 
 The example names a table of shifts of the car driver's departure hours, from Toowoomba:
 
@@ -463,6 +463,6 @@ The example's file, shown above, is a copy of Toowoomba's estimates, made with B
   cycling by women are estimated;
 - in-vehicle time, waiting, boarding, the value of time and parking shares are taken from published models, as the
   survey can't identify them;
-- the walk distance term and the car driver's shifts of departure hours are from Toowoomba's model with simpletour
-  0.7, estimated on the survey and calibrated;
+- the car driver's shifts of departure hours, and the slope of the walk distance term, are from Toowoomba's model with
+  simpletour 0.7, estimated on the survey and calibrated; that the term starts at 1 km is an assumption;
 - `time_scale` is tied to the car nest scale: the travel times barely differ between periods, so they don't identify it.

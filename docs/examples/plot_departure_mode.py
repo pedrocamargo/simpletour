@@ -117,7 +117,8 @@ _ = axes[0].legend(fontsize=8)
 
 # %% [markdown]
 # In a run, the shifts also act in the destination logsums, as they change what the mode is worth. Without them, on the
-# same skims: the car driver's tours leaving home in each period.
+# same skims: the car driver's tours leaving home in each period. The shifts are positive on average, so they also act
+# as a constant of the car driver, which the example doesn't offset: the total rises as well.
 
 # %%
 settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
@@ -142,7 +143,10 @@ both = {
     name: t[t.purpose.isin(purposes) & (t["mode"] == "car_driver")].out_period.value_counts(sort=False)
     for name, t in (("without shifts", unshifted), ("with shifts", shifted))
 }
-pd.DataFrame(both).assign(change=lambda t: t["with shifts"] - t["without shifts"])
+table = pd.DataFrame(both)
+table.index = table.index.astype(str)
+table.loc["all"] = table.sum()
+table.assign(change=table["with shifts"] - table["without shifts"])
 
 # %% [markdown]
 # ## A parking charge
@@ -158,7 +162,6 @@ charged = landuse[[f"emp_{sector}" for sector in model.settings.sectors]].sum(ax
 landuse.loc[charged, model.settings.parking_cost_column] += 10
 landuse.reset_index().to_parquet(files / "landuse_charged.parquet")
 settings = yaml.safe_load((files / "settings.yml").read_text(encoding="utf-8"))
-settings["coefficients"] = "coefficients"
 settings["inputs"]["landuse"] = "landuse_charged.parquet"
 _ = (files / "settings_charged.yml").write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
 

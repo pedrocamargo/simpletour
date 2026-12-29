@@ -51,10 +51,10 @@ distance: {form: log, value: -1.4, shift: 0.5}
 
 A mapping of `linear` and `log` needs no `form`.
 
-The distance of the example's shopping tours:
+The distance of the destinations of the example's out-of-home tours:
 
 ```{python}
-subsection("coefficients/tour_destination.yml", "shopping", "distance")
+subsection("coefficients/out_of_home.yml", "destination", "all", "distance")
 ```
 
 ### `box_cox`

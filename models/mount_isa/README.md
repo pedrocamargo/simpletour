@@ -10,23 +10,23 @@ Toowoomba model, and its results are illustrations.
 
 Besides a tour-based model of six purposes, the example uses these features. None of its values was estimated on Mount
 Isa data, and they are only roughly sensible there. Those from Toowoomba come from its model with simpletour 0.7,
-estimated on the Queensland Household Travel Survey and calibrated to it and the Census; the survey's public transport
-is left out. The whole study area is one SA2, so the districts are not areas of any authority: they are illustrative
-groupings made for the example from the zones' shapes, the city west of the Leichhardt River, the city east of it and
-the outlying zones (`inputs/districts.csv`).
+estimated on the Queensland Household Travel Survey and calibrated to it and the Census; its bus is left out. The whole
+study area is one SA2, so the districts are not areas of any authority: they are illustrative groupings made for the
+example from the zones' shapes, the city west of the Leichhardt River, the city east of it and the outlying zones
+(`inputs/districts.csv`).
 
 | Feature | In `demand_model/coefficients/` | Values |
 | --- | --- | --- |
-| [Out-of-home tours](https://pedrocamargo.github.io/simpletour/files/out-of-home.html), from work or school and back | `out_of_home.yml` | Toowoomba's, rounded, without its bus |
+| [Out-of-home tours](https://pedrocamargo.github.io/simpletour/files/out-of-home.html), from work or school and back | `out_of_home.yml` | Toowoomba's, rounded, without its bus; tours from school are very rare, as its survey has next to none |
 | Up to [three stops a leg](https://pedrocamargo.github.io/simpletour/files/stops.html#number) | `max_per_leg` and `number` of `stops.yml` | the number constants of Toowoomba |
 | [Departure hours by mode](https://pedrocamargo.github.io/simpletour/files/departure-mode.html#mode-departure) | `mode_departure.csv`, the car driver's | Toowoomba's |
-| A [distance term of a mode](https://pedrocamargo.github.io/simpletour/files/departure-mode.html#distance) | `distance.walk` of `departure_mode.yml`, a spline from 1 km | Toowoomba's slope per km of walking |
+| A [distance term of a mode](https://pedrocamargo.github.io/simpletour/files/departure-mode.html#distance) | `distance.walk` of `departure_mode.yml`, a spline from 1 km | Toowoomba's slope per km of walking beyond 1 km; the knot at 1 km is an assumption |
 | [Spline](https://pedrocamargo.github.io/simpletour/files/forms.html) and linear plus log destination distance | `tour_destination.yml`: splines for escort, personal business and social tours | fitted to an earlier estimate of Toowoomba |
-| Car ownership rising with income up to $150,000 a year, a spline | `terms.log_income` of `car_ownership.yml` | Toowoomba's slope; the cap is an assumption |
+| Car ownership rising with income up to $150,000 a year, a spline | `terms.log_income` of `car_ownership.yml` | Toowoomba's slope; the cap, which binds for over a third of the households, is an assumption |
 | Social tours by household income, in bands | `social.income` of `tour_frequency.yml` | assumptions, not from Toowoomba |
-| [District terms](https://pedrocamargo.github.io/simpletour/files/tour-destination.html#districts): staying in the home district, and a river crossing | `same_district` and `district_pairs` of `tour_destination.yml`, shopping and social | assumptions |
+| [District terms](https://pedrocamargo.github.io/simpletour/files/tour-destination.html#districts): staying in the home district, and a river crossing | `same_district` and `district_pairs` of `tour_destination.yml`, shopping and social | assumptions; the shopping and social constants of `tour_frequency.yml` are lowered by 0.06 and 0.095, so that the terms don't add tours |
 
-The other coefficients are transferred from an earlier estimation of the Toowoomba model.
+The other coefficients are transferred from an earlier estimation of the Toowoomba model, several of them calibrated too.
 
 ## Running it
 

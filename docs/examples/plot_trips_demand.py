@@ -49,7 +49,7 @@ rows = trips[trips.tour_id == tours.tour_id[with_stop].iloc[0]]
 rows[["trip_id", "origin_id", "destination_id", "period", "mode", "dest_purpose"]]
 
 # %%
-print(f"{len(tours):,} tours make {len(trips):,} trips")
+print(f"{len(tours):,} tours and {len(model.out_of_home_tours):,} out-of-home tours make {len(trips):,} trips")
 pd.crosstab(trips.period, trips["mode"], margins=True, margins_name="all")
 
 # %% [markdown]

@@ -40,7 +40,8 @@ out_of_home.drop(columns=["person_id", "household_id"]).head()
 # %% [markdown]
 # ## How many
 #
-# Out-of-home tours per anchor tour, by the anchor's purpose:
+# Out-of-home tours per anchor tour, by the anchor's purpose. Those from school are very rare, as the survey of
+# Toowoomba has next to none:
 
 # %%
 anchor = out_of_home.anchor_tour_id.map(tours.set_index("tour_id").purpose)

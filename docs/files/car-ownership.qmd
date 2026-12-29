@@ -92,4 +92,4 @@ home zones fewer. Children add nothing once adults and workers are counted. Ever
 coefficient of work accessibility, likely because central zones have households with fewer cars, so none is kept.
 
 The example changes one term, to show a spline: income raises car ownership up to $150,000 a year only, an
-assumption.
+assumption that binds for over a third of its households, with the constants left as estimated.

@@ -55,7 +55,7 @@ Its land use is in the `zones` layer of the project database, and a run writes i
 `demand_results/`.
 
 The example model has no public transport and no toll. Its coefficients were estimated for a model of **Toowoomba**,
-Queensland, from the Queensland Household Travel Survey [@qhts2020], and are not calibrated for Mount Isa. Where Mount
+Queensland, from the Queensland Household Travel Survey [@qhts2020], and are not calibrated for Mount Isa; a few, such as its district terms, are assumed values. Where Mount
 Isa has no case of a section, such as tolls or transit, the pages show Toowoomba's or a format and say so. The
 **Toowoomba model** itself ([download](../downloads/toowoomba.7z)), of 350 zones and 12 external stations, has buses and
 paid parking.

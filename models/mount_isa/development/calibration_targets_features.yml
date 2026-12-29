@@ -1,5 +1,5 @@
 # Targets of the calibration example, to show the kinds of target. But for the work mode shares of the Census, their
-# values are not data of Mount Isa: they are assumptions, near what the example model gives.
+# values are not data of Mount Isa: they are assumptions, set apart from the model's so that calibration moves them.
 
 mode_shares: # share of the purpose's tours, as in calibration_targets.yml
   work: {car_driver: 0.8490, car_passenger: 0.0956, walk: 0.0480, bike: 0.0074}

@@ -159,8 +159,9 @@ pd.concat(
 ).round(3)
 
 # %% [markdown]
-# The terms also raise the logsum of a destination choice, so there are more tours to make where it enters their
-# frequency:
+# The terms also raise the logsum of a destination choice, which the frequency of tours reads. The example's shopping
+# and social constants in [`tour_frequency.yml`](../files/tour-frequency.qmd) are lowered to offset it, so without the
+# terms there are fewer tours:
 
 # %%
 pd.DataFrame({name: flows.purpose.value_counts() for name, flows in runs.items()})

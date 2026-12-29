@@ -2,6 +2,7 @@
 # Tours from work or school and back: their number, purpose, destination, hours and mode.
 # Estimated from the Queensland Household Travel Survey 2019-20 of Toowoomba (DTMR, CC BY 4.0), and calibrated to it.
 # Destinations take the size terms of location.size of stops.yml. Mount Isa has no public transport.
+# Tours from school are very rare: their number constants rest on next to no surveyed tours.
 
 anchors: [work, education]
 max_per_tour: 2
@@ -23,9 +24,6 @@ destination:
   all:
     distance: {linear: -0.0325, log: -1.52}
     same_zone: 0.37
-  education:
-    distance: {linear: -0.0325, log: -1.0}
-    same_zone: 0.0
 
 departure: # by clock hour, of the anchor tour's purpose; 0 where not listed
   work: {5: 0.72, 6: 4.94, 7: 4.24, 8: 3.76, 9: 3.13, 10: 3.29, 11: 2.57, 12: 3.68, 13: 3.46, 14: 2.22, 15: 1.88,
@@ -42,5 +40,5 @@ mode:
   time: -0.093
   cost: -0.085
   constant:
-    walk: {all: 0.38, education: -0.11}
-    car_passenger: {all: -2.66, education: -0.55}
+    walk: 0.38
+    car_passenger: -2.66

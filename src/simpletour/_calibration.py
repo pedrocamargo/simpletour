@@ -216,6 +216,10 @@ def calibrate(
             "calibration iteration %d: largest relative error %.4f, median %.4f", len(history) - 1, error, median
         )
         if error <= tolerance or len(history) > max_iterations:
+            if error > tolerance:
+                off = (errors > tolerance).sum()
+                text = "calibration stopped after %d iterations, targets off by more than %g%%: %d, the worst by %.1f%%"
+                logger.warning(text, len(history) - 1, 100 * tolerance, off, 100 * error)
             met = np.where(np.isclose(goal, targets["target"], rtol=1e-9, atol=0), np.nan, goal)
             report = targets.assign(goal=met, initial=history[0], final=history[-1])
             report.attrs["history"] = pd.DataFrame(np.column_stack(history), index=report.index).rename_axis(
@@ -1392,7 +1396,8 @@ def _adjust(
         if measure == "stops_per_leg" and category == 0:  # against every number of stops, targeted or not
             shift = math.log(target / value) - math.log(max(1 - target, MIN_REST) / max(1 - value, MIN_REST))
         shift = min(max(shift, -MAX_STEP), MAX_STEP)
-        if measure in (PAIRS, "same_district_shares"):  # these move together: halved as distance steps are
+        # District terms move one another, and the out-of-home constants overshoot: halved as distance steps are
+        if measure in (PAIRS, "same_district_shares", "out_of_home_hours", "out_of_home_mode_shares"):
             shift *= float(exponent[i]) / 2
         if measure in OUT_OF_HOME:
             _adjust_out_of_home(ctx, measure, purpose, category, shift, float(exponent[i]) / 2)

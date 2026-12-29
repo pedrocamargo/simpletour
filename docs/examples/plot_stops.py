@@ -125,23 +125,22 @@ added.groupby(["mode", "stops"], observed=True).km.agg(["size", "mean", "median"
 # %% [markdown]
 # ## One tour
 #
-# The longest car driver tour with the most stops.
+# A typical car driver tour with two stops on each leg: that of median road distance through them all.
 
 # %%
 # thumbnail: 2
-drivers = tours[(tours["mode"] == "car_driver") & (number["outbound"] > 0) & (number["return"] > 0)]
-stop_count = (number["outbound"] + number["return"])[drivers.index]
-drivers = drivers[stop_count == stop_count.max()]
-tour = drivers.iloc[np.argmax(km(drivers.origin_id, drivers.destination_id))]
+drivers = tours[(tours["mode"] == "car_driver") & (number["outbound"] == 2) & (number["return"] == 2)]
+columns = ["origin_id", "stop_out_zone_id", "stop_out2_zone_id", "destination_id"]
+columns += ["stop_ret_zone_id", "stop_ret2_zone_id", "origin_id"]
+length = sum(km(drivers[a], drivers[b]) for a, b in zip(columns[:-1], columns[1:], strict=True))
+tour = drivers.iloc[np.argsort(length, kind="stable")[len(drivers) // 2]]
 
-columns = ["origin_id", *(f"stop_out{n}_zone_id" for n in places), "destination_id"]
-columns += [f"stop_ret{n}_zone_id" for n in places]
-visited = [tour[column] for column in columns if tour[column] >= 0]
+visited = [tour[column] for column in columns]
 labels = ["home"]
-labels += [f"stop: {tour[f'stop_out{n}_purpose']}" for n in places if tour[f"stop_out{n}_zone_id"] >= 0]
+labels += [f"stop: {tour[f'stop_out{n}_purpose']}" for n in places[:2]]
 labels += [f"{tour.purpose} (primary)"]
-labels += [f"stop: {tour[f'stop_ret{n}_purpose']}" for n in places if tour[f"stop_ret{n}_zone_id"] >= 0]
-route = pd.Index(model.zone_ids).get_indexer([*visited, tour.origin_id])
+labels += [f"stop: {tour[f'stop_ret{n}_purpose']}" for n in places[:2]]
+route = pd.Index(model.zone_ids).get_indexer(visited)
 
 fig, ax = plt.subplots(figsize=(8, 8), layout="constrained")
 xy = maps.base_map(ax, root, model.zone_ids, "Straight lines between the zones visited, numbered in order")

@@ -128,7 +128,7 @@ MIN_SENSITIVITY = 0.05  # of a tour rate to its constants
 OPTIONAL_PURPOSE_SECTIONS = {("departure_mode.yml", "departure"), ("stops.yml", "frequency"), ("stops.yml", "number")}
 MAX_STEP = 2.0  # largest step of one adjustment, in logs of the share, rate or odds
 MIN_VALUE = 1e-6  # taken for a model value of zero, so that it can recover
-MAX_CONSTANT = 10.0  # largest size of district pair values and of out-of-home hour and mode constants that targets move
+MAX_CONSTANT = 10.0  # largest size of district terms and of out-of-home hour and mode constants that targets move
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +161,12 @@ def calibrate(
         raise ValueError(f"{where}: the long-term decisions are fixed, so these targets can't be calibrated")
     simulated = not ctx.fixed_long_term
     _rng.set_num_threads(ctx.settings.threads)
+    given = {}  # by row of a pair, its purpose's location entries, each with its `district_pairs` before calibration
+    for i in np.flatnonzero(targets["measure"] == PAIRS).tolist():
+        purpose = targets["purpose"][i]
+        usual = ctx.settings.usual_location[ctx.settings.purposes.index(purpose)]
+        entries = _location_entries(ctx.coefficients, usual, purpose)
+        given[i] = [(entry, entry["district_pairs"]) for entry in entries]
     history = []  # model values with the coefficients of each iteration
     exponent, side = np.full(len(targets), 2.0), np.zeros(len(targets))  # of distance steps; side of each target
     warned: set[int] = set()  # the targets that have been skipped, as out of reach
@@ -195,9 +201,11 @@ def calibrate(
         history.append(_measure(seen, targets, zones, groups, found, home_trips, home_based))
         goal = _goals(targets, history[-1])
         goal, floor = _reachable(ctx, targets, goal, history[0], warned, Path(targets_path).name)
-        if len(history) > 2:  # a pair whose share two steps have left at 0 is skipped
+        if len(history) > 2:  # a pair whose share two steps have left at 0 is skipped, and keeps its value
             for i in np.flatnonzero((targets["measure"] == PAIRS) & ~np.any(history[-3:], axis=0)).tolist():
                 floor[i] = np.nan
+                for entry, before in given[i]:
+                    _restore_pair(entry, _pair(targets["category"][i]), before)
                 if i not in warned:
                     warned.add(i)
                     where = f"{Path(targets_path).name}: {PAIRS}.{targets['purpose'][i]}.{targets['category'][i]}"
@@ -1450,7 +1458,7 @@ def _adjust(
             moved["same_district", purpose, None] = shift
             for values in _location_values(coefficients, settings.usual_location[r], purpose):
                 if "same_district" in values:
-                    values["same_district"] += shift
+                    values["same_district"] = _capped(values["same_district"] + shift)
         elif measure in DISTANCES:
             moved["distance", purpose, None] = shift
             for term in _distance_terms(coefficients, settings.usual_location[r], purpose):
@@ -1709,7 +1717,7 @@ def _adjust_group(
                             entry["segments"]["by"] = by
                             values = entry["segments"]["values"].setdefault(label, {})
                             values["same_district"] = values.get("same_district", entry["same_district"])
-                            values["same_district"] += shift - level
+                            values["same_district"] = _capped(values["same_district"] + shift - level)
                         else:
                             for term in _segment_terms(settings, entry, by, label):
                                 _forms.scale(term, math.exp(shift - level))
@@ -1800,8 +1808,22 @@ def _move_pair(entry: dict, pair: tuple[int, int], shift: float) -> None:
     values: dict[tuple, float] = {}
     for a, b, value in entry["district_pairs"]:
         values[a, b] = values.get((a, b), 0.0) + value
-    values[pair] = min(max(values.get(pair, 0.0) + shift, -MAX_CONSTANT), MAX_CONSTANT)
+    values[pair] = _capped(values.get(pair, 0.0) + shift)
     entry["district_pairs"] = tuple((*key, value) for key, value in values.items())
+
+
+# Put back the value that a pair moved by `_move_pair` had in the `district_pairs` `before`, or none
+def _restore_pair(entry: dict, pair: tuple[int, int], before: tuple) -> None:
+    given = [value for a, b, value in before if (a, b) == pair]
+    entry["district_pairs"] = tuple(
+        (a, b, sum(given) if (a, b) == pair else value)
+        for a, b, value in entry["district_pairs"]
+        if given or (a, b) != pair
+    )
+
+
+def _capped(value: float) -> float:
+    return min(max(value, -MAX_CONSTANT), MAX_CONSTANT)
 
 
 # A purpose's location entries, those of its usual location if it has one

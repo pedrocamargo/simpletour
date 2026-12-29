@@ -131,8 +131,9 @@ commute:
 ```
 
 The [district terms](tour-destination.qmd#districts) keep commuters in their district or move a flow between two, when
-the census flows between districts are not those of the model. Shadow pricing still fills every zone's jobs, so they
-change who works there rather than how many.
+the census flows between districts are not those of the model: calibration moves them to [same-district
+shares](calibration-targets.qmd#same-district) and [district pair shares](calibration-targets.qmd#district-pairs). Shadow
+pricing still fills every zone's jobs, so they change who works there rather than how many.
 
 ```{.yaml filename="coefficients/work_location.yml (format only)"}
 commute:

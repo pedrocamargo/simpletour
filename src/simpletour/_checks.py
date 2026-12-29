@@ -284,6 +284,10 @@ def _impedances(file: str, key: str, entry: dict) -> Iterator[Row]:
         if abs(value := own.get("same_district", 0.0)) > MAX_SAME_DISTRICT:
             message = f"multiplies the odds of the zones of the home district by {math.exp(value):.3g}"
             yield file, f"{path}.same_district", value, message
+    for a, b, value in entry["district_pairs"]:
+        if abs(value) > MAX_SAME_DISTRICT:
+            message = f"multiplies the odds of the zones of district {b} from district {a} by {math.exp(value):.3g}"
+            yield file, f"{key}.district_pairs", value, message
 
 
 # What a term implies when its utility rises somewhere from 0 to `most`, and `subject` is what grows with it

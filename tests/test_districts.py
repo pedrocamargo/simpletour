@@ -88,11 +88,66 @@ def test_calibration_reaches_same_district_shares(folder, tmp_path):
     assert model.coefficients == before
 
 
+def test_calibration_reaches_district_pair_shares(folder, tmp_path):
+    files = folder / "coefficients"
+    edit(files / "tour_destination.yml", ["social", "district_pairs"], [{"from": 1, "to": 2, "value": 0.3}])
+    model = load(folder)
+    path = tmp_path / "targets.yml"
+    pairs = {
+        "social": [{"from": 1, "to": 2, "value": 0.25}, {"from": 4, "to": 3, "value": 0.15}],
+        "work": [{"from": 2, "to": 1, "value": 0.2}],
+    }
+    targets = {"district_pair_shares": pairs, "same_district_shares": {"social": 0.55}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    report = model.calibrate(path, max_iterations=20, tolerance=0.03)
+    print(report)
+    assert (report["final"] / report["target"] - 1).abs().max() <= 0.03, report
+    assert list(report["category"][:3]) == ["1->2", "4->3", "2->1"]
+
+    model.write_coefficients(tmp_path / "coefficients")
+    before = model.coefficients
+    social = before["tour_destination"]["social"]["district_pairs"]
+    assert [(pair["from"], pair["to"]) for pair in social] == [(1, 2), (4, 3)]
+    assert social[0]["value"] != 0.3 and social[1]["value"] != 0
+    commute = before["work_location"]["commute"]["district_pairs"]
+    assert [(pair["from"], pair["to"]) for pair in commute] == [(2, 1)]
+    model.load_coefficients(tmp_path / "coefficients")
+    assert model.coefficients == before
+
+
+@pytest.mark.parametrize(
+    ("pairs", "message"),
+    [
+        ([{"from": 1, "to": 1, "value": 0.3}], "from 1 to 1: .* a same_district_shares target"),
+        ([{"from": 1, "to": 9, "value": 0.3}], "from 1 to 9: no zone of district 9"),
+        ([{"from": 1, "to": 2, "value": 0.3}] * 2, "given twice"),
+        ([{"from": 1, "to": 2, "value": 0.7}, {"from": 1, "to": 3, "value": 0.3}], "district 1 leave none staying"),
+    ],
+)
+def test_wrong_district_pair_shares_are_refused(folder, tmp_path, pairs, message):
+    path = tmp_path / "targets.yml"
+    path.write_text(yaml.safe_dump({"district_pair_shares": {"social": pairs}}), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        load(folder).calibrate(path)
+
+
+def test_same_district_share_beside_every_pair_is_refused(folder, tmp_path):
+    pairs = [{"from": a, "to": b, "value": 0.1} for a in range(1, 5) for b in range(1, 5) if a != b]
+    path = tmp_path / "targets.yml"
+    targets = {"district_pair_shares": {"social": pairs}, "same_district_shares": {"social": 0.7}}
+    path.write_text(yaml.safe_dump(targets), encoding="utf-8")
+    with pytest.raises(ValueError, match="the pairs name every other district"):
+        load(folder).calibrate(path)
+
+
 def test_district_terms_are_checked(folder):
     path = folder / "coefficients" / "tour_destination.yml"
     edit(path, ["social", "same_district"], 4.0)
     warnings = check_model(folder / "settings.yml").set_index("key").message
     assert "home district" in warnings["social.same_district"]
+
+    edit(path, ["social", "district_pairs"], [{"from": 1, "to": 2, "value": -4.0}])
+    assert "from district 1" in check_model(folder / "settings.yml").set_index("key").message["social.district_pairs"]
 
     edit(path, ["social", "district_pairs"], [{"from": 1, "to": 9, "value": 0.3}])
     with pytest.raises(ValueError, match=r"social.district_pairs: no zone of district 9"):

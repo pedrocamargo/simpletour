@@ -34,6 +34,7 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's tours; under `all`, of [all tours](#mode-shares-of-all-tours) | mode constants of the purpose; under `all`, of every purpose |
 | `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance and time terms, [with those of their segments](#distance-terms); for work and education, those of the usual location |
 | `same_district_shares` | yes | a number below 1 | share of the purpose's tours that stay in the home [district](#same-district) | `same_district` of the destination choice; for work and education, of the usual location |
+| `district_pair_shares` | yes | a list of `{from, to, value}` | share of the tours from a home [district](#district-pairs) that go to another | [`district_pairs`](tour-destination.qmd#districts) of the destination choice; for work and education, of the usual location |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour | outbound hour terms |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour | return hour terms |
 | `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure | duration terms |
@@ -54,14 +55,14 @@ Rates, shares, distances and hours can also be [by segment, column or district](
 | `out_of_home_hours` | anchor purposes, or `all` | clock hours 0 to 23 | share of the out-of-home tours leaving the anchor in the hour | `departure` constants |
 
 Shares of mode, hour, duration, stops per leg, destination purpose, car ownership and work from home targets add up to
-at most 1, those of each section and purpose on their own. The modes, hours, numbers of stops, purposes, numbers of cars
-or ways of working not listed share what the listed ones leave.
+at most 1, those of each section and purpose on their own. The modes, hours,
+numbers of stops, purposes, numbers of cars or ways of working not listed share what the listed ones leave.
 Where none of those is available, as when the targets name every mode of the model, the listed shares are rescaled to
 add up to 1.
 
 With [fixed long-term decisions](settings.qmd#long-term-decisions), calibration makes the short-term choices only, and
-targets of `car_ownership` and `work_from_home`, and of `tour_distances`, `trip_distances` and `same_district_shares`
-for work and education, are errors.
+targets of `car_ownership` and `work_from_home`, and of `tour_distances`, `trip_distances`, `same_district_shares` and
+`district_pair_shares` for work and education, are errors.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 tour_rates:
@@ -106,9 +107,9 @@ out_of_home_hours:
   work: {11: 0.1, 12: 0.35, 13: 0.2}
 ```
 
-The `trip_` measures, unless their section says [`out_of_home: left_out`](#trips), and `mode_trip_distances` count
+The `trip_` measures and `mode_trip_distances`, unless their section says [`out_of_home: left_out`](#trips), count
 the two trips of an out-of-home tour with its purpose and mode, but move only the values of home-based tours and stops.
-The `tour_`, `mode_shares`, hour and stop measures leave out-of-home tours out.
+The `tour_`, `mode_shares`, district share, hour and stop measures leave out-of-home tours out.
 
 ## Stops per leg {#stops-per-leg}
 
@@ -147,15 +148,16 @@ survey's trips by the purpose of their tour before using them. Only
 [`trip_dest_purpose_shares`](#destination-purposes) counts a trip by the purpose of the place it goes to.
 
 The two trips of an [out-of-home tour](#out-of-home) are trips too, of its own purpose and mode. A section of a `trip_`
-measure takes `out_of_home`: `counted`, the default, or `left_out`, which leaves those trips out of all its targets. Use
-`left_out` for targets from journey-to-work data or other sources of home-based travel only: with them counted, the
-business trips of `work` count against a commuting share, and calibration moves the home-based work tours to make up for
-them.
+measure, or `mode_trip_distances`, takes `out_of_home`: `counted`, the default, or `left_out`, which leaves those trips
+out of all its targets. Use `left_out` for targets from journey-to-work data or other sources of home-based travel only:
+with them counted, the business trips of `work` count against a commuting share, and calibration moves the home-based
+work tours to make up for them.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 trip_mode_shares:
   out_of_home: left_out
   work: {car_driver: 0.72, bus: 0.08}
+mode_trip_distances: {out_of_home: left_out, walk: 1.0}
 ```
 
 A purpose can't have targets of the same quantity by tours and by trips: `mode_shares` and `trip_mode_shares`,
@@ -404,14 +406,50 @@ A `same_district_shares` target is the share of a purpose's tours whose primary 
 usual location, is in the district of the home zone, as a survey or the Census journey-to-work flows give it. The
 districts are those of [`districts`](settings.qmd) in the settings, which the target needs. Calibration moves the
 purpose's [`same_district`](tour-destination.qmd#districts), from 0 where the file has none, and those of its segments
-by the same amount, by the change of the log-odds of the share; `district_pairs` stay. Use it where the model sends too
-many, or too few, tours out of their district while their mean distance is about right: both can have a target.
+by the same amount, by the change of the log-odds of the share; `district_pairs` stay, unless [pair
+shares](#district-pairs) move them. Use it where the model sends too many, or too few, tours out of their district while
+their mean distance is about right: both can have a target.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 same_district_shares:
   work: 0.45
   social: 0.36
 ```
+
+## District pair shares {#district-pairs}
+
+A `district_pair_shares` target is the share of a purpose's tours from home district `from` whose primary destination,
+for work and education the usual location, is in district `to`. A purpose's entry is a list, with each pair once and
+`from` and `to` two different [districts](settings.qmd), where `to` has zones that the purpose can go to; the share
+staying in the home district is a [same-district share](#same-district). The shares from a district add up to less than
+1.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+district_pair_shares:
+  work:
+    - {from: 1, to: 2, value: 0.12}
+    - {from: 3, to: 1, value: 0.3}
+```
+
+Calibration moves the value of the pair in [`district_pairs`](tour-destination.qmd#districts), from 0 where the file has
+none and between -10 and 10, by the change of the log-odds of the share; with several pairs from a district, against its
+destinations without a target, as mode constants are. Pairs without a target keep their values. A home district without
+a tour of the purpose is an error, and a pair whose share is still 0 after two steps is skipped with a warning. In the
+report, `category` is the pair, such as `1->2`.
+
+The steps of pairs and of same-district shares, which move one another, are halved when a share crosses its target, and
+doubled back while it stays on one side.
+
+A purpose can also have a `same_district_shares` target: it moves the share of all tours staying at home, the pairs the
+flows out of single districts, both in every iteration. Where the pairs from a home district name every other district,
+they set the share staying in it. Where they do so from every home district, nothing is left for a same-district share,
+which is then an error: leave it out with a whole matrix of flows.
+
+For commuting, the Census journey-to-work flows by district of residence and of work give the shares: divide each flow
+by all the commuters living in `from`, those who stay included. Shadow pricing fills every zone's jobs and school
+places, so the flows of work and education into a district can't exceed what it holds. The model's shares are of
+simulated, whole tours (a worker with two work tours counts twice, and one who doesn't commute that day not at all), so
+a small flow may not reach the tolerance.
 
 ## Work from home
 
@@ -512,7 +550,10 @@ district](#groups) by the same steps:
 - [stop purpose weights](#destination-purposes) by the ratio of the stops that the share needs to those made, against the
   stops of the purposes without a target; a purpose's step is halved when its share crosses the target, and doubled back
   while it stays on one side;
-- the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share;
+- the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share; its step, and that
+  of a district pair, is halved when the share crosses its target, and doubled back while it stays on one side;
+- the [`district_pairs`](#district-pairs) values of a purpose by the change of the log-odds of each pair's share, against
+  the destinations from the home district without a target;
 - the zone constants of a zone target's purposes by ln(target / model);
 - destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
   distance responds weakly to them: the mode logsum also deters distance. In large regions it responds more strongly and
@@ -590,9 +631,9 @@ iteration.
 Each code with a target of shares, hours or durations runs departure time and mode once more over its persons' tours in
 every iteration, so a `by` whose codes hold everyone adds about one such pass.
 
-The files with calibrated values are rewritten and lose their comments. Terms keep their form, and calibrated
-`segments` are written whole, in the entry of their purpose or school level, even where they came from `all`. To run
-with them, point `coefficients` in the [settings file](settings.qmd) at this folder.
+The files with calibrated values are rewritten and lose their comments. Terms keep their form, and calibrated `segments`
+and `district_pairs` are written whole, in the entry of their purpose or school level, even where they came from `all`.
+To run with them, point `coefficients` in the [settings file](settings.qmd) at this folder.
 
 A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier
 ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride

@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import warnings
+from collections.abc import Callable
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -34,10 +35,11 @@ def run() -> tuple[Path, DemandModel]:
     return root, model
 
 
-def tables(model: DemandModel) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """The households, persons and tours of a survey: 4,000 households of the run, with all their persons and tours, and
-    the run's choices as the observed ones"""
-    households = pd.read_parquet(model.settings.households_path).drop(columns="cars").sample(4_000, random_state=1)
+def tables(model: DemandModel, n_households: int = 4_000) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """The households, persons and tours of a survey: a sample of the run's households, with all their persons and
+    tours, and the run's choices as the observed ones"""
+    households = pd.read_parquet(model.settings.households_path).drop(columns="cars")
+    households = households.sample(n_households, random_state=1)
     households = households.merge(model.households[["household_id", "cars"]], on="household_id")
     persons = pd.read_parquet(model.settings.persons_path)
     usual = model.persons[["person_id", "work_zone_id", "school_zone_id", "works_from_home"]]
@@ -50,6 +52,16 @@ def tables(model: DemandModel) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame
 def coefficients(root: Path, name: str) -> dict:
     """The coefficient file `<name>.yml` of the example, whose values generated the survey"""
     return yaml.safe_load((root / "demand_model" / "coefficients" / f"{name}.yml").read_text(encoding="utf-8"))
+
+
+def load_changed(root: Path, model: DemandModel, name: str, change: Callable[[dict], None]) -> None:
+    """Load into the model a copy of the example's coefficient files, with `<name>.yml` as `change` edits it"""
+    folder = root / "demand_model" / "changed"
+    shutil.copytree(root / "demand_model" / "coefficients", folder, dirs_exist_ok=True)
+    entries = coefficients(root, name)
+    change(entries)
+    (folder / f"{name}.yml").write_text(yaml.safe_dump(entries, sort_keys=False), encoding="utf-8")
+    model.load_coefficients(folder)
 
 
 def compare(truth: dict[str, float], *results: estimation.Result) -> pd.DataFrame:

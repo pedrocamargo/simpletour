@@ -145,8 +145,11 @@ website:
           contents:
             - examples/estimation_survey.ipynb
             - examples/estimation_departure_mode.ipynb
+            - examples/estimation_cost_elasticities.ipynb
             - examples/estimation_destinations.ipynb
+            - examples/estimation_box_cox.ipynb
             - examples/estimation_usual_locations.ipynb
+            - examples/estimation_survey_terms.ipynb
         - section: "Calibration"
           contents:
             - examples/calibration.ipynb

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import SyntheticSupply, estimate_both_ways, set_skims, write_survey
+from region import SyntheticSupply, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
 
@@ -56,7 +56,7 @@ def test_estimation_recovers_work_from_home(survey, tmp_path):
     assert estimation.check_likelihood(data) < 1e-4
     spec = estimation.Spec(data)
     spec.free(*TRUTH)
-    result = estimate_both_ways(data, spec, rows_at_a_time=300)
+    result = estimation.estimate(data, spec)
     estimates = result.estimates.loc[list(TRUTH)]
     error = (estimates.value - np.array(list(TRUTH.values()))) / estimates.robust_std_err
     assert result.converged and np.abs(error).max() < 3, error

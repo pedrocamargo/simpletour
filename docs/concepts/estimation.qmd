@@ -186,16 +186,25 @@ observations, with the ids of the households, persons and tours, the engine's `l
 
 ## Large surveys {#large-surveys}
 
-Biogeme evaluates the likelihood and its derivatives on all the rows at once, so its memory grows with the survey, and
-the mode choice of a large one may not fit. With `rows_at_a_time`, [`estimate`](`~simpletour.estimation.estimate`)
-takes the same Biogeme expression that many rows at a time and maximises it with SciPy:
+Biogeme evaluates the likelihood and its derivatives on all the rows at once, so its memory grows with the rows and the
+columns of the data. `estimate` has it take the Hessian for the standard errors in blocks, which saves much of that
+memory and takes longer. With `rows_at_a_time`, [`estimate`](`~simpletour.estimation.estimate`) takes the same Biogeme
+expression that many rows at a time and maximises it with SciPy:
 
 ```python
 result = estimation.estimate(data, spec, rows_at_a_time=1000)
 ```
 
-The estimates and robust standard errors are Biogeme's. Fewer rows at a time take less memory. `result.raw` is SciPy's
-`OptimizeResult`, with the robust `covariance` of the betas.
+The estimates and robust standard errors are Biogeme's, and fewer rows at a time take less memory. The optimiser is
+not Biogeme's, so `result.raw` is SciPy's `OptimizeResult`. Use it where Biogeme needs too much memory or time. A
+nested mode choice on 22 processors, with the memory of the whole process:
+
+| Rows | Columns | Betas | Biogeme | 1000 rows at a time |
+| --- | --- | --- | --- | --- |
+| 26,000 | 770 | 40 | 7 minutes, 3.3 GB | 3 minutes, 2.5 GB |
+| 27,000 | 2,000 | 87 | 40 minutes, 11 GB | 22 minutes, 8 GB |
+
+About 6 GB of the second row's memory is the model and its data.
 
 ## Specifications
 

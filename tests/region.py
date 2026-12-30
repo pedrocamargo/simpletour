@@ -379,14 +379,16 @@ def four_periods(settings_path: Path) -> None:
     settings_path.write_text(yaml.safe_dump(settings, sort_keys=False))
 
 
-def price_parking(folder: str | Path) -> None:
+def price_parking(folder: str | Path, daily: float = 0.0) -> None:
     """Price the parking of a region written by :func:`make_region` by the hour in place of by the tour: an hour costs a
-    quarter of what a tour did, a tour at most twice that, and 0.4 of the workers of a priced zone park free"""
+    quarter of what a tour did, a tour at most twice that, and 0.4 of the workers of a priced zone park free. Every
+    other zone without an hourly rate charges `daily` a tour, which the terms on `parking_cost` need to be estimable"""
     folder = Path(folder)
     land = pd.read_parquet(folder / "landuse.parquet")
     cost = land["parking_cost"]
     share = np.where(cost > 0, 0.4, 0.0)
     land = land.assign(parking_rate=cost / 4, parking_cap=2 * cost, free_parking=share, parking_cost=0.0)
+    land.loc[(land.parking_rate == 0) & (land.index % 2 == 0), "parking_cost"] = daily
     land.to_parquet(folder / "landuse.parquet", index=False)
     path = folder / "settings.yml"
     settings = yaml.safe_load(path.read_text(encoding="utf-8"))

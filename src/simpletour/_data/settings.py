@@ -1289,7 +1289,7 @@ def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...],
             weights = {p: w for p, w in given.items() if p in settings.purposes}
             if not given or min(weights.values(), default=0) < 0:
                 raise ValueError(f"{file}: purpose.{tour}.{leg}: needs weights, none negative")
-            total = sum(weights.values()) or 1.0  # 0: the leg has no stops
+            total = math.fsum(weights.values()) or 1.0  # 0: the leg has no stops; fsum, as calibration writes them
             purposes[tour][leg] = {p: w / total for p, w in weights.items()}
             for stop in (p for p, w in weights.items() if w > 0):
                 _check_size(location["size"].get(stop), f"{file}: location.size.{stop}")
@@ -1348,7 +1348,7 @@ def _load_out_of_home(
     weights = {}
     for anchor, entry in given.items():
         own = {p: w for p, w in entry.items() if p in purposes}
-        total = sum(own.values())
+        total = math.fsum(own.values())  # as calibration writes them
         if not own or min(own.values()) < 0 or total <= 0:
             raise ValueError(f"{file}: purpose.{anchor}: needs weights, none negative and at least one positive")
         weights[anchor] = {p: w / total for p, w in own.items()}

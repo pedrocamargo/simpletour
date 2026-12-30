@@ -1564,11 +1564,14 @@ def _adjust_stop_purposes(
                 table[tour][leg] = _normalised({p: w * factors.get(p, 1.0) for p, w in weights.items()})
 
 
-# Weights that add up to exactly 1, so that the loader, which divides them by their sum, reads them back as they are
+# Weights whose exactly rounded sum is 1, so that the loader, which divides them by that sum, reads them back as they
+# are. Not sum(): before Python 3.12 it adds floats without compensation, and may never reach exactly 1
 def _normalised(weights: dict) -> dict:
-    total = sum(weights.values()) or 1.0  # 0: the leg has no stops
+    total = math.fsum(weights.values()) or 1.0  # 0: the leg has no stops
     weights = {p: w / total for p, w in weights.items()}
-    while any(weights.values()) and (off := 1.0 - sum(weights.values())):
+    for _ in range(10):
+        if not any(weights.values()) or not (off := 1.0 - math.fsum(weights.values())):
+            break
         weights[max(weights, key=lambda p: weights[p])] += off
     return weights
 

@@ -13,7 +13,8 @@ owner of the project; [CONTRIBUTING.md](https://github.com/pedrocamargo/simpleto
 ## Building from source
 
 The package is built with [meson-python](https://mesonbuild.com/meson-python/): C++17 kernels with OpenMP and Cython
-bindings. It needs MSVC, GCC or Clang with OpenMP.
+bindings. It needs MSVC, GCC or Clang with OpenMP: on macOS, Apple's Clang with Homebrew's `libomp`
+(`brew install libomp`).
 
 On Windows with Visual Studio, `scripts\setup_dev.bat` creates `.venv` with an editable install, once, and
 `scripts\dev.bat` runs commands in it with the compiler environment:

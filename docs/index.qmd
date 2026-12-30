@@ -83,17 +83,28 @@ simpletour needs Python 3.11 to 3.14, and pip installs numpy (2.4.6 or newer), p
 pip install simpletour
 ```
 
-There are wheels for Windows (x86_64), Linux (x86_64 and aarch64, glibc 2.28 or newer) and macOS (arm64).
+There are wheels for Windows (x86_64) and Linux (x86_64 and aarch64, glibc 2.28 or newer).
 
 simpletour depends on AequilibraE, whose matrices carry the skims and the demand.
 
-On macOS, first run `brew install libomp`: simpletour uses Homebrew's OpenMP runtime, and AequilibraE, which is compiled
-during its installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
+### macOS
+
+There are no wheels for macOS, as there are none for AequilibraE: pip compiles both from their source, with Apple's
+Clang and [Homebrew](https://brew.sh/)'s OpenMP runtime:
+
+```bash
+xcode-select --install  # Apple's compiler, if you don't have it yet
+brew install libomp
+pip install simpletour
+```
+
+simpletour and AequilibraE must use the same OpenMP runtime, as a second copy in the process stops it (OMP: Error #15).
+So if you point `CC` and `CXX` at another compiler, such as Homebrew's LLVM, install both with it.
 
 ### From source
 
-Elsewhere, pip compiles the kernels, which needs a C++17 compiler with OpenMP. A checkout of the repository is compiled
-the same way (see [Development](development.qmd)):
+On other platforms, pip compiles the kernels, which needs a C++17 compiler with OpenMP. A checkout of the repository is
+compiled the same way (see [Development](development.qmd)):
 
 ```bash
 pip install .

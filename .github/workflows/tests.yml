@@ -42,12 +42,15 @@ jobs:
     timeout-minutes: 15  # a job takes 1 to 3 minutes; GitHub's default limit is 6 hours
     strategy:
       fail-fast: false
+      # The oldest and newest Pythons on Linux and Windows, and the newest on macOS, where simpletour compiles from
+      # source, as it does for its users there. The wheels of the other Pythons and of aarch64 run test_model.py.
       matrix:
-        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
         include:
-          - os: macos-latest
-            python-version: "3.14"
+          - {os: ubuntu-latest, python-version: "3.11"}
+          - {os: ubuntu-latest, python-version: "3.14"}
+          - {os: windows-latest, python-version: "3.11"}
+          - {os: windows-latest, python-version: "3.14"}
+          - {os: macos-latest, python-version: "3.14"}
     steps:
       - uses: actions/checkout@v7
 

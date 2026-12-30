@@ -41,31 +41,24 @@ jobs:
           name: cibw-sdist
           path: dist/*.tar.gz
 
-  # A job for each wheel, as cibuildwheel builds one at a time
+  # A job per platform, which builds the wheels of every Python version, as AequilibraE's does. No macOS wheels, as
+  # AequilibraE has none either: pip compiles both from their sdists there, as the installation instructions say
   wheels:
-    name: Build ${{ matrix.python }} wheels on ${{ matrix.os }}
+    name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
-        python: [cp311, cp312, cp313, cp314]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
     steps:
       - uses: actions/checkout@v7
 
-      # Linked but not bundled, see [tool.cibuildwheel.macos] in pyproject.toml, which also sets the deployment target
-      - name: Install libomp on macOS
-        if: runner.os == 'macOS'
-        run: brew install libomp
-
       # Configured in [tool.cibuildwheel] in pyproject.toml. cibuildwheel has no major-version tag, hence its full version.
       - uses: pypa/cibuildwheel@v4.2.0
-        env:
-          CIBW_BUILD: ${{ matrix.python }}-*
 
       - uses: actions/upload-artifact@v7
         with:
-          name: cibw-wheels-${{ matrix.os }}-${{ matrix.python }}
+          name: cibw-wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
 
   publish:

@@ -9,8 +9,9 @@ import importlib
 import io
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -22,7 +23,7 @@ import numpy as np
 import pandas.compat
 import yaml
 
-from simpletour import _checks, _views
+from simpletour import _checks, _forms, _views
 from simpletour import _terms as terms
 from simpletour._data import settings as model_settings
 from simpletour._data.centroids import read_centroids
@@ -36,7 +37,7 @@ ignored = {}  # the values of the unknown keys of the model's files, by file and
 GROUPS = {
     "Inputs": ["settings", "landuse", "households", "persons", "centroids", "skims"],
     "Long term": ["work_location", "school_location", "car_ownership"],
-    "Short term": ["tour_frequency", "tour_destination", "departure_mode", "stops"],
+    "Short term": ["tour_frequency", "tour_destination", "departure_mode", "stops", "out_of_home"],
     "Outputs": ["trips", "assignment"],
 }
 TITLES = {
@@ -44,6 +45,7 @@ TITLES = {
     "work_location": "Work from home and work zone",
     "school_location": "School zone",
     "departure_mode": "Departure time and mode",
+    "out_of_home": "Out-of-home tours",
 }
 
 NOT_READ = {
@@ -74,10 +76,24 @@ CHARTS = {
         ("Purpose of the stop, by the purpose of the tour", charts.stop_purposes),
         ("Constant of each stop frequency alternative, against no stop", charts.stop_numbers),
     ],
+    "out_of_home": [],  # its simulator draws them
 }
 
 SUFFICIENCY = ("no car", "fewer cars than adults", "a car per adult")
 STOP_CHOICES = ("none", "outbound", "return", "both")
+UNITS = {"distance": " km", "time": " min", "duration": " h"}  # of the variables of terms, by the term's name
+IMPEDANCE_UNITS = {"car": " min", "transit": " min", "walk": " km", "bike": " km"}  # of stops' location.impedance
+SIZE_KEYS = ("size_form", "size_scale")  # of location entries: a name and a scale, not utilities
+UNUSED = ("time", "return_hour", "income")  # optional terms that the tables leave out where they are a plain 0
+# The mode terms of the forms of cost, by the term that switches them on; the others' are fixed values, not utilities
+COST_FORMS = {
+    "log_cost": "log_cost",
+    "cost_income_elasticity": "cost_income_elasticity",
+    "income_reference": "cost_income_elasticity",
+    "cost_distance_elasticity": "cost_distance_elasticity",
+    "cost_distance_reference": "cost_distance_elasticity",
+    "cost_distance_minimum": "cost_distance_elasticity",
+}
 # Where each kind of calibration target is shown
 TARGET_NODES = {
     "tour_rates": "tour_frequency",
@@ -87,9 +103,19 @@ TARGET_NODES = {
     "tour_durations": "departure_mode",
     "tour_distances": "tour_destination",
     "stop_rates": "stops",
+    "stops_per_leg": "stops",
     "car_ownership": "car_ownership",
     "work_from_home": "work_location",
     "zone_arrivals": "tour_destination",
+    "trip_mode_shares": "departure_mode",
+    "trip_distances": "tour_destination",
+    "trip_departure_hours": "departure_mode",
+    "mode_trip_distances": "departure_mode",
+    "out_of_home_rates": "out_of_home",
+    "out_of_home_purposes": "out_of_home",
+    "out_of_home_mode_shares": "out_of_home",
+    "out_of_home_distances": "out_of_home",
+    "out_of_home_hours": "out_of_home",
 }
 
 
@@ -181,10 +207,9 @@ def open_model(settings_path: str, targets_path: str = "") -> str:
     try:
         warnings = _checks.check_model(path, population=False).to_dict("records")
         settings, landuse, coefficients = _cached_read(path)
-        groups = {
-            label: [node for node in nodes if node != "centroids" or settings.centroids_path is not None]
-            for label, nodes in GROUPS.items()
-        }
+        absent = {"centroids"} if settings.centroids_path is None else set()
+        absent |= set() if coefficients.out_of_home else {"out_of_home"}
+        groups = {label: [node for node in nodes if node not in absent] for label, nodes in GROUPS.items()}
         nodes = [node for group in groups.values() for node in group]
         links = {node: f"#{node}" for node in nodes} | {"logsums": "#departure_mode"}
         diagram = model_diagram(path, links=links)
@@ -219,11 +244,23 @@ def open_model(settings_path: str, targets_path: str = "") -> str:
             },
             "tables": tables,
             "columns": columns,
-            "simulator": simulator,
+            "simulator": _listed(simulator),
             "targets": targets,
             "hourTargets": hours,
         }
     )
+
+
+def _listed(node):
+    """`node` with the values of its `by` terms as a list, in the order of their codes: JavaScript sorts number keys"""
+    if isinstance(node, list):
+        return [_listed(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out = {key: _listed(value) for key, value in node.items()}
+    if node.get("form") == "by":
+        out["values"] = list(out["values"].values())
+    return out
 
 
 def panel(node: str) -> str:
@@ -250,7 +287,7 @@ def _node(file: str, settings) -> str | None:
         return nodes[name]
     if Path(name).stem in charts.PAGES:
         return Path(name).stem
-    return "departure_mode" if name.endswith(".csv") else None  # the departure shifts by person type
+    return "departure_mode" if name.endswith(".csv") else None  # the departure shifts by person type or mode
 
 
 def _figure(title: str, figure) -> str:
@@ -266,39 +303,122 @@ def _figure(title: str, figure) -> str:
 # what the page may do with it: "utility" values turn into odds factors, and those with purposes into minutes and money
 
 
-def _flat(node, prefix: str = ""):
-    """The values of nested mappings and lists, by their key paths"""
-    if isinstance(node, dict):
-        for key, value in node.items():
-            yield from _flat(value, f"{prefix}{key}.")
-    elif isinstance(node, list | tuple | np.ndarray):
-        for i, value in enumerate(node):
-            yield from _flat(value, f"{prefix}{i}.")
+def _coefficients(term: dict, unit: str) -> Iterator[tuple[str, str, object]]:
+    """The coefficients of a term: the ending of each one's key, what it is the coefficient of, and its value"""
+    form = term["form"]
+    if form == "by":  # the own term's, then those of each code
+        endings = iter(_forms.suffixes(term))
+        for code, (_, part) in zip([None, *term["values"]], _forms.parts(term), strict=True):
+            of = None
+            if code is not None:
+                of = SUFFICIENCY[code] if term["by"] == "car_sufficiency" else f"{term['by']} {code}".replace("_", " ")
+            for _, note, value in _coefficients(part, unit):
+                yield f".{next(endings)}", ", ".join(filter(None, (of, note))), value
+        return
+    if form == "linear":
+        yield "", "", term["value"]
+        return
+    if form == "log":
+        notes = [f"ln(x + {term['shift']:g})"]
+    elif form == "box_cox":
+        notes = [f"Box-Cox, power {term['power']:g}, shift {term['shift']:g}"]
+    elif form == "spline":
+        knots = term["knots"]
+        between = [f"slope from {a:g} to {b:g}{unit}" for a, b in zip(knots, knots[1:], strict=False)]
+        notes = [f"slope below {knots[0]:g}{unit}", *between, f"slope beyond {knots[-1]:g}{unit}"]
+        notes = [f"spline: {note}" for note in notes]
+    elif form == "bands":
+        edges = term["edges"]
+        between = [f"band from {a:g} to {b:g}{unit}" for a, b in zip(edges, edges[1:], strict=False)]
+        notes = [f"band below {edges[0]:g}{unit}", *between, f"band from {edges[-1]:g}{unit} up"]
+    elif form == "categories":
+        notes = [f"category {category:g}" for category in term["values"]]
+    else:  # linear_log, whose keys say it
+        notes = ["", ""]
+    for name, note, value in zip(_forms.names(term), notes, _forms.coefficients(term), strict=True):
+        yield f".{name}", note, value
+
+
+def _terms_of(
+    node: dict, unused=UNUSED, units=UNITS, path: str = "", of: str = ""
+) -> Iterator[tuple[str, str, str, Any]]:
+    """The values of nested mappings as (the key of a term, the ending of a coefficient's key, a note, the value): one
+    per coefficient of a functional form, the others as they are. `of` is the segment that the notes start with"""
+    for name, value in node.items():
+        key = f"{path}{name}"
+        if name == "segments" and isinstance(value, dict) and "by" in value:
+            for segment, own in value["values"].items():
+                label = f"{value['by']} {segment}".replace("_", " ")
+                if value["by"] == "car_sufficiency":
+                    label = SUFFICIENCY[segment]
+                elif value["by"] == "person_type":
+                    label = segment.replace("_", " ")
+                yield from _terms_of(own, unused, units, f"{key}.values.{segment}.", label)
+        elif isinstance(value, dict) and isinstance(value.get("form"), str):
+            if name in unused and value["form"] == "linear" and _forms.is_zero(value):
+                continue
+            for ending, note, coefficient in _coefficients(value, units.get(name, "")):
+                yield key, ending, ", ".join(filter(None, (of, note))), coefficient
+        elif isinstance(value, dict):
+            yield from _terms_of(value, unused, units, f"{key}.", of)
+        else:
+            yield key, "", of, value
+
+
+def _items(value, ending: str) -> Iterator[tuple[str, object]]:
+    """A list's values by the ending of their keys"""
+    if isinstance(value, list | tuple | np.ndarray):
+        for i, item in enumerate(value):
+            yield from _items(item, f"{ending}.{i}")
     else:
-        yield prefix[:-1], node.item() if isinstance(node, np.generic) else node
+        yield ending, value.item() if isinstance(value, np.generic) else value
 
 
-def _table(title: str, columns: Mapping[str, tuple[str, object]], kind: str = "utility", plain=(), **extra) -> dict:
+def _table(title: str, columns: Mapping[str, tuple[str, dict]], kind="utility", plain=(), units=UNITS) -> dict:
     """One row per value and one column per nested mapping, each given as (the prefix of its keys, the mapping)"""
-    flat = {name: dict(_flat(mapping)) for name, (_, mapping) in columns.items()}
-    keys = list(dict.fromkeys(key for values in flat.values() for key in values))
+    found: dict = {}  # {term: {(ending, note): {column: value}}}, so that the rows of a term stay together
+    for column, (_, mapping) in enumerate(columns.values()):
+        for term, ending, note, value in _terms_of(mapping, units=units):
+            for end, item in _items(value, ending):
+                found.setdefault(term, {}).setdefault((end, note), {})[column] = item
     rows = [
         {
-            "name": key,
-            "values": [values.get(key) for values in flat.values()],
-            "keys": [f"{prefix}{key}" for prefix, _ in columns.values()],
-            "plain": key.split(".")[-1] in plain,
+            "name": term + end,
+            "note": note,
+            "values": [values.get(c) for c in range(len(columns))],
+            "keys": [f"{prefix}{term}{end}" if c in values else "" for c, (prefix, _) in enumerate(columns.values())],
+            "plain": (term + end).split(".")[-1] in plain,
         }
-        for key in keys
+        for term, of_term in found.items()
+        for (end, note), values in of_term.items()
     ]
-    return {"title": title, "kind": kind, "columns": list(columns), "rows": rows, **extra}
+    return {"title": title, "kind": kind, "columns": list(columns), "rows": rows}
 
 
-def _sizes(title: str, sizes: dict[str, tuple[str, dict]], landuse) -> dict:
-    """The size weights of each segment (rows) by land-use column, with the columns' totals"""
+def _alternative_rows(prefix: str, mapping: dict, label: str = "", unused=UNUSED) -> list[dict]:
+    """A row per coefficient of terms that have one per alternative, with the alternatives as columns"""
+    return [
+        {
+            "name": f"{label}{term}{ending}",
+            "note": note,
+            "values": list(values),
+            "keys": [f"{prefix}{term}{ending}.{i}" for i in range(len(values))],
+        }
+        for term, ending, note, values in _terms_of(mapping, unused)
+    ]
+
+
+def _sizes(title: str, sizes: dict[str, tuple[str, dict]], landuse, separate=()) -> dict:
+    """The size weights of each segment (rows) by land-use column, with the columns' totals; the segments in
+    `separate` have coefficients of `size_form: separate`, which have no shares"""
     columns = list(dict.fromkeys(column for _, weights in sizes.values() for column in weights))
     rows = [
-        {"name": name, "values": [weights.get(c) for c in columns], "keys": [f"{prefix}{c}" for c in columns]}
+        {
+            "name": name,
+            "values": [weights.get(c) for c in columns],
+            "keys": [f"{prefix}{c}" for c in columns],
+            "separate": name in separate,
+        }
         for name, (prefix, weights) in sizes.items()
     ]
     totals = [float(landuse.column(c).sum()) for c in columns]
@@ -307,6 +427,15 @@ def _sizes(title: str, sizes: dict[str, tuple[str, dict]], landuse) -> dict:
 
 def _without(mapping: dict, *keys: str) -> dict:
     return {key: value for key, value in mapping.items() if key not in keys}
+
+
+def _separate(entries: dict[str, dict]) -> list[str]:
+    return [name for name, entry in entries.items() if entry["size_form"] == "separate"]
+
+
+def _pricing(entry: dict) -> dict:
+    """Shadow pricing without the default method"""
+    return {key: value for key, value in entry["shadow_pricing"].items() if (key, value) != ("method", "prices")}
 
 
 def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]]:
@@ -326,25 +455,28 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     }
     tables["work_location"] = [
         _table("Work from home: full time, and each hybrid tier", tiers, plain=("commute_probability",)),
-        _table("Commute", {"value": ("commute.", _without(commute, "sector_size"))}),
+        _table("Commute", {"value": ("commute.", _without(commute, "sector_size"))}, plain=SIZE_KEYS),
         _sizes(
             "Size terms by sector",
             {s: (f"commute.sector_size.{s}.", commute["sector_size"][s]) for s in settings.sectors},
             landuse,
+            settings.sectors if commute["size_form"] == "separate" else (),
         ),
-        _table("Shadow pricing", {"value": ("shadow_pricing.", work["shadow_pricing"])}, "plain"),
+        _table("Shadow pricing", {"value": ("shadow_pricing.", _pricing(work))}, "plain"),
     ]
     levels = {level: school["levels"][level] for level in settings.school_levels}
     tables["school_location"] = [
-        _table("By level", {name: (f"levels.{name}.", _without(e, "size")) for name, e in levels.items()}),
-        _sizes("Size terms by level", {n: (f"levels.{n}.size.", e["size"]) for n, e in levels.items()}, landuse),
-        _table("Shadow pricing", {"value": ("shadow_pricing.", school["shadow_pricing"])}, "plain"),
+        _table("By level", {n: (f"levels.{n}.", _without(e, "size")) for n, e in levels.items()}, plain=SIZE_KEYS),
+        _sizes(
+            "Size terms by level",
+            {n: (f"levels.{n}.size.", e["size"]) for n, e in levels.items()},
+            landuse,
+            _separate(levels),
+        ),
+        _table("Shadow pricing", {"value": ("shadow_pricing.", _pricing(school))}, "plain"),
     ]
-    car_rows = [
-        {"name": name, "values": values, "keys": [f"{section}.{name}.{cars}" for cars in range(4)]}
-        for section in ("terms", "household_columns", "zone_columns")
-        for name, values in car[section].items()
-    ]
+    sections = ("terms", "household_columns", "zone_columns")
+    car_rows = [row for section in sections for row in _alternative_rows(f"{section}.", car[section])]
     cars = ["0 cars", "1 car", "2 cars", "3+ cars"]
     tables["car_ownership"] = [{"title": "Terms", "kind": "utility", "columns": cars, "rows": car_rows}]
     frequency = coefficients.tour_frequency
@@ -353,25 +485,27 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
         _table(
             "By purpose",
             {p: (f"{p}.", _without(e, "size", "zone_constants")) for p, e in destination.items()},
+            plain=SIZE_KEYS,
         ),
-        _sizes("Size terms", {p: (f"{p}.size.", e["size"]) for p, e in destination.items()}, landuse),
+        _sizes(
+            "Size terms",
+            {p: (f"{p}.size.", e["size"]) for p, e in destination.items()},
+            landuse,
+            _separate(destination),
+        ),
     ]
     if any(e["zone_constants"] for e in destination.values()):
         constants = {p: (f"{p}.zone_constants.", e["zone_constants"]) for p, e in destination.items()}
         tables["tour_destination"].append(_table("Zone constants, by zone_id", constants))
     tables["stops"] = [
         {
-            "title": "Number of stops",
+            "title": "Which legs have stops",
             "kind": "utility",
             "columns": list(STOP_CHOICES),
             "rows": [
-                {
-                    "name": f"{purpose}: {term}",
-                    "values": list(values),
-                    "keys": [f"frequency.{purpose}.{term}.{i}" for i in range(4)],
-                }
+                row
                 for purpose, entry in stops["frequency"].items()
-                for term, values in entry.items()
+                for row in _alternative_rows(f"frequency.{purpose}.", entry, f"{purpose}: ", (*UNUSED, "distance"))
             ],
         },
         _table(
@@ -385,7 +519,11 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
             },
             "plain",
         ),
-        _table("Stop location impedance", {"value": ("location.impedance.", stops["location"]["impedance"])}),
+        _table(
+            "Stop location impedance",
+            {"value": ("location.impedance.", stops["location"]["impedance"])},
+            units=IMPEDANCE_UNITS,
+        ),
         _sizes(
             "Stop location size terms",
             {p: (f"location.size.{p}.", size) for p, size in stops["location"]["size"].items()},
@@ -394,24 +532,86 @@ def _tables(path: Path, settings, landuse, coefficients) -> dict[str, list[dict]
     ]
     for row in tables["stops"][1]["rows"]:  # one key per stop purpose
         row["keys"] = [f"purpose.{row['name']}.{stop}" for stop in purposes]
+    if (most := stops["max_per_leg"]) > 1:
+        rows = [
+            row
+            for purpose, entry in stops["number"].items()
+            for row in _alternative_rows(f"number.{purpose}.", entry, f"{purpose}: ", (*UNUSED, "distance"))
+        ]
+        columns = [f"{k} stop{'s' * (k > 1)}" for k in range(1, most + 1)]
+        title = "Number of stops on a leg with stops"
+        tables["stops"].insert(1, {"title": title, "kind": "utility", "columns": columns, "rows": rows})
     tables["departure_mode"] = _departure_tables(path, settings, coefficients.departure_mode)
+    if coefficients.out_of_home:
+        tables["out_of_home"] = _out_of_home_tables(settings, landuse, coefficients.out_of_home)
     return tables
+
+
+def _out_of_home_tables(settings, landuse, entry: dict) -> list[dict]:
+    purposes, modes, anchors = settings.purposes, settings._mode_table.names, entry["anchors"]
+    made = [p for p in purposes if p in entry["destination"]]
+    numbers = [
+        row
+        for anchor, section in entry["number"].items()
+        for row in _alternative_rows(f"number.{anchor}.", section, f"{anchor}: ", ())
+    ]
+    allowed = [
+        {"name": mode, "values": [int(a) for a in entry["allowed"][m]], "keys": []} for m, mode in enumerate(modes)
+    ]
+
+    def by_anchor(title: str, section: str, mapping: Callable) -> dict:
+        return _table(title, {a: (f"{section}.{a}.", mapping(a)) for a in anchors}, "plain")
+
+    departure = by_anchor(
+        "Departure terms by hour of leaving",
+        "departure",
+        lambda a: {f"{h:02d}:00": float(v) for h, v in enumerate(entry["departure"][a])},
+    )
+    return [
+        {
+            "title": "Number of tours during the stay, against none",
+            "kind": "utility",
+            "columns": [f"{k} tour{'s' * (k > 1)}" for k in range(1, entry["max_per_tour"] + 1)],
+            "rows": numbers,
+        },
+        by_anchor("Purpose: weights by the anchor tour's purpose", "purpose", lambda a: entry["purpose"][a]),
+        _table(
+            "Destination by purpose",
+            {p: (f"destination.{p}.", _without(entry["destination"][p], "size")) for p in made},
+        ),
+        _sizes(
+            "Destination size terms",
+            {p: (f"destination.{p}.size.", entry["destination"][p]["size"]) for p in made},
+            landuse,
+        ),
+        departure | {"collapsed": True},
+        by_anchor("Hours away", "duration", lambda a: {f"{h} hours": v for h, v in enumerate(entry["duration"][a])}),
+        {"title": "Modes allowed by the anchor tour's mode", "kind": "plain", "columns": list(modes), "rows": allowed},
+        _table(
+            "Mode constants",
+            {
+                p: (f"mode.constant.{p}.", dict(zip(modes, entry["constant"][purposes.index(p)].tolist(), strict=True)))
+                for p in made
+            },
+        ),
+        _table("Time and cost", {"value": ("mode.", {"time": entry["time"], "cost": entry["cost"]})}, "plain"),
+    ]
 
 
 def _departure_tables(path: Path, settings, d) -> list[dict]:
     purposes, table = settings.purposes, settings._mode_table
     by_purpose = list(purposes)
 
-    def rows(title: str, entries: list[tuple[str, str, list]], kind: str = "utility", **extra) -> dict:
-        """Rows of (name, key with {} for the purpose, value by purpose)"""
+    def rows(title: str, entries: list, kind: str = "utility", **extra) -> dict:
+        """Rows of (name, key with {} for the purpose, value by purpose) and, of a functional form, a note"""
         return {
             "title": title,
             "kind": kind,
             "columns": by_purpose,
             "purposes": by_purpose,
             "rows": [
-                {"name": name, "values": values, "keys": [key.format(p) for p in purposes], **extra}
-                for name, key, values in entries
+                {"name": name, "values": values, "keys": [key.format(p) for p in purposes], "note": "".join(note)}
+                for name, key, values, *note in entries
             ],
         }
 
@@ -424,6 +624,8 @@ def _departure_tables(path: Path, settings, d) -> list[dict]:
     bands = d.cost_by_band.shape[1]
     utility = []
     for t, term in enumerate(terms.MODE_TERMS):
+        if term in COST_FORMS and not d.mode_terms[:, terms.MODE_TERMS.index(COST_FORMS[term])].any():
+            continue
         if term == "cost" and bands > 1:
             utility += [(f"cost, band {b + 1}", "utility.{}.cost", d.cost_by_band[:, b].tolist()) for b in range(bands)]
         else:
@@ -431,40 +633,62 @@ def _departure_tables(path: Path, settings, d) -> list[dict]:
             utility.append((term, f"utility.{{}}.{term}", values.tolist()))
     level = rows("Level of service", utility)
     for row in level["rows"]:
-        row["plain"] = row["name"].endswith("share")  # multipliers, not utilities
+        # multipliers and the fixed values of the forms of cost, not utilities
+        row["plain"] = row["name"].endswith("share") or (row["name"] in COST_FORMS and row["name"] != "log_cost")
     constants = [
         (f"{mode}, {households}", f"constants.{{}}.{mode}.{s}", d.asc[:, s, m].tolist())
         for m, mode in enumerate(table.names)
         for s, households in enumerate(SUFFICIENCY)
     ]
-    columns = [
-        (f"{mode}: {column}", f"person_columns.{mode}.{column}", [value] * len(purposes))
-        for mode, named in d.person_columns.items()
-        for column, value in named.items()
+
+    def of_columns(section: str, named: dict) -> list:
+        return [
+            (f"{key.replace('.', ': ', 1)}{end}", f"{section}.{key}{end}", [value] * len(purposes), note)
+            for key, end, note, value in _terms_of(named, unused=())
+        ]
+
+    columns = of_columns("person_columns", d.person_columns)
+    zone_columns = of_columns("zone_columns", d.zone_columns)
+    distance = [
+        (f"{mode}{end}", f"distance.{mode}{end}", [value] * len(purposes), note)
+        for mode, end, note, value in _terms_of(d.distance, unused=(), units=dict.fromkeys(d.distance, " km"))
     ]
     clock = [f"{(settings.day_start + h) % 24:02d}:00" for h in range(terms.HOURS)]
+    by_hour = (
+        ("Departure terms by hour of leaving", "out_hour", clock, "leaving {}"),
+        ("Departure terms by hour of returning", "ret_hour", clock, "returning {}"),
+        ("Departure terms by hours away", "duration", [str(h) for h in range(terms.HOURS)], "{} hours away"),
+    )
     hourly = [
         rows(
             title,
             [(label, f"departure.{{}}.{term}.{h}", getattr(d, term)[:, h].tolist()) for h, label in enumerate(labels)],
             collapsed=True,
         )
-        for title, term, labels in (
-            ("Departure terms by hour of leaving", "out_hour", clock),
-            ("Departure terms by hour of returning", "ret_hour", clock),
-            ("Departure terms by hours away", "duration", [str(h) for h in range(terms.HOURS)]),
-        )
+        for title, term, labels, _ in by_hour
+    ]
+    shifts = [
+        (f"{mode}, {at.format(label)}", f"mode_departure.{{}}.{mode}.{term}.{h}", values.tolist())
+        for m, mode in enumerate(table.names)
+        for _, term, labels, at in by_hour
+        for h, label in enumerate(labels)
+        if (values := getattr(d, f"{term}_mode")[:, m, h]).any()
     ]
     values = charts.time_values(path)
     by_term = zip(values.index, values.to_numpy().tolist(), strict=True)
     vot = [{"name": term, "values": row, "keys": []} for term, row in by_term]
+    formed = any(d.mode_terms[:, terms.MODE_TERMS.index(term)].any() for term in COST_FORMS.values())
+    values_title = "Values of time, of the linear cost alone" if formed else "Values of time"
     return [
         level,
         rows("Mode constants", constants),
         *([rows("Person and household columns", columns)] if columns else []),
+        *([rows("Land-use columns of the destination", zone_columns)] if zone_columns else []),
+        *([rows("Distance terms of each leg", distance)] if distance else []),
         rows("Nesting", nesting, "plain"),
-        {"title": "Values of time", "kind": "plain", "columns": list(values.columns), "rows": vot},
+        {"title": values_title, "kind": "plain", "columns": list(values.columns), "rows": vot},
         *hourly,
+        *([rows("Departure time shifts by mode", shifts, collapsed=True)] if shifts else []),
     ]
 
 
@@ -473,7 +697,14 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
     uses: dict[tuple[str, str], list] = {("land use", name): [] for name in landuse.columns}
 
     def use(kind: str, column: str, node: str, key: str) -> None:
+        if kind == "land use" and column in settings.accessibility:
+            kind = "accessibility measure"
         uses.setdefault((kind, column), []).append([node, key])
+
+    for name, measure in settings.accessibility.items():
+        uses["accessibility measure", name] = []
+        if measure.purpose is None:
+            use("land use", measure.column, "settings", f"accessibility.{name}")
 
     for key in ("parking_cost_column", *model_settings.PARKING_KEYS):
         if column := getattr(settings, key):
@@ -493,15 +724,34 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
     for purpose, entry in coefficients.tour_frequency.items():
         for section, kind in (("person_columns", "person"), ("household_columns", "household")):
             for column in entry[section]:
-                use(kind, column, "tour_frequency", f"{purpose}.{section}")
+                if column != "car_sufficiency":  # which follows from the cars
+                    use(kind, column, "tour_frequency", f"{purpose}.{section}")
         for column in entry["zone_columns"]:
             use("land use", column, "tour_frequency", f"{purpose}.zone_columns")
     for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items():
-        for column in tier["person_columns"]:
-            use("person or household", column, "work_location", f"work_from_home: {name}")
+        for section, kind in (("person_columns", "person or household"), ("zone_columns", "land use")):
+            for column in tier[section]:
+                use(kind, column, "work_location", f"work_from_home: {name}")
     for mode, named in coefficients.departure_mode.person_columns.items():
         for column in named:
             use("person or household", column, "departure_mode", f"person_columns.{mode}")
+    for mode, named in coefficients.departure_mode.zone_columns.items():
+        for column in named:
+            use("land use", column, "departure_mode", f"zone_columns.{mode}")
+    for part in ("frequency", "number") if coefficients.stops["max_per_leg"] > 1 else ("frequency",):
+        for purpose, entry in coefficients.stops[part].items():
+            for section, kind in (("person_columns", "person"), ("household_columns", "household")):
+                for column in entry[section]:
+                    use(kind, column, "stops", f"{part}.{purpose}.{section}")
+            for column in entry["zone_columns"]:
+                use("land use", column, "stops", f"{part}.{purpose}.zone_columns")
+    if coefficients.out_of_home:
+        for anchor, section in coefficients.out_of_home["number"].items():
+            for column in section["person_columns"]:
+                use("person or household", column, "out_of_home", f"number.{anchor}.person_columns")
+            for column in section["zone_columns"]:
+                use("land use", column, "out_of_home", f"number.{anchor}.zone_columns")
+    _by_uses(coefficients, use)
     # A column that another file says is a person's, or a household's, is listed once
     for kind, column in [key for key in uses if key[0] == "person or household"]:
         for known in ("person", "household"):
@@ -519,19 +769,38 @@ def _columns(settings, landuse, coefficients) -> list[dict]:
     ]
 
 
+def _by_uses(coefficients, use: Callable) -> None:
+    """The population columns that `by` terms read"""
+    nodes = {name: getattr(coefficients, name) for name in ("work_location", "school_location", "tour_frequency")}
+    stops = coefficients.stops
+    stops = {k: v for k, v in stops.items() if k != "number" or stops["max_per_leg"] > 1}  # `number` is read above 1
+    nodes |= {"tour_destination": coefficients.tour_destination, "stops": stops}
+    nodes["departure_mode"] = coefficients.departure_mode.person_columns
+    nodes["car_ownership"] = coefficients.car_ownership
+    if coefficients.out_of_home:
+        nodes["out_of_home"] = coefficients.out_of_home["number"]
+    for node, tree in nodes.items():
+        for column in dict.fromkeys(model_settings._by_columns(tree)):
+            use("household" if node == "car_ownership" else "person or household", column, node, "by")
+
+
 def _tables_of_sizes(coefficients) -> dict[str, dict[str, dict]]:
     """The land-use weights of every size term and zone term of the location choices, by node and key"""
     commute = coefficients.work_location["commute"]
     work = {f"commute.sector_size.{s}": w for s, w in commute["sector_size"].items()}
-    school = {f"levels.{n}.size": e["size"] for n, e in coefficients.school_location["levels"].items()}
+    levels = coefficients.school_location["levels"]
+    school = {f"levels.{n}.size": e["size"] for n, e in levels.items()}
+    school |= {f"levels.{n}.zone_columns": e["zone_columns"] for n, e in levels.items()}
     destination = {f"{p}.size": e["size"] for p, e in coefficients.tour_destination.items()}
     destination |= {f"{p}.zone_columns": e["zone_columns"] for p, e in coefficients.tour_destination.items()}
     stops = {f"location.size.{p}": w for p, w in coefficients.stops["location"]["size"].items()}
+    own = coefficients.out_of_home["destination"] if coefficients.out_of_home else {}
     return {
         "work_location": work | {"commute.zone_columns": commute["zone_columns"]},
         "school_location": school,
         "tour_destination": destination,
         "stops": stops,
+        "out_of_home": {f"destination.{p}.size": e["size"] for p, e in own.items()},
     }
 
 
@@ -541,9 +810,15 @@ def _simulator(settings, landuse, coefficients) -> dict:
     d = coefficients.departure_mode
     car = coefficients.car_ownership
     frequency = coefficients.tour_frequency
-    zone_columns = list(car["zone_columns"])
-    zone_columns += [c for entry in frequency.values() for c in entry["zone_columns"]]
-    zone_columns = list(dict.fromkeys(zone_columns))
+    stops = coefficients.stops["frequency"]
+    most = coefficients.stops["max_per_leg"]
+    numbers = coefficients.stops["number"] if most > 1 else {}
+    wfh = wfh_tiers(coefficients.work_location["work_from_home"])
+    own = coefficients.out_of_home
+    entries = (*wfh.values(), *frequency.values(), *stops.values(), *numbers.values())
+    entries += tuple(own["number"].values()) if own else ()
+    named = [car["zone_columns"], *(entry["zone_columns"] for entry in entries), *d.zone_columns.values()]
+    zone_columns = list(dict.fromkeys(c for each in named for c in each if c not in settings.accessibility))
     los = dict(zip(terms.LOS_PARAMS, settings._los_params.tolist(), strict=True))
     young = {
         rule.person_type
@@ -594,23 +869,54 @@ def _simulator(settings, landuse, coefficients) -> dict:
             "out": d.out_hour_pt.tolist(),
             "ret": d.ret_hour_pt.tolist(),
             "duration": d.duration_pt.tolist(),
+            "outMode": d.out_hour_mode.tolist(),
+            "retMode": d.ret_hour_mode.tolist(),
+            "durationMode": d.duration_mode.tolist(),
+            "segmentBy": d.segment_by,
+            "segmentValues": list(d.segment_values),
+            "outSeg": d.out_hour_seg.tolist(),
+            "retSeg": d.ret_hour_seg.tolist(),
+            "durationSeg": d.duration_seg.tolist(),
             "outAll": d.out_hour.tolist(),
             "retAll": d.ret_hour.tolist(),
             "durationAll": d.duration.tolist(),
             "columns": d.person_columns,
+            "zoneColumns": d.zone_columns,
+            "distance": d.distance,
         },
         "car": car,
+        "measures": list(settings.accessibility),  # zone columns computed from the skims, which the page doesn't read
         "zones": {
             "ids": landuse.zone_ids.tolist() if zone_columns else [],
             "columns": {name: landuse.column(name).tolist() for name in zone_columns},
         },
-        "workFromHome": {
-            name: _without(tier, "hybrid")
-            for name, tier in wfh_tiers(coefficients.work_location["work_from_home"]).items()
-        },
+        "workFromHome": {name: _without(tier, "hybrid") for name, tier in wfh.items()},
         "sectors": settings.sectors,
         "frequency": [frequency[p] for p in settings.purposes],
-        "stops": [coefficients.stops["frequency"][p] for p in settings.purposes],
+        "stops": [stops[p] for p in settings.purposes],
+        "maxStops": most,
+        "stopNumbers": [numbers[p] for p in settings.purposes] if numbers else [],
+        "outOfHome": _out_of_home_data(settings, own),
+    }
+
+
+def _out_of_home_data(settings, entry: dict) -> dict | None:
+    """The out-of-home tours' terms, those by purpose keyed by the purpose's position"""
+    if not entry:
+        return None
+    at = settings.purposes.index
+    return {
+        "anchors": [at(a) for a in entry["anchors"]],
+        "max": entry["max_per_tour"],
+        "number": {at(a): section for a, section in entry["number"].items()},
+        "purpose": {at(a): [w.get(p, 0.0) for p in settings.purposes] for a, w in entry["purpose"].items()},
+        "destination": {at(p): _without(e, "size") for p, e in entry["destination"].items()},
+        "departure": {at(a): v.tolist() for a, v in entry["departure"].items()},
+        "duration": {at(a): v for a, v in entry["duration"].items()},
+        "allowed": entry["allowed"].tolist(),
+        "constant": entry["constant"].tolist(),
+        "time": entry["time"],
+        "cost": entry["cost"],
     }
 
 

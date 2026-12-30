@@ -10,10 +10,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.centroids import read_centroids
 from simpletour._data.landuse import LandUse
 from simpletour._data.settings import Coefficients, Settings, load_coefficients, load_settings
+from simpletour._steps.common import money_slope
 
 if TYPE_CHECKING:
     from simpletour._model import DemandModel
@@ -111,16 +113,17 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     Of a model's current coefficients, or of those of its files, without the population. Each node is named after the
     file or step it stands for: the inputs `settings`, `landuse`, `households`, `persons`, `centroids` (when the model
     has a centroids table) and `skims`; the steps `logsums`, `work_location`, `school_location`, `car_ownership`,
-    `tour_frequency`, `tour_destination`, `departure_mode`, `stops` and `trips`; and `assignment`, the assignment and
-    skimming of the code around the model, whose congested skims feed the next iteration. The steps are grouped into
-    the long-term and short-term decisions.
+    `tour_frequency`, `tour_destination`, `departure_mode`, `stops`, `out_of_home` (where the model has it) and
+    `trips`; and `assignment`, the assignment and skimming of the code around the model, whose congested skims feed the
+    next iteration. The steps are grouped into the long-term and short-term decisions.
 
     Parameters
     ----------
     model : DemandModel, str or Path
         A model, or its settings file, which this reads with the land use and coefficient files.
     links : mapping of str to str, optional
-        URLs by node name. Each of these nodes becomes a link, so a page can make the diagram a map of its pages.
+        URLs by node name. Each of these nodes becomes a link, so a page can make the diagram a map of its pages; a link
+        to `centroids` or `out_of_home` in a model without them is left out.
 
     Returns
     -------
@@ -158,7 +161,10 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
         f"{len(settings._pairs)} period pairs<br/>departure_mode.yml",
         "stops": "Stops<br/>number, purpose and zone<br/>stops.yml",
     }
-    unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment"}
+    if coefficients.out_of_home:
+        anchors = names(coefficients.out_of_home["anchors"])
+        steps["out_of_home"] = f"Out-of-home tours<br/>from {anchors}<br/>out_of_home.yml"
+    unknown = set(links or {}) - {*inputs, *steps, "skims", "trips", "assignment", "centroids", "out_of_home"}
     if unknown:
         raise ValueError(f"no nodes named {', '.join(sorted(unknown))}")
 
@@ -172,22 +178,31 @@ def model_diagram(model: DemandModel | str | Path, *, links: Mapping[str, str] |
     lines += [f'    {name}["{steps[name]}"] --> car_ownership' for name in ("work_location", "school_location")]
     lines += [f'    car_ownership["{steps["car_ownership"]}"]', "  end", "  long --> daily"]
     lines += ['  subgraph daily["Short term: daily, per person"]', "    direction LR"]
-    chain = ("tour_frequency", "tour_destination", "departure_mode", "stops")
+    chain = ("tour_frequency", "tour_destination", "departure_mode", "stops", "out_of_home")
+    chain = [name for name in chain if name in steps]
     lines += ["    " + " --> ".join(f'{name}["{steps[name]}"]' for name in chain), "  end"]
     lines += [f'  daily --> trips["Trips and demand matrices<br/>{len(settings.periods)} periods"]']
     lines += ['  trips -.-> assignment["Assignment and skimming<br/>around the model"]']
     lines += ['  skims -. "congested, next iteration" .- assignment']  # a line, not an arrow: no cycle in the layout
-    lines += [f'  click {name} href "{url}"' for name, url in (links or {}).items()]
+    drawn = {*inputs, *steps, "skims", "trips", "assignment"}
+    lines += [f'  click {name} href "{url}"' for name, url in (links or {}).items() if name in drawn]
     return Mermaid("\n".join(lines))
 
 
-def departure_terms(model: DemandModel | str | Path, purpose: str, person_type: str | None = None) -> pd.DataFrame:
+def departure_terms(
+    model: DemandModel | str | Path,
+    purpose: str,
+    person_type: str | None = None,
+    *,
+    mode: str | None = None,
+    segment: int | None = None,
+) -> pd.DataFrame:
     """The hourly departure terms of a purpose, combined for every pair of outbound and return hours
 
     Of a model's current coefficients, or of those of its files, without the population. For outbound hour $h_1$ and
     return hour $h_2 \\ge h_1$ the value is `out_hour[h1] + ret_hour[h2] + duration[h2 - h1]` of `departure_mode.yml`,
-    with the shifts of a person type's departure table (`person_type_departure`) when one is given; it is NaN
-    where $h_2 < h_1$.
+    with the shifts of a person type's departure table (`person_type_departure`), of a mode's
+    (`mode_departure`) and of a segment's (`segment_departure`) when one is given; it is NaN where $h_2 < h_1$.
 
     Parameters
     ----------
@@ -197,17 +212,28 @@ def departure_terms(model: DemandModel | str | Path, purpose: str, person_type: 
         A tour purpose of the settings.
     person_type : str, optional
         A person type of the settings, whose departure shifts are added.
+    mode : str, optional
+        A mode of the settings, whose departure shifts are added.
+    segment : int, optional
+        A segment with rows in the table of `segment_departure`, a value of its `by`, whose departure shifts are added.
 
     Returns
     -------
     pandas.DataFrame
         By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
     """
-    settings, surface, _ = _surface(model, purpose, person_type)
+    settings, surface, _ = _surface(model, purpose, person_type, mode, segment)
     return _by_hours(settings, surface)
 
 
-def departure_shares(model: DemandModel | str | Path, purpose: str, person_type: str | None = None) -> pd.DataFrame:
+def departure_shares(
+    model: DemandModel | str | Path,
+    purpose: str,
+    person_type: str | None = None,
+    *,
+    mode: str | None = None,
+    segment: int | None = None,
+) -> pd.DataFrame:
     """The shares of tours by pair of outbound and return hours that the departure terms of a purpose alone give
 
     As though travel times and costs were the same all day: proportional to $\\exp(X_{h_1 h_2} / \\tau)$ of the terms
@@ -221,19 +247,23 @@ def departure_shares(model: DemandModel | str | Path, purpose: str, person_type:
         A tour purpose of the settings.
     person_type : str, optional
         A person type of the settings, whose departure shifts are added.
+    mode : str, optional
+        A mode of the settings, whose departure shifts are added.
+    segment : int, optional
+        A segment with rows in the table of `segment_departure`, a value of its `by`, whose departure shifts are added.
 
     Returns
     -------
     pandas.DataFrame
         By outbound hour (index) and return hour (columns), both clock hours from the settings' `day_start`.
     """
-    settings, surface, time_scale = _surface(model, purpose, person_type)
+    settings, surface, time_scale = _surface(model, purpose, person_type, mode, segment)
     weight = np.exp((surface - np.nanmax(surface)) / time_scale)
     return _by_hours(settings, weight / np.nansum(weight))
 
 
 def _surface(
-    model: DemandModel | str | Path, purpose: str, person_type: str | None
+    model: DemandModel | str | Path, purpose: str, person_type: str | None, mode: str | None, segment: int | None
 ) -> tuple[Settings, np.ndarray, float]:
     """The departure terms of a purpose by outbound and return hour from day_start, and its time scale"""
     settings, _, coefficients = _read(model)
@@ -246,6 +276,17 @@ def _surface(
         out, ret, duration = d.out_hour_pt[r, t], d.ret_hour_pt[r, t], d.duration_pt[r, t]
     else:
         raise ValueError(f"unknown person type {person_type!r}; the settings have {', '.join(settings.person_types)}")
+    if mode is not None:
+        modes = settings._mode_table.names
+        if mode not in modes:
+            raise ValueError(f"unknown mode {mode!r}; the settings have {', '.join(modes)}")
+        m = modes.index(mode)
+        out, ret, duration = out + d.out_hour_mode[r, m], ret + d.ret_hour_mode[r, m], duration + d.duration_mode[r, m]
+    if segment is not None:
+        if segment not in d.segment_values:
+            raise ValueError(f"unknown segment {segment!r}; segment_departure has {list(d.segment_values)}")
+        s = d.segment_values.index(segment) + 1  # row 0: no shift
+        out, ret, duration = out + d.out_hour_seg[r, s], ret + d.ret_hour_seg[r, s], duration + d.duration_seg[r, s]
     hour = np.arange(terms.HOURS)
     away = hour[None, :] - hour[:, None]
     surface = np.where(away >= 0, out[:, None] + ret[None, :] + duration[np.maximum(away, 0)], np.nan)
@@ -257,26 +298,43 @@ def _by_hours(settings: Settings, surface: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(surface, pd.Index(clock, name="outbound hour"), pd.Index(clock, name="return hour"))
 
 
-def values_of_time(model: DemandModel | str | Path) -> pd.DataFrame:
+def values_of_time(
+    model: DemandModel | str | Path,
+    *,
+    cost: float | Sequence[float] | np.ndarray | None = None,
+    distance: float | Sequence[float] | np.ndarray | None = None,
+    income: float | Sequence[float] | np.ndarray | None = None,
+) -> pd.DataFrame:
     """The values of time that the departure-time and mode coefficients imply, by purpose and income band
 
     Of a model's current coefficients, or of those of its files, without the population. Each per-minute term of
-    `utility` in `departure_mode.yml`, over its `cost` term, in currency per hour: `car_time`, `car_passenger_time`,
-    `transit_ivt`, `transit_wait`, `transit_walk`, `walk_time`, `bike_time` and `access_car_time`. Then
-    `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle time. The terms are by
-    kind of mode, shared by the modes of a kind: `bike_time` is that of a bike, of an e-bike and of the bike leg of
-    bike-and-ride.
+    `utility` in `departure_mode.yml`, over the marginal utility of money, in currency per hour: `car_time`,
+    `car_passenger_time`, `transit_ivt`, `transit_wait`, `transit_walk`, `walk_time`, `bike_time` and
+    `access_car_time`. Then `transit_boarding_minutes`: a boarding beyond the first, in minutes of transit in-vehicle
+    time. The terms are by kind of mode, shared by the modes of a kind: `bike_time` is that of a bike, of an e-bike and
+    of the bike leg of bike-and-ride.
+
+    The marginal utility of money is that of one more unit of currency of a payment of `cost`, on a leg of `distance`,
+    of a household of `income`: by default a payment of 0, so `cost + log_cost`, at `cost_distance_reference` and
+    `income_reference`. Arrays give the values at points: they broadcast together.
 
     Parameters
     ----------
     model : DemandModel, str or Path
         A model, or its settings file, which this reads with the land use and coefficient files.
+    cost : float or array of float, optional
+        The payment in currency at which `log_cost` counts; by default 0.
+    distance : float or array of float, optional
+        The road distance in km of the leg, for `cost_distance_elasticity`; by default `cost_distance_reference`.
+    income : float or array of float, optional
+        The household's income in its unit, for `cost_income_elasticity`.
 
     Returns
     -------
     pandas.DataFrame
         By purpose (index) and term (columns). Where `cost` differs between the bands of `population.income_bands`, by
-        purpose and `income_band` (from 1), each band over its own cost.
+        purpose and `income_band` (from 1), each band over its own cost. For each of `cost`, `distance` and `income`
+        given as an array, the index has a level of its name, and a row per point.
     """
     settings, _, coefficients = _read(model)
     d = coefficients.departure_mode
@@ -284,11 +342,28 @@ def values_of_time(model: DemandModel | str | Path) -> pd.DataFrame:
     index = pd.Index(settings.purposes, name="purpose")
     if bands > 1:
         index = pd.MultiIndex.from_product([settings.purposes, range(1, bands + 1)], names=["purpose", "income_band"])
-    utility = pd.DataFrame(np.repeat(d.mode_terms, bands, axis=0), index, terms.MODE_TERMS)
-    utility["cost"] = d.cost_by_band.ravel()
+    given = {"cost": cost, "distance": distance, "income": income}
+    given = {name: value for name, value in given.items() if value is not None}
+    broadcast = np.broadcast_arrays(*(np.atleast_1d(np.asarray(value, float)) for value in given.values()))
+    points = dict(zip(given, (value.ravel() for value in broadcast), strict=True))
+    n = len(next(iter(points.values()), [0]))
+    reference = d.mode_terms[:, terms.MODE_TERMS.index("cost_distance_reference"), None, None]
+    money = money_slope(  # by purpose, band and point
+        d.mode_terms,
+        d.cost_by_band[:, :, None],
+        points.get("cost", np.zeros(())),
+        points.get("distance", reference),
+        points.get("income"),
+    )
+    utility = pd.DataFrame(np.repeat(d.mode_terms, bands * n, axis=0), columns=terms.MODE_TERMS)
+    utility["cost"] = np.broadcast_to(money, (len(settings.purposes), bands, n)).ravel()
     values = utility[list(TIME_TERMS)].div(utility["cost"], axis=0) * 60
     values["transit_boarding_minutes"] = utility["transit_boarding"] / utility["transit_ivt"]
-    return values
+    if levels := {name: point for name, point in points.items() if np.ndim(given[name])}:
+        keys = index.repeat(n).to_frame(index=False)
+        keys = keys.assign(**{name: np.tile(point, len(index)) for name, point in levels.items()})
+        index = pd.MultiIndex.from_frame(keys)
+    return values.set_axis(index)
 
 
 def distance_decay(
@@ -297,9 +372,10 @@ def distance_decay(
     """How the pull of a destination falls with distance, for every destination choice of a model
 
     Of a model's current coefficients, or of those of its files, without the population. Each value is
-    $\\exp(\\beta_\\text{linear}\\,d + \\beta_\\text{log} \\ln(1 + d))$ of the choice's `distance` coefficients at road
-    distance $d$: 1 at 0 km, and below 1 the factor by which distance multiplies a zone's odds of being chosen against
-    an equal zone next door. The logsum, size, intrazonal and zone terms of the choices are left out.
+    $\\exp(f(d) - f(0))$ of the choice's `distance` term $f$, of any form, at road distance $d$: 1 at 0 km, and below 1
+    the factor by which distance multiplies a zone's odds of being chosen against an equal zone next door. The logsum,
+    size, intrazonal, zone and road time terms of the choices, and their segments, are left out; of a term with `by`,
+    the own term is drawn.
 
     Parameters
     ----------
@@ -320,7 +396,10 @@ def distance_decay(
     choices |= coefficients.school_location["levels"]
     choices |= coefficients.tour_destination
     decay = {
-        name: np.exp(choice["distance"]["linear"] * km + choice["distance"]["log"] * np.log1p(km))
+        name: np.exp(
+            _forms.evaluate(choice["distance"], km, check=False)
+            - _forms.evaluate(choice["distance"], np.zeros(()), check=False)
+        )
         for name, choice in choices.items()
     }
     return pd.DataFrame(decay, pd.Index(km, name="distance_km"))

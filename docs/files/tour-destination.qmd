@@ -7,7 +7,7 @@ execute:
 ---
 
 ```{python}
-from _model import code, load, merged, purposes, side_by_side
+from _model import code, excerpt, load, merged, purposes, side_by_side
 ```
 
 `tour_destination.yml` is read by [step 4](../concepts/index.qmd#daily-per-person), for the purposes without a usual
@@ -27,20 +27,25 @@ code("coefficients/tour_destination.yml")
 
 For a tour of a purpose from home zone $o$, zone $j$ has
 
-$$V_j = \ln \sum_c \gamma_c\,x_{cj} + \beta' z_j + \theta\,LS_{oj} + \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj})
-+ \kappa\,[j = o] + \alpha_j$$
+$$V_j = S_j + \beta' z_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj})
++ \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j} + \alpha_j$$
 
 | Key | Symbol | Meaning |
 | --- | --- | --- |
-| `size.<column>` | $\gamma_c$ | weight of a land-use column in the size term; required for every purpose, non-negative, at least one positive; a zone of size 0 is unavailable |
+| `size.<column>` | $\gamma_c$ | a land-use column of the [size term](#size) $S_j$: its weight, non-negative, at least one positive, or with `size_form: separate` its coefficient; required for every purpose |
+| `size_form` | | optional: [`log_sum`](#size) (default) or `separate` |
+| `size_scale` | $\lambda$ | optional: the coefficient of the log of the size with `log_sum`, above 0; default 1 |
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the purpose, for the person's logsum segment (car sufficiency, and whether under the driving age) |
-| `distance.linear` | $\beta_1$ | per km of road distance $d$ in the reference period |
-| `distance.log` | $\beta_2$ | of $\ln(1 + d)$ |
+| `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
+| `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
+| `segments` | | optional: [other distance, time and same-district terms](#segments) by income band, person type, car sufficiency or a population column |
 | `intrazonal` | $\kappa$ | added for the home zone |
-| `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
+| `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](#districts) |
+| `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, added from a home [district](#districts) to a destination district |
+| `zone_columns.<column>` | $\beta$ | terms on land-use columns or opportunity [measures](settings.qmd#accessibility): a number, or any [functional form](forms.qmd) of the column |
 | `zone_constants.<zone id>` | $\alpha_j$ | constant of one zone, also added in stop location for stops of the purpose |
 
-There are no shadow prices. A tour that reaches no zone of positive size is dropped.
+There are no shadow prices. A tour that reaches no zone with a size is dropped.
 
 Zone constants are for [special generators](calibration-targets.qmd#special-generators): calibration writes them, by
 purpose, to meet `zone_arrivals` targets. Those of `all` and of a purpose merge by zone id. A constant does not make a
@@ -51,13 +56,102 @@ all:
   zone_constants: {52: 1.24} # the mine, for every purpose
 ```
 
+## Size term {#size}
+
+`size_form` says how the columns $x_c$ of `size` enter:
+
+| `size_form` | $S_j$ | `size.<column>` is | A zone is unavailable where |
+| --- | --- | --- | --- |
+| `log_sum` (default) | $\lambda \ln \sum_c \gamma_c\,x_{cj}$ | a weight, not negative | the weighted sum is 0 |
+| `separate` | $\sum_c \gamma_c \ln(1 + x_{cj})$ | a coefficient, of either sign | every column of `size` is 0 |
+
+With `log_sum` and `size_scale` 1, twice the size draws twice the tours, all else equal. A `size_scale` below 1 gives
+large zones less than in proportion to their size [@benakiva1985]. With `separate`, each column has an effect of its own,
+with diminishing returns, instead of adding up to one size; `size_scale` doesn't apply.
+
+```{.yaml filename="coefficients/tour_destination.yml (format only)"}
+shopping:
+  size: {emp_retail: 1.0, emp_service: 0.1}
+  size_scale: 0.8
+social:
+  size_form: separate
+  size: {households: 0.6, emp_service: 0.2, emp_retail: 0.1}
+```
+
+Both keys are [merged](index.qmd#merging-purpose-entries) like any other. So are the columns of `size`, so where
+purposes differ in `size_form`, give their columns in each purpose's entry, not in `all`. The `commute` entry of [work
+location](work-location.qmd) and each level of [school location](school-location.qmd) take `size_form` and `size_scale`
+too. [Estimation](../concepts/estimation.qmd#destinations-and-usual-locations) estimates the size scale and the
+coefficients of the columns.
+
+## Segments
+
+`segments` gives some choosers distance, time and same-district terms of their own: `by` is `income_band` (from 1, by
+[`population.income_bands`](settings.qmd#population)), `person_type` (the name of a [person
+type](settings.qmd#person-types)), `car_sufficiency` (0 no car, 1 fewer cars than adults, 2 at least one car per
+adult) or an integer [column of the population](forms.qmd#segments), and `values` maps a segment to any of `distance`,
+`time` and `same_district`.
+
+```{.yaml filename="coefficients/tour_destination.yml (format only)"}
+shopping:
+  distance: {linear: -0.12, log: -0.35}
+  segments:
+    by: person_type
+    values:
+      retired:
+        distance: {linear: -0.2, log: -0.35} # replaces the whole term
+        time: -0.01
+```
+
+A segment's term replaces the entry's term as a whole, so a `linear` or `log` that it doesn't give is 0; a term that it
+doesn't give is the entry's, as are both for the choosers of the segments not listed. An entry has one `by`; in
+`tour_destination.yml`, a purpose's `values` replaces those of `all`.
+
+The purpose's accessibility takes them too: tour frequency reads that of each person's segment, and car ownership that
+of the household's car sufficiency, income band or household column. A household has no one person type, so car
+ownership reads the entry's own terms where `by` is `person_type` or a column of the persons table.
+
+## District terms {#districts}
+
+Distance alone does not hold trips within a town, a suburb or a council area: people stay on their side of a river or in
+their own centre more often than the distances say. Two terms do, over the district ids of the land-use column that
+[`districts`](settings.qmd) names, which both need.
+
+The example's districts are [illustrative](../examples/tour_destination.ipynb): the city west of the Leichhardt River
+(1), east of it (2) and the outlying zones (3), in `inputs/districts.csv`. Its shopping and social tours have assumed
+terms, the social tours a pair too, which holds for one direction only:
+
+```{python}
+excerpt("coefficients/tour_destination.yml", "social")
+```
+
+`same_district` is the term to try first, when the survey's share of tours staying in the home district is above the
+model's: [calibrate it](calibration-targets.qmd#same-district) to that share. `district_pairs` are for the few flows
+between districts that stay wrong, such as across a harbour or a range: [calibrate
+them](calibration-targets.qmd#district-pairs) to their shares, or set them by hand. A whole matrix of flows, as from a
+census, can be calibrated too, without a `same_district_shares` target beside it, as its pairs set the shares that stay.
+A pair from a district to itself adds to `same_district` there, and pairs given twice add up. Every id must be in the
+column.
+
+Positive terms also raise the logsum of a destination choice, which tour frequency and car ownership may read, and so
+add tours: calibrate tour rates along with district shares, or offset the frequency constants, as the example does.
+
+Both are [merged](index.qmd#merging-purpose-entries) like any key, so a purpose's `district_pairs` replaces the list of
+`all`, and both are also keys of the `commute` entry of [work location](work-location.qmd) and of each level of [school
+location](school-location.qmd). [Estimation](../concepts/estimation.qmd#destinations-and-usual-locations) estimates
+`same_district` and holds `district_pairs` at the file's values.
+
 ## By purpose
 
 The merged values that the example applies; a size column absent from a purpose's size term has weight 0.
 
 ```{python}
 f = load("coefficients/tour_destination.yml")
-side_by_side({p: merged(f, p) for p in purposes() if p not in ("work", "education")}, missing=0.0)
+entries = {p: merged(f, p) for p in purposes() if p not in ("work", "education")}
+columns = [column for entry in entries.values() for column in entry["size"]]
+for entry in entries.values():
+    entry["size"] = dict.fromkeys(columns, 0.0) | entry["size"]
+side_by_side(entries)
 ```
 
 ## Parameter views
@@ -92,3 +186,9 @@ _ = destination_size_terms(settings_file())
 The example's file, shown above, is a copy of Toowoomba's estimates: a multinomial logit over all zones for each purpose, estimated with Biogeme. The land-use columns of each size term are
 those that attract the purpose, their weights relative to the first, and each kept specification is the one of lowest
 BIC with the logsum coefficient between 0 and 1.
+
+The example changes one thing in them, to show a [functional form](forms.qmd): the distance terms of escort, personal
+business and social tours are splines, fitted by least squares to the estimated log of distance over the distances
+between its zones. The [`same_district`](#districts) terms are not Toowoomba's, which are calibrated to the
+surveyed shares of tours that stay in their home SA2, but assumed ones, like the `district_pairs`, for the example's own
+districts.

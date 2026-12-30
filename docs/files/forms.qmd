@@ -1,0 +1,211 @@
+---
+title: "Functional forms"
+description: "The forms a term of a coefficient file can take: linear, log, linear plus log, Box-Cox, spline, bands and categories."
+jupyter: python3
+execute:
+  echo: false
+---
+
+```{python}
+from _model import subsection
+```
+
+A term of a coefficient file is a number, its coefficient times the variable $x$, or a mapping with a `form`: a
+transformation of $x$ that is linear in its coefficients. [Where forms are accepted](#where-forms-are-accepted) lists the
+terms that take them; every other term is a number.
+
+## The menu
+
+| `form` | Utility of $x$ | Fixed parameters | Coefficients |
+| --- | --- | --- | --- |
+| `linear` | $\beta x$ | | `value` |
+| `log` | $\beta \ln(x + s)$ | `shift` $s$, 1 if left out | `value` |
+| `linear_log` | $\beta_1 x + \beta_2 \ln(1 + x)$ | | `linear`, `log` |
+| `box_cox` | $\beta\,((x + s)^\lambda - 1) / \lambda$, and $\beta \ln(x + s)$ at $\lambda = 0$ | `power` $\lambda$; `shift` $s$, 1 if left out | `value` |
+| `spline` | piecewise linear and continuous, 0 at $x = 0$ unless a knot is negative | `knots` | `values`: slopes, one more than the knots |
+| `bands` | a constant for each band of $x$ | `edges` | `values`: constants, one more than the edges |
+| `categories` | the constant of the category that $x$ equals; 0 for a value not listed | | `values`: a mapping of category to constant |
+
+Knots and edges are lists of one or more numbers in increasing order. A coefficient that is left out of a `linear`,
+`log`, `linear_log` or `box_cox` term is 0, as is every coefficient of a `spline` or `bands` term without `values`.
+`shift` must keep $x + s$ positive over the data, and the model raises an error where it doesn't; a `box_cox` of a
+positive power also takes $x + s = 0$. Where the alternatives of a choice have coefficients of their own, each
+coefficient is a list of one per alternative.
+
+### `linear`
+
+A number is a linear term; the mapping is the same.
+
+```{.yaml filename="the two are the same (format only)"}
+time: -0.02
+time: {form: linear, value: -0.02}
+```
+
+### `log`
+
+```{.yaml filename="format only"}
+distance: {form: log, value: -1.4, shift: 0.5}
+```
+
+### `linear_log`
+
+A mapping of `linear` and `log` needs no `form`.
+
+The distance of the destinations of the example's out-of-home tours:
+
+```{python}
+subsection("coefficients/out_of_home.yml", "destination", "all", "distance")
+```
+
+### `box_cox`
+
+Power 1 is linear (less a constant), power 0 the log, and a power between them bends from one to the other.
+
+```{.yaml filename="format only"}
+distance: {form: box_cox, power: 0.5, value: -0.6}
+```
+
+### `spline`
+
+`values[0]` is the slope below the first knot, `values[i]` that between `knots[i - 1]` and `knots[i]`, and the last
+value the slope beyond the last knot. A last value of 0 caps the term. Up to the first knot the term is `values[0]`
+times $x$, so it is not 0 at $x = 0$ where a knot is negative.
+
+The distance of the example's escort tours, where each further km deters less:
+
+```{python}
+subsection("coefficients/tour_destination.yml", "escort", "distance")
+```
+
+Its car ownership has a spline of the log of income with a last slope of 0, one coefficient per number of cars:
+
+```{python}
+subsection("coefficients/car_ownership.yml", "terms", "log_income")
+```
+
+### `bands`
+
+`values[i]` is the constant for `edges[i - 1]` ≤ $x$ < `edges[i]`, and `values[0]` that below `edges[0]`. In a choice
+between alternatives that differ in $x$, such as destinations, only the differences between bands matter, so one band
+is usually left at 0.
+
+The example's social tours, by the household's income a year:
+
+```{python}
+subsection("coefficients/tour_frequency.yml", "social", "income")
+```
+
+### `categories`
+
+```{.yaml filename="format only"}
+{form: categories, values: {1: 0.4, 2: -0.2}}
+```
+
+## Fixed parameters and coefficients
+
+The fixed parameters (`shift`, `power`, `knots`, `edges` and the categories) are yours: they make the basis functions of
+the term, one per coefficient, and [calibration](calibration-targets.qmd) changes none of them.
+[Estimation](../concepts/estimation.qmd) can [estimate the power of a `box_cox` term](../concepts/estimation.qmd#box-cox),
+and holds the others: to compare knots, estimate the model once with each.
+
+The coefficients are what estimation estimates and calibration moves. Calibration to mean tour distances multiplies every
+coefficient of a location choice's distance and time terms, those of its segments included, by one factor, so their
+shapes stay.
+
+In [`tour_destination.yml`](tour-destination.qmd), a purpose's term with a `form` replaces the `all` entry's [as a
+whole](index.qmd#merging-purpose-entries); two mappings of `linear` and `log` merge key by key.
+
+## Segments
+
+The location choices of [work](work-location.qmd#commute), [school](school-location.qmd) and [tour
+destinations](tour-destination.qmd#segments) take `segments`, which give some choosers `distance`, `time` and
+`same_district` terms of their own. `by` says what tells the choosers apart:
+
+| `by` | Keys of `values` |
+| --- | --- |
+| `income_band` | from 1, by [`population.income_bands`](settings.qmd#population) |
+| `person_type` | the names of the [person types](settings.qmd#person-types) |
+| `car_sufficiency` | 0 no car, 1 fewer cars than adults, 2 at least one car per adult |
+| any other name | the codes of that column of the [persons](persons.qmd) or [households](households.qmd) table, which must hold integers |
+
+```{.yaml filename="format only: an age group column of the persons table"}
+segments:
+  by: age_group
+  values:
+    1: {distance: {linear: -0.3, log: -0.35}}
+    4: {distance: {linear: -0.2, log: -0.35}, time: -0.01}
+```
+
+Choosers whose code has no entry have the entry's own terms. The three names above are never read as columns. Where both
+tables have the column, that of the persons is used.
+
+## Terms that differ between choosers {#by}
+
+A term with `by` differs between choosers, such as distance by income band or age by person type. `values` gives a term
+for each code, a number or a form of its own, and the choosers of every other code have the own term: the rest of the
+mapping.
+
+```{.yaml filename="format only"}
+distance: {linear: -0.12, log: -0.35, by: income_band, values: {1: {linear: -0.2, log: -0.35}, 3: {log: -0.3}}}
+age: {value: 0.01, by: car_sufficiency, values: {0: -0.02}}
+```
+
+`by` is `income_band`, `person_type`, `car_sufficiency` or an integer column of the persons or households table, with
+the codes of [segments](#segments). The term of a code replaces the own term, so a coefficient that it leaves out is 0:
+the band 3 above has no linear term. A number as the own term is `value`. A `spline`, `bands` or `categories` term has
+`values` of its own, so it goes under `term`:
+
+```{.yaml filename="format only"}
+time:
+  by: income_band
+  term: {form: spline, knots: [10], values: [-0.05, -0.02]}
+  values:
+    1: {form: spline, knots: [10], values: [-0.08, -0.03]}
+```
+
+| Terms that take `by` | What it may be |
+| --- | --- |
+| the `distance` and `time` of the location choices, and of their `segments` | any |
+| `accessibility`, `tours_so_far`, `income`, `person_columns`, `household_columns` and `zone_columns` of [tour frequency](tour-frequency.qmd) | any |
+| `duration`, `return_hour`, `distance`, `person_columns`, `household_columns` and `zone_columns` of the [stop frequency](stops.qmd) and [number](stops.qmd#number) | any |
+| `person_columns` of [departure time and mode](departure-mode.qmd#person-columns) | any |
+| `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | `car_sufficiency`, or `income_band` where the bands have costs of their own: what destination logsums tell apart |
+| `income_100k`, `commute_logsum`, `person_columns` and `zone_columns` of [work from home](work-location.qmd) | any but `car_sufficiency`: cars are chosen later |
+| the `terms` other than `constant`, `household_columns` and `zone_columns` of [car ownership](car-ownership.qmd) | `income_band` or a household column |
+
+The other terms take no `by`, among them the level of service of departure time and mode (`utility`, such as
+`walk_time`) and its [`distance`](departure-mode.qmd#distance) terms, the `zone_columns` of the location choices and
+the detour of the stop locations. A purpose's term with `by`, or over one with `by`, replaces the `all` entry's as a
+whole.
+
+Each coefficient has a key of its own for [estimation](../concepts/estimation.qmd): that of the own term as without
+`by`, but `<term>.value` for a number, and `<term>.by.<code>` for the number of a code, followed by the coefficient's
+name for a form, such as `shopping.distance.by.1.linear`. Calibration moves them all by one factor, as it does the
+coefficients of a term. [`distance_decay`](`~simpletour.distance_decay`) draws the own term.
+
+## Where forms are accepted
+
+| Terms | Forms | Variable $x$ |
+| --- | --- | --- |
+| `distance` of [work](work-location.qmd#commute), [school](school-location.qmd) and [tour destinations](tour-destination.qmd), and of their `segments` | all but `categories` | road distance of the reference period, km |
+| `time` of the same choices, and of their `segments` | all but `categories` | road time of the reference period, minutes |
+| `zone_columns.<column>` of the same choices | all | the column, at the destination |
+| `income_100k` of [work from home](work-location.qmd#work_from_home), in every tier | all | household income / 100,000 |
+| `commute_logsum` of work from home | `linear`, `spline`, `bands` | the logsum of the commute destination choice |
+| `person_columns.<column>` of work from home | all | the column |
+| `terms` of [car ownership](car-ownership.qmd) but `constant` and the three below | all | as its page defines them |
+| `terms.work_accessibility` and `terms.shopping_accessibility` of car ownership | `linear`, `spline`, `bands` | the accessibility logsums |
+| `terms.log_income` of car ownership | `linear`, `spline`, `bands` | the log of household income over 10,000, negative below it |
+| `household_columns.<column>` and `zone_columns.<column>` of car ownership | all | the column, of the household or of its home zone |
+| `accessibility` of [tour frequency](tour-frequency.qmd) | `linear`, `spline`, `bands` | the logsum $A$ |
+| `tours_so_far` and `income` of tour frequency | all | the person's tours so far; household income, floored at 0 |
+| `person_columns`, `household_columns` and `zone_columns` of tour frequency | all | the column, `zone_columns` of the home zone |
+| `duration`, `return_hour` and `distance` of [stop frequency](stops.qmd#frequency) and [number](stops.qmd#number) | all | as its page defines them |
+| `person_columns`, `household_columns` and `zone_columns` of stop frequency and number | all | the column, `zone_columns` of the home zone |
+| `location.impedance.<mode>` of [stop location](stops.qmd#location) | all but `categories` | the detour of a zone on a leg |
+| `person_columns` and `zone_columns` of [departure time and mode](departure-mode.qmd#person-columns) | all | the column, `zone_columns` of the primary destination |
+| `distance.<mode>` of [departure time and mode](departure-mode.qmd#distance) | all but `categories` | road distance of the leg in the reference period, km |
+| a `zone_columns.<column>` above that names a logsum [measure](settings.qmd#accessibility) | `linear`, `spline`, `bands` | the measure, at the home zone |
+
+Pairs of zones without a road path are 10,000 km and 10,000 minutes apart, but in the `distance` terms of departure
+time and mode, where they take no term.

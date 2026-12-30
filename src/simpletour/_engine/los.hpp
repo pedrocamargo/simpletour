@@ -17,8 +17,12 @@ enum RoadField { R_TIME, R_DISTANCE, R_TOLL, N_ROAD };
 enum TransitField { T_IVT, T_WAIT, T_WALK, T_BOARDINGS, N_TRANSIT };
 enum Term {
     CAR_TIME, CAR_PASSENGER_TIME, COST, TRANSIT_IVT, TRANSIT_WAIT, TRANSIT_WALK, TRANSIT_BOARDING, WALK_TIME,
-    BIKE_TIME, ACCESS_CAR_TIME, PARKING_SHARE, PASSENGER_COST_SHARE, N_TERMS
+    BIKE_TIME, ACCESS_CAR_TIME, PARKING_SHARE, PASSENGER_COST_SHARE, LOG_COST, COST_INCOME_ELASTICITY,
+    INCOME_REFERENCE, COST_DISTANCE_ELASTICITY, COST_DISTANCE_REFERENCE, COST_DISTANCE_MINIMUM, N_TERMS
 };
+// The estimated terms: those before PARKING_SHARE, then LOG_COST
+constexpr int N_ESTIMATED = PARKING_SHARE + 1;
+inline int estimated_term(int t) { return t < PARKING_SHARE ? t : LOG_COST; }
 enum LosParam { OPERATING_COST_PER_KM, WALK_SPEED_KMH, BIKE_SPEED_KMH, MAX_WALK_KM, MAX_BIKE_KM };
 enum FareParam { FARE_BASE, FARE_PER_EXTRA_BOARDING, FARE_PER_KM, N_FARE };
 
@@ -57,6 +61,7 @@ struct TransitCoef {
 struct LegCoef {
     float time, km, toll;     // car legs
     float km_active, max_km;  // walk and bike legs, and the bike leg of bike-and-ride
+    float paid_km, paid_toll;  // car legs: what the traveller pays, in currency, per km and per unit of toll
 };
 
 inline TransitCoef transit_coefficients(const double* c, const double* fare) {
@@ -77,11 +82,12 @@ inline LegCoef leg_coefficients(int kind, const double* c, const double* L, doub
     auto f = [](double x) { return static_cast<float>(x); };
     switch (kind) {
         case CAR_DRIVER:
-            return {f(c[CAR_TIME]), f(cost_km), f(cost), 0.f, 0.f};
+            return {f(c[CAR_TIME]), f(cost_km), f(cost), 0.f, 0.f, f(L[OPERATING_COST_PER_KM]), 1.f};
         case CAR_PASSENGER:
-            return {f(c[CAR_PASSENGER_TIME]), f(share * cost_km), f(share * cost), 0.f, 0.f};
+            return {f(c[CAR_PASSENGER_TIME]), f(share * cost_km), f(share * cost), 0.f, 0.f,
+                    f(share * L[OPERATING_COST_PER_KM]), f(share)};
         case PARK_AND_RIDE:
-            return {f(c[ACCESS_CAR_TIME]), f(cost_km), f(cost), 0.f, 0.f};
+            return {f(c[ACCESS_CAR_TIME]), f(cost_km), f(cost), 0.f, 0.f, f(L[OPERATING_COST_PER_KM]), 1.f};
         case KISS_AND_RIDE:  // the passenger's time only
             return {f(c[ACCESS_CAR_TIME]), 0.f, 0.f, 0.f, 0.f};
         case WALK:
@@ -106,6 +112,11 @@ inline float car_leg(float time, float distance, float toll, float k_time, float
 // The flat fare of a leg from fare zone a to fare zone b of n
 inline float flat_fare(const TransitCoef& k, int32_t a, int32_t b, int32_t n) {
     return k.zone_fare ? k.zone_fare[a * n + b] : k.fare_flat;
+}
+
+// What a car leg pays, in currency
+inline float car_paid(float distance, float toll, const LegCoef& k) {
+    return k.paid_km * bounded(distance) + k.paid_toll * bounded(toll);
 }
 
 // road_km: road distance of the same leg and period, the basis of the distance fare. flat: the flat fare's utility,

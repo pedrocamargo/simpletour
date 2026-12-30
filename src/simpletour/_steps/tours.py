@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour._data.containers import Tours
-from simpletour._steps import destination, frequency, logsums
+from simpletour._data.containers import OutOfHomeTours, Tours
+from simpletour._steps import destination, frequency, logsums, measures
 from simpletour._steps.cars import log_income
 
 if TYPE_CHECKING:
@@ -35,7 +35,9 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
     prices that the choice of departure time and mode leaves.
     """
     settings, population = ctx.settings, ctx.population
-    ctx.tours = Tours.empty(0)  # the earlier run's, which nothing reads any more
+    ctx.tours, ctx.out_of_home = Tours.empty(0), OutOfHomeTours.empty(0)  # the earlier run's, which nothing reads
+    with timer("logsums"):  # with fixed long-term decisions, this starts the demand iteration
+        measures.prepare(ctx, renew=not ctx.measures_current)
     household = population.household_index
     home = population.home_zone[household]
     segment = ctx.person_segment(ctx.segment)
@@ -74,7 +76,8 @@ def run(ctx: ModelContext, timer: Callable[[str], AbstractContextManager[object]
             persons = np.arange(len(population.person_id))
             hold(index)
             with timer("frequency"):
-                access = logsums.accessibility(ctx, index)[home, segment]
+                logsums.accessibility(ctx, index)
+                access = logsums.chooser_accessibility(ctx, index, home, segment, persons=persons)
         with timer("frequency"):
             makers = frequency.run(ctx, index, persons, access, tours_so_far, income)
             person = np.concatenate(makers)

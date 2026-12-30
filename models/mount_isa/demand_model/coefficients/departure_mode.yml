@@ -4,6 +4,7 @@
 # in-vehicle times (NCHRP 716), wait, walk and boarding weights and parking shares (Sydney Strategic Travel
 # Model, RAND RR-1130), value of time (TMR Cost-benefit Analysis Manual 2011). Destination logsums leave out
 # person_columns, so for adults they describe a male licence holder.
+# `distance` and the table of `mode_departure` come from that model with simpletour 0.7.
 
 nesting:
   all:
@@ -45,6 +46,9 @@ constants:
 person_columns:
   car_driver: {no_licence: -1.7916}
   bike: {sex: -1.1937}
+# Walks of up to 1 km take no term, an assumption; each further km of a leg adds Toowoomba's term per km of walking
+distance:
+  walk: {form: spline, knots: [1], values: [0.0, -0.1439]}
 departure:
   work:
     out_hour: [-2.5562, -2.5562, -1.663, -1.1325, -0.6019, -0.6332, -1.226, -1.1532, -1.0804, -1.0075, -0.8111, -0.6147, -0.4183,
@@ -89,3 +93,4 @@ departure:
     duration: [-0.4894, 0.0, -0.1438, -0.3844, -0.6249, -1.2091, -1.7932, -1.9448, -2.0965, -1.7883, -6.7858, -5.0122, -3.2387,
       -3.2387, -3.2387, -3.2387, -3.2387, -3.2387, -3.2387, -3.2387, -3.2387, -3.2387, -3.2387, -3.2387]
 person_type_departure: null
+mode_departure: mode_departure.csv # shifts of the car driver's departure hours

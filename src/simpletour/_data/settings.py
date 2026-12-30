@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,9 +19,11 @@ import yaml
 from simpletour import _keys as keys
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
+from simpletour._data.containers import STOP_NAMES
 from simpletour._data.landuse import LandUse, Source, _read_database, read_table
 from simpletour._data.modes import ModeTable, load_modes
 from simpletour._data.population import LAYOUT_COLUMNS, check_columns
+from simpletour._forms import BY, FORMS, Term, parts
 
 # The usual location of the tours of a known purpose: the zone that work or school location chooses
 USUAL_LOCATIONS = {"work": "work", "education": "school"}
@@ -37,14 +39,18 @@ PERSON_TYPE_RULES = (
     {"type": "non_worker"},
 )
 DEPARTURE_TERMS = ("out_hour", "ret_hour", "duration")
+OUT_OF_HOME_DURATIONS = 4  # hours away: 0, 1, 2 and 3 or more
+OUT_OF_HOME_MOST = 9  # out-of-home tours of a person, which tour ids hold in one digit
 LOT_PRICING = {"max_iterations": 20, "tolerance": 0.01}  # defaults of shadow_pricing in departure_mode.yml
 PARKING_KEYS = ("parking_rate_column", "parking_cap_column", "free_parking_column")  # optional keys of skims
+MEASURE_MODES = ("car", "transit", "walk", "bike")  # of the accessibility measures
 CAR_TERMS = (
     "constant",
     "adults",
     "workers",
     "children",
     "log_income",
+    "income",
     "work_accessibility",
     "shopping_accessibility",
 )
@@ -69,6 +75,38 @@ class Period:
     start: int
     end: int
     transit_period: str
+
+
+@dataclass(frozen=True)
+class Measure:
+    """An accessibility measure of the settings' `accessibility`, a value per zone that the coefficient files read as a
+    zone column
+
+    Either the land-use `column` summed over the zones within `minutes` by `mode` in `period`, or the destination logsum
+    of `purpose` for households of `car_sufficiency`.
+
+    Attributes
+    ----------
+    column : str
+        The land-use column that is summed; empty for a logsum.
+    minutes : float
+        The most a zone may be away.
+    mode : str
+        `car`, `transit`, `walk` or `bike`.
+    period : str
+        The period whose skims are read.
+    purpose : str or None
+        `logsum`, a purpose without a usual location.
+    car_sufficiency : int
+        0, 1 or 2, of the logsum.
+    """
+
+    column: str = ""
+    minutes: float = 0.0
+    mode: str = ""
+    period: str = ""
+    purpose: str | None = None
+    car_sufficiency: int = 2
 
 
 @dataclass(frozen=True)
@@ -147,6 +185,10 @@ class Settings:
         `skims.intrazonal_ratio`.
     parking_cost_column, parking_rate_column, parking_cap_column, free_parking_column : str or None
         The land-use columns of `skims`.
+    districts : str or None
+        `districts`, the land-use column of district ids.
+    accessibility : dict
+        `accessibility`, the accessibility measures by name, each a [](`~simpletour.Measure`).
     """
 
     folder: Path
@@ -177,6 +219,8 @@ class Settings:
     parking_rate_column: str | None
     parking_cap_column: str | None
     free_parking_column: str | None
+    districts: str | None
+    accessibility: dict[str, Measure]
     # Derived, as the engine takes them
     _max_tours: np.ndarray
     _purpose_codes: np.ndarray
@@ -203,7 +247,9 @@ class DepartureModeCoefficients:
     """
 
     mode_terms: np.ndarray  # with the cost of the first income band
-    cost_by_band: np.ndarray  # float64 (purposes, bands): the cost of each income band; one band where all are equal
+    # float64 (purposes, bands): the cost of each income band; one band where all are equal and no purpose has a
+    # cost_income_elasticity
+    cost_by_band: np.ndarray
     asc: np.ndarray
     nest_scale: np.ndarray
     time_scale: np.ndarray
@@ -214,7 +260,20 @@ class DepartureModeCoefficients:
     out_hour_pt: np.ndarray
     ret_hour_pt: np.ndarray
     duration_pt: np.ndarray
-    person_columns: dict[str, dict[str, float]]
+    segment_by: str | None  # what `segment_departure` shifts the hour terms by
+    segment_values: tuple[int, ...]
+    # float64 (purposes, 1 + segment values, 24): what each segment adds to the hour terms; the first row, of the
+    # others, is 0
+    out_hour_seg: np.ndarray
+    ret_hour_seg: np.ndarray
+    duration_seg: np.ndarray
+    # float64 (purposes, modes, 24): what each mode adds to the purpose's hour terms
+    out_hour_mode: np.ndarray
+    ret_hour_mode: np.ndarray
+    duration_mode: np.ndarray
+    person_columns: dict[str, dict[str, dict]]  # {mode: {column: term}}
+    zone_columns: dict[str, dict[str, dict]]  # {mode: {land-use column of the destination: term}}
+    distance: dict[str, dict]  # {mode: term of the road km of each leg}
     shadow_pricing: dict[str, float]  # of the park-and-ride lots
 
 
@@ -229,6 +288,7 @@ class Coefficients:
     tour_frequency: dict
     tour_destination: dict
     stops: dict
+    out_of_home: dict = field(default_factory=dict)  # empty: no out-of-home tours
 
 
 class _Loader(yaml.SafeLoader):
@@ -299,9 +359,11 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     """Validate a coefficient entry against `spec`, reading missing terms as zero
 
     `spec` is `float` or `int` (a number), `n` (a list of n numbers; 0: one or more), `[n]` (a number, or a list of
-    one for each of n income bands; read as the list), a dict of specs (those keys only) or a tuple (allowed keys or
-    None, spec of each value, what a key is called).
+    one for each of n income bands; read as the list), a `Term` (a number or a functional form), a dict of specs (those
+    keys only) or a tuple (allowed keys or None, spec of each value, what a key is called).
     """
+    if isinstance(spec, (Term, Segments, DistrictPairs, SizeForm, SizeScale, FirstOf)):
+        return spec.parse(value, where)
     if isinstance(spec, dict):
         value = check_mapping(value, where, spec)
         return {k: _fill(value.get(k), s, _sub(where, k)) for k, s in spec.items()}
@@ -309,6 +371,8 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
         allowed, item, what = spec
         value = check_mapping(value, where, allowed, what=what)
         return {k: _fill(v, item, _sub(where, k)) for k, v in value.items()}
+    if (spec is float or isinstance(spec, list)) and isinstance(value, dict) and "by" in value:
+        raise ValueError(f"{where}: takes no `by`: it is a number, the same for every chooser")
     if spec is float or spec is int:
         return spec() if value is None else check_number(value, where, spec)
     if isinstance(spec, list):
@@ -322,13 +386,109 @@ def _fill(value: Any, spec: Any, where: str) -> Any:
     return [check_number(v, where) for v in values]
 
 
+class FirstOf:
+    """The spec of a list of n numbers or more, of which the first n are read; missing, n zeros"""
+
+    def __init__(self, n: int):
+        self.n = n
+
+    def parse(self, value: Any, where: str) -> list[float]:
+        values = [0.0] * self.n if value is None else value
+        if not isinstance(values, list) or len(values) < self.n:
+            raise ValueError(f"{where}: expected a list of at least {self.n} numbers")
+        return [check_number(v, where) for v in values][: self.n]
+
+
+class SizeForm:
+    """The spec of a location entry's `size_form`: log_sum (default) or separate"""
+
+    def parse(self, value: Any, where: str) -> str:
+        if value not in (None, "log_sum", "separate"):
+            raise ValueError(f"{where}: expected log_sum or separate, got {value!r}")
+        return value or "log_sum"
+
+
+class SizeScale:
+    """The spec of a location entry's `size_scale`, the coefficient of the log of its size: above 0, by default 1"""
+
+    def parse(self, value: Any, where: str) -> float:
+        scale = 1.0 if value is None else check_number(value, where)
+        if scale <= 0:
+            raise ValueError(f"{where}: must be above 0")
+        return scale
+
+
+class Segments:
+    """The spec of a location entry's `segments`: other terms for the choosers of some segments
+
+    `by` is income_band (1 to the number of bands), person_type (a name of the settings), car_sufficiency (0 no car,
+    1 fewer cars than adults, 2 at least one per adult) or an integer column of the persons or households table, whose
+    codes are the segments; `values` maps a segment to its `distance`, `time` and `same_district` terms, which replace
+    those of the entry for its choosers. Parsed: {"by": ..., "values": {segment: {key: term}}}, with only the keys a
+    segment gives.
+    """
+
+    BY = BY
+
+    def __init__(self, terms: dict[str, Term | type], segments: dict[str, tuple]):
+        self.terms, self.segments = terms, segments
+
+    def parse(self, value: Any, where: str) -> dict:
+        value = check_mapping(value, where, ("by", "values"))
+        if not value.get("values"):
+            return {"by": None, "values": {}}
+        by = value.get("by")
+        if not isinstance(by, str):
+            raise ValueError(f"{where}.by: expected one of {', '.join(self.BY)} or a population column, got {by!r}")
+        allowed = self.segments.get(by)  # None: the codes of a population column
+        values = check_mapping(value.get("values"), f"{where}.values")
+        out = {}
+        for segment, entry in values.items():
+            if allowed is None:
+                segment = check_number(segment, f"{where}.values: a code of the population column {by!r}", int)
+            elif segment not in allowed:
+                expected = ", ".join(map(str, allowed))
+                raise ValueError(f"{where}.values: unknown {by} {segment!r}; expected one of {expected}")
+            entry = check_mapping(entry, _sub(f"{where}.values", segment), tuple(self.terms))
+            out[segment] = {k: _fill(v, self.terms[k], _sub(f"{where}.values.{segment}", k)) for k, v in entry.items()}
+        return {"by": by, "values": out}
+
+
+class DistrictPairs:
+    """The spec of a location entry's `district_pairs`: a list of {from, to, value}, the utility of a zone of district
+    `to` for a chooser of district `from`. Parsed: a tuple of (from, to, value).
+    """
+
+    def parse(self, value: Any, where: str) -> tuple[tuple[int, int, float], ...]:
+        keys = {"from": int, "to": int, "value": float}
+        pairs = []
+        for i, pair in enumerate(check_list([] if value is None else value, where)):
+            pair = check_mapping(pair, _sub(where, i), keys, keys)
+            pairs.append(tuple(check_number(pair[k], _sub(_sub(where, i), k), kind) for k, kind in keys.items()))
+        return tuple(pairs)
+
+
 def _merge_purpose(section: dict, purpose: str) -> dict:
     """The `all` entry with the purpose's on top, key by key, one level deep"""
     entry = dict(section.get("all") or {})
     for key, new in (section.get(purpose) or {}).items():
         old = entry.get(key)
-        entry[key] = old | new if isinstance(old, dict) and isinstance(new, dict) else new
+        whole = ("form",) if key == "segments" else ("form", "by")
+        mergeable = isinstance(old, dict) and isinstance(new, dict) and not any(k in old or k in new for k in whole)
+        entry[key] = old | new if mergeable else new  # a functional form or `by` replaces the term as a whole
     return entry
+
+
+def _by_columns(node: Any) -> Iterator[str]:
+    """The population columns that the `by` terms under `node` of the parsed coefficients read"""
+    if not isinstance(node, dict):
+        return
+    if node.get("form") == "by":
+        if node["by"] not in BY:
+            yield node["by"]
+    else:
+        for value in node.values():
+            yield from _by_columns(value)
 
 
 def _named(own: Iterable[str], known: Iterable[str]) -> tuple[str, ...]:
@@ -339,7 +499,7 @@ def _named(own: Iterable[str], known: Iterable[str]) -> tuple[str, ...]:
 
 def _by_purpose(
     value: Any,
-    spec: dict,
+    spec: dict | tuple,
     purposes: Iterable[str],
     where: str,
     allowed: Iterable[str],
@@ -364,9 +524,25 @@ def wfh_tiers(work_from_home: dict) -> dict[str, dict]:
     return {"home": work_from_home, **work_from_home["hybrid"]}
 
 
-def _check_size(size: dict[str, float] | None, where: str) -> None:
-    if not size or min(size.values()) < 0 or max(size.values()) == 0:
+def _check_size(size: dict[str, float] | None, where: str, form: str = "log_sum") -> None:
+    if form == "separate":  # coefficients of either sign
+        if not size:
+            raise ValueError(f"{where}: a size term needs a column")
+    elif not size or min(size.values()) < 0 or max(size.values()) == 0:
         raise ValueError(f"{where}: a size term needs non-negative coefficients, at least one of them positive")
+
+
+def _check_districts(settings: Settings, landuse: LandUse, where: str, entry: dict) -> None:
+    """The district terms of a location entry need `districts`, and ids of its column"""
+    pairs = entry["district_pairs"]
+    if not pairs and not any(own.get("same_district") for own in (entry, *entry["segments"]["values"].values())):
+        return
+    if settings.districts is None:
+        raise ValueError(f"{where}: same_district and district_pairs need districts in {settings.file}")
+    ids = set(landuse.column(settings.districts).tolist())
+    for district in (d for pair in pairs for d in pair[:2]):
+        if district not in ids:
+            raise ValueError(f"{where}.district_pairs: no zone of district {district} in column {settings.districts!r}")
 
 
 def _load_fare_table(value: Any, where: str, folder: Path) -> FareTable:
@@ -484,13 +660,15 @@ def _fare_classes(
     return numbers, fare_class, tuple(tuple(table for _, table in of_class) for of_class in classes)
 
 
-def load_settings(path: str | Path) -> Settings:
+def load_settings(path: str | Path, extra: dict | None = None) -> Settings:
     """Read and validate a settings file
 
     Parameters
     ----------
     path : str or Path
         The YAML settings file; relative paths in it resolve from its folder.
+    extra : dict, optional
+        Top-level keys that take the place of the file's.
 
     Returns
     -------
@@ -510,8 +688,10 @@ def load_settings(path: str | Path) -> Settings:
         "population",
         "skims",
     )
-    optional = ("nests", "transit_periods", "transit_groups", "long_term_decisions", "logsum_memory")
-    cfg = check_mapping(_read_yaml(path), file, (*top, *optional), top)
+    optional = ("nests", "transit_periods", "transit_groups", "long_term_decisions", "logsum_memory", "districts")
+    optional += ("accessibility",)
+    raw = _read_yaml(path) if extra is None else _read_yaml(path) | extra
+    cfg = check_mapping(raw, file, (*top, *optional), top)
 
     def section(value: Any, where: str, required: tuple[str, ...], optional: tuple[str, ...] = ()) -> dict:
         return check_mapping(value, f"{file}: {where}", (*required, *optional), required)
@@ -661,6 +841,36 @@ def load_settings(path: str | Path) -> Settings:
         if location not in ("work", "school", None) or (location and list(usual.values()).count(location) > 1):
             raise ValueError(f"{file}: {where}.usual_location: expected work or school, of no other purpose")
 
+    accessibility = {}
+    for name, entry in check_mapping(cfg.get("accessibility"), f"{file}: accessibility").items():
+        where = f"accessibility.{name}"
+        if not isinstance(name, str):
+            raise ValueError(f"{file}: accessibility: expected a measure named with text, got {name!r}")
+        if isinstance(entry, dict) and "logsum" in entry:
+            entry = section(entry, where, ("logsum",), ("car_sufficiency",))
+            purpose = entry["logsum"]
+            if purpose not in usual or usual[purpose] is not None:
+                raise ValueError(
+                    f"{file}: {where}.logsum: expected a purpose without a usual location, got {purpose!r}"
+                )
+            sufficiency = number(entry.get("car_sufficiency", 2), f"{where}.car_sufficiency", int)
+            if not 0 <= sufficiency < terms.N_SEGMENTS:
+                raise ValueError(f"{file}: {where}.car_sufficiency: expected 0, 1 or 2")
+            accessibility[name] = Measure(purpose=purpose, car_sufficiency=sufficiency)
+        else:
+            entry = section(entry, where, ("column", "minutes", "mode"), ("period",))
+            if entry["mode"] not in MEASURE_MODES:
+                raise ValueError(f"{file}: {where}.mode: expected one of {', '.join(MEASURE_MODES)}")
+            if "period" in entry and entry["mode"] in ("walk", "bike"):
+                raise ValueError(f"{file}: {where}.period: the walk and bike skims have no periods")
+            period = entry.get("period", skims["reference_period"])
+            if period not in period_names:
+                raise ValueError(f"{file}: {where}.period: unknown period {period!r}")
+            minutes = number(entry["minutes"], f"{where}.minutes")
+            if minutes <= 0:
+                raise ValueError(f"{file}: {where}.minutes: must be positive")
+            accessibility[name] = Measure(entry["column"], minutes, entry["mode"], period)
+
     intrazonal_ratio = number(skims.get("intrazonal_ratio", 0.5), "skims.intrazonal_ratio")
     if intrazonal_ratio <= 0:
         raise ValueError(f"{file}: skims.intrazonal_ratio: must be positive")
@@ -697,6 +907,8 @@ def load_settings(path: str | Path) -> Settings:
         intrazonal_ratio=intrazonal_ratio,
         parking_cost_column=skims["parking_cost_column"],
         **{key: skims.get(key) for key in PARKING_KEYS},
+        districts=cfg.get("districts"),
+        accessibility=accessibility,
         _max_tours=np.array(max_tours, np.int8),
         _purpose_codes=np.array(list(codes.values()), np.int64),
         _accessibility_purpose=list(purposes).index("shopping") if "shopping" in purposes else -1,
@@ -772,7 +984,13 @@ def load_zone_fares(settings: Settings, landuse: LandUse, stations: Stations) ->
     return ZoneFares(fare, index[: len(landuse.zone_ids)], index[len(landuse.zone_ids) :])
 
 
-def load_coefficients(settings: Settings, landuse: LandUse, population: bool = True) -> Coefficients:
+def load_coefficients(
+    settings: Settings,
+    landuse: LandUse,
+    population: bool = True,
+    out_of_home: bool = True,
+    frames: tuple | None = None,
+) -> Coefficients:
     """Read and validate the coefficient files
 
     Parameters
@@ -783,6 +1001,10 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         Must have every land-use column that the settings and coefficient files name.
     population : bool, default True
         Check that the household and person columns that the files name are complete numbers, which reads those tables.
+    out_of_home : bool, default True
+        Read out_of_home.yml.
+    frames : tuple of (pandas.DataFrame, pandas.DataFrame), optional
+        The households and persons to check, in place of the files of the settings.
 
     Returns
     -------
@@ -794,6 +1016,13 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     needed += [("population.school_levels", f"enrol_{level}") for level in settings.school_levels]
     parking = {key: column for key in PARKING_KEYS if (column := getattr(settings, key))}
     needed += [(f"skims.{key}", column) for key, column in parking.items()]
+    if settings.districts is not None:
+        needed.append(("districts", settings.districts))
+    for name, measure in settings.accessibility.items():
+        if name in landuse.columns:
+            raise ValueError(f"{settings.file}: accessibility.{name}: land use has a column of this name")
+        if measure.column:
+            needed.append((f"accessibility.{name}.column", measure.column))
     for key, column in needed:
         if column not in landuse.columns:
             raise ValueError(f"{settings.file}: {key}: land use has no numeric column {column!r}")
@@ -810,24 +1039,68 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         raise ValueError(f"{settings.file}: coefficients: no folder {folder}")
     columns = (tuple(landuse.columns), float, "numeric land-use column")
     named = (None, float, "column")
-    location = {"logsum": float, "distance": {"linear": float, "log": float}, "intrazonal": float}
+    impedance = tuple(form for form in FORMS if form != "categories")
+    segments = {
+        "income_band": tuple(range(1, len(settings.income_bands) + 2)),
+        "person_type": settings.person_types,
+        "car_sufficiency": tuple(range(terms.N_SEGMENTS)),
+    }
+    # The zone columns at the home zone, and those of the location choices, which the logsum measures would loop into
+    logsum_measures = [name for name, measure in settings.accessibility.items() if measure.purpose is not None]
+    home_names = (*landuse.columns, *settings.accessibility)
+    home_what = "numeric land-use column or accessibility measure"
+    location_names = tuple(name for name in home_names if name not in logsum_measures)
+
+    # Of each `by` of BY, the data code of each of its codes
+    by = {
+        "income_band": {band: band - 1 for band in segments["income_band"]},
+        "person_type": {name: i for i, name in enumerate(settings.person_types)},
+        "car_sufficiency": {cars: cars for cars in segments["car_sufficiency"]},
+    }
+    impedances = {
+        "distance": Term(forms=impedance, default="linear_log", by=by),
+        "time": Term(forms=impedance, by=by),
+    }
+    location = {
+        "size_form": SizeForm(),
+        "size_scale": SizeScale(),
+        "logsum": float,
+        **impedances,
+        "intrazonal": float,
+        "same_district": float,
+        "district_pairs": DistrictPairs(),
+        "segments": Segments(impedances | {"same_district": float}, segments),
+    }
     shadow = {"max_iterations": int, "tolerance": float, "damping": float}
 
     def location_file(file: str, spec: dict) -> dict:
-        raw = check_mapping(_read_yaml(folder / file), file)
-        check_mapping(raw.get("shadow_pricing"), f"{file}: shadow_pricing", required=shadow)
-        return _fill(raw, spec | {"shadow_pricing": shadow}, file)
+        if (folder / file).is_file() or any(settings.usual_location):
+            raw = check_mapping(_read_yaml(folder / file), file)
+        else:  # no usual locations, as of visitors
+            raw = {"shadow_pricing": dict.fromkeys(shadow, 0)}
+        where = f"{file}: shadow_pricing"
+        pricing = dict(check_mapping(raw.get("shadow_pricing"), where, ("method", *shadow), required=shadow))
+        method = pricing.pop("method", "prices")
+        if method not in ("prices", "cap"):
+            raise ValueError(f"{where}.method: expected prices or cap, got {method!r}")
+        filled = _fill(raw | {"shadow_pricing": pricing}, spec | {"shadow_pricing": shadow}, file)
+        filled["shadow_pricing"]["method"] = method
+        return filled
 
+    before_cars = {name: by[name] for name in ("income_band", "person_type")}  # cars are chosen after
     wfh = {
         "constant": float,
         "part_time": float,
-        "income_100k": float,
-        "commute_logsum": float,
+        "income_100k": Term(by=before_cars),
+        # forms defined at negative logsums
+        "commute_logsum": Term(forms=("linear", "spline", "bands"), by=before_cars),
         "sector": dict.fromkeys(settings.sectors, float),
-        "person_columns": named,
+        "person_columns": (None, Term(by=before_cars), "column"),
+        "zone_columns": (home_names, Term(by=before_cars), home_what),
     }
     wfh["hybrid"] = (None, wfh | {"commute_probability": float}, "tier")
-    commute = location | {"sector_size": (settings.sectors, columns, "sector"), "zone_columns": columns}
+    zonal = (location_names, Term(), home_what)
+    commute = location | {"sector_size": (settings.sectors, columns, "sector"), "zone_columns": zonal}
     work = location_file("work_location.yml", {"work_from_home": wfh, "commute": commute})
     for name, tier in work["work_from_home"]["hybrid"].items():
         where = f"work_location.yml: work_from_home.hybrid.{name}"
@@ -836,17 +1109,23 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         if not 0 < tier["commute_probability"] < 1:
             raise ValueError(f"{where}.commute_probability: must be between 0 and 1")
     for sector in settings.sectors:
-        _check_size(work["commute"]["sector_size"].get(sector), f"work_location.yml: commute.sector_size.{sector}")
+        size, where = work["commute"]["sector_size"].get(sector), f"work_location.yml: commute.sector_size.{sector}"
+        _check_size(size, where, work["commute"]["size_form"])
 
-    levels = (settings.school_levels, {"size": columns} | location, "school level")
+    levels = (settings.school_levels, {"size": columns} | location | {"zone_columns": zonal}, "school level")
     school = location_file("school_location.yml", {"levels": levels})
     for level in settings.school_levels:
-        _check_size(school["levels"].get(level, {}).get("size"), f"school_location.yml: levels.{level}.size")
+        entry = school["levels"].get(level, {})
+        _check_size(entry.get("size"), f"school_location.yml: levels.{level}.size", entry.get("size_form"))
 
+    of_household = {"income_band": by["income_band"]}
+    by_cars, logsum_forms = Term(width=4, by=of_household), ("linear", "spline", "bands")  # which may be negative
+    of_cars = Term(4, forms=logsum_forms, by=of_household)
+    accessibility = dict.fromkeys(("work_accessibility", "shopping_accessibility"), of_cars)
     car_spec = {
-        "terms": dict.fromkeys(CAR_TERMS, 4),
-        "household_columns": (None, 4, "column"),
-        "zone_columns": (tuple(landuse.columns), 4, "numeric land-use column"),
+        "terms": dict.fromkeys(CAR_TERMS, by_cars) | {"constant": 4, "log_income": of_cars} | accessibility,
+        "household_columns": (None, by_cars, "column"),
+        "zone_columns": (home_names, by_cars, home_what),
     }
     car = _fill(_read_yaml(folder / "car_ownership.yml"), car_spec, "car_ownership.yml")
 
@@ -854,12 +1133,13 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     frequency_spec = {
         "constant": 0,
         "person_type": dict.fromkeys(_named(settings.person_types, terms.PERSON_TYPES), float),
-        "accessibility": float,
-        "tours_so_far": float,
+        "accessibility": Term(forms=logsum_forms, by=by),
+        "tours_so_far": Term(by=by),
         "log_income": float,
-        "person_columns": named,
-        "household_columns": named,
-        "zone_columns": columns,
+        "income": Term(by=by),
+        "person_columns": (None, Term(by=by), "column"),
+        "household_columns": (None, Term(by=by), "column"),
+        "zone_columns": (home_names, Term(by=by), home_what),
     }
     file = "tour_frequency.yml"
     frequency = _by_purpose(_read_yaml(folder / file), frequency_spec, settings.purposes, file, purposes)
@@ -870,19 +1150,43 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     usual = dict(zip(settings.purposes, settings.usual_location, strict=True))
     destination = _by_purpose(
         _read_yaml(folder / file),
-        {"size": columns} | location | {"zone_columns": columns, "zone_constants": (None, float, "zone")},
+        {"size": columns} | location | {"zone_columns": zonal, "zone_constants": (None, float, "zone")},
         [p for p in settings.purposes if usual[p] is None],
         file,
         [p for p in purposes if usual.get(p, USUAL_LOCATIONS.get(p)) is None],
     )
     zone_ids = set(landuse.zone_ids.tolist())
     for purpose, entry in destination.items():
-        _check_size(entry["size"], f"{file}: {purpose}.size")
+        _check_size(entry["size"], f"{file}: {purpose}.size", entry["size_form"])
         for zone in entry["zone_constants"]:
             if zone not in zone_ids:
                 raise ValueError(f"{file}: {purpose}.zone_constants: unknown zone id {zone!r}")
 
-    departure = _load_departure_mode(settings)
+    choices = [("work_location.yml: commute", work["commute"])]
+    choices += [(f"school_location.yml: levels.{level}", entry) for level, entry in school["levels"].items()]
+    choices += [(f"{file}: {purpose}", entry) for purpose, entry in destination.items()]
+    for where, entry in choices:
+        if entry["size_form"] == "separate" and entry["size_scale"] != 1:
+            raise ValueError(f"{where}.size_scale: size_form separate has no log of a sum to scale")
+        _check_districts(settings, landuse, where, entry)
+
+    departure = _load_departure_mode(settings, landuse, by)
+    stops = _load_stops(settings, columns, (home_names, home_what), by)
+    away = _load_out_of_home(settings, columns, (home_names, home_what), by, stops) if out_of_home else {}
+    out_numbers = list(away["number"].values()) if away else []
+
+    at_home = [("car_ownership.yml", car), *(("tour_frequency.yml", entry) for entry in frequency.values())]
+    at_home += [("work_location.yml", tier) for tier in wfh_tiers(work["work_from_home"]).values()]
+    stop_terms = [*stops["frequency"].values(), *stops["number"].values()]
+    at_home += [("stops.yml", entry) for entry in stop_terms]
+    at_home += [("out_of_home.yml", entry) for entry in out_numbers]
+    for where, entry in at_home:
+        for name, term in entry["zone_columns"].items():
+            if name in logsum_measures and any(part["form"] not in logsum_forms for _, part in parts(term)):
+                expected = ", ".join(logsum_forms)
+                raise ValueError(
+                    f"{where}: zone_columns.{name}: a logsum may be negative: expected a form of {expected}"
+                )
     person, household, either = ("person",), ("household",), ("person", "household")
     named: list[tuple[str, tuple[str, ...], str]] = []  # population columns: file, tables, name
     for tier in wfh_tiers(work["work_from_home"]).values():
@@ -890,11 +1194,37 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
     named += [("car_ownership.yml", household, name) for name in car["household_columns"]]
     for entry in frequency.values():
         named += [("tour_frequency.yml", person, name) for name in entry["person_columns"]]
-        named += [("tour_frequency.yml", household, name) for name in entry["household_columns"]]
+        own = [name for name in entry["household_columns"] if name != "car_sufficiency"]  # which frequency derives
+        named += [("tour_frequency.yml", household, name) for name in own]
     for columns_of_mode in departure.person_columns.values():
         named += [("departure_mode.yml", either, name) for name in columns_of_mode]
+    for entry in stop_terms:
+        named += [("stops.yml", person, name) for name in entry["person_columns"]]
+        named += [("stops.yml", household, name) for name in entry["household_columns"]]
+    for entry in out_numbers:
+        named += [("out_of_home.yml", either, name) for name in entry["person_columns"]]
+    by_column: list[tuple[str, tuple[str, ...], str]] = [
+        (f"{where}.segments.by", either, by)
+        for where, entry in choices
+        if (by := entry["segments"]["by"]) and by not in Segments.BY
+    ]
+    if departure.segment_by not in (None, "income_band", "car_sufficiency"):
+        by_column.append(("departure_mode.yml: segment_departure.by", either, departure.segment_by))
+    mode_columns = {"person_columns": departure.person_columns, "zone_columns": departure.zone_columns}
+    for file, tables, node in (
+        ("work_location.yml", either, work),
+        ("school_location.yml", either, school),
+        ("car_ownership.yml", household, car),
+        ("tour_frequency.yml", either, frequency),
+        ("tour_destination.yml", either, destination),
+        ("departure_mode.yml", either, mode_columns),
+        ("stops.yml", either, stops),
+        ("out_of_home.yml", either, away["number"] if away else {}),
+    ):
+        by_column += [(f"{file}: by", tables, name) for name in dict.fromkeys(_by_columns(node))]
     if population:
-        check_columns(settings.households_path, settings.persons_path, named, settings._population_columns)
+        households, persons = frames or (settings.households_path, settings.persons_path)
+        check_columns(households, persons, named, settings._population_columns, integers=by_column)
 
     return Coefficients(
         departure_mode=departure,
@@ -903,27 +1233,51 @@ def load_coefficients(settings: Settings, landuse: LandUse, population: bool = T
         car_ownership=car,
         tour_frequency=frequency,
         tour_destination=destination,
-        stops=_load_stops(settings, columns),
+        stops=stops,
+        out_of_home=away,
     )
 
 
-def _load_stops(settings: Settings, columns: tuple) -> dict:
+def _load_stops(settings: Settings, columns: tuple, home: tuple[tuple[str, ...], str], by: dict) -> dict:
     file = "stops.yml"
-    raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, ("frequency", "purpose", "location"))
+    sections = ("max_per_leg", "frequency", "number", "purpose", "location")
+    raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     named = _named(settings.purposes, keys.PURPOSES)
-    frequency_spec = dict.fromkeys(("constant", "duration", "transit", "active"), 4)
-    frequency = _by_purpose(raw.get("frequency"), frequency_spec, settings.purposes, f"{file}: frequency", named)
+    most = check_number(raw.get("max_per_leg", 1), f"{file}: max_per_leg", int)
+    if not 1 <= most <= len(STOP_NAMES[0]):
+        raise ValueError(f"{file}: max_per_leg: expected 1 to {len(STOP_NAMES[0])}, got {most}")
+
+    def stop_spec(width: int, longer: bool = False) -> dict:  # a coefficient per alternative
+        term = Term(width=width, by=by, longer=longer)
+        numbers = FirstOf(width) if longer else width
+        return {
+            "constant": numbers,
+            "duration": term,
+            "transit": numbers,
+            "active": numbers,
+            "return_hour": term,
+            "distance": term,
+            "person_columns": (None, term, "column"),
+            "household_columns": (None, term, "column"),
+            "zone_columns": (home[0], term, home[1]),
+        }
+
+    # Which legs have a stop, and how many a leg that has one has
+    frequency = _by_purpose(raw.get("frequency"), stop_spec(4), settings.purposes, f"{file}: frequency", named)
+    number_spec = stop_spec(most, longer=True) | {"return_leg": FirstOf(most)}  # max_per_leg can change under them
+    number = _by_purpose(raw.get("number"), number_spec, settings.purposes, f"{file}: number", named)
 
     stops = (named, float, "purpose")
     legs = (named, {"outbound": stops, "return": stops}, "purpose")
     table = _fill(raw.get("purpose"), legs, f"{file}: purpose")
+    impedance = Term(forms=tuple(form for form in FORMS if form != "categories"))
     location_spec = {
-        "impedance": dict.fromkeys(("car", "transit", "walk", "bike"), float),
+        "impedance": dict.fromkeys(("car", "transit", "walk", "bike"), impedance),
         "size": (named, columns, "purpose"),
     }
     location = _fill(raw.get("location"), location_spec, f"{file}: location")
-    for mode, beta in location["impedance"].items():
-        if beta > 0:
+    for mode, term in location["impedance"].items():
+        if term["form"] in ("linear", "log", "box_cox") and term["value"] > 0:
             raise ValueError(f"{file}: location.impedance.{mode}: must not be positive")
     location["size"] = {p: size for p, size in location["size"].items() if p in settings.purposes}
 
@@ -935,17 +1289,148 @@ def _load_stops(settings: Settings, columns: tuple) -> dict:
             weights = {p: w for p, w in given.items() if p in settings.purposes}
             if not given or min(weights.values(), default=0) < 0:
                 raise ValueError(f"{file}: purpose.{tour}.{leg}: needs weights, none negative")
-            total = sum(weights.values()) or 1.0  # 0: the leg has no stops
+            total = math.fsum(weights.values()) or 1.0  # 0: the leg has no stops; fsum, as calibration writes them
             purposes[tour][leg] = {p: w / total for p, w in weights.items()}
             for stop in (p for p, w in weights.items() if w > 0):
                 _check_size(location["size"].get(stop), f"{file}: location.size.{stop}")
-    return {"frequency": frequency, "purpose": purposes, "location": location}
+    return {"max_per_leg": most, "frequency": frequency, "number": number, "purpose": purposes, "location": location}
 
 
-def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
+def usual_purposes(settings: Settings) -> list[str]:
+    """The purposes with a usual location: the anchors of out_of_home.yml without `anchors`"""
+    return [name for name, usual in zip(settings.purposes, settings.usual_location, strict=True) if usual]
+
+
+# out_of_home.yml, empty without the file or with `max_per_tour: 0`. `allowed` is bool (anchor tour's mode, mode),
+# `constant` float64 (purposes, modes), and `departure` by anchor purpose float64[24] by clock hour
+def _load_out_of_home(
+    settings: Settings, columns: tuple, home: tuple[tuple[str, ...], str], by: dict, stops: dict
+) -> dict:
+    file = "out_of_home.yml"
+    path = settings.coefficients_folder / file
+    if not path.is_file():
+        return {}
+    sections = ("anchors", "max_per_tour", "number", "purpose", "destination", "departure", "duration", "mode")
+    raw = check_mapping(_read_yaml(path), file, sections, ("max_per_tour",))
+    most = check_number(raw["max_per_tour"], f"{file}: max_per_tour", int)
+    if most == 0:
+        return {}
+    purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
+    anchors = check_list(raw.get("anchors", usual_purposes(settings)), f"{file}: anchors")
+    for name in anchors:
+        if name not in named:
+            raise ValueError(f"{file}: anchors: unknown purpose {name!r}; expected one of {', '.join(named)}")
+    anchors = [name for name in purposes if name in anchors]  # without the known purposes that the model lacks
+    if not anchors:
+        raise ValueError(f"{file}: anchors: the model has none of these purposes")
+    tours = int(sum(settings._max_tours[purposes.index(name)] for name in anchors))
+    if most < 0 or most * tours > OUT_OF_HOME_MOST:
+        raise ValueError(
+            f"{file}: max_per_tour: expected 0 to {OUT_OF_HOME_MOST // tours}, as a person has at most "
+            f"{OUT_OF_HOME_MOST} out-of-home tours and {tours} anchor tours (max_tours of {settings.file})"
+        )
+
+    modes, table = settings._mode_table.names, settings._mode_table
+    term = Term(width=most, by=by)
+    number_spec = {
+        "constant": most,
+        "stay_hours": term,
+        "by_mode": (modes, most, "mode"),
+        "person_columns": (None, term, "column"),
+        "zone_columns": (home[0], term, home[1]),
+    }
+    number = _by_purpose(raw.get("number"), number_spec, anchors, f"{file}: number", named)
+    for anchor in anchors:  # without them, every number of tours would be as likely as none
+        if "constant" not in _merge_purpose(raw.get("number") or {}, anchor):
+            raise ValueError(f"{file}: number.{anchor}.constant: missing; give it there or under number.all")
+
+    given = _by_purpose(raw.get("purpose"), (named, float, "purpose"), anchors, f"{file}: purpose", named)
+    weights = {}
+    for anchor, entry in given.items():
+        own = {p: w for p, w in entry.items() if p in purposes}
+        total = math.fsum(own.values())  # as calibration writes them
+        if not own or min(own.values()) < 0 or total <= 0:
+            raise ValueError(f"{file}: purpose.{anchor}: needs weights, none negative and at least one positive")
+        weights[anchor] = {p: w / total for p, w in own.items()}
+
+    distance = Term(forms=tuple(form for form in FORMS if form != "categories"))
+    spec = {"distance": distance, "same_zone": float, "size": columns}
+    destination = _by_purpose(raw.get("destination"), spec, purposes, f"{file}: destination", named, optional=True)
+    for purpose, entry in destination.items():
+        entry["size"] = entry["size"] or stops["location"]["size"].get(purpose, {})
+        if any(own.get(purpose) for own in weights.values()):
+            where = f"{file}: destination.{purpose}.size"
+            if not entry["size"]:
+                raise ValueError(f"{where}: stops.yml has no size terms of {purpose} to take, so give them here")
+            _check_size(entry["size"], where)
+
+    def by_anchor(name: str) -> dict:  # the `all` entry and each anchor purpose's
+        return check_mapping(raw.get(name), f"{file}: {name}", ("all", *named), what="purpose")
+
+    given = {}  # every entry, checked, those of purposes that aren't anchors too
+    for key, entry in by_anchor("departure").items():
+        where = f"{file}: departure.{key}"
+        hours = given[key] = {}
+        for hour, value in check_mapping(entry, where).items():
+            if hour not in range(terms.HOURS):
+                raise ValueError(f"{where}: unknown clock hour {hour!r}; expected 0 to {terms.HOURS - 1}")
+            hours[int(hour)] = check_number(value, f"{where}.{hour}")
+    departure = {}
+    for anchor in anchors:
+        hours = departure[anchor] = np.zeros(terms.HOURS)
+        for hour, value in (given.get("all", {}) | given.get(anchor, {})).items():
+            hours[hour] = value
+    section = by_anchor("duration")
+    given = {k: _fill(v, OUT_OF_HOME_DURATIONS, f"{file}: duration.{k}") for k, v in section.items()}
+    none = [0.0] * OUT_OF_HOME_DURATIONS
+    duration = {anchor: list(given.get(anchor, given.get("all", none))) for anchor in anchors}
+
+    mode = check_mapping(raw.get("mode"), f"{file}: mode", ("allowed", "constant", "time", "cost"), ("allowed",))
+    where = f"{file}: mode.allowed"
+    lists = check_mapping(mode["allowed"], where, (*modes, "other"), what="mode")
+    allowed = np.zeros((len(modes), len(modes)), bool)
+    for m, name in enumerate(modes):
+        key = name if name in lists else "other"
+        if key not in lists:
+            raise ValueError(f"{where}: no modes for anchor tours by {name}: list it or give `other`")
+        for chosen in check_list(lists[key], f"{where}.{key}"):
+            if chosen not in modes:
+                raise ValueError(f"{where}.{key}: unknown mode {chosen!r}; expected one of {', '.join(modes)}")
+            if table.stations[modes.index(chosen)]:
+                raise ValueError(f"{where}.{key}: {chosen} has station access, which starts at home")
+            allowed[m, modes.index(chosen)] = True
+    constant = np.zeros((len(purposes), len(modes)))
+    where = f"{file}: mode.constant"
+    for name, value in check_mapping(mode.get("constant"), where, modes, what="mode").items():
+        at, m = _sub(where, name), modes.index(name)
+        if not isinstance(value, dict):
+            constant[:, m] = check_number(value, at)
+            continue
+        value = check_mapping(value, at, ("all", *named), what="purpose")
+        constant[:, m] = check_number(value.get("all", 0.0), f"{at}.all")
+        for r, purpose in enumerate(purposes):
+            if purpose in value:
+                constant[r, m] = check_number(value[purpose], f"{at}.{purpose}")
+
+    return {
+        "anchors": tuple(anchors),
+        "max_per_tour": most,
+        "number": number,
+        "purpose": weights,
+        "destination": destination,
+        "departure": departure,
+        "duration": duration,
+        "allowed": allowed,
+        "constant": constant,
+        "time": check_number(mode.get("time", 0.0), f"{file}: mode.time"),
+        "cost": check_number(mode.get("cost", 0.0), f"{file}: mode.cost"),
+    }
+
+
+def _load_departure_mode(settings: Settings, landuse: LandUse, by: dict) -> DepartureModeCoefficients:
     file = "departure_mode.yml"
-    sections = ("nesting", "utility", "constants", "person_columns", "departure", "person_type_departure")
-    sections += ("shadow_pricing",)
+    sections = ("nesting", "utility", "constants", "person_columns", "zone_columns", "distance", "departure")
+    sections += ("person_type_departure", "segment_departure", "mode_departure", "shadow_pricing")
     raw = check_mapping(_read_yaml(settings.coefficients_folder / file), file, sections)
     purposes, named = settings.purposes, _named(settings.purposes, keys.PURPOSES)
     table = settings._mode_table
@@ -958,11 +1443,30 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
     nesting = by_purpose("nesting", scales)
     bands = len(settings.income_bands) + 1
     utility = by_purpose("utility", dict.fromkeys(terms.MODE_TERMS, float) | {"cost": [bands]})
+    for purpose, entry in utility.items():
+        where = f"{file}: utility.{purpose}"
+        for elasticity, reference in (
+            ("cost_income_elasticity", "income_reference"),
+            ("cost_distance_elasticity", "cost_distance_reference"),
+        ):
+            if entry[elasticity] and entry[reference] <= 0:
+                raise ValueError(f"{where}.{reference}: needs a value above 0 with {elasticity}")
+        if entry["cost_distance_minimum"] < 0:
+            raise ValueError(f"{where}.cost_distance_minimum: must not be negative")
+        if entry["cost_distance_elasticity"] and not entry["cost_distance_minimum"]:
+            if _merge_purpose(raw.get("utility") or {}, purpose).get("cost_distance_minimum") is not None:
+                # a distance of 0 would be damped infinitely
+                raise ValueError(f"{where}.cost_distance_minimum: must be above 0 with cost_distance_elasticity")
+            entry["cost_distance_minimum"] = 1.0  # km
     # optional: no constants is a meaningful set, and calibration may write them for one purpose only
     constants = by_purpose("constants", dict.fromkeys(modes, terms.N_SEGMENTS), optional=True)
     departure = by_purpose("departure", dict.fromkeys(DEPARTURE_TERMS, terms.HOURS))
-    person_spec = (modes, (None, float, "column"), "mode")
+    person_spec = (modes, (None, Term(by=by), "column"), "mode")
     person_columns = _fill(raw.get("person_columns"), person_spec, f"{file}: person_columns")
+    zone_spec = (modes, (tuple(landuse.columns), Term(by=by), "numeric land-use column"), "mode")
+    zone_columns = _fill(raw.get("zone_columns"), zone_spec, f"{file}: zone_columns")
+    of_km = Term(forms=("linear", "log", "linear_log", "box_cox", "spline", "bands"))
+    distance = _fill(raw.get("distance"), (modes, of_km, "mode"), f"{file}: distance")
     where = f"{file}: shadow_pricing"
     pricing = LOT_PRICING | check_mapping(raw.get("shadow_pricing"), where, tuple(LOT_PRICING))
     pricing = {key: check_number(pricing[key], _sub(where, key), type(value)) for key, value in LOT_PRICING.items()}
@@ -984,18 +1488,55 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
                 "holds a mode, and every nest_scale <= its parent's <= 1"
             )
     cost = np.array([utility[p]["cost"] for p in purposes])  # by purpose and income band
-    if (cost == cost[:, :1]).all():  # the same in every band: one band in the kernels
+    # the same in every band: one band in the kernels, unless the bands' incomes scale it
+    if (cost == cost[:, :1]).all() and not any(utility[p]["cost_income_elasticity"] for p in purposes):
         cost = cost[:, :1].copy()
     first = [utility[p] | {"cost": utility[p]["cost"][0]} for p in purposes]  # with the cost of the first band
+    # the destination logsums have these zone terms by logsum segment, which tells no other travellers apart
+    segmented = ("car_sufficiency", "income_band") if cost.shape[1] > 1 else ("car_sufficiency",)
+    for mode, named_terms in zone_columns.items():
+        for column, term in named_terms.items():
+            if term["form"] == "by" and term["by"] not in segmented:
+                raise ValueError(
+                    f"{file}: zone_columns.{mode}.{column}.by: expected {' or '.join(segmented)}, got {term['by']!r}; "
+                    "income_band needs a cost by band or a cost_income_elasticity"
+                )
 
     hourly = {term: np.array([departure[p][term] for p in purposes]) for term in DEPARTURE_TERMS}
     n_types = len(settings.person_types)
     by_type = {term: np.repeat(values[:, None, :], n_types, axis=1) for term, values in hourly.items()}
-    if name := raw.get("person_type_departure"):
-        path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
-        if path is None or not path.is_file():
-            raise ValueError(f"{file}: person_type_departure: no file {name!r}")
-        _add_person_type_shifts(path, settings, by_type)
+    by_mode = {term: np.zeros((len(purposes), len(modes), terms.HOURS)) for term in DEPARTURE_TERMS}
+    person_types = _named(settings.person_types, terms.PERSON_TYPES)
+    for key, column, names, known, into in (
+        ("person_type_departure", "person_type", settings.person_types, person_types, by_type),
+        ("mode_departure", "mode", modes, modes, by_mode),
+    ):
+        if name := raw.get(key):
+            path, table = _read_shifts(settings, f"{file}: {key}", name)
+            _add_shifts(path.name, table, settings, column, names, known, into)
+
+    segment_by, segment_values = None, ()
+    by_segment = {term: np.zeros((len(purposes), 1, terms.HOURS)) for term in DEPARTURE_TERMS}
+    if spec := raw.get("segment_departure"):
+        where = f"{file}: segment_departure"
+        spec = check_mapping(spec, where, ("by", "file"), ("by", "file"))
+        segment_by = spec["by"]
+        if not isinstance(segment_by, str) or segment_by == "person_type":  # which has person_type_departure
+            raise ValueError(f"{where}.by: expected income_band, car_sufficiency or a population column")
+        path, table = _read_shifts(settings, f"{where}.file", spec["file"])
+        if segment_by == "income_band":
+            segment_values = tuple(range(1, len(settings.income_bands) + 2))
+        elif segment_by == "car_sufficiency":
+            segment_values = tuple(range(terms.N_SEGMENTS))
+        else:  # the codes of a population column that the table gives
+            codes = pd.to_numeric(table.get("segment", pd.Series(dtype=float)), errors="coerce")
+            segment_values = tuple(int(code) for code in np.unique(codes[codes % 1 == 0]))
+        most = 127 // n_types - 1  # the kernels hold a pair of person type and segment in an int8
+        if len(segment_values) > most:
+            raise ValueError(f"{where}: {path.name} has {len(segment_values)} segments, at most {most}")
+        by_segment = {term: np.zeros((len(purposes), 1 + len(segment_values), terms.HOURS)) for term in DEPARTURE_TERMS}
+        shifts = {term: values[:, 1:] for term, values in by_segment.items()}
+        _add_shifts(path.name, table, settings, "segment", segment_values, segment_values, shifts)
 
     return DepartureModeCoefficients(
         mode_terms=np.array([[entry[term] for term in terms.MODE_TERMS] for entry in first]),
@@ -1010,37 +1551,64 @@ def _load_departure_mode(settings: Settings) -> DepartureModeCoefficients:
         out_hour_pt=by_type["out_hour"],
         ret_hour_pt=by_type["ret_hour"],
         duration_pt=by_type["duration"],
+        segment_by=segment_by,
+        segment_values=segment_values,
+        out_hour_seg=by_segment["out_hour"],
+        ret_hour_seg=by_segment["ret_hour"],
+        duration_seg=by_segment["duration"],
+        out_hour_mode=by_mode["out_hour"],
+        ret_hour_mode=by_mode["ret_hour"],
+        duration_mode=by_mode["duration"],
         person_columns=person_columns,
+        zone_columns=zone_columns,
+        distance=distance,
         shadow_pricing=pricing,
     )
 
 
-def _add_person_type_shifts(path: Path, settings: Settings, by_type: dict[str, np.ndarray]) -> None:
+# The CSV table of shifts that the key `where` names, and its path
+def _read_shifts(settings: Settings, where: str, name: object) -> tuple[Path, pd.DataFrame]:
+    path = settings.coefficients_folder / name.replace("\\", "/") if isinstance(name, str) else None
+    if path is None or not path.is_file():
+        raise ValueError(f"{where}: no file {name!r}")
     try:
-        table = pd.read_csv(path)
+        return path, pd.read_csv(path)
     except pd.errors.EmptyDataError:
-        table = pd.DataFrame()
-    purposes, types = settings.purposes, settings.person_types
+        return path, pd.DataFrame()
+
+
+# Add a CSV table of shifts to the hour terms of `into`, by term (purposes, names, 24). `column` is its column of
+# the `names`; `known` the values that it may hold, those of rows that are ignored included
+def _add_shifts(
+    file: str,
+    table: pd.DataFrame,
+    settings: Settings,
+    column: str,
+    names: tuple,
+    known: tuple,
+    into: dict[str, np.ndarray],
+) -> None:
+    purposes = settings.purposes
     allowed = {
         "purpose": _named(purposes, keys.PURPOSES),
-        "person_type": _named(types, terms.PERSON_TYPES),
+        column: known,
         "term": DEPARTURE_TERMS,
         "hour": range(terms.HOURS),
     }
     if set(table.columns) != {*allowed, "value"}:
-        raise ValueError(f"{path.name}: expected the columns {', '.join(allowed)}, value")
-    for column, values in allowed.items():
-        bad = table[column][~table[column].isin(values)]
+        raise ValueError(f"{file}: expected the columns {', '.join(allowed)}, value")
+    for name, values in allowed.items():
+        bad = table[name][~table[name].isin(values)]
         if len(bad):
-            raise ValueError(f"{path.name}: unknown {column} '{bad.iloc[0]}'")
+            raise ValueError(f"{file}: unknown {name} '{bad.iloc[0]}'")
     if table.duplicated(list(allowed)).any():
-        raise ValueError(f"{path.name}: duplicated rows")
+        raise ValueError(f"{file}: duplicated rows")
     if not np.isfinite(pd.to_numeric(table["value"], errors="coerce")).all():
-        raise ValueError(f"{path.name}: value must be a finite number")
-    for term, rows in table[table["purpose"].isin(purposes) & table["person_type"].isin(types)].groupby("term"):
+        raise ValueError(f"{file}: value must be a finite number")
+    for term, rows in table[table["purpose"].isin(purposes) & table[column].isin(names)].groupby("term"):
         index = (
             pd.Index(purposes).get_indexer(rows["purpose"]),
-            pd.Index(types).get_indexer(rows["person_type"]),
+            pd.Index(names).get_indexer(rows[column]),
             rows["hour"].to_numpy(int),
         )
-        by_type[str(term)][index] += rows["value"].to_numpy(float)
+        into[str(term)][index] += rows["value"].to_numpy(float)

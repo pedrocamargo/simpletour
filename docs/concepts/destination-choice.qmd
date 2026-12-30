@@ -22,21 +22,24 @@ utilities serves every chooser who shares an origin and a segment.
 For a chooser of kind $t$ (sector, school level or purpose) and [logsum segment](#destination-logsums) $s$ at home zone
 $o$, zone $j$ has
 
-$$V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
-      + \theta_t\, LS_{osj} + \beta_{t1}\, d_{oj} + \beta_{t2} \ln(1 + d_{oj}) + \kappa_t\, [j = o]$$
+$$V_j = \lambda_t \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
+      + \theta_t\, LS_{osj} + f_{tm}(d_{oj}) + g_{tm}(t_{oj}) + \kappa_t\, [j = o]$$
 
 | Term | Meaning |
 | --- | --- |
-| $\ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$; a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985] |
-| $\beta_z' z_j$ | Linear terms on any land-use column (`zone_columns`): work and tour destination |
+| $\lambda_t \ln \sum_c \gamma_{tc} x_{cj}$ | Size term over land-use columns $x_c$, with scale $\lambda_t$ (`size_scale`, default 1); a zone of size 0 is unavailable. Zones are aggregates of elemental destinations [@benakiva1985]. With `size_form: separate`, [a term of each column](../files/tour-destination.qmd#size) instead, $\sum_c \gamma_{tc} \ln(1 + x_{cj})$ |
+| $\beta_z' z_j$ | Terms on any land-use column (`zone_columns`), a number or a [functional form](../files/forms.qmd) |
 | $\mu_j$ | Shadow price (usual locations only) |
 | $\alpha_{tj}$ | Constant of one zone (`zone_constants`): tour destination; also stops |
 | $LS_{osj}$ | Logsum of [departure time and mode](departure-time.qmd) from $o$ to $j$ |
-| $d_{oj}$ | Road distance in km of the reference period |
+| $f_{tm}(d_{oj})$ | Distance term: road distance in km of the reference period, in a [functional form](../files/forms.qmd) |
+| $g_{tm}(t_{oj})$ | Time term: road time in minutes of the reference period, in a [functional form](../files/forms.qmd); none unless the entry gives `time` |
 | $[j = o]$ | Intrazonal constant |
 
-The keys of these terms are in the files of [work location](../files/work-location.qmd), [school
-location](../files/school-location.qmd) and [tour destination](../files/tour-destination.qmd). The entry of shopping
+The distance and time terms can differ between [term segments](../files/tour-destination.qmd#segments) $m$ of the
+choosers (income band, person type, car sufficiency or a column of the population). The keys of these terms are in the
+files of [work location](../files/work-location.qmd), [school location](../files/school-location.qmd) and [tour
+destination](../files/tour-destination.qmd). The entry of shopping
 tours in the example model, for example, gives the size term and the distance terms:
 
 ```{python}
@@ -120,6 +123,18 @@ of the hybrid tiers included, so shadow prices and telework are solved together.
 iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked
 from home full time, and students make no education tours.
 
+#### Capacity cap {#capacity-cap}
+
+Shadow prices match expected choosers, within a tolerance, so the simulated choices leave some zones with more persons
+than their target. With `method: cap` in [`shadow_pricing`](../files/work-location.qmd#shadow_pricing), no zone does,
+as with the simulation method of ActivitySim. After the price updates and the choices, each zone over its target,
+rounded up to whole persons, keeps as many of its choosers as it has places, in a random order. The others choose again
+among the zones with places left, and this repeats until no zone is over.
+
+The order and the errors are keyed draws, so runs with one seed give the same zones, and a person who moves goes to
+their best zone among those with places. The choice of work from home reads the logsums over all zones. With
+`max_iterations: 0` the prices are not updated, and the cap alone holds the zones.
+
 ## Tour destinations
 
 Purposes without a usual location choose once per tour, with the size terms of the purpose and the logsum of the
@@ -131,7 +146,8 @@ where car ownership is [fixed](index.qmd#long-and-short-term).
 ## Stop locations
 
 A detour's zone depends on the added impedance $O \to S + S \to D$ of the tour's mode, and origin-destination pairs are
-too many to group. Because the utility is linear in one impedance per mode, the weights factorise:
+too many to group. A leg with [several stops](../files/stops.qmd#number) places them in turn, each with the stop before
+it as its $O$. Because the utility is linear in one impedance per mode, the weights factorise:
 
 $$w_j = S_j\, X_{Oj}\, X_{jD}, \qquad X = \exp(\beta \cdot \text{impedance})$$
 

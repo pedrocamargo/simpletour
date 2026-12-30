@@ -88,6 +88,9 @@ $C_j$ the rate and cap of zone $j$ ($C_j$ infinite without a cap), an hour pair 
 
 $$X_{h_1 h_2} + g_j(h_2 - h_1), \qquad g_j(n) = \beta\,\sigma \min\big(r_j \max(n, 1),\ C_j\big)$$
 
+With a [form of cost](../files/departure-mode.qmd#cost-forms), $g_j(n)$ is that form's utility of the payment
+$\sigma \min\big(r_j \max(n, 1),\ C_j\big)$.
+
 The hours between the two departures don't depend on where the day starts, nor on the periods. The car driver's
 departure terms are then those of the destination,
 
@@ -119,4 +122,5 @@ that leaves and returns in one hour can't fall inside a longer one. The terms $D
 pairs, and a period pair without any is unavailable to that tour.
 
 The destination logsums use the departure terms of the purpose. Tours may also shift them by person type
-(`person_type_departure`).
+(`person_type_departure`) and by [a segment](../files/departure-mode.qmd#segment-departure), such as the income band
+(`segment_departure`).

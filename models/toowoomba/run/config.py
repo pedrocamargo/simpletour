@@ -54,7 +54,7 @@ def read_assignment(path: Path) -> dict:
         check_positive(value, f"{where}.value_of_time_by_band")
     for link_type, entry in (road.get("link_types") or {}).items():
         at = f"{where}.link_types.{link_type}"
-        check_keys(entry or {}, at, (), ("capacity", "speed", *road["vdf_parameters"]))
+        check_keys(entry or {}, at, (), ("of", "min_speed", "capacity", "speed", *road["vdf_parameters"]))
         for key, factor in (entry or {}).items():
             if key in ("capacity", "speed"):
                 check_positive(factor, f"{at}.{key}")

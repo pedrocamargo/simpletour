@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 KEYS = ("purpose", "mode", "period")  # what a summary is by, and compare groups by
 MEASURES = ("tours", "trips", "person_km", "vehicle_km", "parking_paid")
+EMPTY_KM = "empty_vehicle_km"  # of a summary of visitors alone
 TESTS = ("car_time", "car_cost", "toll", "parking_cost", "transit_fare", "transit_time", "transit_wait")
 # The tests that change one field of the skims, between zones and to and from stations
 SKIM_TESTS = {
@@ -38,6 +39,7 @@ CHOICES = (
     "fixed_long_term",
     "current_shadow_prices",
     "tours",
+    "out_of_home",
     "trips",
     "expected_departure",
 )
@@ -85,23 +87,27 @@ def compare(
     -------
     pandas.DataFrame
         One row per group of `by`: the groups, then `<measure>_base`, `<measure>_scenario` and `<measure>_change` for
-        `tours`, `trips`, `person_km`, `vehicle_km` and `parking_paid`. A group that one run doesn't have counts 0
-        there.
+        `tours`, `trips`, `person_km`, `vehicle_km` and `parking_paid`, and `empty_vehicle_km` where a summary has it,
+        as those of visitors do. A group that one run doesn't have counts 0 there.
     """
     if unknown := [key for key in by if key not in KEYS]:
         raise ValueError(f"by: unknown {unknown[0]!r}; expected any of {', '.join(KEYS)}")
-    keys, parts = list(by), []
+    keys, tables = list(by), {}
     for side, run in (("base", base), ("scenario", scenario)):
         if isinstance(run, str | Path):
-            table = pd.read_parquet(run)
+            tables[side] = pd.read_parquet(run)
         else:
-            table = run if isinstance(run, pd.DataFrame) else run.summary()
-        parts.append(table[keys].assign(**{f"{measure}_{side}": table[measure] for measure in MEASURES}))
+            tables[side] = run if isinstance(run, pd.DataFrame) else run.summary()
+    measures = [*MEASURES, *([EMPTY_KM] if any(EMPTY_KM in table for table in tables.values()) else [])]
+    parts = [
+        table[keys].assign(**{f"{m}_{side}": table.get(m, 0.0) if m == EMPTY_KM else table[m] for m in measures})
+        for side, table in tables.items()
+    ]
     both = pd.concat(parts, ignore_index=True)  # NaN in the columns of the other side, which sum to 0
     groups = both.groupby(keys or np.zeros(len(both), np.int8), sort=False).sum().reset_index(drop=not keys)
-    for measure in MEASURES:
+    for measure in measures:
         groups[f"{measure}_change"] = groups[f"{measure}_scenario"] - groups[f"{measure}_base"]
-    return groups[keys + [f"{measure}_{side}" for measure in MEASURES for side in ("base", "scenario", "change")]]
+    return groups[keys + [f"{measure}_{side}" for measure in measures for side in ("base", "scenario", "change")]]
 
 
 def elasticities(model: DemandModel, tests: Sequence[str] | None, change: float, long_term: bool) -> pd.DataFrame:
@@ -111,6 +117,10 @@ def elasticities(model: DemandModel, tests: Sequence[str] | None, change: float,
         raise ValueError(f"tests: unknown {unknown[0]!r}; expected any of {', '.join(TESTS)}")
     model._ready()  # the candidate stations and their lot prices exist before they are saved
     ctx = model._context
+    if not (long_term or ctx.segment.size):
+        raise ValueError(
+            "elasticities needs the long-term decisions: after run, run_long_term or load_long_term_decisions"
+        )
     choices = {name: getattr(ctx, name) for name in CHOICES}
     shadow_prices = {name: price.copy() for name, price in ctx.shadow_prices.items()}  # which the steps move in place
     lot_prices = ctx.stations.shadow_price.copy()
@@ -126,15 +136,16 @@ def elasticities(model: DemandModel, tests: Sequence[str] | None, change: float,
         if long_term:
             model.run_long_term()
         model.run_short_term()
-        by_mode = model.summary().groupby("mode", sort=False)[list(MEASURES)].sum()
+        summary = model.summary()
+        by_mode = summary.groupby("mode", sort=False)[[m for m in (*MEASURES, EMPTY_KM) if m in summary]].sum()
         by_mode.loc["all"] = by_mode.sum()
         return by_mode
 
     records = []
     try:
         base = run()
-        # A model without parking charges has no payments to respond
-        measures = [measure for measure in MEASURES if measure != "parking_paid" or base.loc["all", measure]]
+        # A model without parking charges has no payments to respond, nor one without empty running any km of it
+        measures = [m for m in base.columns if m not in ("parking_paid", EMPTY_KM) or base.loc["all", m]]
         for test in tests:
             if not _applies(ctx, test):
                 continue
@@ -186,19 +197,34 @@ def _vehicle_km(ctx: ModelContext, km: np.ndarray) -> np.ndarray:
 def _road_km(ctx: ModelContext, period: np.ndarray, origin: np.ndarray, destination: np.ndarray) -> np.ndarray:
     """The road distance between centroids, each zone to zone, zone to station or station to zone"""
     skims = ctx.skims
+    stores = skims._road, skims._road_zs, skims._road_sz
+    return between(ctx, stores, period, terms.ROAD_FIELDS.index("distance"), origin, destination)
+
+
+def between(
+    ctx: ModelContext,
+    stores: tuple[np.ndarray, np.ndarray, np.ndarray],
+    matrix: np.ndarray,
+    field: int,
+    origin: np.ndarray,
+    destination: np.ndarray,
+) -> np.ndarray:
+    """A field of the road or transit skims between centroids, float64, from their `stores`: zone to zone, zone to
+    station and station to zone. `matrix` is the period of a road skim, or the group and transit period of a transit one
+    """
+    zone_zone, zone_station, station_zone = stores
     zones = len(ctx.landuse.zone_ids)
     station = np.zeros(len(ctx.centroid_ids), np.int32)  # the station of each centroid that is one
     station[ctx.stations.index] = np.arange(len(ctx.stations.index))
     to_station, from_station = destination >= zones, origin >= zones
-    field = terms.ROAD_FIELDS.index("distance")
-    km = np.empty(len(origin))
+    values = np.empty(len(origin))
     at = ~(to_station | from_station)
-    km[at] = skims._road[period[at], field, origin[at], destination[at]]
+    values[at] = zone_zone[matrix[at], field, origin[at], destination[at]]
     at = to_station
-    km[at] = skims._road_zs[period[at], field, origin[at], station[destination[at]]]
+    values[at] = zone_station[matrix[at], field, origin[at], station[destination[at]]]
     at = from_station
-    km[at] = skims._road_sz[period[at], field, station[origin[at]], destination[at]]
-    return km
+    values[at] = station_zone[matrix[at], field, station[origin[at]], destination[at]]
+    return values
 
 
 def _applies(ctx: ModelContext, test: str) -> bool:

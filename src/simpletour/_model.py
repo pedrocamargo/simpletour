@@ -20,14 +20,24 @@ from simpletour import _terms as terms
 from simpletour import _trips as trips
 from simpletour._context import ModelContext
 from simpletour._data.centroids import Stations, read_centroids
-from simpletour._data.containers import Trips
+from simpletour._data.containers import STOP_NAMES, Trips
 from simpletour._data.landuse import LandUse, read_table
 from simpletour._data.modes import ModeTable
 from simpletour._data.population import Population
-from simpletour._data.settings import Settings, load_coefficients, load_settings, load_zone_fares
+from simpletour._data.settings import Coefficients, Settings, load_coefficients, load_settings, load_zone_fares
 from simpletour._data.skims import SkimStore, _index
 from simpletour._engine import _rng
-from simpletour._steps import cars, departure_mode, location, logsums, long_term, parking, stops, tours
+from simpletour._steps import (
+    cars,
+    departure_mode,
+    location,
+    logsums,
+    long_term,
+    out_of_home,
+    parking,
+    stops,
+    tours,
+)
 
 if TYPE_CHECKING:
     from aequilibrae.matrix import AequilibraeMatrix
@@ -62,16 +72,29 @@ class DemandModel:
         settings = load_settings(settings_path)
         if threads is not None:
             settings = dataclasses.replace(settings, threads=threads)
-        table = settings._mode_table
         landuse = LandUse.read(settings.landuse_sources)
         coefficients = load_coefficients(settings, landuse)
         population = Population.read(settings.households_path, settings.persons_path, landuse, settings)
+        self._open(settings, landuse, coefficients, population)
+        if settings.long_term_paths:
+            self.load_long_term_decisions(*settings.long_term_paths)
+
+    def _open(
+        self,
+        settings: Settings,
+        landuse: LandUse,
+        coefficients: Coefficients,
+        population: Population,
+        skims: SkimStore | None = None,
+    ) -> None:
+        # The centroids, fares, warnings, skims (new ones without `skims`) and context of a model
+        table = settings._mode_table
         centroid_ids, stations = read_centroids(settings.centroids_path, landuse.zone_ids, table, settings.file)
         zone_fares = load_zone_fares(settings, landuse, stations)
-        warnings = _checks._warnings(Path(settings_path).name, settings, landuse, stations, coefficients)
+        warnings = _checks._warnings(settings.file, settings, landuse, stations, coefficients)
         for warning in warnings.itertuples(index=False):
             logger.warning("%s: %s = %s: %s", *warning)
-        skims = SkimStore(
+        skims = skims or SkimStore(
             centroid_ids,
             len(landuse.zone_ids),
             stations.index,
@@ -86,8 +109,6 @@ class DemandModel:
             settings, coefficients, landuse, population, skims, stations, centroid_ids, zone_fares
         )
         _rng.set_num_threads(settings.threads)
-        if settings.long_term_paths:
-            self.load_long_term_decisions(*settings.long_term_paths)
 
     def __repr__(self) -> str:
         return f"DemandModel({len(self._context.tours):,} tours, {len(self._context.trips):,} trips)"
@@ -123,7 +144,8 @@ class DemandModel:
 
     @property
     def vot_bands(self) -> int:
-        """The VoT bands: the income bands where `cost` in departure_mode.yml differs between them, else 1"""
+        """The VoT bands: the income bands where `cost` in departure_mode.yml differs between them or a purpose has
+        `cost_income_elasticity`, else 1"""
         return self._context.bands
 
     @property
@@ -210,14 +232,15 @@ class DemandModel:
         self._drive(long_term.run, "logsums", "location", "cars")
 
     def run_short_term(self) -> None:
-        """The tours, their destinations, departure times, modes and stops, and the trips
+        """The tours, their destinations, departure times, modes and stops, the out-of-home tours and the trips
 
-        Calls `choose_tours`, `choose_departure_and_mode`, `choose_stops` and `build_trips`. The long-term decisions
-        must have been made or loaded.
+        Calls `choose_tours`, `choose_departure_and_mode`, `choose_stops`, `choose_out_of_home` and `build_trips`. The
+        long-term decisions must have been made or loaded.
         """
         self.choose_tours()
         self.choose_departure_and_mode()
         self.choose_stops()
+        self.choose_out_of_home()
         self.build_trips()
 
     def load_long_term_decisions(self, households: str | Path, persons: str | Path) -> None:
@@ -299,8 +322,13 @@ class DemandModel:
         """The stops of every tour, on the way out and back"""
         self._step("stops", stops.run)
 
+    def choose_out_of_home(self) -> None:
+        """The out-of-home tours from the primary destination of the tours of the anchor purposes of out_of_home.yml,
+        with their purposes, destinations, hours and modes; none without the file"""
+        self._step("out_of_home", out_of_home.run)
+
     def build_trips(self) -> None:
-        """The trips of the tours"""
+        """The trips of the tours and the out-of-home tours"""
         self._step("trips", trips.build)
 
     @property
@@ -312,9 +340,10 @@ class DemandModel:
         `ret_period`, those of the departures from home and back; `out_hour` and `ret_hour`, their clock hours;
         `out_station_id` and `ret_station_id`, the station of a station-access mode on each leg (the lot both ways where
         the mode parks); the purpose and zone of the stop on each leg, `stop_out_purpose`, `stop_out_zone_id`,
-        `stop_ret_purpose` and `stop_ret_zone_id`; and `income_band`, the household's, from 1. Purposes, modes and
-        periods are categoricals in the order of the settings, missing where there is none; ids are -1 where there is
-        none.
+        `stop_ret_purpose` and `stop_ret_zone_id`, with those of the further stops where stops.yml has a
+        `max_per_leg` above 1, `stop_out2_purpose` onwards; and `income_band`, the household's, from 1. Purposes,
+        modes and periods are categoricals in the order of the settings, missing where there is none; ids are -1 where
+        there is none.
         """
         return pd.DataFrame(self._tour_columns())
 
@@ -324,6 +353,14 @@ class DemandModel:
         population, settings = ctx.population, ctx.settings
         zone_ids, station_ids, purposes = self.zone_ids, ctx.stations.centroid_id, settings.purposes
         periods = [period.name for period in settings.periods]
+        further = {}  # the stops of each leg after the first
+        for k in range(1, ctx.coefficients.stops["max_per_leg"]):
+            for leg, names in enumerate(STOP_NAMES):
+                stops = tours.stops(leg)
+                # none before the stops are chosen
+                purpose, zone = stops[k] if k < len(stops) else (np.full(len(tours), -1, np.int32),) * 2
+                further[f"stop_{names[k]}_purpose"] = _named(purpose, purposes)
+                further[f"stop_{names[k]}_zone_id"] = _ids(zone_ids, zone)
         return {
             "tour_id": tours.tour_id,
             "person_id": population.person_id[tours.person_index],
@@ -343,7 +380,39 @@ class DemandModel:
             "stop_out_zone_id": _ids(zone_ids, tours.stop_out_zone),
             "stop_ret_purpose": _named(tours.stop_ret_purpose, purposes),
             "stop_ret_zone_id": _ids(zone_ids, tours.stop_ret_zone),
+            **further,
             "income_band": population.income_band[tours.household_index] + 1,
+        }
+
+    @property
+    def out_of_home_tours(self) -> pd.DataFrame:
+        """The out-of-home tours, one row per tour, with the columns of
+        [Outputs](../files/outputs.qmd#out-of-home-tours)
+
+        As out_of_home_tours.parquet holds them: `tour_id`; `anchor_tour_id`, the tour of `tours` during whose stay it
+        is made; `person_id`, `household_id`; `purpose`; `anchor_zone_id`, the primary destination of the anchor tour,
+        where it starts and ends; `destination_id`; `mode`; `out_hour` and `ret_hour`, the clock hours of leaving the
+        anchor and of being back; and `out_period` and `ret_period`, theirs. None in a model without out_of_home.yml.
+        """
+        return pd.DataFrame(self._out_of_home_columns())
+
+    def _out_of_home_columns(self) -> dict[str, Any]:
+        ctx, tours, own = self._context, self._context.tours, self._context.out_of_home
+        population, settings, anchor = ctx.population, ctx.settings, own.anchor_index
+        periods = [period.name for period in settings.periods]
+        return {
+            "tour_id": own.tour_id,
+            "anchor_tour_id": tours.tour_id[anchor],
+            "person_id": population.person_id[tours.person_index[anchor]],
+            "household_id": population.household_id[tours.household_index[anchor]],
+            "purpose": _named(own.purpose, settings.purposes),
+            "anchor_zone_id": _ids(self.zone_ids, tours.destination[anchor]),
+            "destination_id": _ids(self.zone_ids, own.destination),
+            "mode": _named(own.mode, settings._mode_table.names),
+            "out_hour": _clock_hours(settings, own.out_hour),
+            "ret_hour": _clock_hours(settings, own.ret_hour),
+            "out_period": _named(own.out_period, periods),
+            "ret_period": _named(own.ret_period, periods),
         }
 
     @property
@@ -355,7 +424,8 @@ class DemandModel:
         `destination_id`, centroids, a station's where the trip ends or starts at one; `dest_purpose`, the purpose at
         the trip's destination, `home` on the way back; `period` and `hour`, the clock hour, of the departure from home
         or back; `assignment_class`, missing where the trip is not assigned; and `income_band`, the household's, from 1.
-        Purposes, modes, periods and classes are categoricals in the order of the settings.
+        Purposes, modes, periods and classes are categoricals in the order of the settings. The trips of the
+        out-of-home tours come last, with their `tour_id`, `purpose` and `mode`.
         """
         return pd.DataFrame(self._trip_columns())
 
@@ -367,7 +437,7 @@ class DemandModel:
         home = np.where(trip.dest_purpose >= 0, trip.dest_purpose, len(purposes))
         return {
             "trip_id": trip.trip_id,
-            "tour_id": tours.tour_id[tour],
+            "tour_id": trip.trip_id // 10,  # that of an out-of-home tour is not its anchor's, at `tour`
             "person_id": population.person_id[tours.person_index[tour]],
             "household_id": population.household_id[tours.household_index[tour]],
             "purpose": _named(trip.purpose, purposes),
@@ -527,7 +597,8 @@ class DemandModel:
 
         That of `person_logsums` for each purpose without a usual location: its tour destination logsum over the
         logsum coefficient, or, for a purpose with `logsum: 0` in tour_destination.yml, the mean of its destination
-        logsums over the destination probabilities. It needs no long-term decisions.
+        logsums over the destination probabilities. It needs no long-term decisions. The destination terms are the
+        entry's own, with its `segments` by car sufficiency and, where the parts have an income band, by income band.
 
         Returns
         -------
@@ -604,7 +675,8 @@ class DemandModel:
         """Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet
 
         The tables of `tours`, `trips`, `households` and `persons`, which `run()` fills, with the seed of the settings
-        in their metadata. Purposes, modes, periods and classes are dictionary columns.
+        in their metadata. Purposes, modes, periods and classes are dictionary columns. A model with out-of-home tours
+        also writes out_of_home_tours.parquet, the table of `out_of_home_tours`.
 
         Parameters
         ----------
@@ -633,6 +705,8 @@ class DemandModel:
         # One table at a time, without copies: together, those of a large region need more memory than the feedback loop
         write("tours", pd.DataFrame(self._tour_columns(), copy=False))
         write("trips", pd.DataFrame(self._trip_columns(), copy=False))
+        if self._context.coefficients.out_of_home:
+            write("out_of_home_tours", pd.DataFrame(self._out_of_home_columns(), copy=False))
         write("household_choices", self.households)
         write("person_choices", self.persons)
         if logsums:
@@ -717,13 +791,16 @@ class DemandModel:
     def calibrate(self, targets_path: str | Path, *, max_iterations: int = 10, tolerance: float = 0.01) -> pd.DataFrame:
         """Adjust the coefficients until the model reproduces the targets on the current skims
 
-        Each iteration makes every choice, then moves the constants, the hour and duration terms and the scale of the
-        distance terms of each target towards it, by the change of its log-odds or log ratio, no step longer than 2 in
-        logs. The rule of each target, and what calibration leaves alone, are on the page Calibration targets of the
-        documentation (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).
+        Each iteration makes every choice, then moves the constants, the hour, duration and same-district terms, the
+        stop purpose weights, the scale of the distance terms of the location choices and the slope of a mode's
+        `distance` term towards their targets, by the change of each target's log-odds or log ratio, no step longer
+        than 2 in logs. Targets are of tours or of trips. The rule of each, and what calibration leaves alone, are on
+        the page Calibration targets of the documentation
+        (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).
 
         Long-term decisions that were loaded stay as they are, and each iteration makes the short-term choices only.
-        Targets of car ownership, of work from home and of the distances to work and school raise a ValueError then.
+        Targets of car ownership, of work from home and of the distances and same-district shares of work and school
+        raise a ValueError then.
 
         The model keeps the calibrated coefficients, which `write_coefficients` writes, and the choices of the last
         iteration, whose trips it builds.
@@ -735,15 +812,19 @@ class DemandModel:
         max_iterations : int
             Largest number of adjustments of the coefficients.
         tolerance : float
-            Stop once every model value is within this share of its target.
+            Stop once every model value is within this share of its target, or of its goal where that differs.
 
         Returns
         -------
         pandas.DataFrame
-            One row per target: measure, purpose ("all" for car ownership and work from home, and for a zone target
-            that names none), category (person type or "all", mode, clock hour, leg, number of cars, tier or zone id),
-            target, and the initial and final model values. Its `attrs["history"]` holds the model values of every
-            iteration: a table with a row per target, in the same order, and a column per iteration from 0.
+            One row per target: measure, purpose ("all" for car ownership, work from home and trip distances by mode,
+            for mode, destination purpose and stops-per-leg shares under `all`, and for a zone target that names none),
+            category (person type, "all" or a group of choosers as column=code, mode, clock hour, leg, number of stops,
+            number of cars, tier, destination purpose or zone id; the group of an hour or mode share is in its purpose,
+            as work.car_sufficiency=0, and of car ownership and work from home is the purpose), target, goal (what it
+            was met against where that differs from the target, as where shares are rescaled, else NaN), and the initial
+            and final model values. Its `attrs["history"]` holds the model values of every iteration: a table with a
+            row per target, in the same order, and a column per iteration from 0.
         """
         self._prepare()
         self._context.trips = Trips.empty(0)
@@ -755,7 +836,8 @@ class DemandModel:
         """Write the coefficient files with the model's current values
 
         Values that differ from the files of the settings become entries of their purpose; files with such values lose
-        their comments.
+        their comments. Changed shifts of the hour terms by mode go to the CSV of `mode_departure` in
+        departure_mode.yml, `mode_departure.csv` where it names none.
 
         Parameters
         ----------
@@ -782,6 +864,7 @@ class DemandModel:
         ctx.settings = settings
         ctx.current_shadow_prices = False
         logsums.reset(ctx)
+        ctx.measures.clear()
 
     def _step(self, name: str, step: Callable[[ModelContext], object]) -> None:
         self._ready()
@@ -825,7 +908,9 @@ class DemandModel:
         self._set_candidates()
         ctx = self._context
         logsums.reset(ctx)
-        ctx.od_terms = None
+        ctx.od_terms.clear()
+        ctx.mode_distance.clear()
+        ctx.measures.clear()
         ctx.skims_version = skims.version
 
     def _set_candidates(self) -> None:

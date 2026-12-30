@@ -13,7 +13,8 @@ owner of the project; [CONTRIBUTING.md](https://github.com/pedrocamargo/simpleto
 ## Building from source
 
 The package is built with [meson-python](https://mesonbuild.com/meson-python/): C++17 kernels with OpenMP and Cython
-bindings. It needs MSVC, GCC or Clang with OpenMP.
+bindings. It needs MSVC, GCC or Clang with OpenMP: on macOS, Apple's Clang with Homebrew's `libomp`
+(`brew install libomp`).
 
 On Windows with Visual Studio, `scripts\setup_dev.bat` creates `.venv` with an editable install, once, and
 `scripts\dev.bat` runs commands in it with the compiler environment:
@@ -76,7 +77,7 @@ On Linux and macOS, `python docs/scripts/build.py`. The dependencies are in the 
 need AequilibraE and PopulationSim, which the group brings (PopulationSim from GitHub), and mod_spatialite
 (`libsqlite3-mod-spatialite` on Ubuntu; on Windows AequilibraE downloads it).
 
-The group also brings Biogeme, for the estimation example, so the site is built with Python 3.12 or newer. Biogeme
+The group also brings Biogeme, for the estimation examples, so the site is built with Python 3.12 or newer. Biogeme
 declares `pandas<3`: the `override-dependencies` of `[tool.uv]` in `pyproject.toml` let uv install it with pandas 3, so
 install the group with uv, from the checkout.
 

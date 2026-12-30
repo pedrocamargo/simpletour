@@ -1,0 +1,13 @@
+all:
+  logsum: 0.6
+  distance: {linear: -0.1, log: -0.6}
+  intrazonal: 0.4
+business:
+  size: {emp_office: 1.0}
+leisure:
+  size: {emp_service: 1.0, households: 0.1}
+  segments: {by: has_children, values: {1: {distance: {log: -0.9}}}}
+shopping:
+  size: {emp_retail: 1.0}
+dining:
+  size: {emp_retail: 0.5, emp_service: 1.0}

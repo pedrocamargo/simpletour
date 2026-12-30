@@ -40,7 +40,17 @@ MODE_TERMS = (
     "access_car_time",  # per minute of car time to a park-and-ride lot or kiss-and-ride station
     "parking_share",  # multiplier: share of the destination zone's parking cost a tour pays
     "passenger_cost_share",  # multiplier: share of car operating cost and tolls a car passenger pays
+    "log_cost",  # per unit of ln(1 + currency) of each payment, beside `cost`
+    # Fixed parameters of the cost coefficients, `cost` and `log_cost`, which aren't estimated
+    "cost_income_elasticity",  # they are times (income_reference / household income) ^ this
+    "income_reference",  # in the households' income unit
+    "cost_distance_elasticity",  # they are times (max(road km, minimum) / reference) ^ -this
+    "cost_distance_reference",  # km
+    "cost_distance_minimum",  # km
 )
+
+# The terms that estimation gives a column each, in the kernels' order: those before parking_share, then log_cost
+ESTIMATED_TERMS = (*MODE_TERMS[: MODE_TERMS.index("parking_share")], "log_cost")
 
 # Settings-level constants of the level-of-service formulas (float64[len(LOS_PARAMS)])
 LOS_PARAMS = (

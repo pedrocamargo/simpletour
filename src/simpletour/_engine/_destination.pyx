@@ -5,6 +5,7 @@
 import numpy as np
 
 from libc.stdint cimport int32_t, int64_t, uint64_t
+from libcpp.vector cimport vector
 
 
 cdef extern from "destination.hpp" namespace "simpletour" nogil:
@@ -12,14 +13,19 @@ cdef extern from "destination.hpp" namespace "simpletour" nogil:
         int64_t n_groups
         int64_t n_zones
         int64_t n_od
+        int64_t n_district_terms
+        int64_t n_districts
         const int32_t* origin
         const int32_t* type
         const int32_t* ls_row
         const int64_t* offsets
         const double* base
+        int64_t base_every
         const float* logsums
         const double* ls_coef
-        const float* od_terms
+        const float* const* od_terms
+        const int32_t* district
+        const float* district_terms
         const double* od_coef
         const double* intrazonal
         const uint64_t* alt_key
@@ -66,34 +72,35 @@ def group_choosers(origin, group_type):
 
 def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_keys, base, logsums, ls_coef,
                        od_terms, od_coef, intrazonal, alt_keys, choose=True, expected_row_of_type=None,
-                       n_expected_rows=0, mean_logsums=False):
+                       n_expected_rows=0, mean_logsums=False, district=None, district_terms=None, base_every=1):
     """MNL destination choice over every zone for groups of choosers sharing an origin and a type.
 
     The utility of zone j for group g, with t = group_type[g], o = group_origin[g] and r = group_ls_row[g], is
-    ``base[t, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k, o, j] + intrazonal[t] * (j == o)``.
+    ``base[t // base_every, j] + ls_coef[t] * logsums[r, j] + sum_k od_coef[t, k] * od_terms[k][o, j]
+    + sum_m od_coef[t, K + m] * district_terms[m, district[o], district[j]] + intrazonal[t] * (j == o)``.
 
     Parameters
     ----------
     group_origin : int32 [G]
         Origin zone index of each group.
     group_type : int32 [G]
-        Type of each group: the row of `base`, `ls_coef`, `od_coef` and `intrazonal` it uses.
+        Type of each group: the row of `ls_coef`, `od_coef` and `intrazonal` it uses, and by `base_every` of `base`.
     group_ls_row : int32 [G]
         Row of `logsums`; -1 leaves the logsum term out.
     offsets : int64 [G + 1]
         Choosers of group g are ``offsets[g]:offsets[g + 1]``.
     chooser_keys : uint64 [n] or None
         Keys of the choosers' errors, in group order; unused when `choose` is False.
-    base : float64 [T, Z]
-        Utility of each zone by type, before the other terms; -inf marks an unavailable zone.
+    base : float64 [T // base_every, Z]
+        Utility of each zone by row of types, before the other terms; -inf marks an unavailable zone.
     logsums : float32 [R, Z]
         Rows of destination logsums; -inf marks a zone that cannot be reached.
     ls_coef : float64 [T]
         Logsum coefficient by type.
-    od_terms : float32 [K, Z, Z]
-        K terms of every origin and destination.
-    od_coef : float64 [T, K]
-        Coefficients of `od_terms` by type.
+    od_terms : sequence of K float32 [Z, Z]
+        Terms of every origin and destination; a contiguous float32 array isn't copied.
+    od_coef : float64 [T, K + M]
+        Coefficients of `od_terms`, and then of `district_terms`, by type.
     intrazonal : float64 [T]
         Constant of the origin zone by type.
     alt_keys : uint64 [Z]
@@ -106,6 +113,12 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
         Number of rows of the expected values.
     mean_logsums : bool
         Also compute the mean of each group's row of `logsums` over its destination probabilities.
+    district : int32 [Z], optional
+        District index of each zone, 0..D-1.
+    district_terms : float32 [M, D, D], optional
+        Terms by the district of the origin and that of the destination.
+    base_every : int
+        Types that share a row of `base`, one after the other.
 
     Returns
     -------
@@ -125,7 +138,12 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
     cdef const double[:, ::1] base_v = np.ascontiguousarray(base, np.float64)
     cdef const float[:, ::1] logsum_v = np.ascontiguousarray(logsums, np.float32)
     cdef const double[::1] ls_coef_v = np.ascontiguousarray(ls_coef, np.float64)
-    cdef const float[:, :, ::1] od_v = np.ascontiguousarray(od_terms, np.float32)
+    od_terms = [np.ascontiguousarray(term, np.float32) for term in od_terms]  # which holds the pointers' arrays
+    cdef const float[:, ::1] term_v
+    cdef vector[const float*] od_p
+    for term in od_terms:
+        term_v = term
+        od_p.push_back(&term_v[0, 0])
     cdef const double[:, ::1] od_coef_v = np.ascontiguousarray(od_coef, np.float64)
     cdef const double[::1] intrazonal_v = np.ascontiguousarray(intrazonal, np.float64)
     cdef const uint64_t[::1] alt_v = np.ascontiguousarray(alt_keys, np.uint64)
@@ -133,15 +151,27 @@ def destination_choice(group_origin, group_type, group_ls_row, offsets, chooser_
     cdef Groups d
     d.n_groups = origin.shape[0]
     d.n_zones = alt_v.shape[0]
-    d.n_od = od_v.shape[0]
+    d.n_od = od_p.size()
+    d.n_district_terms = 0
+    d.n_districts = 0
     d.origin = &origin[0]
     d.type = &types[0]
     d.ls_row = &ls_row[0]
     d.offsets = &starts[0]
     d.base = &base_v[0, 0]
+    d.base_every = base_every
     d.logsums = &logsum_v[0, 0]
     d.ls_coef = &ls_coef_v[0]
-    d.od_terms = &od_v[0, 0, 0]
+    d.od_terms = od_p.data()
+    cdef const int32_t[::1] district_v
+    cdef const float[:, :, ::1] district_terms_v
+    if district_terms is not None and len(district_terms):
+        district_v = np.ascontiguousarray(district, np.int32)
+        district_terms_v = np.ascontiguousarray(district_terms, np.float32)
+        d.n_district_terms = district_terms_v.shape[0]
+        d.n_districts = district_terms_v.shape[1]
+        d.district = &district_v[0]
+        d.district_terms = &district_terms_v[0, 0, 0]
     d.od_coef = &od_coef_v[0, 0]
     d.intrazonal = &intrazonal_v[0]
     d.alt_key = &alt_v[0]

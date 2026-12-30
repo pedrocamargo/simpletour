@@ -1,10 +1,24 @@
 import dataclasses
+import shutil
 
 import numpy as np
 import pandas as pd
 import pytest
-from region import CAR_DRIVER, CAR_PASSENGER, KNR, MODES, PNR, SyntheticSupply, matrix, set_skims
+from region import (
+    BIKE,
+    CAR_DRIVER,
+    CAR_PASSENGER,
+    KNR,
+    MODES,
+    PNR,
+    WALK,
+    WALK_TRANSIT,
+    SyntheticSupply,
+    matrix,
+    set_skims,
+)
 from test_model import bike_and_ride_model
+from test_settings import edit
 from test_welfare import copy_of
 
 from simpletour import DemandModel
@@ -12,7 +26,7 @@ from simpletour import _terms as terms
 from simpletour._data.containers import Tours
 from simpletour._data.modes import load_modes
 from simpletour._engine import _rng
-from simpletour._steps import departure_mode, long_term, tours
+from simpletour._steps import departure_mode, logsums, long_term, tours
 from simpletour._terms import ACTIVE_FIELDS
 
 
@@ -156,15 +170,107 @@ def test_lot_prices_bring_use_to_capacity(model, expected_use):
 
 def test_person_and_household_columns(model):
     coefficients = model.coefficients.departure_mode
-    coefficients.person_columns = {"car_passenger": {"sex": 100.0}}
+    coefficients.person_columns = {"car_passenger": {"sex": {"form": "linear", "value": 100.0}}}
     departure_mode.run(model)
     boosted = model.population.person_columns["sex"][model.tours.person_index] == 1
     passenger = model.tours.mode == CAR_PASSENGER
     assert passenger[boosted].all() and not passenger[~boosted].all()
 
-    coefficients.person_columns = {"car_passenger": {"hh_size": 100.0}}
+    coefficients.person_columns = {"car_passenger": {"hh_size": {"form": "linear", "value": 100.0}}}
     departure_mode.run(model)
     assert (model.tours.mode == CAR_PASSENGER).all()
+
+    bands = {"form": "bands", "edges": [40.0], "values": [0.0, 100.0]}
+    coefficients.person_columns = {"car_passenger": {"age": bands}}
+    departure_mode.run(model)
+    older = model.population.age[model.tours.person_index] >= 40
+    passenger = model.tours.mode == CAR_PASSENGER
+    assert passenger[older].all() and not passenger[~older].all()
+
+
+def test_zone_columns_of_the_destination(model):
+    coefficients = model.coefficients.departure_mode
+    zones = len(model.landuse.zone_ids)
+    model.landuse.columns["centre"] = (np.arange(zones) < zones // 2).astype(np.float64)
+    departure_mode.run(model)
+    before = model.tours.mode == WALK_TRANSIT
+
+    def shopping_logsums():
+        logsums.reset(model)
+        position = logsums.need(model, model.settings.purposes.index("shopping"))
+        return model.logsums[:, position].copy()
+
+    without = shopping_logsums()
+    coefficients.zone_columns = {"walk_transit": {"centre": {"form": "linear", "value": 2.0}}}
+    gain = shopping_logsums() - without  # by origin, segment and destination
+    assert np.nanmax(gain[..., : zones // 2]) > 0.1 and not np.nan_to_num(gain[..., zones // 2 :]).any()
+    departure_mode.run(model)
+    after = model.tours.mode == WALK_TRANSIT
+    central = model.landuse.column("centre")[model.tours.destination] == 1
+    assert after[central].sum() > before[central].sum()
+    # Tours elsewhere see the same utilities; but for the later tours of a person, whose hours the earlier ones take
+    first = np.r_[True, model.tours.person_index[1:] != model.tours.person_index[:-1]]
+    np.testing.assert_array_equal(after[first & ~central], before[first & ~central])
+
+
+def test_a_mode_shift_moves_that_mode_s_departures(model):
+    tours, coefficients = model.tours.take(slice(None)), model.coefficients.departure_mode
+    hour = 7 - model.settings.day_start
+
+    def departures():
+        """The expected departures of each mode at the hour, and the work logsums of every segment"""
+        model.tours, model.stations.shadow_price[:] = tours.take(slice(None)), 0
+        departure_mode.run(model, expected=True, by_mode=True)
+        logsums.reset(model)
+        position = logsums.need(model, 0)
+        at_hour = model.expected_departure["out_hour_mode"].sum(axis=0)[:, hour]
+        return at_hour, model.logsums[:, position].copy()
+
+    before, logsum = departures()
+    coefficients.out_hour_mode[:, CAR_DRIVER, hour] = 1.0
+    after, shifted = departures()
+    assert after[CAR_DRIVER] > 1.5 * before[CAR_DRIVER]
+    assert (np.delete(after, CAR_DRIVER) < np.delete(before, CAR_DRIVER)).all()
+    np.testing.assert_array_equal(shifted[:, 0], logsum[:, 0])  # without a car
+    assert (shifted[:, 1:3] >= logsum[:, 1:3]).all() and (shifted[:, 1:3] > logsum[:, 1:3]).mean() > 0.9
+
+
+def test_a_segment_shift_moves_that_segment_s_departures(model):
+    tours, coefficients = model.tours.take(slice(None)), model.coefficients.departure_mode
+    hour = 7 - model.settings.day_start
+
+    def departures():
+        model.tours, model.stations.shadow_price[:] = tours.take(slice(None)), 0
+        departure_mode.run(model)
+        return model.tours.out_hour.copy()
+
+    before = departures()
+    coefficients.segment_by, coefficients.segment_values = "car_sufficiency", (1, 2)
+    for term in ("out_hour", "ret_hour", "duration"):
+        setattr(coefficients, f"{term}_seg", np.zeros((len(model.settings.purposes), 3, 24)))
+    coefficients.out_hour_seg[:, 1, hour] = 3.0  # fewer cars than adults
+    after = departures()
+    shifted = model.segment[model.tours.household_index] == 1
+    assert (after[shifted] == hour).sum() > 1.5 * (before[shifted] == hour).sum()
+    first = np.r_[True, model.tours.person_index[1:] != model.tours.person_index[:-1]]
+    np.testing.assert_array_equal(after[first & ~shifted], before[first & ~shifted])
+
+
+def test_a_table_of_zero_shifts_is_no_table(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region", ignore=shutil.ignore_patterns("output"))
+    path = folder / "coefficients" / "departure_mode.yml"
+    (path.parent / "modes.csv").write_text("purpose,mode,term,hour,value\nwork,car_driver,out_hour,4,0.0\n")
+    (path.parent / "sizes.csv").write_text("purpose,segment,term,hour,value\nwork,2,out_hour,4,0.0\n")
+    edit(folder / region.name, ["skims", "fare", "person_type"], {"part_time_worker": {"base": 1.0}})
+    results = []
+    for name, segments in ((None, None), ("modes.csv", {"by": "hh_size", "file": "sizes.csv"})):
+        edit(path, ["mode_departure"], name)
+        edit(path, ["segment_departure"], segments)
+        model = DemandModel(folder / region.name)
+        set_skims(model, SyntheticSupply(folder))
+        model.run()
+        results.append(model.tours)
+    pd.testing.assert_frame_equal(results[1], results[0], check_exact=True)
 
 
 def test_tours_without_a_mode_are_dropped(model):
@@ -293,8 +399,8 @@ def test_tours_take_the_cost_of_their_households_band(model):
         departure_mode.run(model)
         own = model.population.income_band[model.tours.household_index] == b
         for field in dataclasses.fields(Tours):
-            values = getattr(model.tours, field.name)[own]
-            np.testing.assert_array_equal(getattr(by_band, field.name)[band == b], values, field.name)
+            if (values := getattr(model.tours, field.name)) is not None:  # not of further stops
+                np.testing.assert_array_equal(getattr(by_band, field.name)[band == b], values[own], field.name)
 
 
 # The design's gate: income bands that share one cost, run as three bands in the kernels, make every choice of one band
@@ -341,3 +447,78 @@ def test_the_last_of_three_bands_chooses_as_one_band_of_its_cost(region, tmp_pat
     pd.testing.assert_frame_equal(three.persons, one.persons)
     tours = [model.tours.drop(columns="income_band") for model in (three, one)]
     pd.testing.assert_frame_equal(tours[0], tours[1])
+
+
+# The choices of the tours with a cost of -0.5 and `values` in every purpose's utility: whether each walks or
+# cycles, which costs nothing. No lot prices, which would tie the tours together
+def free_modes(model, tours, **values) -> np.ndarray:
+    base = model.coefficients.departure_mode
+    mode_terms = base.mode_terms.copy()
+    for term, value in ({"cost": -0.5} | values).items():
+        mode_terms[:, terms.MODE_TERMS.index(term)] = value
+    cost = np.full_like(base.cost_by_band, -0.5)
+    model.coefficients.departure_mode = dataclasses.replace(base, mode_terms=mode_terms, cost_by_band=cost)
+    model.stations.capacity[:] = np.inf
+    model.tours = tours.take(slice(None))
+    departure_mode.run(model)
+    model.coefficients.departure_mode = base
+    assert len(model.tours) == len(tours)
+    return np.isin(model.tours.mode, (WALK, BIKE))
+
+
+def test_a_log_cost_moves_tours_off_the_modes_that_cost(model):
+    tours = model.tours
+    assert free_modes(model, tours, log_cost=-1.0).mean() > free_modes(model, tours).mean() + 0.01
+
+
+def test_an_income_elasticity_makes_low_incomes_more_sensitive_to_cost(model):
+    tours = model.tours
+    income = model.population.income[tours.household_index]
+    low, high = income < np.quantile(income, 0.25), income > np.quantile(income, 0.75)
+    base = free_modes(model, tours)
+    free = free_modes(model, tours, cost_income_elasticity=1.0, income_reference=float(np.median(income)))
+    assert free[low].mean() > base[low].mean() + 0.01
+    assert free[high].mean() < base[high].mean() - 0.01
+
+
+def test_distance_damping_makes_long_trips_less_sensitive_to_cost(model):
+    tours = model.tours
+    distance = model.skims._road[model.settings._reference_index, 1, tours.origin, tours.destination]
+    near, far = np.quantile(distance, [0.3, 0.7])
+    base = free_modes(model, tours)
+    values = {"cost_distance_elasticity": 0.8, "cost_distance_reference": near, "cost_distance_minimum": near}
+    free = free_modes(model, tours, **values)
+    assert free[distance > far].mean() < base[distance > far].mean() - 0.005
+
+
+# The bands' incomes scale the cost, so the logsums and the long-term choices have every band, at one cost in the file
+def test_an_income_elasticity_gives_a_vot_band_per_income_band(region, tmp_path):
+    def bands(settings):
+        settings["population"]["income_bands"] = [30_000, 60_000]
+
+    utility = {"cost_income_elasticity": 0.8, "income_reference": 40_000, "log_cost": -0.2}
+    model = copy_of(region, tmp_path / "bands", bands, utility)
+    model.run()
+    assert model.vot_bands == 3
+    mode_terms = model._context.coefficients.departure_mode.mode_terms
+    factors = departure_mode.band_income_factors(model._context, mode_terms)
+    assert (np.diff(factors) < 0).all()  # the higher the band, the less a unit of currency weighs
+
+
+def test_zone_columns_by_car_sufficiency_in_the_logsums(model):
+    coefficients = model.coefficients.departure_mode
+    zones = len(model.landuse.zone_ids)
+    model.landuse.columns["centre"] = (np.arange(zones) < zones // 2).astype(np.float64)
+
+    def shopping_logsums(term):
+        coefficients.zone_columns = {"walk_transit": {"centre": term}}
+        logsums.reset(model)
+        position = logsums.need(model, model.settings.purposes.index("shopping"))
+        return model.logsums[:, position].copy()
+
+    own, carless = ({"form": "linear", "value": value} for value in (0.6, 1.5))
+    by = {"form": "by", "by": "car_sufficiency", "codes": [0], "term": own, "values": {0: carless}}
+    values = shopping_logsums(by)  # by origin, logsum segment and destination
+    none = np.arange(values.shape[1]) % 5 == 0  # the segments without a car
+    np.testing.assert_allclose(values[:, none], shopping_logsums(carless)[:, none], rtol=0, atol=1e-6)  # float32
+    np.testing.assert_array_equal(values[:, ~none], shopping_logsums(own)[:, ~none])

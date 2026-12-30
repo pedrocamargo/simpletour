@@ -2,18 +2,28 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import itertools
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pandas as pd
 
+from simpletour import _forms
 from simpletour import _terms as terms
+from simpletour._data.containers import OutOfHomeTours
 from simpletour._engine import _departure_mode
 from simpletour._steps import parking
-from simpletour._steps.common import update_shadow_prices
+from simpletour._steps.common import (
+    UNREACHABLE_KM,
+    income_factor,
+    road_matrix,
+    term_codes,
+    update_shadow_prices,
+)
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -26,10 +36,14 @@ logger = logging.getLogger(__name__)
 
 _PARK_AND_RIDE = terms.KINDS.index("park_and_ride")
 _PARKED = (_PARK_AND_RIDE, terms.KINDS.index("bike_and_ride"))  # the kinds that leave a vehicle at the station
-_ESTIMATED = terms.MODE_TERMS.index("parking_share")  # the estimated terms are those before it
+_ESTIMATED = [terms.MODE_TERMS.index(term) for term in terms.ESTIMATED_TERMS]
+_ELASTICITY = terms.MODE_TERMS.index("cost_income_elasticity")
+_BLOCK_ROWS = 256  # of the matrix of a distance term, evaluated at once
 
 
-def run(ctx: ModelContext, expected: bool = False) -> None:
+def run(
+    ctx: ModelContext, expected: bool = False, by_mode: bool = False, persons: Sequence[np.ndarray] = ()
+) -> list[dict[str, np.ndarray]]:
     """Choose the mode, departure periods and hours, and stations of every tour, and price the full lots.
 
     Takes `ctx.tours` sorted by person, purpose and instance, the order in which a person's tours are scheduled, and
@@ -42,14 +56,25 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
     ctx : ModelContext
     expected : bool, optional
         Also set `ctx.expected_departure`, which calibration compares with its targets.
+    by_mode : bool, optional
+        With `expected`, also its sums by mode and hour, `out_hour_mode` and `ret_hour_mode`.
+    persons : sequence of np.ndarray, optional
+        With `expected`, masks of the persons of the model whose tours to sum on their own too.
+
+    Returns
+    -------
+    list of dict
+        Of each mask of `persons`, its sums as `ctx.expected_departure`.
     """
+    ctx.measures_current = False  # the lot prices move
     settings, tours = ctx.settings, ctx.tours
-    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
+    candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours)
+    coefficients = _by_segment(ctx.coefficients.departure_mode)
 
     def simulate(rows: np.ndarray | slice) -> dict[str, np.ndarray]:
         return _departure_mode.simulate_tours(
             ctx.skims,
-            ctx.coefficients.departure_mode,
+            coefficients,
             ctx.stations,
             candidates,
             settings,
@@ -59,22 +84,32 @@ def run(ctx: ModelContext, expected: bool = False) -> None:
             ctx.zone_fares,
             parking=hourly_parking,
             free_parking=None if parks_free is None else parks_free[rows],
+            cost_scale=None if cost_scale is None else cost_scale[rows],
+            by_mode=by_mode,
         )
 
     choices = _price_lots(ctx, simulate, expected, candidates)
+    of_persons = []
+    for mask in persons:  # the same probabilities, as all the tours of a person are summed or none
+        sums = simulate(np.flatnonzero(mask[tours.person_index]))
+        of_persons.append({n.removeprefix("expected_"): v for n, v in sums.items() if n.startswith("expected_")})
     ctx.expected_departure = {}
     if expected:
         del choices["expected_pair"]
-        names = ("mode", "out_hour", "ret_hour", "duration")
-        ctx.expected_departure = {name: choices.pop(f"expected_{name}") for name in names}
+        names = [name for name in choices if name.startswith("expected_")]
+        ctx.expected_departure = {name.removeprefix("expected_"): choices.pop(name) for name in names}
     for name, values in choices.items():
         setattr(tours, name, values)
     found = tours.mode >= 0
     ctx.tours = tours if found.all() else tours.take(found)
+    ctx.out_of_home = OutOfHomeTours.empty(0)  # of the earlier tours
     logger.info("Dropped %d of %d tours without an available mode", len(tours) - len(ctx.tours), len(tours))
+    return of_persons
 
 
-def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None)) -> dict[str, np.ndarray]:
+def observed(
+    ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(None), must_drive: bool = True, paid: bool = False
+) -> dict[str, np.ndarray]:
     """The estimation data of observed tours, as `_departure_mode.observed_tours` returns it.
 
     Parameters
@@ -85,10 +120,14 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
         `ret_hour`, each -1 where unknown.
     rows : numpy.ndarray or slice, optional
         The tours to return, whole persons: a person's earlier tours take hours from the later ones.
+    must_drive : bool, optional
+        Close the other modes to the tours that must be by car driver, as `run` does.
+    paid : bool, optional
+        Split the money terms by what is paid on the way out, back and once a tour.
     """
     tours = tours.take(rows)
-    coefficients = ctx.coefficients.departure_mode
-    candidates, parking_cost, of_tours, hourly_parking, parks_free = _kernel_inputs(ctx, tours)
+    coefficients = _by_segment(ctx.coefficients.departure_mode)
+    candidates, parking_cost, of_tours, hourly_parking, parks_free, cost_scale = _kernel_inputs(ctx, tours, must_drive)
     return _departure_mode.observed_tours(
         ctx.skims,
         coefficients,
@@ -104,39 +143,90 @@ def observed(ctx: ModelContext, tours: Tours, rows: np.ndarray | slice = slice(N
         ctx.zone_fares,
         parking=hourly_parking,
         free_parking=parks_free,
+        cost_scale=cost_scale,
+        paid=paid,
     )
 
 
+def departure_segment(ctx: ModelContext, tours: Tours) -> np.ndarray:
+    """The row of each tour in the shifts of `segment_departure` (`out_hour_seg`), 0 where its segment has none"""
+    coefficients = ctx.coefficients.departure_mode
+    by = coefficients.segment_by
+    if by is None:
+        return np.zeros(len(tours), np.intp)
+    if by == "income_band":
+        code = ctx.population.income_band[tours.household_index] + 1
+    elif by == "car_sufficiency":
+        code = ctx.segment[tours.household_index]
+    else:
+        code = ctx.population.column(by, tours.person_index)
+    return pd.Index(coefficients.segment_values, dtype=np.int64).get_indexer(code) + 1
+
+
+# The coefficients of the tour kernels. With shifts by segment, a person type of theirs is a pair of person type and
+# segment: person type * segments + segment (_kernel_inputs)
+def _by_segment(coefficients: DepartureModeCoefficients) -> DepartureModeCoefficients:
+    if coefficients.segment_by is None:
+        return coefficients
+    pairs = {}
+    for term in ("out_hour", "ret_hour", "duration"):
+        values = getattr(coefficients, f"{term}_pt")[:, :, None] + getattr(coefficients, f"{term}_seg")[:, None]
+        pairs[f"{term}_pt"] = values.reshape(len(values), -1, terms.HOURS)
+    return dataclasses.replace(coefficients, **pairs)
+
+
+def band_income_factors(ctx: ModelContext, mode_terms: np.ndarray) -> np.ndarray | None:
+    """float64 (purposes of `mode_terms`, VoT bands): the income factor of each band's cost coefficients, the mean of
+    its households', for the destination logsums; None without `cost_income_elasticity`"""
+    if not mode_terms[:, _ELASTICITY].any():
+        return None
+    income, band = ctx.population.income, ctx.band()
+    band = np.zeros(len(income), np.int8) if band is None else band
+    households = np.maximum(np.bincount(band, minlength=ctx.bands), 1)
+    factors = (income_factor(mode_terms, r, income) for r in range(len(mode_terms)))
+    return np.array([np.bincount(band, factor, ctx.bands) / households for factor in factors])
+
+
 # What the tour kernels take about the tours: the candidate stations, the zones' parking cost, the arrays by tour, from
-# person_id to person_terms, the zones' hourly parking and the tours that pay no parking
-def _kernel_inputs(ctx: ModelContext, tours: Tours) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None]:
+# person_id to person_terms, the zones' hourly parking, the tours that pay no parking and the income factor of each
+# tour's cost coefficients
+def _kernel_inputs(
+    ctx: ModelContext, tours: Tours, must_drive: bool = True
+) -> tuple[list, np.ndarray, tuple, tuple | None, np.ndarray | None, np.ndarray | None]:
     settings, population = ctx.settings, ctx.population
     person = tours.person_index
+    person_type = population.person_type[person]
+    if ctx.coefficients.departure_mode.segment_by is not None:
+        segments = ctx.coefficients.departure_mode.out_hour_seg.shape[1]
+        person_type = person_type * segments + departure_segment(ctx, tours)
     of_tours = (
         population.person_id[person],
         tours.purpose,
         tours.instance,
         tours.origin,
         tours.destination,
-        population.person_type[person],
+        person_type,
         ctx.segment[tours.household_index],
         population.age[person] >= settings.driving_age,
         ctx.band(tours.household_index),
-        _person_terms(ctx, tours),
+        _person_terms(ctx, tours, must_drive),
     )
     parking_cost = ctx.landuse.column(settings.parking_cost_column)
     candidates = station_candidates(ctx.stations, settings._mode_table)
-    return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours)
+    mode_terms, cost_scale = ctx.coefficients.departure_mode.mode_terms, None
+    if mode_terms[:, _ELASTICITY].any():
+        cost_scale = income_factor(mode_terms, tours.purpose, population.income[tours.household_index])
+    return candidates, parking_cost, of_tours, parking.zones(ctx), parking.free_tours(ctx, tours), cost_scale
 
 
 # The coefficients that probe the legs (observed_tours): a purpose for every (purpose, estimated term), whose utility
-# has that term alone, with the purpose's parking and passenger cost shares
+# has that term alone, with the purpose's parking and passenger cost shares and fixed cost parameters
 def _probes(coefficients: DepartureModeCoefficients) -> DepartureModeCoefficients:
     n_purposes = len(coefficients.mode_terms)
-    of = np.repeat(np.arange(n_purposes), _ESTIMATED)  # the purpose of every row
+    of = np.repeat(np.arange(n_purposes), len(_ESTIMATED))  # the purpose of every row
     values = {f.name: getattr(coefficients, f.name) for f in dataclasses.fields(coefficients)}
     arrays = {name: value[of] for name, value in values.items() if isinstance(value, np.ndarray)}
-    arrays["mode_terms"][:, :_ESTIMATED] = np.tile(np.eye(_ESTIMATED), (n_purposes, 1))
+    arrays["mode_terms"][:, _ESTIMATED] = np.tile(np.eye(len(_ESTIMATED)), (n_purposes, 1))
     arrays["cost_by_band"] = arrays["mode_terms"][:, [terms.MODE_TERMS.index("cost")]]
     return dataclasses.replace(coefficients, **arrays)
 
@@ -147,17 +237,91 @@ def station_candidates(stations: Stations, table: ModeTable) -> list[np.ndarray 
     return [stations.candidates.get(name) for name in table.names]
 
 
-# float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file add
-# to each mode, None when it names no column
-def _person_terms(ctx: ModelContext, tours: Tours) -> np.ndarray | None:
+def zone_terms(ctx: ModelContext) -> np.ndarray | None:
+    """float64 (modes of the table, zones): the utility that the land-use columns of the coefficient file add to each
+    mode by destination, in tours and destination logsums; None when it names no column. Of a `by` term, its own term,
+    to which `zone_terms_by_segment` adds"""
+    modes, zone_columns = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.zone_columns
+    if not any(zone_columns.values()):
+        return None
+    utility = np.zeros((len(modes), len(ctx.landuse.zone_ids)))
+    for mode, columns in zone_columns.items():
+        m = modes.index(mode)
+        for name, term in columns.items():
+            utility[m] += _forms.evaluate(term, ctx.landuse.column(name))
+    return utility
+
+
+def zone_terms_by_segment(ctx: ModelContext) -> np.ndarray | None:
+    """float64 (VoT bands, car sufficiencies, modes of the table, zones): what the `by` terms of the `zone_columns`,
+    of income band or car sufficiency, add to `zone_terms` in the destination logsums of each; None without them"""
+    modes, zone_columns = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.zone_columns
+    found = [
+        (modes.index(mode), name, term)
+        for mode, columns in zone_columns.items()
+        for name, term in columns.items()
+        if term["form"] == "by"
+    ]
+    if not found:
+        return None
+    codes = {
+        "income_band": np.arange(ctx.bands)[:, None, None],
+        "car_sufficiency": np.arange(terms.N_SEGMENTS)[None, :, None],
+    }
+    utility = np.zeros((ctx.bands, terms.N_SEGMENTS, len(modes), len(ctx.landuse.zone_ids)))
+    for m, name, term in found:
+        x = ctx.landuse.column(name)
+        utility[:, :, m] += _forms.evaluate(term, x, codes[term["by"]]) - _forms.evaluate(term["term"], x)
+    return utility
+
+
+def distance_terms(ctx: ModelContext) -> dict[int, np.ndarray]:
+    """By the row of each mode with a `distance` term: float32 [Z, Z], what it adds to a tour from zone to zone, the
+    term at the road km of the leg there plus that of the leg back, 0 for a leg without a road path"""
+    modes, distance, out = ctx.settings._mode_table.names, ctx.coefficients.departure_mode.distance, {}
+    for mode in ctx.mode_distance.keys() - distance.keys():  # whose term is gone
+        del ctx.mode_distance[mode]
+    for mode, term in distance.items():
+        held = ctx.mode_distance.get(mode)
+        if held is None or held[0] != term:
+            km = road_matrix(ctx, "distance")
+            _forms.check_domain(term, km)
+            leg = np.empty_like(km)
+            for i in range(0, len(km), _BLOCK_ROWS):  # as a form holds several arrays of its input at once
+                leg[i : i + _BLOCK_ROWS] = _forms.evaluate(term, km[i : i + _BLOCK_ROWS], check=False)
+            leg[km >= UNREACHABLE_KM] = 0.0
+            held = ctx.mode_distance[mode] = (copy.deepcopy(term), leg + leg.T)
+        out[modes.index(mode)] = held[1]
+    return out
+
+
+# float64 [tours, modes of the table]: the utility that the person and household columns of the coefficient file, its
+# `zone_terms` at the tour's destination and its `distance_terms` add to each mode, -inf for the other modes of a tour
+# that must be by car driver; None when there is none of them
+def _person_terms(ctx: ModelContext, tours: Tours, must_drive: bool) -> np.ndarray | None:
     population, modes, coefficients = ctx.population, ctx.settings._mode_table.names, ctx.coefficients.departure_mode
-    if not any(coefficients.person_columns.values()):
+    zonal, distance = zone_terms(ctx), distance_terms(ctx)
+    driving = must_drive & population.must_drive(tours.person_index) & (ctx.segment[tours.household_index] > 0)
+    if zonal is None and not distance and not driving.any() and not any(coefficients.person_columns.values()):
         return None
     utility = np.zeros((len(tours), len(modes)))
     for mode, columns in coefficients.person_columns.items():
         m = modes.index(mode)
-        for name, coefficient in columns.items():
-            utility[:, m] += coefficient * population.column(name, tours.person_index)
+        for name, term in columns.items():
+            codes = term_codes(ctx, term, tours.person_index)
+            utility[:, m] += _forms.evaluate(term, population.column(name, tours.person_index), codes)
+    if zonal is not None:
+        utility += zonal[:, tours.destination].T  # with the own term of each `by`
+    for mode, columns in coefficients.zone_columns.items():
+        m = modes.index(mode)
+        for name, term in columns.items():
+            if term["form"] == "by":  # what the term of the tour's traveller adds to the own term
+                x = ctx.landuse.column(name)[tours.destination]
+                codes = term_codes(ctx, term, tours.person_index)
+                utility[:, m] += _forms.evaluate(term, x, codes) - _forms.evaluate(term["term"], x)
+    for m, values in distance.items():
+        utility[:, m] += values[tours.origin, tours.destination]
+    utility[np.ix_(driving, ctx.settings._mode_table.kind != terms.KINDS.index("car_driver"))] = -np.inf
     return utility
 
 

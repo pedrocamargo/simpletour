@@ -9,7 +9,7 @@ execute:
 ---
 
 ```{python}
-from _model import code, load, merged, purposes, side_by_side, table
+from _model import code, head, load, merged, subsection, purposes, side_by_side, table
 
 settings = load()
 f = load("coefficients/departure_mode.yml")
@@ -33,9 +33,13 @@ code("coefficients/departure_mode.yml")
 | [`nesting`](#nesting) | scales of the nested logit | yes |
 | [`utility`](#utility) | level of service coefficients | yes |
 | [`constants`](#constants) | mode constants by car sufficiency | yes |
+| [`distance`](#distance) | terms of the road distance of each leg by mode; optional | no |
 | [`person_columns`](#person-columns) | person and household terms by mode | no |
+| [`zone_columns`](#person-columns) | land-use terms of the destination by mode | no |
 | [`departure`](#departure) | hourly and duration terms | yes |
 | `person_type_departure` | `null`, or a [CSV file of shifts](#person-type-departure) | no |
+| `segment_departure` | `null`, or [shifts by segment](#segment-departure); optional | no |
+| `mode_departure` | `null`, or a [CSV file of shifts by mode](#mode-departure); optional | no |
 | [`shadow_pricing`](#shadow_pricing) | convergence of the lot prices; optional | no |
 
 The sections merged by purpose have `all` and purpose entries, [merged key by
@@ -74,14 +78,20 @@ with the fare of the mode's [transit group](settings.qmd#transit-groups) for the
 the fare between the [fare zones](settings.qmd#fare-zones) of the leg's ends, which are zones or stations, and 0
 without fare zones.
 
-The tour terms are the parking of a car driver mode and the `person_columns`. Households without a car have no mode of
-the kinds `car_driver` and `park_and_ride`, and neither have persons under the driving age.
+Every `cost` × amount above is a payment: the operating cost and toll of a car leg, a fare, the parking, the daily cost
+of a lot. A purpose with a [form of cost](#cost-forms) gives each payment $x$ the utility $u(x)$ in place of `cost` ×
+$x$.
+
+The tour terms are the parking of a car driver mode, the [`distance`](#distance) terms of the two legs, the
+`person_columns` and the `zone_columns`. Households without a car have no mode of the kinds `car_driver` and
+`park_and_ride`, and neither have persons under the driving age.
 
 ### Parking {#parking}
 
 A car driver pays for [parking](landuse.qmd#parking) at the destination, once a tour: the cost per tour among the tour
 terms, and a charge by the hours away in [every hour pair](../concepts/departure-time.qmd#parking). No coefficient is
-added: the purpose's `cost`, by income band where given so, times `parking_share` prices both.
+added: the purpose's `cost`, by income band where given so, times `parking_share` prices both. With a [form of
+cost](#cost-forms), the two payments are $u($`parking_share` × amount$)$.
 
 ## `nesting` {#nesting}
 
@@ -113,11 +123,17 @@ side_by_side({p: merged(f["nesting"], p) for p in purposes()})
 | `access_car_time` | per minute of car time to or from the station, of park-and-ride and kiss-and-ride |
 | `parking_share` | multiplier: share of the destination's [parking](#parking), per tour and by the hour, that a tour pays |
 | `passenger_cost_share` | multiplier: share of the operating cost and tolls that a car passenger pays |
+| `log_cost` | $\lambda$, per unit of ln(1 + currency) of each payment, beside `cost` ([forms of cost](#cost-forms)) |
+| `cost_income_elasticity` | $\eta$, elasticity of the cost coefficients to household income |
+| `income_reference` | $y_0$, in the households' income unit; needed with `cost_income_elasticity` |
+| `cost_distance_elasticity` | $\alpha$, elasticity of the cost coefficients to road distance |
+| `cost_distance_reference` | $d_0$, km; needed with `cost_distance_elasticity` |
+| `cost_distance_minimum` | $d_{min}$, km, above 0: shorter legs are damped as legs of this length; 1 if left out |
 
 With [income bands](settings.qmd#population), `cost` can be a list of one value for each band, in `all` or in a
 purpose's entry, so that the value of time depends on income, or on income and purpose. No other term varies by band. A
-model whose `cost` is the same in every band, for every purpose, has one band in the choices, whatever its
-`income_bands`.
+model whose `cost` is the same in every band, for every purpose, and that has no `cost_income_elasticity`, has one band
+in the choices, whatever its `income_bands`.
 
 Otherwise the bands are value-of-time (VoT) bands. The tours of a household's persons take the `cost` of its band in
 every money term: the operating cost and tolls of the car legs, those of the drive to park-and-ride, parking, fares and
@@ -134,6 +150,56 @@ utility:
   work:
     cost: -0.06 # every band of work tours
 ```
+
+### Forms of cost {#cost-forms}
+
+`log_cost`, `cost_income_elasticity` and `cost_distance_elasticity` are off at 0, the default, and can be given in
+`all` or by purpose. With any of them, a payment of $x$ units of currency, on a leg of $d$ km of road of a household of
+income $y$, has
+
+$$u(x) = \left(\frac{y_0}{\max(y,\ y_0 / 10)}\right)^{\eta}
+\left(\frac{\max(d,\ d_{min})}{d_0}\right)^{-\alpha} \big(\beta x + \lambda \ln(1 + x)\big)$$
+
+with $\beta$ the `cost` of the band and $\lambda$ the `log_cost`.
+
+- The logarithm is of each payment, not of the tour's total: the drive to a lot and the fare beyond it are two
+  payments.
+- $d$ is the road distance of the leg from home to the destination, or back, in its period, for every mode, the drive
+  and the fare of station access included. What is paid once a tour (parking, the lot) takes the distance from home to
+  the destination in the reference period.
+- Between zones without a road path, such as an island served by ferry, payments are not damped: they count as at
+  $d_0$.
+
+```{.yaml filename="departure_mode.yml (excerpt, format only)"}
+utility:
+  all:
+    cost: -0.05
+    log_cost: -0.4
+    cost_income_elasticity: 0.5
+    income_reference: 60000 # in the households' income unit
+    cost_distance_elasticity: 0.3
+    cost_distance_reference: 30 # km
+    cost_distance_minimum: 30 # km: shorter legs are not damped
+```
+
+When to use each:
+
+- **`log_cost`** where another unit of currency matters less the more is already paid. The Sydney, British (PRISM) and
+  Dutch national models use log or linear plus log cost, which fitted better than linear cost in the Sydney and Dutch
+  estimations. On its own, a log gives low cost elasticities, so keep a `cost` beside it.
+- **`cost_income_elasticity`** for a value of time that rises continuously with income, instead of or besides income
+  bands: SANDAG divides cost by income to the power of 0.6 for work and 0.5 for other tours.
+- **`cost_distance_elasticity`** where long trips are less sensitive to cost, the cost damping that the British
+  guidance TAG expects. The value of time then rises with $(d / d_0)^{\alpha}$, TAG's distance-varying value of time,
+  for which it gives 0.248 for commuting and 0.315 for other trips. Keep it below 1, so that a longer drive never costs
+  less, and set `cost_distance_minimum` to keep short trips from becoming very sensitive.
+
+[Mode choice estimation](../concepts/estimation.qmd#cost-elasticities) estimates `log_cost` and the two elasticities
+with the other coefficients, and holds the other keys at the file's values.
+
+With `cost_income_elasticity` the model has a VoT band for every income band. Tours take the factor of their own
+household; destination logsums, and the choices and welfare that read them, the mean factor of the households of the
+band.
 
 The example's values by purpose, with the value of car time, `car_time` / `cost` × 60, in currency per hour:
 
@@ -156,11 +222,68 @@ rows = [[f"`{mode}`", *(e.get(mode, [0.0, 0.0, 0.0]) for e in by_purpose.values(
 table(["mode", *by_purpose], rows)
 ```
 
-## `person_columns` {#person-columns}
+## `distance` {#distance}
 
-`<mode>: {<column>: coefficient}` adds the coefficient times a column of the persons, or else of the households, to the
-utility of a mode of the settings, for every purpose. These terms apply to tours only: destination logsums are computed
-by origin, purpose and [logsum segment](../concepts/destination-choice.qmd#destination-logsums), without these terms.
+`<mode>: term` adds a term of the road distance of a leg, in km in the reference period, to the utility of each leg of a
+mode of the settings, in every period, for every purpose. A tour of the mode from zone $o$ to zone $d$ takes
+$f(d_{od}) + f(d_{do})$, with $f$ the term: a number, the coefficient per km, or a [functional form](forms.qmd) of any
+kind but `categories`, without `by`. It is for what times and costs don't explain, so that the lengths of trips by a mode
+match the survey: a spline where each further km of a walk deters more or less than the minutes say, or bands for a
+transit mode that short trips avoid.
+
+The example's walks of more than 1 km take Toowoomba's slope per km for each further km of a leg:
+
+```{python}
+subsection("coefficients/departure_mode.yml", "distance")
+```
+
+Bands suit a mode that short trips avoid:
+
+```{.yaml filename="departure_mode.yml (format only)"}
+distance:
+  bus: {form: bands, edges: [2, 5], values: [-0.5, 0.0, 0.3]} # below 2 km, to 5 and beyond
+```
+
+- The distance is by road for every mode, walk and bike included, whose own times take their walk and bike distances.
+- Every leg of the mode takes it, whatever its station. A leg without a road path takes none.
+- `walk_time` and `bike_time` stay numbers: the term of a walk or bike mode does what a form of its minutes would.
+- The terms enter the [destination logsums](../concepts/destination-choice.qmd#destination-logsums), so destination
+  choice, accessibility, car ownership, tour frequency and [welfare](../concepts/welfare.qmd) respond to them.
+- They can be [estimated](../concepts/estimation.qmd#departure-time-and-mode), with a key `distance.<mode>` for a number
+  and one per coefficient of a form, such as `distance.walk.values.1`, and [calibrated](calibration-targets.qmd#mode-distances)
+  to the mean trip length of a mode.
+
+## `person_columns` and `zone_columns` {#person-columns}
+
+`<mode>: {<column>: term}` adds a term on a column of the persons, or else of the households, to the utility of a mode
+of the settings, for every purpose. A term is a number, the coefficient times the column, or a [functional
+form](forms.qmd) of it. The `person_columns` apply to tours only: destination logsums are computed by origin,
+purpose and [logsum segment](../concepts/destination-choice.qmd#destination-logsums), not by person.
+
+```{.yaml filename="departure_mode.yml (format only)"}
+person_columns:
+  walk_transit:
+    age: {form: spline, knots: [18, 30, 65], values: [0.06, -0.05, 0.0, 0.03]} # slope per year between the knots
+```
+
+`zone_columns` has the same shape and terms on [land-use columns](landuse.qmd) of the tour's primary destination zone,
+for what draws a mode to some destinations and that times, costs and parking don't explain, such as a dummy of the city
+centre. Unlike the person terms, they also enter the destination logsums, at each destination, so that destination
+choice, accessibility, car ownership, tour frequency and [welfare](../concepts/welfare.qmd) respond to them. A [term
+with `by`](forms.qmd#by) there can tell apart only what [destination
+logsums](../concepts/destination-choice.qmd#destination-logsums) do: `car_sufficiency`, and `income_band` where the bands
+have costs of their own (a list in `cost`, or `cost_income_elasticity`).
+
+```{.yaml filename="departure_mode.yml (format only)"}
+zone_columns:
+  walk_transit:
+    city_centre: 0.6 # a land-use column of 1 in the zones of the centre, 0 elsewhere
+  walk:
+    city_centre: 0.3
+```
+
+In [estimation](../concepts/estimation.qmd#departure-time-and-mode), a linear term has a key such as
+`zone_columns.walk.city_centre`, and a form one per coefficient, such as `person_columns.walk_transit.age.values.1`.
 
 ## `departure` {#departure}
 
@@ -210,6 +333,54 @@ work,part_time_worker,out_hour,6,0.3
 shopping,retired,duration,1,0.2
 ```
 
+### Shifts by segment {#segment-departure}
+
+`segment_departure` shifts the departure terms by any other segment of the tour's person or household, for example to
+let high-income households leave later. `by` is one of:
+
+- `income_band`, the household's [income band](#utility), from 1;
+- `car_sufficiency`: 0 no car, 1 fewer cars than adults, 2 at least one car per adult;
+- an integer column of the persons or households table, such as `hh_size`, whose codes are the segments.
+
+```{.yaml filename="departure_mode.yml (excerpt, format only)"}
+segment_departure: {by: income_band, file: income_departure.csv}
+```
+
+The file has the columns and rules of the person types' table, with `segment`, a value of `by`, in place of
+`person_type`. Tours of a segment without rows take no shift.
+
+```{.text filename="income_departure.csv (format only)"}
+purpose,segment,term,hour,value
+work,3,out_hour,4,-0.3
+work,3,out_hour,6,0.3
+shopping,1,duration,1,0.2
+```
+
+The shifts add to those by person type, apply to tours, not to destination logsums, and keep their values in
+calibration and estimation, which move the purpose's terms under them. One table can have at most
+127 / (number of person types) - 1 segments, rounded down.
+
+### Shifts by mode {#mode-departure}
+
+The hourly terms are the same for every mode, so that modes differ in timing only as far as their times and costs differ
+by period. A CSV table that `mode_departure` names, relative to the file's folder, shifts them by mode, for example to
+move car trips out of a peak, or to have more bus trips at midday. Its columns and rules are those of the person types'
+table, with `mode`, a mode of the settings, in place of `person_type`.
+
+The example names a table of shifts of the car driver's departure hours, from Toowoomba:
+
+```{python}
+head("coefficients/mode_departure.csv", 8)
+```
+
+A mode's $X$ adds its shifts to the purpose's terms (and to the person type's and segment's shifts), so its departure
+terms $D_{pq}$ are its own. The shifts apply to tours and, unlike those by person type, to destination logsums: the mode sits above
+its hour pairs in the nested logit, so a shift also changes the mode's inclusive value, and with it its share. A shift
+of the same value in every hour of a term moves no departures, and acts as a mode constant.
+
+Shifts can be [calibrated](calibration-targets.qmd#mode-hours) to the departure and return hours of a mode's tours, and
+[estimated](../concepts/estimation.qmd#departure-time-and-mode) with the hourly terms.
+
 ## `shadow_pricing` {#shadow_pricing}
 
 The [lot prices](../concepts/park-and-ride.qmd#lot-capacity) are adjusted, and the choices repeated, until the lots of
@@ -256,6 +427,14 @@ Each time coefficient over the cost coefficient, in the model's currency per hou
 ([](`~simpletour.values_of_time`)). They are the same for every purpose in the example. The last row is a boarding
 beyond the first, in minutes of in-vehicle time.
 
+With [forms of cost](#cost-forms) these are at a payment of 0, so over `cost` + `log_cost`, at `income_reference` and
+`cost_distance_reference`. Given a payment, a leg's road distance or a household income, the marginal utility of money
+is evaluated there; arrays give a row for each point:
+
+```python
+values_of_time("demand_model/settings.yml", cost=5.0, distance=[5, 10, 20], income=60_000)
+```
+
 ```{python}
 from _charts import time_values
 
@@ -284,4 +463,6 @@ The example's file, shown above, is a copy of Toowoomba's estimates, made with B
   cycling by women are estimated;
 - in-vehicle time, waiting, boarding, the value of time and parking shares are taken from published models, as the
   survey can't identify them;
+- the car driver's shifts of departure hours, and the slope of the walk distance term, are from Toowoomba's model with
+  simpletour 0.7, estimated on the survey and calibrated; that the term starts at 1 km is an assumption;
 - `time_scale` is tied to the car nest scale: the travel times barely differ between periods, so they don't identify it.

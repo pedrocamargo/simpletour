@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from simpletour._data.containers import Tours, Trips
+from simpletour._data.containers import OutOfHomeTours, Tours, Trips
 from simpletour._terms import N_LOGSUM_SEGMENTS, N_SEGMENTS
 
 if TYPE_CHECKING:
@@ -44,12 +44,21 @@ class ModelContext:
     # Kept from the logsums until the tours have destinations (_steps.logsums): by usual location, "work" or "school",
     # the logsums at the zones that later steps read, float32 (persons with that zone, car sufficiencies), or None until
     # their purpose's logsums go; by the index of a purpose without a usual location, float64 (zones, logsum segments),
-    # its accessibility
+    # its accessibility, and where its terms differ by income band or person type, float64 (term segments, zones, logsum
+    # segments)
     usual_logsum: dict[str, np.ndarray | None] = field(default_factory=dict)
     accessibility: dict[int, np.ndarray] = field(default_factory=dict)
+    term_accessibility: dict[int, np.ndarray] = field(default_factory=dict)
     skims_version: int = -1  # the `SkimStore.version` that the above and `od_terms` are of; -1: none yet
-    # Distance terms of the location choices, float32 (2, zones, zones), of the current skims: _steps.destination
-    od_terms: np.ndarray | None = None
+    # Basis functions of the location choices' distance and time terms over the current skims, by road field and form,
+    # by road field and form, the basis functions, float32 (zones, zones): _steps.destination.od_basis
+    od_terms: dict[tuple, list[np.ndarray]] = field(default_factory=dict)
+    # By mode with a distance term in departure_mode.yml: the term and what it adds to a tour by home and destination,
+    # float32 (zones, zones), over the current skims (_steps.departure_mode.distance_terms)
+    mode_distance: dict[str, tuple[dict, np.ndarray]] = field(default_factory=dict)
+    # The accessibility measures of the settings by name, float64 [Z], of this demand iteration (_steps.measures)
+    measures: dict[str, np.ndarray] = field(default_factory=dict)
+    measures_current: bool = False  # the logsum ones were computed since the last departure-mode choice
     # Step 1, per person: zone index; -1 not a worker (or not a student); -2 works from home full time
     work_zone: np.ndarray = _empty()
     school_zone: np.ndarray = _empty()
@@ -58,9 +67,14 @@ class ModelContext:
     # Step 2, per household: cars 0..3 (3 = 3 or more) and their car sufficiency
     cars: np.ndarray = _empty(np.int8)
     segment: np.ndarray = _empty(np.int8)
-    # Steps 3-7 and the trip builder
+    # Steps 3-8 and the trip builder
     tours: Tours = field(default_factory=lambda: Tours.empty(0))
+    out_of_home: OutOfHomeTours = field(default_factory=lambda: OutOfHomeTours.empty(0))
     trips: Trips = field(default_factory=lambda: Trips.empty(0))
+    # What each out-of-home tour of step 8 could take, by calibration measure: "out_of_home_hours", the purpose of its
+    # anchor tour and bool (tours, hours from day_start), and "out_of_home_mode_shares", its purpose and bool (tours,
+    # modes)
+    out_of_home_open: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
     # For calibration, from _steps.departure_mode.run(ctx, expected=True): sums of the tours' probabilities by purpose,
     # "mode" float64 (purposes, modes), "out_hour" and "ret_hour" float64 (purposes, hours from day_start), "duration"
     # float64 (purposes, hours)

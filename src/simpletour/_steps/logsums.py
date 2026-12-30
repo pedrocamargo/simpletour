@@ -17,7 +17,13 @@ import numpy as np
 from simpletour import _terms as terms
 from simpletour._engine import _departure_mode
 from simpletour._steps import destination, parking
-from simpletour._steps.departure_mode import station_candidates
+from simpletour._steps.departure_mode import (
+    band_income_factors,
+    distance_terms,
+    station_candidates,
+    zone_terms,
+    zone_terms_by_segment,
+)
 
 if TYPE_CHECKING:
     from simpletour._context import ModelContext
@@ -83,6 +89,7 @@ def need(ctx: ModelContext, purpose: int) -> int:
         coefficients = ctx.coefficients.departure_mode
         rows = list(group)
         arrays = {name: value[rows] for name, value in vars(coefficients).items() if isinstance(value, np.ndarray)}
+        zonal = zone_terms(ctx)  # the same for every purpose
         _departure_mode.destination_logsums(
             ctx.skims,
             dataclasses.replace(coefficients, **arrays),  # the kernel takes the purposes from the coefficients
@@ -94,6 +101,10 @@ def need(ctx: ModelContext, purpose: int) -> int:
             ctx.zone_fares,
             parking=parking.zones(ctx),
             free_share=parking.free_share(ctx, group),
+            band_scale=band_income_factors(ctx, arrays["mode_terms"]),
+            zone_terms=None if zonal is None else np.broadcast_to(zonal, (len(rows), *zonal.shape)),
+            zone_segment_terms=zone_terms_by_segment(ctx),
+            distance_terms=distance_terms(ctx),
         )
         ctx.logsum_purposes = group
     return ctx.logsum_purposes.index(purpose)
@@ -104,17 +115,39 @@ def reset(ctx: ModelContext) -> None:
     ctx.logsum_purposes = ()
     ctx.usual_logsum.clear()
     ctx.accessibility.clear()
+    ctx.term_accessibility.clear()
 
 
 def accessibility(ctx: ModelContext, purpose: int) -> np.ndarray:
     """The accessibility of a purpose without a usual location (`destination.accessibility`), float64 [Z, segments]
 
-    Computed from the purpose's logsums the first time, and kept until the tours have their destinations.
+    Computed from the purpose's logsums the first time, with that of each term segment other than of car sufficiency,
+    and kept until the tours have their destinations.
     """
     if purpose not in ctx.accessibility:
         need(ctx, purpose)
-        ctx.accessibility[purpose] = destination.accessibility(ctx, purpose)
+        values = destination.accessibility(ctx, purpose, by_term_segment=True)
+        ctx.accessibility[purpose] = values[0]
+        if len(values) > 1:
+            ctx.term_accessibility[purpose] = values
     return ctx.accessibility[purpose]
+
+
+def chooser_accessibility(
+    ctx: ModelContext,
+    purpose: int,
+    zone: np.ndarray,
+    segment: np.ndarray,
+    persons: np.ndarray | None = None,
+    households: np.ndarray | None = None,
+) -> np.ndarray:
+    """The kept `accessibility` of a purpose from `zone` in logsum `segment`, float64, with the distance and time terms
+    of the term segment of the `households` or `persons` (`destination.term_segment`)"""
+    entry = ctx.coefficients.tour_destination[ctx.settings.purposes[purpose]]
+    terms = destination.term_segment(ctx, entry, persons=persons, households=households)
+    if isinstance(terms, int):
+        return ctx.accessibility[purpose][zone, segment]
+    return ctx.term_accessibility[purpose][terms, zone, segment]
 
 
 def keep_usual(ctx: ModelContext, usual: str) -> None:

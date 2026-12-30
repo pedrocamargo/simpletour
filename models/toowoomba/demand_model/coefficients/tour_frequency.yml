@@ -1,7 +1,7 @@
 work:
   constant: [0.2795, -3.067]
-  person_type: {part_time_worker: -0.5124406817334908, university_student: -0.8784692692388789, school_child: -2.621, driving_age_student: -2.621,
-    full_time_worker: -0.01017376873731532}
+  person_type: {part_time_worker: -0.5422988069665807, university_student: -0.9071331901111611, school_child: -2.621, driving_age_student: -2.621,
+    full_time_worker: -0.040100316690153764}
   accessibility: 0.2137
   tours_so_far: 0.0
   log_income: 0.0
@@ -10,8 +10,8 @@ work:
   zone_columns: {}
 education:
   constant: [1.457]
-  person_type: {driving_age_student: 0.341150163656004, non_worker: 0.1847, part_time_worker: 0.1847, university_student: -4.197,
-    full_time_worker: -4.197, school_child: 0.27284591253123924}
+  person_type: {driving_age_student: 0.3347234001856397, non_worker: 0.1847, part_time_worker: 0.1847, university_student: -4.197,
+    full_time_worker: -4.197, school_child: 0.27315087190322795}
   accessibility: 0.0
   tours_so_far: -2.002
   log_income: 0.0
@@ -19,9 +19,9 @@ education:
   household_columns: {}
   zone_columns: {}
 escort:
-  constant: [-4.719983193613982, -4.457983193613981]
-  person_type: {part_time_worker: 0.8690400758000513, university_student: 0.3906, non_worker: 0.5904834424991038, retired: -0.2477,
-    school_child: -0.1623, driving_age_student: -0.1623, preschool: 1.8102169605311953, full_time_worker: 0.054298546980546814}
+  constant: [-4.9249866337770385, -4.662986633777038]
+  person_type: {part_time_worker: 0.8708387857167041, university_student: 0.3906, non_worker: 0.5884893984657404, retired: -0.2477,
+    school_child: -0.1623, driving_age_student: -0.1623, preschool: 1.810785289294316, full_time_worker: 0.05082555881192565}
   accessibility: 0.1424
   tours_so_far: -0.7881
   log_income: 0.0
@@ -29,9 +29,9 @@ escort:
   household_columns: {children: 0.5859}
   zone_columns: {}
 shopping:
-  constant: [-3.5170905826776235, -4.915090582677621]
-  person_type: {part_time_worker: 0.8866432249193135, university_student: 0.69, non_worker: 1.1102723448814427, retired: 1.1569287483115638,
-    school_child: -0.05203, driving_age_student: -0.05203, preschool: -0.1024, full_time_worker: -0.04053282755090428}
+  constant: [-3.853868746192564, -5.2518687461925575]
+  person_type: {part_time_worker: 0.8401296715469065, university_student: 0.69, non_worker: 1.0660633517562523, retired: 1.1048680153784,
+    school_child: -0.05203, driving_age_student: -0.05203, preschool: -0.1024, full_time_worker: -0.08676300850772217}
   accessibility: 0.2899
   tours_so_far: -0.5506
   log_income: 0.0
@@ -39,9 +39,9 @@ shopping:
   household_columns: {}
   zone_columns: {}
 personal_business:
-  constant: [-3.4679058818858195, -3.8449058818858193]
-  person_type: {part_time_worker: 0.8061403711921372, university_student: 0.6095, non_worker: 1.4951785899219585, retired: 1.5823835104493982,
-    school_child: 0.3824, driving_age_student: 0.3824, preschool: 1.341, full_time_worker: 0.0992416258525766}
+  constant: [-3.466586013211611, -3.8435860132116106]
+  person_type: {part_time_worker: 0.8060419537147328, university_student: 0.6095, non_worker: 1.493651534319934, retired: 1.5843557415425478,
+    school_child: 0.3824, driving_age_student: 0.3824, preschool: 1.341, full_time_worker: 0.09774421189901285}
   accessibility: 0.0
   tours_so_far: -0.3084
   log_income: 0.0
@@ -49,9 +49,9 @@ personal_business:
   household_columns: {hh_size: 0.1081}
   zone_columns: {}
 social:
-  constant: [-5.702444581340826, -6.490444581340826]
-  person_type: {part_time_worker: 0.8391169364254372, university_student: 0.7406, non_worker: 0.8573032295340036, retired: 1.182969274898089,
-    school_child: 1.0916641698337664, driving_age_student: 0.7132, preschool: 1.416, full_time_worker: 0.1480432568104726}
+  constant: [-6.11028863347378, -6.89828863347378]
+  person_type: {part_time_worker: 0.8281758590319965, university_student: 0.7406, non_worker: 0.8461973810608915, retired: 1.1654208364427914,
+    school_child: 1.1030578847005028, driving_age_student: 0.7132, preschool: 1.416, full_time_worker: 0.13476099506622777}
   accessibility: 0.3547
   tours_so_far: 0.0
   log_income: 0.0

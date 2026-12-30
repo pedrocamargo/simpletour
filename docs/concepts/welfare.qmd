@@ -57,9 +57,23 @@ mode: the surplus of a tour that both runs make [@small1981; @dejong2007]. The t
 half of it, by the rule of half [@neuburger1971; @williams1977].
 
 $W$ is converted to **minutes** of car time over the purpose's `|car_time|` in
-[departure_mode.yml](../files/departure-mode.qmd), and to **currency** over its `|cost|` in the person's
-[income band](../files/departure-mode.qmd#utility), where `cost` is given by band. A purpose whose `cost` is 0, in the
-band of any of its persons, has no value in currency.
+[departure_mode.yml](../files/departure-mode.qmd), and to **currency** over the marginal utility of money $\mu$ of the
+purpose in the person's [income band](../files/departure-mode.qmd#utility). With a linear cost, $\mu$ is `|cost|`, of
+the band where `cost` is given by band; with a [`cost_income_elasticity`](../files/departure-mode.qmd#cost-forms) it is
+multiplied by the band's mean income factor. With a `log_cost` or a `cost_distance_elasticity`, the marginal utility of
+money also varies with what is paid and how far, and $\mu$ is that at the average tour of the purpose and band:
+
+$$\mu = \bar f \left(\frac{\max(\bar d,\ d_{min})}{d_0}\right)^{-\alpha}
+\left| \beta + \frac{\lambda}{1 + \bar x} \right|$$
+
+with the symbols of the [forms of cost](../files/departure-mode.qmd#cost-forms), $\bar f$ the band's mean income factor,
+$\bar x$ the mean of what the run's tours paid (driving costs and tolls, fares, the lot and parking; stops are left out)
+and $\bar d$ their mean road distance from home to the destination in the reference period, $d_0$ for one without a road
+path. This approximates: one value stands for every traveller, destination and mode, though money matters otherwise on a
+shorter or cheaper tour, and the logarithm is of each payment in the model, not of the tour's total. A run without
+simulated tours, such as one that has only loaded long-term decisions, takes $\bar x = 0$ and $\bar d = d_0$, with a
+warning. `consumer_surplus` converts both runs with the $\mu$ of the base, so a scenario need not be simulated, but its
+base must be. A purpose whose $\mu$ is 0, in the band of any of its persons, has no value in currency.
 
 The measure leaves out:
 
@@ -71,8 +85,10 @@ The measure leaves out:
   [summary](scenarios.qmd#summary-of-a-run), is such a transfer;
 - who parks free: with [free parking](departure-time.qmd#parking), $W$ of a work tour is that of the expected worker of
   the zone, not of the worker's own draw;
-- income effects: the value in currency assumes a constant marginal utility of money within an income band
+- income effects: the value in currency assumes a constant marginal utility of money within a purpose and income band
   [@small1981];
+- [out-of-home tours](../files/out-of-home.qmd), which don't enter the destination logsums or the expected tours: the
+  surplus is that of home-based tours. [Elasticities](scenarios.qmd#elasticities) do count their trips;
 - every day but the simulated one.
 
 ## Outputs
@@ -94,7 +110,7 @@ needs only the skims.
 | Table | Columns |
 | --- | --- |
 | `person_logsums` (`person_logsums.parquet`) | `person_id`, `home_zone_id`, `income_band` (from 1; 1 without [`population.income_bands`](../files/settings.qmd#population)) and, per purpose, `<purpose>_tours`, the expected tours, and $W$ in `<purpose>_minutes` and `<purpose>_currency`, float32. $W$ is NaN for a person who can't make such a tour, without a usual zone or a destination within reach, who makes none. |
-| `zone_accessibility` (`zone_accessibility.parquet`) | `zone_id`, `purpose`, the logsum segment in its parts (`income_band`, `fare_class`, `car_sufficiency` and `under_driving_age`) and `minutes`: $W$ by home zone and logsum segment, for the purposes without a usual location |
+| `zone_accessibility` (`zone_accessibility.parquet`) | `zone_id`, `purpose`, the logsum segment in its parts (`income_band`, `fare_class`, `car_sufficiency` and `under_driving_age`) and `minutes`: $W$ by home zone and logsum segment, for the purposes without a usual location. Of the destination [`segments`](../files/forms.qmd#segments), it takes those by car sufficiency and, where `cost` or its income elasticity gives the logsum segments an income band, those by income band; choosers of other segments have their own terms in `person_logsums` only |
 | [`consumer_surplus`](`~simpletour.consumer_surplus`) | One row per group of `by`, any of `income_band`, `purpose` and `home_zone_id`: `tours_base` and `tours_scenario`, the expected tours; `minutes` and `currency`, the surplus of the day, positive for a gain; and `excluded`, the persons left out because their $W$ is finite in one run only: they gain or lose all access to the purpose, which the measure can't value |
 
 Levels of $W$ mean nothing, as they hold every constant of the mode and destination choices. Only its differences
@@ -105,16 +121,17 @@ between runs with the same coefficients do.
 1. **The same persons and long-term decisions.** The scenario loads the base's, with `load_long_term_decisions` or the
    [`long_term_decisions`](../files/settings.qmd#long-term-decisions) of its settings. The person logsums carry a digest
    of the long-term decisions (usual zones, tiers of work from home and cars), and `consumer_surplus` raises when the
-   persons or the digests differ.
+   persons or the digests differ. They also carry the $\mu$ of their run.
 2. **The same coefficients,** except those that the scenario is about. This is not checked.
 3. **Nothing is drawn.** $W$ and $N$ are the same with any seed and any number of threads. What a run takes from its
    simulation is its skims and lot prices: a comparison on given skims has no noise at all, and one with
    [feedback](feedback.qmd) has the difference of two assignments, which the keyed draws keep to the tours whose
    utilities changed.
 4. **Purposes with `logsum: 0`** are exact when their destination utilities and the zones within reach are the same in
-   both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance terms and zone
-   terms), and `consumer_surplus` warns when it differs, as when a scenario changes the road distances or the land use:
-   the surplus of those purposes then includes the moves between destinations.
+   both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance and time terms
+   and zone terms), and `consumer_surplus` warns when it differs, as when a scenario changes the road distances, the
+   road times of a time term or the land use: the surplus of those purposes then includes the moves between
+   destinations.
 
 ## Example
 

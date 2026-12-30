@@ -55,7 +55,7 @@ Its land use is in the `zones` layer of the project database, and a run writes i
 `demand_results/`.
 
 The example model has no public transport and no toll. Its coefficients were estimated for a model of **Toowoomba**,
-Queensland, from the Queensland Household Travel Survey [@qhts2020], and are not calibrated for Mount Isa. Where Mount
+Queensland, from the Queensland Household Travel Survey [@qhts2020], and are not calibrated for Mount Isa; a few, such as its district terms, are assumed values. Where Mount
 Isa has no case of a section, such as tolls or transit, the pages show Toowoomba's or a format and say so. The
 **Toowoomba model** itself ([download](../downloads/toowoomba.7z)), of 350 zones and 12 external stations, has buses and
 paid parking.
@@ -93,6 +93,8 @@ One per step, in the folder that `coefficients` of the settings names, with thes
 | [`departure_mode.yml`](departure-mode.qmd) | 5 and 6, departure time and mode; also every destination logsum |
 | [`stops.yml`](stops.qmd) | 7, stops |
 | [CSV shifts by person type](departure-mode.qmd#person-type-departure), optional | 5 and 6, named by `departure_mode.yml` |
+| [CSV shifts by segment](departure-mode.qmd#segment-departure), optional | 5 and 6, named by `departure_mode.yml` |
+| [CSV shifts by mode](departure-mode.qmd#mode-departure), optional | 5 and 6 and the destination logsums, named by `departure_mode.yml` |
 
 The [calibration targets](calibration-targets.qmd) are read by calibration only. What a model gives and a run writes is
 on the page [Outputs](outputs.qmd).
@@ -111,7 +113,10 @@ on the page [Outputs](outputs.qmd).
 
 Sections with an `all` entry and entries by purpose (`tour_frequency.yml`, `tour_destination.yml`, the frequency section
 of `stops.yml` and the sections of `departure_mode.yml`) merge the two: **a purpose's entry replaces values of `all`
-key by key, one level deep**. A mapping such as `distance` merges by key; numbers and lists replace.
+key by key, one level deep**. A mapping such as `distance` merges by key; numbers and lists replace. A term with a
+[`form`](forms.qmd), in either entry, is not merged: the purpose's replaces that of `all` as a whole. The
+[`segments`](forms.qmd#segments) of a location choice merge by `by` and `values`, so a purpose's `values` replaces
+every segment of `all`.
 
 In the example model's [departure time and mode](departure-mode.qmd) file, for example, work tours change some of the
 utility coefficients of `all`:

@@ -27,27 +27,45 @@ code("coefficients/tour_frequency.yml")
 
 Making the $k$th tour of a purpose, against stopping, has
 
-$$V_k = \text{constant}_k + \text{person\_type}_t + \text{accessibility}\;A + \text{tours\_so\_far}\;n
-+ \text{log\_income}\,\ln\frac{\max(\text{income}, 1000)}{10{,}000} + \sum_c \beta_c x_c$$
+$$V_k = \text{constant}_k + \text{person\_type}_t + f^{A}(A) + f^{n}(n)
++ \text{log\_income}\,\ln\frac{\max(\text{income}, 1000)}{10{,}000} + f^{inc}(\text{income}) + \sum_c f_c(x_c)$$
+
+Each $f$ is a term: a number $\beta$ is linear, $f(x) = \beta x$, and a mapping with a `form` is another
+[functional form](forms.qmd).
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `constant` | list | by link $k$; the last value also serves the later links |
 | `person_type.<type>` | number | of the [person type](persons.qmd#person-types) $t$ |
-| `accessibility` | number | of $A$: for work and education, the logsum from home to the usual zone; for the other purposes, the [tour destination](tour-destination.qmd) logsum of the home zone |
-| `tours_so_far` | number | of $n$, the person's tours of the purposes earlier in the order |
+| `accessibility` | term: `linear`, `spline` or `bands` | of $A$: for work and education, the logsum from home to the usual zone; for the other purposes, the [tour destination](tour-destination.qmd) logsum of the home zone |
+| `tours_so_far` | term | of $n$, the person's tours of the purposes earlier in the order |
 | `log_income` | number | of the household income term |
-| `person_columns.<column>` | number | a column of the persons |
-| `household_columns.<column>` | number | a column of the households |
-| `zone_columns.<column>` | number | a land-use column of the home zone |
+| `income` | term | of household income, floored at 0 |
+| `person_columns.<column>` | term | a column of the persons |
+| `household_columns.<column>` | term | a column of the households, or `car_sufficiency`: 0 no car, 1 fewer cars than adults, 2 at least one car per adult |
+| `zone_columns.<column>` | term | a land-use column or [accessibility measure](settings.qmd#accessibility) of the home zone |
+
+Where no destination is reachable, $A$ is $-\infty$ and no tour is made, unless the `accessibility` term is 0.
+
+A purpose's term replaces that of `all` as a whole when either has a `form`. For example, shopping by age and income:
+
+```yaml
+shopping:
+  person_columns:
+    age: {form: spline, knots: [30, 65], values: [0.02, 0.0, -0.03]}
+  income: {form: bands, edges: [40000, 80000], values: [0.0, 0.2, 0.3]}
+```
 
 ## By purpose
 
-The merged values that the example applies:
+The merged values that the example applies, but for the income bands of social tours, in the file above:
 
 ```{python}
 f = load("coefficients/tour_frequency.yml")
-side_by_side({purpose: merged(f, purpose) for purpose in purposes()}, missing=0.0)
+entries = {purpose: merged(f, purpose) for purpose in purposes()}
+for entry in entries.values():
+    entry.pop("income", None)
+side_by_side(entries, missing=0.0)
 ```
 
 ## Parameter views
@@ -69,4 +87,6 @@ _ = tour_frequency(settings_file())
 
 The example's file, shown above, is a copy of Toowoomba's estimates of each purpose's chain, from the surveyed persons. Person types explain most; licence holders make more tours,
 escort tours rise with the children of the household, and accessibility is positive for shopping, social, escort and,
-weakly, work.
+weakly, work. The bands of household income of social tours are not from Toowoomba: they show the form, with assumed
+values. The shopping and social constants are lowered by 0.06 and 0.095, to offset what the
+[district terms](tour-destination.qmd#districts) of the example add to the logsum.

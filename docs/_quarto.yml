@@ -88,6 +88,7 @@ website:
                 - files/skims.qmd
             - files/settings.qmd
             - files/modes.qmd
+            - files/forms.qmd
             - section: "Coefficient files"
               contents:
                 - files/work-location.qmd
@@ -97,7 +98,9 @@ website:
                 - files/tour-destination.qmd
                 - files/departure-mode.qmd
                 - files/stops.qmd
+                - files/out-of-home.qmd
             - files/calibration-targets.qmd
+            - files/visitors.qmd
             - files/checks.qmd
             - files/outputs.qmd
     - id: synthesis
@@ -126,6 +129,7 @@ website:
             - examples/tour_destination.ipynb
             - examples/departure_mode.ipynb
             - examples/stops.ipynb
+            - examples/out_of_home.ipynb
             - examples/trips_demand.ipynb
             - examples/skim_averaging.ipynb
             - examples/keyed_draws.ipynb
@@ -133,12 +137,22 @@ website:
         - section: "Model parameters"
           contents:
             - examples/parameter_views.ipynb
+            - examples/utility_forms.ipynb
         - section: "Synthetic populations"
           contents:
             - examples/synthetic_population.ipynb
-        - section: "Estimation and calibration"
+        - section: "Estimation"
           contents:
-            - examples/estimation.ipynb
+            - examples/estimation_survey.ipynb
+            - examples/estimation_departure_mode.ipynb
+            - examples/estimation_cost_elasticities.ipynb
+            - examples/estimation_usual_locations.ipynb
+            - examples/estimation_destinations.ipynb
+            - examples/estimation_box_cox.ipynb
+            - examples/estimation_survey_terms.ipynb
+            - examples/estimation_large_survey.ipynb
+        - section: "Calibration"
+          contents:
             - examples/calibration.ipynb
   page-footer:
     left:
@@ -178,9 +192,11 @@ quartodoc:
       desc: "A region's inputs, skims, choices, trips, outputs, state and calibration."
       contents:
         - DemandModel
+        - VisitorModel
         - SkimStore
         - Settings
         - Period
+        - Measure
     - title: "Scenarios and welfare"
       desc: >-
         The differences between a scenario and its base and the consumer surplus, with the methods `summary` and
@@ -201,11 +217,20 @@ quartodoc:
           contents:
             - departure_time
             - mode_choice
+            - work_from_home
             - tour_destination
             - work_location
             - school_location
             - car_ownership
             - tour_frequency
+            - out_of_home_number
+            - out_of_home_purposes
+            - out_of_home_destination
+            - out_of_home_departure
+            - out_of_home_mode
+            - out_of_home_targets
+        - visitor_survey
+        - visitor_tours
         - EstimationData
     - title: "Specification and fitting"
       desc: "Which values are free, the estimate with Biogeme, and the files written back."

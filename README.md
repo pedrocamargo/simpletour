@@ -27,14 +27,19 @@ through Overture Maps, and CC BY 4.0 for the rest.
 pip install simpletour
 ```
 
-Python 3.11 to 3.14. There are wheels for Windows (x86_64), Linux (x86_64 and aarch64, glibc 2.28 or newer) and macOS
-(arm64). Elsewhere, and from a checkout with `pip install .`, the kernels are compiled, which needs a C++17 compiler with
-OpenMP.
+Python 3.11 to 3.14. There are wheels for Windows (x86_64) and Linux (x86_64 and aarch64, glibc 2.28 or newer).
+Elsewhere, and from a checkout with `pip install .`, the kernels are compiled, which needs a C++17 compiler with OpenMP.
 
 simpletour depends on AequilibraE, whose matrices carry the skims and the demand.
 
-On macOS, first run `brew install libomp`: simpletour uses Homebrew's OpenMP runtime, and AequilibraE, which is compiled
-during its installation, must use the same one, so don't point `CC` or `CXX` at another compiler.
+On macOS, pip compiles simpletour and AequilibraE, which has no macOS wheels either, with Apple's Clang and Homebrew's
+OpenMP runtime, which the two must share. If you point `CC` and `CXX` at another compiler, install both with it.
+
+```
+xcode-select --install
+brew install libomp
+pip install simpletour
+```
 
 ## Quick start
 

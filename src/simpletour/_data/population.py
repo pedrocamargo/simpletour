@@ -69,28 +69,34 @@ def _applies(rule: PersonTypeRule, age: np.ndarray, worker: np.ndarray, student:
 
 
 def _numeric_columns(table: pd.DataFrame, ids: tuple[str, ...]) -> dict[str, np.ndarray]:
-    numeric = table.drop(columns=list(ids), errors="ignore").select_dtypes(["number", "bool"])
+    numeric = table.drop(columns=list(ids), errors="ignore").select_dtypes(["number", "bool", "boolean"])
     return {str(name): values.to_numpy(np.float64, na_value=np.nan) for name, values in numeric.items()}
 
 
 def check_columns(
-    households: Path, persons: Path, named: Iterable[tuple[str, tuple[str, ...], str]], names: dict[str, str]
+    households: Path | pd.DataFrame,
+    persons: Path | pd.DataFrame,
+    named: Iterable[tuple[str, tuple[str, ...], str]],
+    names: dict[str, str],
+    integers: Iterable[tuple[str, tuple[str, ...], str]] = (),
 ) -> None:
     """Check that the household and person columns named by coefficient files are complete numbers
 
     Parameters
     ----------
-    households, persons : Path
+    households, persons : Path or pandas.DataFrame
         The population tables, each read only if a column has to be looked up in it.
     named : iterable of (str, tuple of str, str)
         The coefficient file, the tables that may hold the column ("person", "household"; the first that does wins)
         and the column name.
     names : dict of str to str
         `population.columns`: the files' name of a column by simpletour's name of it.
+    integers : iterable of (str, tuple of str, str), optional
+        As `named`, the columns that must hold integers too.
     """
     paths = {"household": households, "person": persons}
     columns: dict[str, dict[str, np.ndarray]] = {}
-    for file, tables, name in named:
+    for (file, tables, name), integer in [*((n, False) for n in named), *((n, True) for n in integers)]:
         for table in tables:
             if table == "household" and name in DERIVED_COLUMNS:
                 break
@@ -98,9 +104,11 @@ def check_columns(
                 rows = read_table(paths[table], (), f"inputs.{table}s", names)
                 columns[table] = _numeric_columns(rows, ID_COLUMNS[table])
             if name in columns[table]:
-                if not np.isfinite(columns[table][name]).all():
-                    where = paths[table].name
+                values, where = columns[table][name], getattr(paths[table], "name", f"{table}s")
+                if not np.isfinite(values).all():
                     raise ValueError(f"{where}: column {name!r}, named in {file}, has missing or infinite values")
+                if integer and (values % 1).any():
+                    raise ValueError(f"{where}: column {name!r}, named in {file}, must hold integers")
                 break
         else:
             raise ValueError(f"{file}: unknown numeric {' or '.join(tables)} column {name!r}")
@@ -227,6 +235,15 @@ class Population:
         if name in self.person_columns:
             return self.person_columns[name][persons]
         return self.hh_columns[name][self.household_index[persons]]
+
+    def fixed_purposes(self, persons: np.ndarray) -> np.ndarray:
+        """int8: the purpose of the one tour that each of `persons` makes regardless of tour frequency, -1 where it
+        chooses"""
+        return np.full(len(persons), -1, np.int8)
+
+    def must_drive(self, persons: np.ndarray) -> np.ndarray:
+        """bool: those of `persons` whose tours are all by car driver where their household has a car"""
+        return np.zeros(len(persons), bool)
 
     def car_sufficiency(self, cars: np.ndarray) -> np.ndarray:
         """Logsum segment per household (int8): 0 no car, 1 fewer cars than adults, 2 at least one per adult"""

@@ -1,13 +1,14 @@
 ---
 title: "Model structure"
-description: "The seven steps, the data that flows between them and the vocabulary of the model."
+description: "The eight steps, the data that flows between them and the vocabulary of the model."
 jupyter: python3
 execute:
   echo: false
 ---
 
-The model builds home-based tours: each has one primary destination and, optionally, a stop on the way out, on the way
-back or both. All choices are multinomial or nested logit [@benakiva1985; @train2009], and every person of the synthetic
+The model builds home-based tours: each has one primary destination and, optionally, stops on the way out, on the way
+back or both. From work, or school, it may also make [out-of-home tours](../files/out-of-home.qmd): there
+and back again during the stay. All choices are multinomial or nested logit [@benakiva1985; @train2009], and every person of the synthetic
 population is simulated.
 
 ## Data flow
@@ -52,6 +53,7 @@ section documents each input.
 | 4 Tour destination | MNL over all zones | [`tour_destination`](../files/tour-destination.qmd) | `choose_tours` | destinations of `tours` |
 | 5, 6 Departure time and mode | One nested logit over mode and period pair | [`departure_mode`](../files/departure-mode.qmd) | `choose_departure_and_mode` | mode, periods, hours and stations of `tours` |
 | 7 Stops | MNL: number of stops, their purpose and zone | [`stops`](../files/stops.qmd) | `choose_stops` | stops of `tours` |
+| 8 Out-of-home tours | MNL: number, purpose, zone, hours and mode. Optional | [`out_of_home`](../files/out-of-home.qmd) | `choose_out_of_home` | `out_of_home_tours` |
 | Trips | None: trips follow from the tours | none | `build_trips` | `trips` |
 
 The [destination logsums](destination-choice.qmd#destination-logsums), the root logsums of departure time and mode
@@ -65,7 +67,8 @@ prices.
 
 Who works from home, where people work and study, and how many cars a household owns are **long-term decisions**:
 steps 1 and 2, which [`run_long_term`](`~simpletour.DemandModel.run_long_term`) makes. The tours of a day, their
-destinations, times, modes and stops, and so the trips, are **short-term decisions**: steps 3 to 7 and the trips, which
+destinations, times, modes and stops, the out-of-home tours, and so the trips, are **short-term decisions**: steps 3 to
+8 and the trips, which
 [`run_short_term`](`~simpletour.DemandModel.run_short_term`) makes. The long-term decisions can be
 taken from another run and kept fixed.
 
@@ -74,7 +77,7 @@ flowchart TD
   fixed{"Long-term decisions<br/>fixed?"}
   fixed -- "no" --> simulate["Long term: work from home,<br/>work and school zones,<br/>car ownership"]
   fixed -- "yes" --> loaded[("Long term: household and<br/>person choices<br/>of another run")]
-  simulate --> daily["Short term: tour frequency and destinations,<br/>departure time and mode, stops, trips"]
+  simulate --> daily["Short term: tour frequency and destinations,<br/>departure time and mode, stops,<br/>out-of-home tours, trips"]
   loaded --> daily
 ```
 
@@ -134,16 +137,22 @@ dropped.
 [modes](../files/modes.qmd), as [one nested logit](departure-time.qmd). The tours of a person don't overlap in hours.
 Tours with no available mode are dropped.
 
-**Detours.** No stop, a stop on the outbound leg, on the return leg or on both. The stop's purpose is drawn from a table
-by tour purpose and leg, and its zone from all zones on the added impedance of the tour's mode. The tours of the
+**Detours.** No stop, stops on the outbound leg, on the return leg or on both, and on each such leg one stop, or up to
+[`max_per_leg`](../files/stops.qmd#number). A stop's purpose is drawn from a table by tour purpose and leg, and its zone
+from all zones on the added impedance of the tour's mode, from the stop before it to the leg's end. The tours of the
 station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, make no stops.
+
+**Out-of-home tours.** A tour of an anchor purpose, work and education by default, may make [tours from its primary
+destination and back](../files/out-of-home.qmd) during the stay: how many, then for each its purpose, zone, hour of
+leaving, hours away and a mode that the anchor tour's mode allows.
 
 ## Trips and demand
 
-A leg is one trip, or two through its stop or station. Car driver trips are vehicle trips, so there are no occupancy
-factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other trips are person trips.
-Each period's demand has a matrix for each [assignment class](../files/modes.qmd#assignment-classes) that the modes
-name, such as `car` for road assignment and `transit`.
+A leg is one trip, or two through its station, or one more for each of its stops; an out-of-home tour is two trips.
+Car driver trips are vehicle trips, so
+there are no occupancy factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other
+trips are person trips. Each period's demand has a matrix for each [assignment
+class](../files/modes.qmd#assignment-classes) that the modes name, such as `car` for road assignment and `transit`.
 
 | Tour mode, by kind | Assigned as |
 | --- | --- |

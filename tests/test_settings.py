@@ -10,6 +10,7 @@ import yaml
 from region import BIKE, FILES, LANDUSE_COLUMNS, WALK_TRANSIT
 from test_modes import MEDIUM_CITY
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._data.centroids import Stations
 from simpletour._data.landuse import LandUse
@@ -288,6 +289,39 @@ def test_departure_mode_arrays(folder):
     shift = dm.out_hour_pt - dm.out_hour[:, None, :]
     assert shift[work, retired, 4] == pytest.approx(1.5) and np.count_nonzero(shift) == 1
     np.testing.assert_array_equal(dm.ret_hour_pt, np.repeat(dm.ret_hour[:, None, :], 8, axis=1))
+    assert not dm.out_hour_mode.any() and dm.out_hour_mode.shape == (6, 7, 24)
+
+
+def test_shifts_by_segment(folder):
+    path = folder / "coefficients" / "departure_mode.yml"
+    table = folder / "coefficients" / "segments.csv"
+    edit(path, ["segment_departure"], {"by": "car_sufficiency", "file": "segments.csv"})
+    rows = "purpose,segment,term,hour,value\nwork,2,ret_hour,4,1.5\n"
+    table.write_text(rows)
+    settings, coefficients = load(folder)
+    dm = coefficients.departure_mode
+    assert dm.segment_values == (0, 1, 2) and dm.ret_hour_seg.shape == (6, 4, 24)
+    assert dm.ret_hour_seg[settings.purposes.index("work"), 3, 4] == 1.5 and np.count_nonzero(dm.ret_hour_seg) == 1
+    table.write_text(rows.replace(",2,", ",3,"))
+    with pytest.raises(ValueError, match="segments.csv: unknown segment '3'"):
+        load(folder)
+    edit(path, ["segment_departure", "by"], "hh_size")  # a population column: the segments are the table's codes
+    pd.DataFrame({"person_id": [1], "household_id": [1]}).to_parquet(folder / "persons.parquet")
+    assert load(folder)[1].departure_mode.segment_values == (3,)
+
+
+def test_shifts_by_mode(folder):
+    edit(folder / "coefficients" / "departure_mode.yml", ["mode_departure"], "modes.csv")
+    path = folder / "coefficients" / "modes.csv"
+    rows = "purpose,mode,term,hour,value\nwork,bike,duration,4,1.5\n"
+    path.write_text(rows)
+    settings, coefficients = load(folder)
+    shift = coefficients.departure_mode.duration_mode
+    assert shift[settings.purposes.index("work"), BIKE, 4] == 1.5 and np.count_nonzero(shift) == 1
+    assert not coefficients.departure_mode.out_hour_mode.any()
+    path.write_text(rows.replace("bike", "tram"))
+    with pytest.raises(ValueError, match="modes.csv: unknown mode 'tram'"):
+        load(folder)
 
 
 def test_sections_merge_one_level_deep(folder):
@@ -295,16 +329,46 @@ def test_sections_merge_one_level_deep(folder):
     _, coefficients = load(folder)
     destination = coefficients.tour_destination
     assert set(destination) == {"escort", "shopping", "personal_business", "social"}
-    assert destination["shopping"]["distance"] == {"linear": -0.12, "log": -0.35}
-    assert destination["escort"]["distance"] == {"linear": -0.25, "log": -0.4}
+    assert destination["shopping"]["distance"] == {"form": "linear_log", "linear": -0.12, "log": -0.35}
+    assert destination["escort"]["distance"] == {"form": "linear_log", "linear": -0.25, "log": -0.4}
     assert destination["escort"]["logsum"] == 0.6
     frequency = coefficients.tour_frequency
     assert frequency["work"]["constant"] == [2.6, -3.5] and frequency["work"]["log_income"] == 0.05
     assert frequency["work"]["person_type"]["part_time_worker"] == -0.8
     assert frequency["work"]["person_type"]["retired"] == 0.0
     assert coefficients.stops["frequency"]["work"]["constant"] == [0.0, -2.2, -1.4, -3.2]
-    assert coefficients.stops["frequency"]["work"]["duration"] == [0.0, 0.05, 0.05, 0.1]
+    assert coefficients.stops["frequency"]["work"]["duration"] == {"form": "linear", "value": [0.0, 0.05, 0.05, 0.1]}
     assert sum(coefficients.stops["purpose"]["work"]["outbound"].values()) == pytest.approx(1.0)
+
+
+def test_stops_take_forms_and_terms(folder):
+    path = folder / "coefficients" / "stops.yml"
+    spline = {"form": "spline", "knots": [4], "values": [[0] * 4, [0, 1, 1, 1]]}
+    edit(path, ["frequency", "work", "duration"], spline)
+    edit(path, ["frequency", "all", "zone_columns"], {"density": [0, 0.1, 0.1, 0.2]})
+    edit(path, ["location", "impedance", "car"], {"form": "box_cox", "power": 0.5, "value": -0.2})
+    stops = load(folder)[1].stops
+    assert stops["frequency"]["work"]["duration"]["form"] == "spline"
+    assert stops["frequency"]["escort"]["duration"]["form"] == "linear"
+    assert stops["frequency"]["work"]["zone_columns"]["density"] == {"form": "linear", "value": [0, 0.1, 0.1, 0.2]}
+    assert stops["location"]["impedance"]["car"]["power"] == 0.5
+
+    edit(path, ["location", "impedance", "car"], {"form": "log", "value": 0.2})
+    with pytest.raises(ValueError, match="stops.yml: location.impedance.car: must not be positive"):
+        load(folder)
+    edit(path, ["location", "impedance", "car"], -0.1)
+    pd.DataFrame({"household_id": [1], "home_zone_id": [1]}).to_parquet(folder / "households.parquet")
+    pd.DataFrame({"person_id": [1], "household_id": [1]}).to_parquet(folder / "persons.parquet")
+    edit(path, ["frequency", "all", "person_columns"], {"licence": [0, 1, 1, 1]})
+    with pytest.raises(ValueError, match="stops.yml: unknown numeric person column 'licence'"):
+        load(folder)
+
+
+def test_car_ownership_log_income_takes_no_log_of_it(folder):
+    value = {"form": "log", "value": [0, 0.1, 0.2, 0.3]}
+    edit(folder / "coefficients" / "car_ownership.yml", ["terms", "log_income"], value)
+    with pytest.raises(ValueError, match="car_ownership.yml: terms.log_income: unknown form 'log'"):
+        load(folder)
 
 
 def test_disabled_purpose_is_ignored(folder):
@@ -326,6 +390,24 @@ def test_population_columns_are_checked_at_load(folder):
         load(folder)
 
 
+@pytest.mark.parametrize(
+    ("by", "code", "message"),
+    [
+        ("shoe", 1, "tour_destination.yml: shopping.segments.by: unknown numeric person or household column 'shoe'"),
+        ("height", 1, "column 'height', named in tour_destination.yml: shopping.segments.by, must hold integers"),
+        ("shoe", "big", "shopping.segments.values: a code of the population column 'shoe': expected a number"),
+    ],
+)
+def test_segment_columns_are_checked_at_load(folder, by, code, message):
+    pd.DataFrame({"household_id": [1], "home_zone_id": [1]}).to_parquet(folder / "households.parquet")
+    persons = {"person_id": [1], "household_id": [1], "height": [1.7]}
+    pd.DataFrame(persons).to_parquet(folder / "persons.parquet")
+    segments = {"by": by, "values": {code: {"distance": -0.1}}}
+    edit(folder / "coefficients" / "tour_destination.yml", ["shopping", "segments"], segments)
+    with pytest.raises(ValueError, match=re.escape(message)):
+        load(folder)
+
+
 def test_complete_population_columns_load(folder):
     households = {"household_id": [1, 2], "home_zone_id": [1, 2]}
     pd.DataFrame(households).to_parquet(folder / "households.parquet")
@@ -336,7 +418,10 @@ def test_complete_population_columns_load(folder):
     columns = {"walk": {"licence": 1.0, "hh_size": 1.0, "age": 1.0}}
     edit(folder / "coefficients" / "departure_mode.yml", ["person_columns"], columns)
     settings, coefficients = load(folder)
-    assert settings._population_columns == {"age": "AGEP"} and coefficients.departure_mode.person_columns == columns
+    assert settings._population_columns == {"age": "AGEP"} and columns == {
+        mode: {name: _forms.plain(term) for name, term in named.items()}
+        for mode, named in coefficients.departure_mode.person_columns.items()
+    }
 
 
 def medium_city(folder):
@@ -404,6 +489,25 @@ def test_cost_by_income_band(folder):
         load(folder)
 
 
+def test_forms_of_cost(folder):
+    edit(folder / "settings.yml", ["population", "income_bands"], [52_000, 104_000])
+    path = folder / "coefficients" / "departure_mode.yml"
+    edit(path, ["utility", "work", "cost_income_elasticity"], 0.5)
+    with pytest.raises(ValueError, match="utility.work.income_reference: needs a value above 0"):
+        load(folder)
+    edit(path, ["utility", "work", "income_reference"], 60_000)
+    edit(path, ["utility", "all", "cost_distance_elasticity"], 0.3)
+    with pytest.raises(ValueError, match="utility.work.cost_distance_reference: needs a value above 0"):
+        load(folder)
+    edit(path, ["utility", "all", "cost_distance_reference"], 30)
+    dm = load(folder)[1].departure_mode
+    assert dm.cost_by_band.shape == (6, 3)  # the bands' incomes scale the one cost
+    assert (dm.mode_terms[:, terms.MODE_TERMS.index("cost_distance_minimum")] == 1.0).all()
+    edit(path, ["utility", "all", "cost_distance_minimum"], 0)
+    with pytest.raises(ValueError, match="utility.work.cost_distance_minimum: must be above 0"):
+        load(folder)
+
+
 @pytest.mark.parametrize(
     ("file", "keys", "value", "message"),
     [
@@ -420,7 +524,45 @@ def test_cost_by_income_band(folder):
         ("departure_mode.yml", ["constants", "all", "pnr"], [0.0] * 3, "constants.all: unknown key 'pnr'"),
         ("departure_mode.yml", ["person_columns"], {"pnr": {"sex": 1.0}}, "person_columns: unknown mode 'pnr'"),
         ("departure_mode.yml", ["nesting", "all", "nest_scale", "transit"], 0.65, "nesting.work: needs 0 < lot_scale"),
+        (
+            "departure_mode.yml",
+            ["person_columns"],
+            {"walk": {"age": {"form": "spline", "knots": [30], "values": [1.0]}}},
+            "person_columns.walk.age.values: expected a list of 2",
+        ),
+        (
+            "departure_mode.yml",
+            ["zone_columns"],
+            {"walk": {"nightlife": 1.0}},
+            "zone_columns.walk: unknown numeric land-use column 'nightlife'",
+        ),
+        (
+            "work_location.yml",
+            ["work_from_home", "commute_logsum"],
+            {"form": "log", "value": 1.0},
+            "work_from_home.commute_logsum: unknown form 'log'",
+        ),
         ("departure_mode.yml", ["nesting", "all", "time_scale"], 0.65, "nesting.work: needs 0 < lot_scale"),
+        (
+            "departure_mode.yml",
+            ["zone_columns"],
+            {"walk": {"density": {"value": 1.0, "by": "hh_size", "values": {1: 0.0}}}},
+            "zone_columns.walk.density.by: expected car_sufficiency",
+        ),
+        (
+            "departure_mode.yml",
+            ["segment_departure"],
+            {"by": "person_type", "file": "segments.csv"},
+            "segment_departure.by: expected income_band",
+        ),
+        ("tour_destination.yml", ["all", "size_form"], "sum", "all.size_form: expected log_sum or separate"),
+        ("school_location.yml", ["levels", "primary", "size_scale"], 0, "levels.primary.size_scale: must be above 0"),
+        (
+            "school_location.yml",
+            ["levels", "primary"],
+            {"size_form": "separate", "size_scale": 0.5, "size": {"enrol_primary": -1.0}},
+            "levels.primary.size_scale: size_form separate has no log of a sum to scale",
+        ),
         (
             "departure_mode.yml",
             ["nesting", "all", "nest_scale", "rail_access"],

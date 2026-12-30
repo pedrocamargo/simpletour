@@ -13,6 +13,7 @@ from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
+from simpletour import _forms
 from simpletour import _terms as terms
 from simpletour._checks import DRIVER_KINDS
 from simpletour._views import _read, departure_shares, distance_decay, values_of_time
@@ -33,6 +34,7 @@ PAGES = {
     "tour_destination": "tour-destination",
     "departure_mode": "departure-mode",
     "stops": "stops",
+    "out_of_home": "out-of-home",
     "assignment": "../setup",  # the example's run module
 }
 
@@ -152,7 +154,8 @@ def decay_plot(decay: pd.DataFrame) -> Figure:
     for i, (name, values) in enumerate(decay.items()):
         style = ("-", "--", "-", "-")[i % 4]
         ax.plot(decay.index, values, color=SERIES[i % len(SERIES)], linestyle=style, label=name)
-    ax.set(xlabel="road distance (km)", ylabel="factor on a zone's odds", xlim=(0, decay.index[-1]), ylim=(0, 1.02))
+    top = 1.02 * max(1.0, np.nanmax(decay.where(np.isfinite(decay)).to_numpy()))  # above 1 where a form rises
+    ax.set(xlabel="road distance (km)", ylabel="factor on a zone's odds", xlim=(0, decay.index[-1]), ylim=(0, top))
     if decay.shape[1] > 1:
         ax.legend()
     return fig
@@ -189,7 +192,13 @@ def car_ownership(settings_path: str | Path) -> Figure:
     """The coefficients by number of cars, without the terms that are zero for every number"""
     _, _, coefficients = _read(settings_path)
     f = coefficients.car_ownership
-    values = {**f["terms"], **f["household_columns"], **f["zone_columns"]}
+    values = {}
+    for name, term in {**f["terms"], **f["household_columns"], **f["zone_columns"]}.items():
+        if name == "constant":
+            values[name] = term
+        else:  # a row per coefficient of a term that isn't linear
+            for key, coefficient in zip(_forms.suffixes(term), _forms.coefficients(term), strict=True):
+                values[f"{name}.{key}" if key else name] = coefficient
     table = pd.DataFrame(values, index=["0 cars", "1 car", "2 cars", "3+ cars"]).T
     table = table[(table != 0).any(axis=1)]
     fig, ax = subplots(figsize=(6, 0.4 * len(table) + 0.5))
@@ -236,7 +245,8 @@ def destination_size_terms(settings_path: str | Path) -> Figure:
     """The share of each land-use column in the size term of each purpose, over all zones"""
     _, landuse, coefficients = _read(settings_path)
     totals = {name: values.sum() for name, values in landuse.columns.items()}
-    entries = coefficients.tour_destination
+    # the coefficients of size_form: separate have no shares
+    entries = {p: e for p, e in coefficients.tour_destination.items() if e["size_form"] != "separate"}
     parts = pd.DataFrame({p: {c: w * totals[c] for c, w in e["size"].items()} for p, e in entries.items()}).T
     parts = parts.fillna(0.0)
     parts.index = _spaced(entries)
@@ -280,7 +290,10 @@ def time_values(settings_path: str | Path) -> pd.DataFrame:
     values = values.T
     units = ["minutes" if term.endswith("minutes") else "per hour" for term in values.index]
     return pd.DataFrame(
-        {p: [f"{v:.1f} {unit}" for v, unit in zip(column, units, strict=True)] for p, column in values.items()},
+        {  # no value where the cost has no linear term
+            p: [f"{v:.1f} {unit}" if np.isfinite(v) else "–" for v, unit in zip(column, units, strict=True)]
+            for p, column in values.items()
+        },
         index=values.index,
     )
 

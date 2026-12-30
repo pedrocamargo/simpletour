@@ -7,7 +7,8 @@ terms:
   adults: [0.0, 0.6088, 2.03, 3.392]
   workers: [0.0, 1.099, 1.852, 2.49]
   children: [0.0, 0.0, 0.0, 0.0]
-  log_income: [0.0, 0.4971, 1.295, 0.5413]
+  # Income works up to $150,000 a year: ln(150000 / 10000) is 2.708
+  log_income: {form: spline, knots: [2.708], values: [[0.0, 0.4971, 1.295, 0.5413], [0.0, 0.0, 0.0, 0.0]]}
   work_accessibility: [0.0, 0.0, 0.0, 0.0]
   shopping_accessibility: [0.0, 0.0, 0.0, 0.0]
 household_columns: {}

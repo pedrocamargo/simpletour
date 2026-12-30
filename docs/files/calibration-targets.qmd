@@ -17,30 +17,52 @@ assignment, and adjusts coefficient values until the model matches the targets. 
 that by hand, against counts and travel times, with the settings by link type of the [run
 module](../setup.qmd#example-run-module) and the [intrazonal ratio](skims.qmd#intrazonal).
 
+A [visitor model](visitors.qmd#calibration) reads the same file format, with sections of its own for the number of
+visitors, where they are and the trips through gateways.
+
 ## Sections
 
 Every section, purpose and entry is optional: what is not listed is not calibrated. Targets are positive; an unknown
-section, purpose, mode, person type, zone or period is an error.
+section, purpose, mode, person type, zone or period, or a segment or code that the model doesn't have, is an error. So is
+a code [of a group](#groups) that no household (car ownership), worker (work from home), person (tour rates) or tour (the
+others) has, and a plain target of a mode or tier named `all`, `by`, `values` or `districts`.
+Rates, shares, distances and hours can also be [by segment, column or district](#groups).
 
 | Section | By purpose | Entries | Value | Adjusts |
 | --- | --- | --- | --- | --- |
-| `tour_rates` | yes | a number for all persons, or `all` and [person types](persons.qmd#person-types) | tours per person and day | tour frequency constants or person-type terms |
+| `tour_rates` | yes | a number for all persons, or `all`, [person types](persons.qmd#person-types) and [`districts`](#district-rates) | tours per person and day | tour frequency constants, person-type terms or district constants |
 | `mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's tours; under `all`, of [all tours](#mode-shares-of-all-tours) | mode constants of the purpose; under `all`, of every purpose |
-| `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance terms; for work and education, those of the usual location |
+| `tour_distances` | yes | a number | mean road km in the reference period, home to the primary destination (work and education: the usual location) | destination distance and time terms, [with those of their segments](#distance-terms); for work and education, those of the usual location |
+| `same_district_shares` | yes | a number below 1 | share of the purpose's tours that stay in the home [district](#same-district) | `same_district` of the destination choice; for work and education, of the usual location |
+| `district_pair_shares` | yes | a list of `{from, to, value}` | share of the tours from a home [district](#district-pairs) that go to another | [`district_pairs`](tour-destination.qmd#districts) of the destination choice; for work and education, of the usual location |
 | `departure_hours` | yes | clock hours 0 to 23 | share of the purpose's outbound departures in the hour | outbound hour terms |
 | `return_hours` | yes | clock hours 0 to 23 | share of the purpose's returns in the hour | return hour terms |
 | `tour_durations` | yes | hours 0 to 23 | share of the purpose's tours with this many clock hours from the outbound to the return departure | duration terms |
-| `stop_rates` | yes | `outbound`, `return` | stops per tour on the leg; a leg has at most one stop, so below 1 | stop frequency constants |
+| `stop_rates` | yes | `outbound`, `return` | share of the purpose's tours with stops on the leg, below 1 | stop frequency constants |
+| `stops_per_leg` | yes, or `all` | 0 to [`max_per_leg`](stops.qmd#number) stops; only 0 where it is 1 | share of the purpose's legs with this many [stops](#stops-per-leg) | stop number constants and, with 0, frequency constants |
 | `car_ownership` | no | 0 to 3 cars (3 is 3 or more) | share of households | car ownership constants, relative to no car |
 | `work_from_home` | no | `home` and [hybrid tiers](work-location.qmd#hybrid-tiers), or `worked_at_home`, see [work from home](#work-from-home) | share of workers | their constants, relative to commuting on every working day |
 | `zone_arrivals` | no | zone ids, see [special generators](#special-generators) | trips per day arriving at the zone | zone constants of tour destination and stop location |
+| `trip_mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the purpose's [trips](#trips); under `all`, of all trips | as `mode_shares` |
+| `trip_distances` | yes | a number | mean road km of the purpose's [trips](#trips), in the reference period | as `tour_distances` |
+| `trip_departure_hours` | yes | clock hours 0 to 23 | share of the purpose's [trips](#trips) departing in the hour | outbound and return hour terms |
+| `trip_dest_purpose_shares` | yes, or `all`; the section also takes [`home_trips`](#destination-purposes) | the model's purposes, by name | share of the trips of the purpose's tours, or of all trips, [by the purpose of their destination](#destination-purposes) | stop purpose weights |
+| `mode_trip_distances` | no | the model's [modes](modes.qmd), by name | mean road km of the mode's [trips](#trips), in the reference period, see [by mode](#mode-distances) | the mode's [`distance`](departure-mode.qmd#distance) term and constants |
+| `out_of_home_rates` | anchor purposes | a number | [out-of-home tours](#out-of-home) per anchor tour of the purpose | `number` constants |
+| `out_of_home_purposes` | anchor purposes, or `all` | the model's purposes, by name | share of the out-of-home tours by purpose | `purpose` weights |
+| `out_of_home_mode_shares` | yes, or `all` | the model's [modes](modes.qmd), by name | share of the out-of-home tours by mode | `mode.constant` |
+| `out_of_home_distances` | yes, or `all` | a number | mean road km from the anchor, in the reference period | the `destination` distance terms |
+| `out_of_home_hours` | anchor purposes, or `all` | clock hours 0 to 23 | share of the out-of-home tours leaving the anchor in the hour | `departure` constants |
 
-Shares of mode, hour, duration, car ownership and work from home targets add up to at most 1. The modes, hours, numbers
-of cars or ways of working not listed share what the listed ones leave. Where none of those is available, as when the targets name
-every mode of the model, the listed shares are rescaled to add up to 1.
+Shares of mode, hour, duration, stops per leg, destination purpose, car ownership and work from home targets add up to
+at most 1, those of each section and purpose on their own. The modes, hours,
+numbers of stops, purposes, numbers of cars or ways of working not listed share what the listed ones leave.
+Where none of those is available, as when the targets name every mode of the model, the listed shares are rescaled to
+add up to 1.
 
 With [fixed long-term decisions](settings.qmd#long-term-decisions), calibration makes the short-term choices only, and
-targets of `car_ownership` and `work_from_home`, and of `tour_distances` for work and education, are errors.
+targets of `car_ownership` and `work_from_home`, and of `tour_distances`, `trip_distances`, `same_district_shares` and
+`district_pair_shares` for work and education, are errors.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 tour_rates:
@@ -53,17 +75,383 @@ stop_rates:
 car_ownership: {0: 0.06, 1: 0.37, 2: 0.38, 3: 0.19}
 ```
 
+## Out-of-home tours {#out-of-home}
+
+The `out_of_home_` measures move the values of [`out_of_home.yml`](out-of-home.qmd), which the model must have. Those
+by anchor purpose are of the out-of-home tours of the anchor tours of the purpose; `out_of_home_mode_shares` and
+`out_of_home_distances` are of the out-of-home tours of their own purpose. A section has entries by purpose or `all`,
+not both.
+
+`out_of_home_rates` counts every anchor tour, those with a stay under an hour included. `out_of_home_distances` adds a
+slope per km to the distance term, so a purpose whose `distance` is a `log` or `box_cox` can't have a target; give it as
+`linear_log`.
+
+An `out_of_home_hours` or `out_of_home_mode_shares` target of more than the share of the tours that can leave in the
+hour, within the stay at their anchor, or go by the mode, among those allowed, is skipped with a warning that gives the
+share and doesn't count towards convergence. The listed shares are also rescaled together where the stays and allowed
+modes force their total down or up, as tours that can take none of the listed hours or modes can't move to them, and
+tours that can take no other can't move away. These targets keep the `departure` and mode constants that they move between
+-10 and 10. Listed hour or mode targets are scaled down together where needed, so that the unlisted ones keep, besides
+the tours that can take only them, 0.025 of the tours, or what they had at the start of calibration if less. A listed
+target close to the share of the tours that can take its hour or mode can still push the constants to the bound; to
+target the unlisted hours or modes too, list them with small positive targets.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+out_of_home_rates: {work: 0.25, education: 0.15}
+out_of_home_purposes:
+  work: {work: 0.4, shopping: 0.2}
+out_of_home_mode_shares:
+  all: {walk: 0.35, car_driver: 0.45}
+out_of_home_distances: {all: 2.5}
+out_of_home_hours:
+  work: {11: 0.1, 12: 0.35, 13: 0.2}
+```
+
+The `trip_` measures and `mode_trip_distances`, unless their section says [`out_of_home: left_out`](#trips), count
+the two trips of an out-of-home tour with its purpose and mode, but move only the values of home-based tours and stops.
+The `tour_`, `mode_shares`, district share, hour and stop measures leave out-of-home tours out.
+
+## Stops per leg {#stops-per-leg}
+
+`stop_rates` sets how many tours stop on each leg and `stops_per_leg` how often they stop there, which a survey's trips
+depend on where [`max_per_leg`](stops.qmd#number) is above 1. A purpose's entry, or `all`, which goes without entries by
+purpose, takes one of two forms:
+
+- without `0`, shares of the legs with stops, both legs together. They move the stop number constants only, and go with
+  `stop_rates`;
+- with `0`, shares of every leg of the purpose's tours, two a tour. `0` also moves the stop frequency constants of both
+  legs alike, so it can't go with `stop_rates` of the purpose.
+
+Where `max_per_leg` is 1, a leg with stops has one, so only `0` can have a target. A purpose whose [stop
+purposes](stops.qmd#purpose) all have no weight has no stops, and can't have one.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+stop_rates:
+  work: {outbound: 0.15, return: 0.3}
+stops_per_leg:
+  work: {1: 0.7, 2: 0.22, 3: 0.08}                 # of the legs with stops
+  shopping: {0: 0.8, 1: 0.15, 2: 0.04, 3: 0.01}    # of all legs
+```
+
+## Trips and tours {#trips}
+
+Most household travel surveys publish trips rather than tours. Where the survey does, use the `trip_` measures: trips
+per tour differ by mode and purpose, as each stop adds one, so trip shares given as tour shares put the model's shares
+of trips off. Use the tour measures for data on tours, or on journeys to work and
+school, such as a census.
+
+A trip goes from home, from a stop or back home, so a tour has two, and one more for each stop. A leg through a
+park-and-ride or bike-and-ride lot, or a kiss-and-ride station, is one trip, as surveys count it, though the
+[trips table](outputs.qmd) has its two parts. A trip's mode is its tour's mode and its purpose is its **tour's
+purpose**, including the trips back home and to stops: the trips of `work` are all the trips of work tours. Regroup a
+survey's trips by the purpose of their tour before using them. Only
+[`trip_dest_purpose_shares`](#destination-purposes) counts a trip by the purpose of the place it goes to.
+
+The two trips of an [out-of-home tour](#out-of-home) are trips too, of its own purpose and mode. A section of a `trip_`
+measure, or `mode_trip_distances`, takes `out_of_home`: `counted`, the default, or `left_out`, which leaves those trips
+out of all its targets. Use `left_out` for targets from journey-to-work data or other sources of home-based travel only:
+with them counted, the business trips of `work` count against a commuting share, and calibration moves the home-based
+work tours to make up for them.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+trip_mode_shares:
+  out_of_home: left_out
+  work: {car_driver: 0.72, bus: 0.08}
+mode_trip_distances: {out_of_home: left_out, walk: 1.0}
+```
+
+A purpose can't have targets of the same quantity by tours and by trips: `mode_shares` and `trip_mode_shares`,
+`tour_distances` and `trip_distances`, or `departure_hours` or `return_hours` and `trip_departure_hours`. Different
+quantities, and different purposes, mix freely.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_rates:
+  work: 0.42
+trip_mode_shares:
+  all: {bike: 0.02}
+  work: {car_driver: 0.72, bus: 0.05, walk: 0.06}
+trip_departure_hours:
+  work: {7: 0.15, 8: 0.2, 17: 0.18}
+trip_distances:
+  shopping: 4.1
+```
+
+## Trips by the purpose of their destination {#destination-purposes}
+
+Surveys usually give a trip the purpose of the place it goes to, not that of its tour. A `trip_dest_purpose_shares`
+target is such a share: under a tour purpose, of the trips of its tours; under `all`, of all trips. A model can match its
+tour rates and total trips and still send too many of them to shops and too few to work, as its stops have other purposes
+than the survey's.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+trip_dest_purpose_shares:
+  home_trips: place_left  # the default; or left_out
+  all: {escort: 0.14, shopping: 0.2, social: 0.11}
+  work: {personal_business: 0.05}  # of the trips of work tours
+```
+
+Count the survey's trips the same way:
+
+- a trip to a tour's primary destination has the tour's purpose, and a trip to a [stop](stops.qmd) on the way out or
+  back has the stop's;
+- a trip to the destination of an [out-of-home tour](#out-of-home) has its purpose, and the trip back that of the anchor
+  tour, both under the out-of-home tour's purpose or `all`; with [`out_of_home: left_out`](#trips) in the section,
+  neither is counted;
+- a trip home has, with `home_trips: place_left`, the purpose of the place it leaves: the last stop of the return leg,
+  or else the primary destination. This is the "primary purpose" of some surveys. With `left_out`, trips home are not
+  counted: drop them from a survey that has home as a purpose of its own, and divide each share by what is left;
+- a leg through a park-and-ride or bike-and-ride lot, or a kiss-and-ride station, is one trip;
+- the survey's purposes are grouped into the model's, and trips of a purpose that the model doesn't have are dropped or
+  spread over them.
+
+Calibration moves the weights in [`purpose`](stops.qmd#purpose) of `stops.yml`, on both legs of the tour purpose, or of
+every tour purpose for a target under `all`, so a destination purpose can't have a target under `all` and under a tour
+purpose. It changes what stops are for, not their number, which `stop_rates`, `stops_per_leg` and the number of tours
+set, except that a stop whose purpose has no available zone is dropped, as can happen on walk and bike legs. Trips to the
+primary destinations, and home from them, stay as the [tour rates](#sections) make them: a share below theirs can't be
+reached, and calibration then drives the purpose's weight towards 0. Nor can a share above what those trips and every
+stop make together, and calibration then drives the weights of the other purposes towards 0. A purpose that stops of
+those tours can't have, as `stops.yml` gives it no weight, is an error. Trips are simulated and whole, so a small share
+may not reach the tolerance.
+
+In the report, `purpose` is the tour purpose or `all`, and `category` the destination purpose.
+
+## Targets by segment, column or district {#groups}
+
+An entry can give targets for some of its choosers only: `values` gives the target of each code of what `by` names,
+written as the entry's own, and `all` the target of every chooser, if there is one.
+
+| Section | `by` |
+| --- | --- |
+| `tour_distances`, `trip_distances`, `same_district_shares` | `income_band`, `person_type`, `car_sufficiency` or a column, see [by segment](#segments) |
+| `departure_hours`, `return_hours`, `trip_departure_hours`, `tour_durations` | that of [`segment_departure`](#departure-segments) |
+| `tour_rates` | `income_band`, `car_sufficiency` or a column, see [by column](#columns) |
+| `mode_shares`, `trip_mode_shares` | `car_sufficiency`; under the purpose `all`, also `income_band` or a column |
+| `car_ownership` | `income_band` or a column of the households |
+| `work_from_home` | `income_band` or a column |
+
+`income_band` counts from 1, by [`population.income_bands`](settings.qmd#population); `person_type` takes the names of
+the [person types](persons.qmd#person-types); `car_sufficiency` is 0 no car, 1 fewer cars than adults, 2 at least one
+car per adult. A column is one of the [persons](persons.qmd) table, or else of the [households](households.qmd), that
+holds integers, or one of `hh_size`, `adults`, `children` and `workers`. An entry has one `by`.
+
+`all` sets the level, as it does for [district rates](#district-rates): a code moves by its own step less what `all`
+moves, and where the codes with targets hold every chooser, by its step less their mean step, so that `all` sets the
+level and the codes the differences between them. If the two don't agree, `all` is met and the codes are off.
+
+Targets of parts set the level too. Mode shares of codes under `all`, without an `all` target of the same mode, take as
+their level what the targets by purpose move the mode, weighted by the code's tours in each purpose; `worked_at_home`
+codes likewise what plain targets move each tier. Where every purpose, or tier, has such a target and the codes hold
+every chooser, they move by their steps less their mean step. A `car_ownership` code moves the numbers of cars that it
+has targets for, against its other numbers.
+
+In the report, the code of a tour rate, distance or same-district share is its category, such as `income_band=1`; that
+of other targets is in their purpose, such as `work.car_sufficiency=0`, or is their purpose for car ownership and work
+from home, after `districts.` for those by district.
+
+### Distances and same-district shares by segment {#segments}
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_distances:
+  work: {by: person_type, values: {part_time_worker: 3.8}}
+  shopping: {all: 3.6, by: income_band, values: {1: 3.0, 3: 4.3}}
+trip_distances:
+  social: {by: car_sufficiency, values: {0: 2.5}}
+same_district_shares:
+  shopping: {all: 0.5, by: income_band, values: {1: 0.65}}
+```
+
+Calibration moves the `distance` and `time` terms, or `same_district`, that the choosers of the code alone have, in
+the [`segments`](tour-destination.qmd#segments) of the location entry. A segment without terms of its own gets those
+of the entry, and calibration moves them from there. Where the entry's segments are by something else, or its
+`distance` or `time` differ by the target's `by` already, the code's [`by` terms](forms.qmd#by) move instead, and are
+added where missing. So the distances and same-district shares of a purpose take the same `by`, and a
+same-district share can't be by another `by` than the entry's `segments`.
+
+### Hours by departure segment {#departure-segments}
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+departure_hours:
+  work:
+    all: {7: 0.2, 8: 0.25}
+    by: income_band
+    values:
+      1: {7: 0.3}
+      3: {8: 0.35}
+return_hours:
+  work: {by: income_band, values: {1: {16: 0.25}}}
+```
+
+The targets move the shifts of the segment in the CSV file of
+[`segment_departure`](departure-mode.qmd#segment-departure), which the model must have, with the same `by`; `all`
+moves the purpose's terms. `write_coefficients` writes the file.
+
+### Rates and shares by column {#columns}
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_rates:
+  shopping: {all: 0.27, by: car_sufficiency, values: {0: 0.2, 2: 0.3}}
+mode_shares:
+  work: {all: {car_driver: 0.7}, by: car_sufficiency, values: {0: {bus: 0.3}}}
+  all: {by: income_band, values: {1: {walk: 0.15}, 3: {walk: 0.08}}}
+car_ownership:
+  all: {0: 0.06}
+  by: hh_size
+  values: {1: {0: 0.15}}
+  districts: {column: council, shares: {1: {0: 0.04}, 2: {0: 0.1}}}
+work_from_home:
+  all: {home: 0.06}
+  by: income_band
+  values: {3: {home: 0.1}}
+```
+
+`car_ownership` and `work_from_home` can also be by home district, as [tour rates](#district-rates) are, with `shares`
+in place of `rates`. Calibration moves a [`categories`](forms.qmd) term on the column, or on the land-use column of the
+districts, and adds it where there is none; other forms on that column are an error. For `income_band` it is a `bands`
+term on the household `income`, with the edges of `population.income_bands`. Terms that calibration creates for every
+code of a column, or every income band, are collinear with the constants if the calibrated files are later estimated.
+
+| Targets | Term |
+| --- | --- |
+| `tour_rates` | `person_columns` or `household_columns` of the purpose in [tour frequency](tour-frequency.qmd); `household_columns.car_sufficiency` for car sufficiency |
+| `mode_shares` by car sufficiency | the mode's [constants](departure-mode.qmd#constants) of that car sufficiency |
+| other `mode_shares` | [`person_columns`](departure-mode.qmd#person-columns) of the mode, for every purpose, so given under `all` |
+| `car_ownership` | `household_columns`, or `zone_columns` for districts, of [car ownership](car-ownership.qmd) |
+| `work_from_home` | `person_columns`, or `zone_columns` for districts, of each way of [work from home](work-location.qmd) with a target |
+
+## Departure and return hours by mode {#mode-hours}
+
+`mode_departure_hours` and `mode_return_hours` give, by purpose and mode, the share of that mode's tours of the purpose
+with the outbound, or return, departure in each clock hour. Calibration moves the mode's [shifts by
+mode](departure-mode.qmd#mode-departure) of the outbound or return hour terms, by the same step as `departure_hours`
+moves the purpose's; the other modes keep their terms. The shares of each purpose and mode add up to at most 1, and
+there is no `all` purpose. In the report, `purpose` is the purpose and mode, such as `work.car_driver`. A shift also
+changes what the mode is worth, so give it a `mode_shares` target too where its share should stay.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+mode_departure_hours:
+  work:
+    car_driver: {7: 0.2, 8: 0.25}
+    bus: {7: 0.3}
+mode_return_hours:
+  shopping:
+    bus: {12: 0.2, 13: 0.18}
+```
+
+`departure_hours` and `return_hours`, or `trip_departure_hours`, can be given for the same purpose. They move the terms
+that every mode shares, and so set the level of their hours: a mode's shift moves by its own step less what the
+purpose's targets move that hour against the mode's hours without a target, and so keeps the mode's difference from the
+others. Where every mode with tours of the purpose has a target for an hour that the purpose has one for too, those modes
+move by their steps less their mean step, weighted by their tours. If the two don't agree, the purpose's is met and the
+modes' are off.
+`write_coefficients` writes the shifts to the CSV file of `mode_departure` in `departure_mode.yml`, or else to
+`mode_departure.csv`, which it then names there.
+
+## Trip lengths by mode {#mode-distances}
+
+`mode_trip_distances` gives the mean road km of the [trips](#trips) of each mode, of every purpose together, such as
+walks that the survey finds shorter and bus trips that it finds longer than the model's. Destination choice has no terms
+by mode, so calibration moves the mode's [`distance`](departure-mode.qmd#distance) term, and adds a linear one where the
+mode has none. `tour_distances` and `trip_distances` set how far the tours of a purpose go by any mode. Don't give every
+mode a target as well as a purpose one of those, which sets the trips' km twice: the terms of the modes would take over
+the distance terms of destination choice, so it is an error. Give a mode with a target a `mode_shares` target too, which
+sets its level.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+mode_shares:
+  work: {walk: 0.08, bus: 0.05}
+mode_trip_distances: {walk: 1.0, bus: 13.0}
+```
+
+A term can only shorten or lengthen trips as far as its form lets it: one of bands by moving tours between its bands, and
+a mode with `max_km` has no longer legs. A `log` or `box_cox` term can't take a slope, so its mode can't have a target.
+
+## Tour rates by district {#district-rates}
+
+A purpose's `tour_rates` can also give rates by home district, such as councils: `column` is a numeric
+[land-use](landuse.qmd) column of district ids, and `rates` the tours per person and day of the persons living in each.
+Districts left out have no target.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+tour_rates:
+  shopping:
+    all: 0.42
+    districts: {column: council, rates: {1: 0.40, 2: 0.45, 3: 0.38}}
+```
+
+Calibration moves a [`categories`](forms.qmd) term on the column, `zone_columns.<column>` of the purpose in [tour
+frequency](tour-frequency.qmd), and adds it if the purpose has none; other forms on that column are an error. Each
+district's value moves by ln(target / model) over the rate's sensitivity, less what `all` moves the constant.
+
+Where the districts with targets hold every person, and `all` (or every person type) has a target too, the level would
+be set twice. The district values then move by their steps less the mean step over persons, so that `all` sets the level
+and the districts the differences between them. If the two don't agree, `all` is met and every district is off in the
+same direction. With districts left out, their persons make up the difference to `all`.
+
 ## Mode shares of all tours
 
 A survey often has too few tours of a mode, such as cycling or rail, for a share by purpose. A share under `all` is
 of the tours of every purpose together, such as from ticketing data, and calibration moves the mode's constants of
-every purpose by it. A mode can't have a target under `all` and under a purpose.
+every purpose by it. A mode can't have a target under `all` and under a purpose, by tours or by trips.
 
 ```{.yaml filename="calibration_targets.yml (format only)"}
 mode_shares:
   all: {rail: 0.03, bike: 0.011}
   work: {car_driver: 0.78}
 ```
+
+## Same-district shares {#same-district}
+
+A `same_district_shares` target is the share of a purpose's tours whose primary destination, for work and education the
+usual location, is in the district of the home zone, as a survey or the Census journey-to-work flows give it. The
+districts are those of [`districts`](settings.qmd) in the settings, which the target needs. Calibration moves the
+purpose's [`same_district`](tour-destination.qmd#districts), from 0 where the file has none, and those of its segments
+by the same amount, by the change of the log-odds of the share, between -10 and 10; `district_pairs` stay, unless
+[pair shares](#district-pairs) move them. Use it where the model sends too many, or too few, tours out of their district
+while their mean distance is about right: both can have a target.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+same_district_shares:
+  work: 0.45
+  social: 0.36
+```
+
+## District pair shares {#district-pairs}
+
+A `district_pair_shares` target is the share of a purpose's tours from home district `from` whose primary destination,
+for work and education the usual location, is in district `to`. A purpose's entry is a list, with each pair once and
+`from` and `to` two different [districts](settings.qmd), where `to` has zones that the purpose can go to; the share
+staying in the home district is a [same-district share](#same-district). The shares from a district add up to less than
+1.
+
+```{.yaml filename="calibration_targets.yml (format only)"}
+district_pair_shares:
+  work:
+    - {from: 1, to: 2, value: 0.12}
+    - {from: 3, to: 1, value: 0.3}
+```
+
+Calibration moves the value of the pair in [`district_pairs`](tour-destination.qmd#districts), from 0 where the file has
+none and between -10 and 10, by the change of the log-odds of the share; with several pairs from a district, against its
+destinations without a target, as mode constants are. Pairs without a target keep their values. A home district without
+a tour of the purpose is an error, and a pair whose share is still 0 after two steps is skipped with a warning and keeps
+the value it had. In the report, `category` is the pair, such as `1->2`.
+
+The steps of pairs and of same-district shares, which move one another, are halved when a share crosses its target, and
+doubled back while it stays on one side.
+
+A purpose can also have a `same_district_shares` target: it moves the share of all tours staying at home, the pairs the
+flows out of single districts, both in every iteration. Where the pairs from a home district name every other district,
+they set the share staying in it. Where they do so from every home district, nothing is left for a same-district share,
+which is then an error: leave it out with a whole matrix of flows.
+
+For commuting, the Census journey-to-work flows by district of residence and of work give the shares: divide each flow
+by all the commuters living in `from`, those who stay included. Under shadow pricing the flows of work and education
+into a district are fixed by its jobs or places, so the pair targets must agree with them, as census flows do where the
+land use comes from the same census. A district's shadow prices trade off against its pairs, so calibrated work pair
+values can differ from the true ones while every share is met. The model's shares are of simulated, whole tours (a
+worker with two work tours counts twice, and one who doesn't commute that day not at all), so a small flow may not reach
+the tolerance.
 
 ## Work from home
 
@@ -104,12 +492,15 @@ give. A `zone_arrivals` target sets the trips per day arriving at such a zone. I
 | `period` | the [demand period](settings.qmd) of the trips | the whole day |
 
 An arrival is a trip to the zone for one of the purposes, at a tour's primary destination or at a stop on the way out or
-back. Trips home, to work and to school are not counted: the [usual locations](work-location.qmd) already match jobs and
-enrolment. So take commuters and students off a count before using it as a target.
+back, or at the destination of an [out-of-home tour](#out-of-home). Trips home, to work and to school are not counted:
+the [usual locations](work-location.qmd) already match jobs and enrolment. So take commuters and students off a count
+before using it as a target. An out-of-home tour has one destination, so in a target from a survey's trips, a chain from
+the anchor with several stops is one arrival, as [estimation](../concepts/estimation.qmd#out-of-home) takes it.
 
 Calibration adds a [zone constant](tour-destination.qmd#keys) for the target's purposes, in tour destination and stop
-location choice. The constant moves trips of every mode and period, so a target by mode or period fixes only its own
-part of them. Tours are drawn to the zone from other destinations; their number changes only through accessibility.
+location choice; out-of-home tours take that of tour destination. The constant moves trips of every mode and period, so a
+target by mode or period fixes only its own part of them. Tours are drawn to the zone from other destinations; their
+number changes only through accessibility.
 
 Each zone has at most one target, and needs a size term above 0 for one of its purposes. Trips are simulated and whole,
 so a small target may not reach the tolerance.
@@ -124,7 +515,8 @@ zone_arrivals:
 ## Example
 
 The example model's targets are the mode shares of the journey to work in the 2021 Census. It is not calibrated to them;
-the [calibration example](../examples/calibration.ipynb) does that.
+the [calibration example](../examples/calibration.ipynb) does that. It goes on to
+`development/calibration_targets_features.yml`, with targets of the other kinds, whose values, but for the Census work shares, are assumptions.
 
 ```{python}
 code("development/calibration_targets.yml", example())
@@ -133,33 +525,88 @@ code("development/calibration_targets.yml", example())
 Toowoomba's targets come from its travel survey, with car
 ownership from the Census. Hours and modes with few surveyed tours have no target.
 
+## What takes no target
+
+Some settings are not calibrated: the [capacity cap](work-location.qmd#shadow_pricing) of the usual locations is a
+hard limit; `size_scale` and `size_form`, the [accessibility measures](settings.qmd#accessibility), the
+[forms of cost](departure-mode.qmd#cost-forms) and the values of time are
+[estimated](../concepts/estimation.qmd) or set, not calibrated.
+
 ## What calibration adjusts {#adjusts}
 
-Each iteration makes every choice, then adjusts the coefficients of every target:
+Each iteration makes every choice, then adjusts the coefficients of every target; those of a [segment, column or
+district](#groups) by the same steps:
 
 - tour frequency constants (or person-type terms) by ln(target / model) over the rate's sensitivity to them;
 - mode constants by the scale of the mode's nest (1 under the root) times ln(target / model), less the same for the
-  modes without a target; a share of all tours together moves the mode's constants of every purpose;
-- outbound and return hour terms, and the duration terms, likewise, with the time scale in place of the nest scale;
+  modes without a target; a share of all tours together moves the mode's constants of every purpose. Trip mode shares
+  take the same step, as a constant multiplies a mode's trips as it does its tours;
+- outbound and return hour terms, and the duration terms, likewise, with the time scale in place of the nest scale; a
+  trip departure hour moves the hour's terms of both legs alike;
 - car ownership constants by the same logit update, relative to no car, whose constant stays;
 - the constants of work from home, full time and in each hybrid tier, likewise, relative to commuting every day, and
   for `worked_at_home` all of them alike, by the change of the log-odds of the share of workers at home on the day;
 - stop frequency constants of a leg by the change of the log-odds of a stop on it;
+- the stop number constants like mode constants, against the numbers of stops without a target, and by `0` of
+  `stops_per_leg` the frequency constants of both legs by the change of the log-odds of a leg with stops;
+- [stop purpose weights](#destination-purposes) by the ratio of the stops that the share needs to those made, against the
+  stops of the purposes without a target; a purpose's step is halved when its share crosses the target, and doubled back
+  while it stays on one side;
+- the [`same_district`](#same-district) terms of a purpose by the change of the log-odds of its share; its step, and that
+  of a district pair, is halved when the share crosses its target, and doubled back while it stays on one side;
+- the [`district_pairs`](#district-pairs) values of a purpose by the change of the log-odds of each pair's share, against
+  the destinations from the home district without a target;
+- the [out-of-home](#out-of-home) mode and departure constants by the same logit update; a target's step is halved when
+  its share crosses the target, and doubled back while it stays on one side;
 - the zone constants of a zone target's purposes by ln(target / model);
-- destination distance terms are multiplied by (model / target) squared, because the mean distance responds weakly to
-  them: the mode logsum also deters distance. In large regions it responds more strongly and the square overshoots, so
-  a purpose's exponent is halved when its mean distance crosses the target, and doubled back up to 2 while it stays on
-  one side.
+- destination [distance and time terms](#distance-terms) are multiplied by (model / target) squared, because the mean
+  distance responds weakly to them: the mode logsum also deters distance. In large regions it responds more strongly and
+  the square overshoots, so a purpose's exponent is halved when its mean distance crosses the target, and doubled back
+  up to 2 while it stays on one side;
+- the [`distance`](departure-mode.qmd#distance) term of a mode with a `mode_trip_distances` target gets a slope per km of
+  ln(target / model) × scale × $\bar d$ / (2 var($d$)), with $d$ the road km from home to the destination of the mode's
+  tours, $\bar d$ their mean and scale that of the mode's nest, the mean over the purposes of those tours: added to
+  `value` of a number or linear term, to `linear` of `linear_log`, to every value of a spline, and to each value of bands
+  at the middle of its band, the last one taken to be as wide as the one before it. The mode's constants of each purpose
+  take off what the slope adds at the purpose's mean, so that its share stays about as it was. The step is at most 2 in
+  utility at $\bar d$ on each leg, so up to 4 for a tour, halved when the mean distance crosses the target and doubled
+  back up to the full step.
 
-No step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that overshoots. A
-mode or hour share of exactly zero, which no tour can take, is left alone.
+No target's step is longer than 2 in logs, as a rate near saturation or a value near zero would call for one that
+overshoots; a code's term, or a mode's hour shift, which moves by its step less the level, can move by more. A mode or
+hour share of exactly zero, which no tour can take, is left alone.
 
 The rest stays as estimated or transferred:
 
-- the differences between a mode's constants by car sufficiency, which move together;
-- the split between linear and log distance, and the intrazonal term: the distance terms are scaled together;
+- the differences between a mode's constants by car sufficiency, which move together unless mode-share targets by car
+  sufficiency set them;
+- the shape of the distance and time terms, whose coefficients are scaled together, and the intrazonal term;
 - size weights, logsum coefficients, level-of-service terms, nest scales, `commute_probability` and, but for their
-  rates, the stop models.
+  rates, numbers and purposes of stops, the stop models.
+
+## Distance and time terms {#distance-terms}
+
+A `tour_distances` or `trip_distances` target of a purpose multiplies every coefficient of its `distance` and `time`
+terms by the same factor, and those of the terms in its `segments`; a target [by segment](#segments) multiplies the
+segment's by one more. For work that is the `commute` entry, and for
+education every school level. This holds for every [form](forms.qmd): each value of a spline or of bands is scaled, and
+its knots, edges, shift and power stay. So the ratios between distance and time, between lengths of trips and, unless
+targets by segment set them, between segments are those of the estimated or transferred terms. At a factor of 1.2, for
+example,
+
+```{.yaml filename="tour_destination.yml (part)"}
+social:
+  distance: {form: spline, knots: [2, 10], values: [-0.5, -0.1, 0.0]}
+  time: -0.02
+```
+
+becomes
+
+```{.yaml filename="tour_destination.yml (calibrated)"}
+social:
+  distance: {form: spline, knots: [2, 10], values: [-0.6, -0.12, 0.0]}
+  time: -0.024
+```
 
 ## Running calibration
 
@@ -172,7 +619,8 @@ aeq -p mount_isa run calibrate
 ```
 
 It writes to `demand_model/calibrated/` a copy of the coefficient files with the calibrated values, and
-`calibration_report.csv` with the target and the initial and final model value of each. From Python, on a model:
+`calibration_report.csv` with the target and the initial and final model value of each, and in `goal` the value it was
+met against where that differs from the target, as where listed shares are rescaled. From Python, on a model:
 
 ```python
 model = last_run("mount_isa")  # of run/simpletour_aequilibrae.py: with the skims of the project's last run
@@ -182,10 +630,14 @@ model.write_coefficients("mount_isa/demand_model/calibrated")
 
 `max_iterations` (default 10) and `tolerance` (default 0.01, relative to each target) set when it stops. The model keeps
 the calibrated coefficients, and the report's `attrs["history"]` holds the model value of every target at every
-iteration.
+iteration. A warning says how many targets are outside the tolerance when `max_iterations` stops it.
 
-The files with calibrated values are rewritten and lose their comments. To run with them, point `coefficients` in the
-[settings file](settings.qmd) at this folder.
+Each code with a target of shares, hours or durations runs departure time and mode once more over its persons' tours in
+every iteration, so a `by` whose codes hold everyone adds about one such pass.
+
+The files with calibrated values are rewritten and lose their comments. Terms keep their form, and calibrated `segments`
+and `district_pairs` are written whole, in the entry of their purpose or school level, even where they came from `all`.
+To run with them, point `coefficients` in the [settings file](settings.qmd) at this folder.
 
 A category of a few hundred tours may not reach the tolerance. Later purposes fit their tours around those of earlier
 ones, so not every departure-hour profile of theirs can be reached. Nor can a share of park-and-ride or bike-and-ride

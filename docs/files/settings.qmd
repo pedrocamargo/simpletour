@@ -14,8 +14,8 @@ settings = load()
 
 One YAML file describes the structure of a demand model and names its other files; in a project it is
 `demand_model/settings.yml` ([setting up a model](../setup.qmd)). Paths in it are relative to its folder. Every
-top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions` and
-`logsum_memory`, and unknown keys are errors. [](`~simpletour.DemandModel`) reads it. The settings of assignment and of
+top-level key is required except `nests`, `transit_periods`, `transit_groups`, `long_term_decisions`,
+`logsum_memory` and `districts`, and unknown keys are errors. [](`~simpletour.DemandModel`) reads it. The settings of assignment and of
 the feedback loop are in the [run module's](../setup.qmd#example-run-module) `assignment.yml`.
 
 ## The example's settings
@@ -35,6 +35,49 @@ code("settings.yml")
 | `coefficients` | path | folder of the coefficient files |
 | `day_start` | hour, 0 to 23 | first hour of the model day; hourly coefficients count from it |
 | `logsum_memory` | GiB, 0 or more; 2 if omitted | memory of the [destination logsums](../concepts/destination-choice.qmd#destination-logsums) held at once: those of as many purposes as fit are computed together, of one purpose at least ([memory](../concepts/skims-memory.qmd)). Results don't depend on it |
+| `districts` | land-use column, optional | ids of the districts that the zones are in, such as statistical areas or councils; the [district terms](tour-destination.qmd#districts) of the location choices and the [same-district shares](calibration-targets.qmd#same-district) of calibration need it |
+| `accessibility` | mapping, optional | [accessibility measures](#accessibility), zone columns computed from the skims |
+
+### `accessibility` {#accessibility}
+
+Optional. Each entry names a measure with one value per zone, which the coefficient files read as a column of the home
+zone, with any [form](forms.qmd): the `zone_columns` of [car ownership](car-ownership.qmd),
+[work from home](work-location.qmd#work_from_home), [tour frequency](tour-frequency.qmd) and
+[stop frequency](stops.qmd). A name may not be that of a land-use column. There are two kinds of measure:
+
+| Keys | Measure |
+| --- | --- |
+| `column`, `minutes`, `mode`, `period` | cumulative opportunities: the sum of a numeric land-use column over the zones within `minutes` of the zone |
+| `logsum`, `car_sufficiency` | the destination logsum of a purpose without a usual location, from the zone |
+
+`mode` is `car` (road time), `transit` (in-vehicle, waiting and walking minutes, of the transit group that is quickest),
+`walk` or `bike` (their distance at `skims.walk_speed_kmh` or `bike_speed_kmh`). `minutes` is above 0. `period` is that
+of the road or transit skims, `skims.reference_period` if omitted; `walk` and `bike` take none. Zones without a path
+don't count, nor does the zone itself by `transit`, whose skims have no trips within a zone. These measures are also
+`zone_columns` of the location choices: [work](work-location.qmd#commute), [school](school-location.qmd) and [tour
+destinations](tour-destination.qmd), at the destination.
+
+`logsum` is the logsum of [tour destination choice](tour-destination.qmd) that tour frequency takes as `accessibility`,
+for adults of the general fare and first income band in households of `car_sufficiency` (0 no car, 1 fewer cars than
+adults, 2, the default, at least one per adult), and 0 where no destination is within reach. It may be negative, so its
+terms take only the `linear`, `spline` and `bands` forms, and the location choices don't take it.
+
+```{.yaml filename="settings.yml (format only)"}
+accessibility:
+  jobs_transit_45: {column: jobs, minutes: 45, mode: transit, period: am}
+  shops_walk_15: {column: emp_retail, minutes: 15, mode: walk}
+  shopping_access: {logsum: shopping, car_sufficiency: 0}
+```
+
+```{.yaml filename="car_ownership.yml (format only)"}
+zone_columns:
+  jobs_transit_45: {form: log, value: [0.0, -0.05, -0.12, -0.18]}
+```
+
+The measures are computed once in each demand iteration, on the skims and, for a logsum, the lot prices that it starts
+with. Where `logsum_memory` holds the logsums of fewer purposes than the model has, a `logsum` measure of a purpose
+other than `shopping` can add one group of destination logsums, the costliest part of a run, to every demand iteration.
+[Estimation](../concepts/estimation.qmd) reads the measures as any column.
 
 ### `inputs` {#inputs}
 

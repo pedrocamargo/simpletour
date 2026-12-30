@@ -3,7 +3,7 @@ project(
     'cpp',
     'cython',
     default_options: ['cpp_std=c++17', 'cython_language=cpp', 'buildtype=release', 'b_ndebug=if-release'],
-    version: '0.6.0',
+    version: '0.7.0',
     meson_version: '>=1.1',  # for meson.options
     license: 'AGPL-3.0-or-later OR LicenseRef-simpletour-commercial',
     license_files: ['LICENSE', 'LICENSE-COMMERCIAL.md', 'COPYING'],

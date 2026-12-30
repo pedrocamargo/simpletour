@@ -1,6 +1,9 @@
 import re
 import shutil
+import subprocess
+import sys
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,6 +11,7 @@ from region import MODES
 from test_checks import city
 from test_settings import TWO_TYPES, edit
 
+import simpletour
 from simpletour import choice_tree, departure_shares, departure_terms, distance_decay, model_diagram, values_of_time
 
 
@@ -15,6 +19,16 @@ from simpletour import choice_tree, departure_shares, departure_terms, distance_
 def city_settings(region, tmp_path):
     """The settings file of the medium city"""
     return city(shutil.copytree(region.parent, tmp_path / "region"))
+
+
+def test_views_and_checks_import_without_the_engine():
+    # as on the Explore page, whose bundle of the package leaves out the compiled engine and replaces __init__
+    code = (
+        "import sys, types; package = types.ModuleType('simpletour'); package.__path__ = [sys.argv[1]]; "
+        "sys.modules.update({'simpletour': package, 'simpletour._engine': None}); "
+        "import simpletour._checks, simpletour._views"
+    )
+    subprocess.run([sys.executable, "-c", code, str(Path(simpletour.__file__).parent)], check=True)
 
 
 def tree_of(chart):
@@ -91,6 +105,19 @@ def test_departure_terms_combines_the_hourly_terms(region):
     assert np.nansum(shares.to_numpy()) == pytest.approx(1.0)
 
 
+def test_departure_terms_of_a_segment(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    by = {"by": "car_sufficiency", "file": "segments.csv"}
+    edit(folder / "coefficients" / "departure_mode.yml", ["segment_departure"], by)
+    rows = "purpose,segment,term,hour,value\nwork,2,out_hour,4,1.0\n"
+    (folder / "coefficients" / "segments.csv").write_text(rows)
+    path = folder / "settings.yml"
+    own, shifted = (departure_terms(path, "work", segment=segment) for segment in (None, 2))
+    assert shifted.iloc[4, 13] - own.iloc[4, 13] == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="unknown segment 3"):
+        departure_shares(path, "work", segment=3)
+
+
 def test_departure_terms_of_a_person_type_of_the_model(region, tmp_path):
     folder = shutil.copytree(region.parent, tmp_path / "region")
     edit(folder / "settings.yml", ["population", "person_types"], TWO_TYPES)
@@ -101,6 +128,37 @@ def test_departure_terms_of_a_person_type_of_the_model(region, tmp_path):
     assert child.iloc[4, 13] - adult.iloc[4, 13] == pytest.approx(1.0)
     with pytest.raises(ValueError, match="unknown person type 'retired'; the settings have adult, child"):
         departure_terms(folder / "settings.yml", "work", person_type="retired")
+
+
+def test_departure_terms_of_a_mode_add_its_shifts(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    edit(folder / "coefficients" / "departure_mode.yml", ["mode_departure"], "modes.csv")
+    rows = "purpose,mode,term,hour,value\nwork,bike,out_hour,4,1.0\n"
+    (folder / "coefficients" / "modes.csv").write_text(rows)
+    settings = folder / "settings.yml"
+    difference = departure_terms(settings, "work", mode="bike") - departure_terms(settings, "work")
+    assert difference.iloc[4, 13] == pytest.approx(1.0) and difference.iloc[5, 13] == pytest.approx(0.0)
+    shares = departure_shares(settings, "work", mode="bike")
+    assert shares.iloc[4, 13] > departure_shares(settings, "work").iloc[4, 13]
+    with pytest.raises(ValueError, match="unknown mode 'ferry'"):
+        departure_terms(settings, "work", mode="ferry")
+
+
+def test_values_of_time_of_a_log_cost_alone_are_at_a_payment_of_0(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    path = folder / "coefficients" / "departure_mode.yml"
+    edit(path, ["utility", "all", "cost"], 0.0)
+    edit(path, ["utility", "all", "log_cost"], -0.4)
+    values = values_of_time(folder / "settings.yml")
+    assert values.loc["shopping", "car_time"] == pytest.approx(60 * 0.030 / 0.4)
+    # Below a minimum distance above the reference, without a distance too
+    for key, value in {"cost_distance_elasticity": 0.5, "cost_distance_reference": 10.0}.items():
+        edit(path, ["utility", "all", key], value)
+    edit(path, ["utility", "all", "cost_distance_minimum"], 40.0)
+    values = values_of_time(folder / "settings.yml")
+    assert values.loc["shopping", "car_time"] == pytest.approx(60 * 0.030 / 0.4 * 2)
+    grid = values_of_time(folder / "settings.yml", cost=np.array([[0.0], [1.0]]), distance=[40.0, 160.0])
+    assert grid.loc["shopping", "car_time"].tolist() == pytest.approx([9.0, 18.0, 18.0, 36.0])
 
 
 def test_values_of_time_divide_each_time_term_by_cost(region):
@@ -124,8 +182,40 @@ def test_values_of_time_by_income_band(region, tmp_path):
     assert values_of_time(folder / "settings.yml").index.names == ["purpose"]
 
 
+def test_values_of_time_at_a_cost_distance_and_income(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    path = folder / "coefficients" / "departure_mode.yml"
+    utility = {"log_cost": -0.5, "cost_distance_elasticity": 0.3, "cost_distance_reference": 10.0}
+    utility |= {"cost_income_elasticity": 0.5, "income_reference": 50_000}
+    for key, value in utility.items():
+        edit(path, ["utility", "all", key], value)
+    settings = folder / "settings.yml"
+    at_references = values_of_time(settings)  # a payment of 0: over beta + lambda
+    assert at_references.loc["shopping", "car_time"] == pytest.approx(60 * 0.030 / 0.75)
+
+    at = values_of_time(settings, cost=4.0, distance=20.0, income=200_000)
+    value = 60 * 0.030 / (0.25 + 0.5 / 5) * 2**0.3 * 4**0.5  # of the linear values: over beta + lambda / (1 + cost)
+    assert at.index.name == "purpose" and at.loc["shopping", "car_time"] == pytest.approx(value)
+
+    curve = values_of_time(settings, distance=[5.0, 10.0, 20.0], income=50_000)
+    assert curve.index.names == ["purpose", "distance"]
+    reference = at_references.loc["shopping", "car_time"]
+    assert curve.loc["shopping", "car_time"].tolist() == pytest.approx([reference * 2**e for e in (-0.3, 0.0, 0.3)])
+    points = values_of_time(settings, cost=[0.0, 4.0], income=[50_000, 100_000])
+    assert points.index.names == ["purpose", "cost", "income"]
+    assert points.loc["shopping", "car_time"].tolist() == pytest.approx([60 * 0.030 / 0.75, 60 * 0.030 / 0.35 * 2**0.5])
+
+
 def test_distance_decay_of_each_destination_choice(region):
     decay = distance_decay(region, [0.0, 10.0])
     assert {"work", "primary", "shopping"} <= set(decay.columns)
     assert decay.loc[0.0].eq(1.0).all()
     assert decay.loc[10.0, "work"] == pytest.approx(np.exp(-0.04 * 10 - 0.45 * np.log(11)))
+
+
+def test_distance_decay_of_a_form(region, tmp_path):
+    folder = shutil.copytree(region.parent, tmp_path / "region")
+    bands = {"form": "bands", "edges": [5.0], "values": [0.5, -0.5]}  # whose utility is not 0 at 0 km
+    edit(folder / "coefficients" / "tour_destination.yml", ["shopping", "distance"], bands)
+    decay = distance_decay(folder / region.name, [0.0, 10.0])
+    assert decay["shopping"].tolist() == pytest.approx([1.0, np.exp(-1.0)])

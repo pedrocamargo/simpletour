@@ -10,6 +10,7 @@ inputs:
   persons: ../demand_results/persons.parquet
   centroids: ../inputs/centroids.csv
 coefficients: coefficients
+districts: district # the land-use column of district ids (the SA2s of inputs/districts.csv), for same_district
 
 day_start: 3
 periods:

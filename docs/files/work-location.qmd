@@ -40,7 +40,22 @@ with terms of their own. The keys of `work_from_home` are those of working from 
 | `commute_logsum` | times $L$, the logsum of the worker's commute destination choice (over all zones, below) |
 | `sector.<sector>` | added for workers of the sector |
 | `person_columns.<column>` | per unit of a column of the persons, or else of the households |
+| `zone_columns.<column>` | per unit of a land-use column or [accessibility measure](settings.qmd#accessibility) of the home zone |
 | `hybrid.<tier>` | optional: a tier of some days a week at home, with the keys above and `commute_probability` |
+
+`income_100k` (of income / 100,000), `commute_logsum` and each of `person_columns` and `zone_columns` take a number or a
+[functional form](forms.qmd), in every tier; `commute_logsum` only `linear`, `spline` or `bands`, as a logsum can be negative.
+
+```{.yaml filename="work_location.yml (format only)"}
+work_from_home:
+  income_100k: {form: bands, edges: [0.5, 1.5], values: [-0.3, 0.0, 0.4]} # below 50,000, to 150,000, above
+  person_columns:
+    age: {form: spline, knots: [30, 55], values: [0.04, 0.0, -0.02]} # slope per year below 30, to 55, above
+```
+
+[`estimation.work_from_home`](`~simpletour.estimation.work_from_home`) estimates these terms from a survey, whose persons give the observed choice as
+`works_from_home`, or as `wfh_tier` with hybrid tiers. A form has a key per coefficient, such as
+`work_from_home.income_100k.values.2`.
 
 Without `hybrid`, the choice is a binary logit between commuting and working from home full time. A worker who works
 from home full time, as one who reaches no zone with jobs of their sector does, has no work zone and makes no work
@@ -89,17 +104,46 @@ constants to the shares of workers in each tier.
 The destination logit of each commuter of sector $s$ at home zone $o$, over every zone $j$, with the logsums $LS$ of
 the commuter's [logsum segment](../concepts/destination-choice.qmd#destination-logsums):
 
-$$V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
-+ \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj}) + \kappa\,[j = o]$$
+$$V_j = S_{sj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
++ f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j}$$
 
 | Key | Symbol | Meaning |
 | --- | --- | --- |
 | `logsum` | $\theta$ | of the [destination logsum](../concepts/destination-choice.qmd#destination-logsums) of the work purpose |
-| `distance.linear` | $\beta_1$ | per km of road distance $d$ in the reference period |
-| `distance.log` | $\beta_2$ | of $\ln(1 + d)$ |
+| `distance` | $f$ | of the road distance $d$ in the reference period, km: `{linear, log}`, $\beta_1 d + \beta_2 \ln(1 + d)$, or any [functional form](forms.qmd) but `categories` |
+| `time` | $g$ | optional: of the road time $t$ in the reference period, minutes; a number or a [form](forms.qmd) but `categories` |
+| `segments` | | optional: other `distance`, `time` and `same_district` terms by income band, person type, car sufficiency or a population column, as in [tour destination](tour-destination.qmd#segments) |
 | `intrazonal` | $\kappa$ | added for the home zone |
-| `sector_size.<sector>.<column>` | $\gamma_{sc}$ | weight of land-use column $c$ in the size term of the sector; required for every sector, non-negative, at least one positive |
-| `zone_columns.<column>` | $\beta$ | linear terms on land-use columns |
+| `same_district` | $\delta$ | optional: added for the zones of the home zone's [district](tour-destination.qmd#districts) |
+| `district_pairs` | $\pi$ | optional: a list of `{from, to, value}`, from a home district to a work district |
+| `sector_size.<sector>.<column>` | $\gamma_{sc}$ | land-use column $c$ of the [size term](tour-destination.qmd#size) $S_{sj}$ of the sector: its weight, non-negative, at least one positive, or with `size_form: separate` its coefficient; required for every sector |
+| `size_form`, `size_scale` | $\lambda$ | optional, of every sector: the [form of the size term](tour-destination.qmd#size), `log_sum` (default) with its scale, default 1, or `separate` |
+| `zone_columns.<column>` | $\beta$ | terms on land-use columns or opportunity [measures](settings.qmd#accessibility): a number, or any [functional form](forms.qmd) of the column |
+
+```{.yaml filename="coefficients/work_location.yml (format only)"}
+commute:
+  distance: {form: box_cox, power: 0.5, value: -0.6}
+  time: -0.02
+  segments:
+    by: income_band
+    values:
+      1: {distance: {form: box_cox, power: 0.5, value: -0.9}}
+```
+
+The [district terms](tour-destination.qmd#districts) keep commuters in their district or move a flow between two, when
+the census flows between districts are not those of the model: calibration moves them to [same-district
+shares](calibration-targets.qmd#same-district) and [district pair shares](calibration-targets.qmd#district-pairs). Shadow
+pricing still fills every zone's jobs, so they change who works there rather than how many.
+
+```{.yaml filename="coefficients/work_location.yml (format only)"}
+commute:
+  same_district: 0.3
+  district_pairs:
+    - {from: 4, to: 1, value: 0.5}
+```
+
+The shadow prices take up whatever depends on the zone alone, `zone_columns` included: where they are solved to the
+tolerance, a zone column doesn't change who works where.
 
 With [free parking](landuse.qmd#parking), a job in zone $j$ comes with it with probability $\phi_j$, the zone's share,
 so the logsum of the work purpose is the expected one, $LS_{oj} = \phi_j\,LS^{free}_{oj} + (1 -
@@ -115,16 +159,24 @@ workers, whatever its size term.
 
 ### `shadow_pricing`
 
-All three are required; see [shadow pricing](../concepts/destination-choice.qmd#shadow-pricing).
+All but `method` are required; see [shadow pricing](../concepts/destination-choice.qmd#shadow-pricing).
 
 | Key | Meaning |
 | --- | --- |
+| `method` | optional: `prices` (the default), or `cap` to also hold every zone to its [capacity](../concepts/destination-choice.qmd#capacity-cap) |
 | `max_iterations` | largest number of price updates in one step |
 | `tolerance` | stop once no zone's expected workers differ from their target by more than this share of it |
 | `damping` | multiplies each update, $\ln(\text{target} / \text{expected})$; updates are accelerated over the last iterations |
 
 The targets are `emp_<sector>`, scaled to the workers with a work zone: those who commute on every working day and
 those of the hybrid tiers.
+
+With `cap`, no zone ends with more workers of a sector than its target, rounded up to whole workers. `max_iterations: 0`
+caps without updating the prices.
+
+```{.yaml filename="coefficients/work_location.yml (format only)"}
+shadow_pricing: {method: cap, max_iterations: 20, tolerance: 0.01, damping: 1.0}
+```
 
 ## Parameter views
 

@@ -45,16 +45,92 @@ def test_implausible_values_are_warned_of(folder):
         ("departure_mode.yml", "utility.work.transit_wait"): -0.2,  # 8 times the time in vehicle
         ("departure_mode.yml", "constants.escort.walk_transit"): [-12.0, -2.5, -3.5],
         ("school_location.yml", "levels.primary.logsum"): 1.2,
+        ("school_location.yml", "levels.primary.size_scale"): 1.5,
+        ("tour_destination.yml", "social.size.households"): -0.1,
         ("tour_destination.yml", "shopping.distance"): {"linear": 0.05, "log": -0.35},
         ("tour_frequency.yml", "social.tours_so_far"): 0.2,
         ("work_location.yml", "work_from_home.commute_logsum"): 0.1,
         ("stops.yml", "location.impedance.walk"): 0.0,
     }
+    edit(folder / "coefficients" / "tour_destination.yml", ["social", "size_form"], "separate")
     for (file, key), value in changes.items():
         edit(folder / "coefficients" / file, key.split("."), value)
     edit(folder / "coefficients" / "departure_mode.yml", ["nesting", "work"], {"lot_scale": 0.05})
     small_scale = {("departure_mode.yml", "nesting.work.lot_scale")}
     assert warned(folder / "settings.yml") == REGION | set(changes) | small_scale
+
+
+def test_money_terms_are_warned_of(folder):
+    edit(folder / "settings.yml", ["population", "income_bands"], [52_000, 104_000])
+    path = folder / "coefficients" / "departure_mode.yml"
+    elasticities = {"cost_income_elasticity": 1.2, "income_reference": 50_000}
+    elasticities |= {"cost_distance_elasticity": 1.0, "cost_distance_reference": 10.0}
+    for key, value in elasticities.items():
+        edit(path, ["utility", "work", key], value)
+    edit(path, ["utility", "shopping"], {"cost": [-0.3, -0.2, 0.01], "log_cost": -0.5})
+    edit(path, ["utility", "social"], {"cost": [-0.3, -0.2, -0.1], "log_cost": 0.15})
+    warnings = check_model(folder / "settings.yml")
+    found = warnings[warnings.file == "departure_mode.yml"].set_index("key").message.to_dict()
+    assert set(found) == {
+        "utility.work.cost_income_elasticity",
+        "utility.work.cost_distance_elasticity",
+        "utility.shopping.cost",
+        "utility.social.log_cost",
+        "utility.social.cost",
+    }
+    assert found["utility.shopping.cost"] == "a higher cost makes a mode more attractive in income band 3"
+    assert found["utility.social.cost"].endswith("in income band 3")  # -0.1 + 0.15 is above 0
+
+
+def test_distance_and_time_terms_that_make_farther_zones_more_attractive_are_warned_of(folder):
+    path = folder / "coefficients" / "tour_destination.yml"
+    spline = {"form": "spline", "knots": [2.0, 10.0]}
+    edit(path, ["escort", "distance"], spline | {"values": [-0.5, -0.1, 0.0]})  # flat beyond 10 km: a cap
+    edit(path, ["shopping", "distance"], spline | {"values": [-0.5, -0.1, 0.02]})
+    edit(path, ["social", "distance"], {"linear": 0.05, "log": -0.35})
+    edit(path, ["social", "time"], 0.01)
+    segments = {
+        0: {"time": {"form": "log", "value": -0.2}},
+        1: {"distance": {"form": "bands", "edges": [5.0], "values": [0.0, 0.5]}},
+        2: {"distance": 0.0},  # and no time term
+    }
+    edit(path, ["personal_business", "segments"], {"by": "car_sufficiency", "values": segments})
+    warnings = check_model(folder / "settings.yml")
+    found = warnings[warnings.file == "tour_destination.yml"].set_index("key").message.to_dict()
+    assert found == {
+        "shopping.distance": "farther zones are more attractive beyond 10 km",
+        "social.distance": "farther zones are more attractive beyond 6 km",
+        "social.time": "farther zones are more attractive at every road time up to 90 min",
+        "personal_business.segments.values.1.distance": "farther zones are more attractive from 4.9 to 5 km",
+        "personal_business.segments.values.2.distance": "no distance term: distance acts only through the logsum",
+    }
+
+
+def test_terms_of_any_form_are_checked_as_linear_ones(folder):
+    def spline(*values):
+        return {"form": "spline", "knots": [1.0], "values": list(values)}
+
+    def bands(*values):
+        return {"form": "bands", "edges": [1.0], "values": list(values)}
+
+    changes = {
+        ("tour_frequency.yml", "social.tours_so_far"): spline(-0.5, 0.5),
+        ("tour_frequency.yml", "social.accessibility"): bands(0.5, 0.0),
+        ("work_location.yml", "work_from_home.commute_logsum"): bands(0.0, 0.5),
+        ("stops.yml", "location.impedance.car"): spline(-0.1, 0.05),
+        ("stops.yml", "location.impedance.walk"): {"linear": 0.05, "log": 0.0},
+    }
+    for (file, key), value in changes.items():
+        edit(folder / "coefficients" / file, key.split("."), value)
+    warnings = check_model(folder / "settings.yml")
+    found = warnings.set_index(["file", "key"]).message.to_dict()
+    assert set(found) == REGION | set(changes)
+    message = found["stops.yml", "location.impedance.car"]
+    assert message == "longer detours of car tours are more attractive beyond 1 min"
+    plausible = {"social.tours_so_far": spline(-0.5, -0.1), "social.accessibility": bands(0.0, 0.5)}
+    for key, value in plausible.items():
+        edit(folder / "coefficients" / "tour_frequency.yml", key.split("."), value)
+    assert not {("tour_frequency.yml", key) for key in plausible} & warned(folder / "settings.yml")
 
 
 def test_checks_follow_the_purposes_and_person_types_of_the_settings(folder):

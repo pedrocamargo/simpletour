@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import numpy as np
 
+from simpletour import _forms
 from simpletour import _keys as keys
 from simpletour._context import ModelContext
 from simpletour._engine import _choice, _rng
+from simpletour._steps import measures
+from simpletour._steps.cars import logsum_utility
+from simpletour._steps.common import term_codes
 from simpletour._steps.location import commutes_today
 
 
@@ -54,16 +58,24 @@ def utility(
     household = population.household_index[persons]
     by_type = np.array([section["person_type"][name] for name in ctx.settings.person_types])
     value = by_type[population.person_type[persons]]
-    value += section["tours_so_far"] * tours_so_far
+
+    def added(term: dict, x: np.ndarray) -> np.ndarray:
+        return _forms.evaluate(term, x, term_codes(ctx, term, persons))
+
+    value += added(section["tours_so_far"], tours_so_far)
     value += section["log_income"] * income
-    if section["accessibility"]:  # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
-        value += section["accessibility"] * access
-    for name, coefficient in section["person_columns"].items():
-        value += coefficient * population.person_columns[name][persons]
-    for name, coefficient in section["household_columns"].items():
-        value += coefficient * population.hh_columns[name][household]
-    for name, coefficient in section["zone_columns"].items():
-        value += coefficient * ctx.landuse.column(name)[population.home_zone[household]]
+    if not _forms.is_zero(section["income"]):
+        value += added(section["income"], np.maximum(population.income[household], 0.0))
+    # an unreachable destination has a logsum of -inf, and 0 * -inf is nan
+    if not _forms.is_zero(term := section["accessibility"]):
+        value += logsum_utility(term, access, term_codes(ctx, term, persons))
+    for name, term in section["person_columns"].items():
+        value += added(term, population.person_columns[name][persons])
+    for name, term in section["household_columns"].items():
+        column = ctx.segment.astype(np.float64) if name == "car_sufficiency" else population.hh_columns[name]
+        value += added(term, column[household])
+    for name, term in section["zone_columns"].items():
+        value += added(term, measures.zone_column(ctx, name)[population.home_zone[household]])
     return value
 
 
@@ -96,6 +108,7 @@ def run(
     constants = ctx.coefficients.tour_frequency[settings.purposes[purpose]]["constant"]
     code = settings._purpose_codes[purpose]
     binary = _rng.alt_keys(np.arange(2))
+    fixed = ctx.population.fixed_purposes(persons)
     makers = []
     for instance in range(1, settings._max_tours[purpose] + 1):
         count = len(persons)
@@ -108,7 +121,8 @@ def run(
         )
         constant = constants[min(instance, len(constants)) - 1]
         chosen = _choice.mnl_choose(np.column_stack([np.zeros(count), value + constant]), chooser, binary) == 1
-        persons, value = persons[chosen], value[chosen]
+        chosen = np.where(fixed < 0, chosen, (fixed == purpose) & (instance == 1))
+        persons, value, fixed = persons[chosen], value[chosen], fixed[chosen]
         tours_so_far[persons] += 1
         makers.append(persons)
     return makers

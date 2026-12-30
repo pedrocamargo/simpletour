@@ -9,9 +9,15 @@ of every station-access mode and the parking cost of every zone (float64[Z]). A 
 (`parking`), and some car drivers park free. A mode's constants, person terms and
 expected sums are at its row in the table, in the last axis of `coefficients.asc`. The VoT bands are the columns of
 `coefficients.cost_by_band`: each has its own cost coefficient, and the other terms of `mode_terms`.
+
+Where a purpose has `log_cost`, `cost_income_elasticity` or `cost_distance_elasticity`, the utility of a payment of
+`paid` currency on a leg of d km of road is f * (max(d, dmin) / d0) ^ -alpha * (cost * paid + log_cost * ln(1 + paid)),
+with f the factor of the tour's income. The payments are each car leg's driving cost and tolls, each transit fare, the
+destination's parking, its hourly charge and the lot's daily cost; those paid once a tour take the road distance from
+home to the destination in the reference period. Between zones without a road path, the damping is 1.
 """
 
-from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t
+from libc.stdint cimport int8_t, int32_t, int64_t, uint8_t, uint64_t, uintptr_t
 
 import numpy as np
 
@@ -78,9 +84,16 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const double* ret_hour_type
         const double* duration_type
         int32_t n_person_types
+        const double* mode_out_hour
+        const double* mode_ret_hour
+        const double* mode_duration
         const double* parking_rate
         const double* parking_cap
         const double* free_share
+        const double* zone_terms
+        const double* zone_segment_terms
+        const float* const* distance_terms
+        int32_t ref_period
 
     cdef struct Tours:
         int64_t n
@@ -95,6 +108,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         const int8_t* band
         const double* person_terms
         const uint8_t* free_parking
+        const double* cost_scale
 
     cdef struct Observed:
         const int8_t* mode
@@ -107,6 +121,8 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
         double* log_probability
         double* parking_hours
         double* parking_pairs
+        double* shift_pairs
+        float* paid
 
     cdef struct DrawKeys:
         uint64_t seed, step_mode, step_lot, step_knr, step_hours
@@ -126,7 +142,7 @@ cdef extern from "departure_mode.hpp" namespace "simpletour" nogil:
     void destination_logsums_kernel "simpletour::destination_logsums"(const Model& model, float* out) except +
     void simulate_tours_kernel "simpletour::simulate_tours"(
         const Model& model, const Tours& tours, const DrawKeys& keys, const Choices& choices, double* lot_use,
-        double* expected) except +
+        double* expected, bint by_mode) except +
     void observed_tours_kernel "simpletour::observed_tours"(
         const Model& model, const Model& probes, const Tours& tours, const Observed& observed) except +
 
@@ -140,7 +156,7 @@ cdef const void* _data(list keep, array, dtype):
 
 
 cdef Model _model(list keep, skims, coefficients, stations, candidates, settings, parking_cost, zone_fares,
-                  parking=None):
+                  parking=None, band_scale=None):
     cdef Model m
     m.skims.P, _, m.skims.Z, _ = skims._road.shape
     m.skims.S = skims._road_zs.shape[3]
@@ -190,13 +206,18 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.n_bands = coefficients.cost_by_band.shape[1]
     mode_terms = np.repeat(coefficients.mode_terms[:, None], m.n_bands, axis=1)
     mode_terms[:, :, terms.MODE_TERMS.index("cost")] = coefficients.cost_by_band
+    if band_scale is not None:  # the cost coefficients of each purpose and band times its income factor
+        mode_terms[:, :, [terms.MODE_TERMS.index("cost"), terms.MODE_TERMS.index("log_cost")]] *= band_scale[..., None]
+    m.ref_period = settings._reference_index
     m.mode_terms = <const double*>_data(keep, mode_terms, np.float64)
     m.los = <const double*>_data(keep, settings._los_params, np.float64)
     # the fare of every fare class on every transit group
     m.n_fares = settings._fares.shape[0]
     fares = np.reshape(settings._fares, (m.n_fares, m.skims.n_transit, len(terms.FARE_PARAMS)))
     m.fares = <const double*>_data(keep, fares, np.float64)
-    m.fare_class = <const int8_t*>_data(keep, settings._fare_class, np.int8)
+    # a person type of the kernels may be a pair of person type and departure segment
+    pairs = coefficients.out_hour_pt.shape[1] // len(settings._fare_class)
+    m.fare_class = <const int8_t*>_data(keep, np.repeat(settings._fare_class, pairs), np.int8)
     m.n_fare_zones = 0
     if zone_fares is not None:
         m.n_fare_zones = zone_fares.fare.shape[zone_fares.fare.ndim - 1]  # not [-1]: wraparound is off
@@ -210,7 +231,8 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.lot_scale = <const double*>_data(keep, coefficients.lot_scale, np.float64)
     m.hour_period = <const int8_t*>_data(keep, settings._hour_period, np.int8)
     m.parking_cost = <const double*>_data(keep, parking_cost, np.float64)
-    m.parking_rate = m.parking_cap = m.free_share = NULL
+    m.parking_rate = m.parking_cap = m.free_share = m.zone_terms = m.zone_segment_terms = NULL
+    m.distance_terms = NULL
     if parking is not None:  # the hourly rate and the cap of every zone
         m.parking_rate = <const double*>_data(keep, parking[0], np.float64)
         m.parking_cap = <const double*>_data(keep, parking[1], np.float64)
@@ -226,11 +248,18 @@ cdef Model _model(list keep, skims, coefficients, stations, candidates, settings
     m.ret_hour_type = <const double*>_data(keep, coefficients.ret_hour_pt, np.float64)
     m.duration_type = <const double*>_data(keep, coefficients.duration_pt, np.float64)
     m.n_person_types = coefficients.out_hour_pt.shape[1]
+    m.mode_out_hour = m.mode_ret_hour = m.mode_duration = NULL
+    if coefficients.out_hour_mode.any() or coefficients.ret_hour_mode.any() or coefficients.duration_mode.any():
+        if coefficients.out_hour_mode.shape[1] != m.modes.n:
+            raise ValueError(f"expected the hour shifts of {m.modes.n} modes")
+        m.mode_out_hour = <const double*>_data(keep, coefficients.out_hour_mode, np.float64)
+        m.mode_ret_hour = <const double*>_data(keep, coefficients.ret_hour_mode, np.float64)
+        m.mode_duration = <const double*>_data(keep, coefficients.duration_mode, np.float64)
     return m
 
 
 cdef Tours _tours(list keep, person_id, purpose, instance, origin, destination, person_type, segment, can_drive, band,
-                  person_terms, free_parking=None):
+                  person_terms, free_parking=None, cost_scale=None):
     cdef Tours tours
     tours.n = len(person_id)
     tours.person_id = <const int64_t*>_data(keep, person_id, np.int64)
@@ -250,18 +279,22 @@ cdef Tours _tours(list keep, person_id, purpose, instance, origin, destination, 
     tours.free_parking = NULL
     if free_parking is not None:
         tours.free_parking = <const uint8_t*>_data(keep, free_parking, bool)
+    tours.cost_scale = NULL
+    if cost_scale is not None:
+        tours.cost_scale = <const double*>_data(keep, cost_scale, np.float64)
     return tours
 
 
 def destination_logsums(skims, coefficients, stations, candidates, settings, parking_cost, float[:, :, :, ::1] out,
-                        zone_fares=None, parking=None, free_share=None):
+                        zone_fares=None, parking=None, free_share=None, band_scale=None, zone_terms=None,
+                        zone_segment_terms=None, distance_terms=None):
     """
     Departure time and mode logsum for every origin, purpose, logsum segment and destination.
 
     It is the root logsum of the nested logit over all modes and period pairs, with the purpose-level departure terms
-    and without person terms. The logsum segments are the car sufficiencies 0, 1 and 2, then 1 and 2 without the modes
-    that need a driver, for persons who can't drive; these five are repeated for every fare class, and those of the
-    fare classes for every VoT band: segment (band * fare classes + fare class) * 5 + s.
+    and `zone_terms`, and without person terms. The logsum segments are the car sufficiencies 0, 1 and 2, then 1 and 2
+    without the modes that need a driver, for persons who can't drive; these five are repeated for every fare class, and
+    those of the fare classes for every VoT band: segment (band * fare classes + fare class) * 5 + s.
 
     Parameters
     ----------
@@ -295,6 +328,15 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
     free_share : numpy.ndarray, optional
         float64 (NP, Z): the share of each purpose's car drivers who pay no parking at each zone, neither its cost nor
         its hourly charge. A logsum is the mean of that with and without parking, by this share.
+    band_scale : numpy.ndarray, optional
+        float64 (NP, VoT bands): the income factor of the cost coefficients of each purpose and band; 1 without.
+    zone_terms : numpy.ndarray, optional
+        float64 (NP, modes of the table, Z): utility added to each mode by the destination zone; none without.
+    zone_segment_terms : numpy.ndarray, optional
+        float64 (VoT bands, car sufficiencies, modes of the table, Z): what the travellers of each VoT band and car
+        sufficiency add to `zone_terms`; none without.
+    distance_terms : dict, optional
+        By the row of a mode in the table, float32 (Z, Z): utility added to it by origin and destination.
 
     Returns
     -------
@@ -303,16 +345,25 @@ def destination_logsums(skims, coefficients, stations, candidates, settings, par
     """
     cdef list keep = []
     cdef Model model = _model(keep, skims, coefficients, stations, candidates, settings, parking_cost, zone_fares,
-                              parking)
+                              parking, band_scale)
     if free_share is not None:
         model.free_share = <const double*>_data(keep, free_share, np.float64)
+    if zone_terms is not None:
+        model.zone_terms = <const double*>_data(keep, zone_terms, np.float64)
+    if zone_segment_terms is not None:
+        model.zone_segment_terms = <const double*>_data(keep, zone_segment_terms, np.float64)
+    if distance_terms:
+        addresses = np.zeros(model.modes.n, np.uintp)
+        for m, values in distance_terms.items():
+            addresses[m] = <uintptr_t>_data(keep, values, np.float32)
+        model.distance_terms = <const float* const*>_data(keep, addresses, np.uintp)
     with nogil:
         destination_logsums_kernel(model, &out[0, 0, 0, 0])
 
 
 def simulate_tours(skims, coefficients, stations, candidates, settings, parking_cost, person_id, purpose, instance,
                    origin, destination, person_type, segment, can_drive, band=None, person_terms=None, expected=False,
-                   zone_fares=None, parking=None, free_parking=None):
+                   zone_fares=None, parking=None, free_parking=None, cost_scale=None, by_mode=False):
     """
     Departure time, mode, hours and stations of every tour.
 
@@ -354,7 +405,8 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     band : numpy.ndarray, optional
         int8[n], the VoT band of the person, a column of `coefficients.cost_by_band`; all in the first without.
     person_terms : numpy.ndarray, optional
-        float64 (n, modes of the table), utility added to each mode from person and household columns.
+        float64 (n, modes of the table), utility added to each mode from person and household columns, zone terms and
+        distance terms.
     expected : bool, optional
         Also return the sums of the tours' probabilities by mode, period pair, outbound hour, return hour and the hours
         between the two.
@@ -364,6 +416,11 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
         As `destination_logsums` takes it.
     free_parking : numpy.ndarray, optional
         bool[n], the tours that pay no parking at their destination; all pay without.
+    cost_scale : numpy.ndarray, optional
+        float64[n], the factor of each tour's cost coefficients by its household's income, read where its purpose has
+        a form of cost; 1 without.
+    by_mode : bool, optional
+        With `expected`, also return the sums by mode and outbound hour, and by mode and return hour.
 
     Returns
     -------
@@ -388,6 +445,9 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
         - `expected_out_hour`: float64[NP, 24], with `expected`: by purpose and outbound hour, as `out_hour`.
         - `expected_ret_hour`: float64[NP, 24], with `expected`: by purpose and return hour, as `ret_hour`.
         - `expected_duration`: float64[NP, 24], with `expected`: by purpose and hours from `out_hour` to `ret_hour`.
+        - `expected_out_hour_mode`: float64 (NP, modes, 24), with `expected` and `by_mode`: by purpose, mode and
+          outbound hour.
+        - `expected_ret_hour_mode`: float64 (NP, modes, 24), likewise by return hour.
     """
     cdef list keep = []
     cdef Model model = _model(keep, skims, coefficients, stations, candidates, settings, parking_cost, zone_fares,
@@ -397,7 +457,7 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     result |= {name: np.empty(n, np.int32) for name in ("out_station", "ret_station")}
 
     cdef Tours tours = _tours(keep, person_id, purpose, instance, origin, destination, person_type, segment, can_drive,
-                              band, person_terms, free_parking)
+                              band, person_terms, free_parking, cost_scale)
 
     cdef DrawKeys draws
     draws.seed = settings.seed
@@ -424,21 +484,28 @@ def simulate_tours(skims, coefficients, stations, candidates, settings, parking_
     cdef double* sums = NULL
     if expected:
         n_modes, n_pairs = model.modes.n, model.skims.P * (model.skims.P + 1) // 2
-        table = np.empty((model.n_purposes, n_modes + n_pairs + 3 * terms.HOURS))
+        hours = n_modes + n_pairs  # where the sums by hour start
+        table = np.empty((model.n_purposes, hours + (3 + (2 * n_modes if by_mode else 0)) * terms.HOURS))
         result["expected_mode"] = table[:, :n_modes]
-        result["expected_pair"] = table[:, n_modes:-3 * terms.HOURS]
-        result["expected_out_hour"] = table[:, -3 * terms.HOURS:-2 * terms.HOURS]
-        result["expected_ret_hour"] = table[:, -2 * terms.HOURS:-terms.HOURS]
-        result["expected_duration"] = table[:, -terms.HOURS:]
+        result["expected_pair"] = table[:, n_modes:hours]
+        for name in ("out_hour", "ret_hour", "duration"):
+            result[f"expected_{name}"] = table[:, hours:hours + terms.HOURS]
+            hours += terms.HOURS
+        if by_mode:
+            for name in ("out_hour", "ret_hour"):
+                by_hour = table[:, hours:hours + n_modes * terms.HOURS]
+                result[f"expected_{name}_mode"] = by_hour.reshape(model.n_purposes, n_modes, terms.HOURS)
+                hours += n_modes * terms.HOURS
         sums = <double*>_data(keep, table, np.float64)
+    cdef bint mode_sums = by_mode
     with nogil:
-        simulate_tours_kernel(model, tours, draws, choices, lot_use, sums)
+        simulate_tours_kernel(model, tours, draws, choices, lot_use, sums, mode_sums)
     return result
 
 
 def observed_tours(skims, coefficients, probes, stations, candidates, settings, parking_cost, person_id, purpose,
                    instance, origin, destination, person_type, segment, can_drive, band, person_terms, mode, out_hour,
-                   ret_hour, zone_fares=None, parking=None, free_parking=None):
+                   ret_hour, zone_fares=None, parking=None, free_parking=None, cost_scale=None, paid=False):
     """
     The leaves of observed tours, for estimation: what each utility term multiplies, the rest, and the probabilities.
 
@@ -448,8 +515,9 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
     ----------
     probes : DepartureModeCoefficients
         `coefficients` with a purpose for every (purpose, estimated term): row `r * K + t` of `mode_terms` has 1 in
-        column `t`, the two shares of purpose `r` and 0 elsewhere, `cost_by_band` has one band, and the other arrays
-        repeat row `r`. The estimated terms are the K terms of `terms.MODE_TERMS` before `parking_share`.
+        of the t-th estimated term, the shares and the fixed cost parameters of purpose `r` and 0 elsewhere,
+        `cost_by_band` has one band, and the other arrays repeat row `r`. The estimated terms are the K of
+        `terms.ESTIMATED_TERMS`.
     destination : numpy.ndarray
         int32[n], the destination zone index, -1 where unknown.
     mode : numpy.ndarray
@@ -458,8 +526,10 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
         int8[n], the observed outbound hour, counted from `day_start`, -1 where unknown.
     ret_hour : numpy.ndarray
         int8[n], the observed return hour, likewise.
-    zone_fares, parking, free_parking : optional
+    zone_fares, parking, free_parking, cost_scale : optional
         As `simulate_tours` takes them.
+    paid : bool, optional
+        Give `paid` too.
 
     Returns
     -------
@@ -467,14 +537,17 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
         Pairs are the period pairs in the order of `Settings._pairs`.
 
         - `terms`: float64 (n, modes, pairs, K), what term `t` multiplies on the mode and period pair: minutes,
-          currency, boardings beyond the first. 0 where `offset` is -inf.
+          currency, boardings beyond the first; for `cost` and `log_cost` with their income factor and damping. 0 where
+          `offset` is -inf.
         - `offset`: float64 (n, modes, pairs), what the legs hold beyond the terms: 0 for a mode without stations, -inf
           where the mode can't make the pair or the person can't use the mode. For a car driver who pays an hourly
           charge, the `cost` term holds the mean charge of the pair's hour pairs too, and `offset` the rest of what the
           charge adds to the departure term. The utility of a leaf is the mode's constant and person terms +
-          `departure` + the tour's coefficients times `terms` + `offset`.
+          `departure` + `shift_pairs` + the tour's coefficients times `terms` + `offset`.
         - `departure`: float64 (n, pairs), the departure term of the tour over the hour pairs that the person's earlier
-          observed tours leave free; -inf for a pair with none.
+          observed tours leave free, on the purpose's hour terms; -inf for a pair with none.
+        - `shift_pairs`: float64 (n, modes, pairs), what a mode's shifts of the hour terms add to `departure` for that
+          mode; 0 for a mode without.
         - `window`: bool (n, 24, 24), the free hour pairs.
         - `log_probability`: float64 (n, 2), ln P(observed mode) and ln P(observed hours given that mode); NaN where not
           observed, -inf where the model rules it out.
@@ -482,6 +555,8 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
           `out_hour` to `ret_hour`; 0 for a tour that pays none.
         - `parking_pairs`: float64 (n, pairs), what that charge adds to `departure` for a car driver; 0 for a tour that
           pays none.
+        - `paid`, with `paid`: float32 (n, modes, pairs, 2, 3), what of the `cost` and `log_cost` terms the outbound
+          legs, the return legs and what is paid once a tour hold.
 
         A tour without a destination has no legs: its `terms` are 0, its `offset` -inf and its `log_probability` NaN.
     """
@@ -493,17 +568,18 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
     parked = np.count_nonzero(np.isin(settings._mode_table.kind, _PARKED))
     probe.shadow_price = <const double*>_data(keep, np.zeros((parked, model.skims.S)), np.float64)
     cdef Tours tours = _tours(keep, person_id, purpose, instance, origin, destination, person_type, segment, can_drive,
-                              band, person_terms, free_parking)
+                              band, person_terms, free_parking, cost_scale)
 
     n, n_modes, n_pairs = len(person_id), model.modes.n, model.skims.P * (model.skims.P + 1) // 2
     result = {
-        "terms": np.zeros((n, n_modes, n_pairs, terms.MODE_TERMS.index("parking_share"))),
+        "terms": np.zeros((n, n_modes, n_pairs, len(terms.ESTIMATED_TERMS))),
         "offset": np.full((n, n_modes, n_pairs), -np.inf),
         "departure": np.empty((n, n_pairs)),
         "window": np.empty((n, terms.HOURS, terms.HOURS), bool),
         "log_probability": np.full((n, 2), np.nan),
         "parking_hours": np.zeros((n, terms.HOURS)),
         "parking_pairs": np.zeros((n, n_pairs)),
+        "shift_pairs": np.zeros((n, n_modes, n_pairs)),
     }
     cdef Observed observed
     observed.mode = <const int8_t*>_data(keep, mode, np.int8)
@@ -516,6 +592,11 @@ def observed_tours(skims, coefficients, probes, stations, candidates, settings, 
     observed.log_probability = <double*>_data(keep, result["log_probability"], np.float64)
     observed.parking_hours = <double*>_data(keep, result["parking_hours"], np.float64)
     observed.parking_pairs = <double*>_data(keep, result["parking_pairs"], np.float64)
+    observed.shift_pairs = <double*>_data(keep, result["shift_pairs"], np.float64)
+    observed.paid = NULL
+    if paid:
+        result["paid"] = np.zeros((n, n_modes, n_pairs, 2, 3), np.float32)
+        observed.paid = <float*>_data(keep, result["paid"], np.float32)
     with nogil:
         observed_tours_kernel(model, probe, tours, observed)
     return result

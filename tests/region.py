@@ -363,6 +363,22 @@ class SyntheticSupply:
         return np.stack([distance, distance])
 
 
+# Four of the region's periods, for the tests that estimate mode choice: 10 pairs of departure periods instead of 36,
+# which makes Biogeme's formula, whose compilation takes most of their time, about a quarter as wide
+FOUR_PERIODS = [
+    {"name": "early", "start": 3, "transit_period": "offpeak"},
+    {"name": "am1", "start": 6, "transit_period": "am"},
+    {"name": "midday", "start": 9, "transit_period": "midday"},
+    {"name": "pm1", "start": 15, "transit_period": "pm"},
+]
+
+
+def four_periods(settings_path: Path) -> None:
+    settings = yaml.safe_load(settings_path.read_text())
+    settings["periods"] = FOUR_PERIODS
+    settings_path.write_text(yaml.safe_dump(settings, sort_keys=False))
+
+
 def price_parking(folder: str | Path) -> None:
     """Price the parking of a region written by :func:`make_region` by the hour in place of by the tour: an hour costs a
     quarter of what a tour did, a tour at most twice that, and 0.4 of the workers of a priced zone park free"""

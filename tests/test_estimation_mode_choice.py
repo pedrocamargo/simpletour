@@ -1,12 +1,11 @@
 import copy
-import dataclasses
 import shutil
 
 import numpy as np
 import pandas as pd
 import pytest
 import yaml
-from region import ROAD_FIELDS, SyntheticSupply, matrix, price_parking, set_skims, write_survey
+from region import ROAD_FIELDS, SyntheticSupply, four_periods, matrix, price_parking, set_skims, write_survey
 
 from simpletour import DemandModel, estimation
 
@@ -58,6 +57,7 @@ def survey(region, tmp_path_factory):
     for some workers, whose files have since moved away from the generating values"""
     folder = shutil.copytree(region.parent, tmp_path_factory.mktemp("mode") / "region")
     price_parking(folder)
+    four_periods(folder / region.name)
     settings = yaml.safe_load((folder / region.name).read_text())
     settings["population"]["income_bands"] = [30_000, 60_000]
     settings["skims"]["fare"]["person_type"] = {"part_time_worker": {"base": 1.0}, "school_child": {"base": 0.5}}
@@ -90,6 +90,7 @@ def formed_survey(region, tmp_path_factory):
     land = pd.read_parquet(folder / "landuse.parquet")  # and by the tour at every other zone without an hourly rate
     land.loc[(land.parking_rate == 0) & (land.index % 2 == 0), "parking_cost"] = 3.0
     land.to_parquet(folder / "landuse.parquet", index=False)
+    four_periods(folder / region.name)
 
     def forms(entries):
         entries["utility"]["all"] |= {
@@ -188,7 +189,9 @@ def test_the_elasticities_of_cost_damp_each_leg_by_its_own_road(formed_survey, t
 
 def test_the_data_has_the_engines_likelihood(survey):
     data = estimation.mode_choice(survey)
-    assert estimation.check_likelihood(data) < 1e-4
+    difference = estimation.check_likelihood(data)
+    assert difference < 1e-4
+    assert abs(estimation.check_likelihood(data, rows_at_a_time=1000) - difference) < 1e-10
 
 
 def test_estimation_recovers_the_mode_choice(survey):
@@ -201,6 +204,7 @@ def test_estimation_recovers_the_mode_choice(survey):
         for mode, shift in shifts.items():
             place = f"constants.{purpose}.{mode}"
             spec.set(place, [value + shift for value in spec[place]])
+    by_rows = estimation.estimate(data, copy.deepcopy(spec), rows_at_a_time=1000)
     result = estimation.estimate(data, spec)
 
     truth = TRUTH | {f"{mode}_shift": -shift for mode, shift in SHIFTED.items()}
@@ -212,19 +216,8 @@ def test_estimation_recovers_the_mode_choice(survey):
     work = survey.model.settings.purposes.index("work")
     hours = survey.model._context.coefficients.departure_mode.out_hour[work]
     np.testing.assert_allclose(result.values["departure.work.out_hour"], hours * scale / 0.6)
-
-
-def test_rows_at_a_time_gives_biogemes_mode_choice(survey):
-    data = estimation.mode_choice(survey)
-    difference = estimation.check_likelihood(data)
-    assert abs(estimation.check_likelihood(data, rows_at_a_time=1000) - difference) < 1e-10
-    data = dataclasses.replace(data, table=data.table.iloc[:2000], log_probability=data.log_probability[:2000])
-    spec = estimation.Spec(data)
-    spec.free("utility.all.car_time", "utility.all.walk_time")
-    spec.free("nesting.all.nest_scale.car", "nesting.all.time_scale", lower=0.05, upper=1.0)
-    by_rows = estimation.estimate(data, copy.deepcopy(spec), rows_at_a_time=300)
-    result = estimation.estimate(data, spec)
-    assert by_rows.converged and result.converged
+    # rows_at_a_time finds Biogeme's estimates and robust standard errors
+    assert by_rows.converged
     np.testing.assert_allclose(by_rows.loglike, result.loglike, rtol=1e-8)
     ours, theirs = by_rows.estimates, result.estimates
     assert (np.abs(ours.value - theirs.value) <= 0.01 * theirs.robust_std_err).all()

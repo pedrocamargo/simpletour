@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
-from region import SyntheticSupply, set_skims
+from region import SyntheticSupply, four_periods, set_skims
 
 from simpletour import DemandModel, _forms, estimation
 
@@ -39,6 +39,7 @@ def demand_model(region, tmp_path) -> DemandModel:
         edit(content)
         (folder / path).write_text(yaml.safe_dump(content, sort_keys=False), encoding="utf-8")
 
+    four_periods(folder / region.name)
     change(region.name, lambda c: c["population"].update(income_bands=[35_000, 60_000]))
     change("coefficients/tour_destination.yml", lambda c: c["shopping"].update(distance=DISTANCE))
     change("coefficients/tour_frequency.yml", lambda c: c["shopping"].update(person_columns={"age": AGE}))

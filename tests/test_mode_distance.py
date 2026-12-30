@@ -5,7 +5,7 @@ import shutil
 import numpy as np
 import pytest
 import yaml
-from region import SyntheticSupply, set_skims, write_survey
+from region import SyntheticSupply, four_periods, set_skims, write_survey
 from test_settings import edit
 
 from simpletour import DemandModel, _forms, estimation
@@ -16,8 +16,10 @@ WALK = {"form": "spline", "knots": [1], "values": [0.0, -1.2]}
 TRANSIT = {"form": "bands", "edges": [2, 4], "values": [0.0, 0.4, 0.8]}
 
 
-def model_with(region, folder, distance) -> DemandModel:
+def model_with(region, folder, distance, estimating=False) -> DemandModel:
     folder = shutil.copytree(region.parent, folder, ignore=shutil.ignore_patterns("output"))
+    if estimating:
+        four_periods(folder / region.name)
     if distance:
         edit(folder / "coefficients" / "departure_mode.yml", ["distance"], distance)
     model = DemandModel(folder / region.name)
@@ -69,7 +71,7 @@ def test_wrong_distance_terms_are_refused(region, tmp_path, distance, message):
 
 def test_estimation_recovers_a_spline_of_distance(region, tmp_path):
     pytest.importorskip("biogeme")
-    model = model_with(region, tmp_path / "model", {"walk": WALK, "walk_transit": TRANSIT})
+    model = model_with(region, tmp_path / "model", {"walk": WALK, "walk_transit": TRANSIT}, estimating=True)
     model.run()
     survey = estimation.Survey(model, *write_survey(model, tmp_path, n_households=2_500))
     path = model.settings.coefficients_folder / "departure_mode.yml"

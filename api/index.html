@@ -359,6 +359,12 @@ ul.task-list li input[type="checkbox"] {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -373,6 +379,12 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -413,6 +425,18 @@ ul.task-list li input[type="checkbox"] {
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -566,16 +590,24 @@ ul.task-list li input[type="checkbox"] {
 <td>The demand model of a region: its inputs and skims, and the choices and trips of its synthetic population.</td>
 </tr>
 <tr class="even">
+<td><a href="../api/VisitorModel.html#simpletour.VisitorModel">VisitorModel</a></td>
+<td>The demand model of the visitors of a region on one day: synthetic parties, their tours and trips, and the trips</td>
+</tr>
+<tr class="odd">
 <td><a href="../api/SkimStore.html#simpletour.SkimStore">SkimStore</a></td>
 <td>The skims of a demand model, its <code>skims</code> attribute</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="../api/Settings.html#simpletour.Settings">Settings</a></td>
 <td>The checked settings file, <code>DemandModel.settings</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="../api/Period.html#simpletour.Period">Period</a></td>
 <td>A demand period: whole hours of the model day, from <code>start</code> to <code>end</code></td>
+</tr>
+<tr class="even">
+<td><a href="../api/Measure.html#simpletour.Measure">Measure</a></td>
+<td>An accessibility measure of the settings’ <code>accessibility</code>, a value per zone that the coefficient files read as a</td>
 </tr>
 </tbody>
 </table>
@@ -608,6 +640,14 @@ ul.task-list li input[type="checkbox"] {
 <tr class="even">
 <td><a href="../api/estimation_data_functions.html">Data functions</a></td>
 <td>One per step: the observations and the step’s log-likelihood as a Biogeme expression.</td>
+</tr>
+<tr class="odd">
+<td><a href="../api/visitor_survey.html#simpletour.estimation.visitor_survey">visitor_survey</a></td>
+<td>A visitor survey as the <code>Survey</code> that the data functions take, with each party as one household and person</td>
+</tr>
+<tr class="even">
+<td><a href="../api/visitor_tours.html#simpletour.estimation.visitor_tours">visitor_tours</a></td>
+<td>The tours from the lodging of a visitor survey’s trips, for <code>visitor_survey</code></td>
 </tr>
 <tr class="odd">
 <td><a href="../api/EstimationData.html#simpletour.estimation.EstimationData">EstimationData</a></td>

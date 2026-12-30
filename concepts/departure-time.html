@@ -564,7 +564,7 @@ window.Quarto = {
 
 
 <p>Each tour chooses a pair of outbound and return periods, return not earlier than outbound, together with its mode. With <span class="math inline">\(P\)</span> periods there are <span class="math inline">\(P(P+1)/2\)</span> pairs: 36 for the 8 periods of the example model, which split the morning peak into single hours.</p>
-<div id="c682c9a9" class="cell" data-execution_count="2">
+<div id="60440014" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -616,7 +616,7 @@ window.Quarto = {
 </div>
 <p>The example has no public transport. A model’s tree is its own (<a href="../files/modes.html">modes and nests</a>): nests of any depth, with modes under them or under the root. The station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, end in their candidate stations with the scale <code>lot_scale</code> (<a href="../concepts/park-and-ride.html">Park-and-ride</a>).</p>
 <p>The nest scales (<code>nest_scale</code>) and the scale of the period pairs within a mode (<code>time_scale</code>) are <a href="../files/departure-mode.html#nesting">ordered</a> from the root down. Nesting time under mode lets destination logsums be computed by decomposition: for each mode, the sum over pairs is a product of per-period exponentials of the outbound and return legs, so no loop over all leaves is needed per zone. The example model’s scales, estimated on Toowoomba, are:</p>
-<div id="83a81031" class="cell" data-execution_count="4">
+<div id="23a3c5b3" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -641,6 +641,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="parking">Parking by the hour</h2>
 <p>An <a href="../files/landuse.html#parking">hourly charge</a> depends on how long the car stays, so it is a duration term of the car driver, one that differs by destination. With <span class="math inline">\(\beta\)</span> the purpose’s <code>cost</code>, <span class="math inline">\(\sigma\)</span> its <code>parking_share</code>, and <span class="math inline">\(r_j\)</span> and <span class="math inline">\(C_j\)</span> the rate and cap of zone <span class="math inline">\(j\)</span> (<span class="math inline">\(C_j\)</span> infinite without a cap), an hour pair of a car driver to <span class="math inline">\(j\)</span> has</p>
 <p><span class="math display">\[X_{h_1 h_2} + g_j(h_2 - h_1), \qquad g_j(n) = \beta\,\sigma \min\big(r_j \max(n, 1),\ C_j\big)\]</span></p>
+<p>With a <a href="../files/departure-mode.html#cost-forms">form of cost</a>, <span class="math inline">\(g_j(n)\)</span> is that form’s utility of the payment <span class="math inline">\(\sigma \min\big(r_j \max(n, 1),\ C_j\big)\)</span>.</p>
 <p>The hours between the two departures don’t depend on where the day starts, nor on the periods. The car driver’s departure terms are then those of the destination,</p>
 <p><span class="math display">\[D^{car}_{pqj} = \tau \ln \sum_{h_1 \in p} \sum_{\substack{h_2 \in q \\ h_2 \ge h_1}}
 \exp \frac{X_{h_1 h_2} + g_j(h_2 - h_1)}{\tau}\]</span></p>
@@ -653,7 +654,7 @@ window.Quarto = {
 <section id="time-windows" class="level2">
 <h2 class="anchored" data-anchor-id="time-windows">Time windows</h2>
 <p>A person’s tours are placed one after the other, in the purpose order of the settings and then by instance. A tour must return by the hour a placed tour leaves, or leave from the hour it returns: beside a placed tour from <span class="math inline">\(a\)</span> to <span class="math inline">\(b\)</span>, a tour from hour <span class="math inline">\(h_1\)</span> to <span class="math inline">\(h_2\)</span> needs <span class="math inline">\(h_2 \le a\)</span> or <span class="math inline">\(h_1 \ge b\)</span>. So tours may meet at an hour but not overlap, and a tour that leaves and returns in one hour can’t fall inside a longer one. The terms <span class="math inline">\(D_{pq}\)</span> sum only over the free hour pairs, and a period pair without any is unavailable to that tour.</p>
-<p>The destination logsums use the departure terms of the purpose. Tours may also shift them by person type (<code>person_type_departure</code>).</p>
+<p>The destination logsums use the departure terms of the purpose. Tours may also shift them by person type (<code>person_type_departure</code>) and by <a href="../files/departure-mode.html#segment-departure">a segment</a>, such as the income band (<code>segment_departure</code>).</p>
 
 
 

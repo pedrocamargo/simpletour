@@ -3,11 +3,11 @@
 # title: "Trips and demand matrices"
 # description: "Turn tours into trips and trips into the demand matrices of each period."
 # categories: [Step by step]
-# order: 8
+# order: 9
 # ---
 
 # %% [markdown]
-# A tour is two legs, and a leg with a stop is two trips. Car driver trips are vehicle trips; the other modes are person
+# A tour is two legs, and each stop on a leg adds a trip. Car driver trips are vehicle trips; the other modes are person
 # trips. The matrices of each period go to assignment.
 
 # %%
@@ -49,7 +49,7 @@ rows = trips[trips.tour_id == tours.tour_id[with_stop].iloc[0]]
 rows[["trip_id", "origin_id", "destination_id", "period", "mode", "dest_purpose"]]
 
 # %%
-print(f"{len(tours):,} tours make {len(trips):,} trips")
+print(f"{len(tours):,} tours and {len(model.out_of_home_tours):,} out-of-home tours make {len(trips):,} trips")
 pd.crosstab(trips.period, trips["mode"], margins=True, margins_name="all")
 
 # %% [markdown]

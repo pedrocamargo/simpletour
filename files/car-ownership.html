@@ -470,6 +470,12 @@ window.Quarto = {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
@@ -518,12 +524,24 @@ window.Quarto = {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -552,6 +570,7 @@ window.Quarto = {
   <ul>
   <li><a href="#example" id="toc-example" class="nav-link active" data-scroll-target="#example">Example</a></li>
   <li><a href="#keys" id="toc-keys" class="nav-link" data-scroll-target="#keys">Keys</a></li>
+  <li><a href="#forms" id="toc-forms" class="nav-link" data-scroll-target="#forms">Forms</a></li>
   <li><a href="#parameter-views" id="toc-parameter-views" class="nav-link" data-scroll-target="#parameter-views">Parameter views</a>
   <ul class="collapse">
   <li><a href="#coefficients-by-number-of-cars" id="toc-coefficients-by-number-of-cars" class="nav-link" data-scroll-target="#coefficients-by-number-of-cars">Coefficients by number of cars</a></li>
@@ -588,10 +607,10 @@ window.Quarto = {
 </header>
 
 
-<p><code>car_ownership.yml</code> is read by <a href="../concepts/index.html#long-term">step 2</a>, a multinomial logit of each household over 0, 1, 2 and 3 or more cars. Every term is a list of four coefficients, one per alternative.</p>
+<p><code>car_ownership.yml</code> is read by <a href="../concepts/index.html#long-term">step 2</a>, a multinomial logit of each household over 0, 1, 2 and 3 or more cars. Every coefficient is a list of four, one per alternative.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="dcde26cc" class="cell" data-execution_count="2">
+<div id="942452aa" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -606,12 +625,13 @@ window.Quarto = {
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.6088</span><span class="kw">,</span><span class="at"> </span><span class="fl">2.03</span><span class="kw">,</span><span class="at"> </span><span class="fl">3.392</span><span class="kw">]</span></span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">workers</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.099</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.852</span><span class="kw">,</span><span class="at"> </span><span class="fl">2.49</span><span class="kw">]</span></span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">children</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">log_income</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.4971</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.295</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.5413</span><span class="kw">]</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">work_accessibility</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">shopping_accessibility</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">household_columns</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="fu">zone_columns</span><span class="kw">:</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">density</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0001174</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.0007312</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.001827</span><span class="kw">]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co">  # Income works up to $150,000 a year: ln(150000 / 10000) is 2.708</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">log_income</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> spline</span><span class="kw">,</span><span class="at"> </span><span class="fu">knots</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">2.708</span><span class="kw">],</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">[[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.4971</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.295</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.5413</span><span class="kw">],</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]]}</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">work_accessibility</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">shopping_accessibility</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="fu">household_columns</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="fu">zone_columns</span><span class="kw">:</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">density</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0001174</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.0007312</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.001827</span><span class="kw">]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -619,12 +639,9 @@ window.Quarto = {
 <section id="keys" class="level2">
 <h2 class="anchored" data-anchor-id="keys">Keys</h2>
 <p>Alternative <span class="math inline">\(c\)</span> of household <span class="math inline">\(h\)</span> with home zone <span class="math inline">\(o\)</span> has</p>
-<p><span class="math display">\[V_c = \sum_k \beta_{kc}\,x_{kh} + \beta^{work}_c \sum_{w \in h} LS_{w}(c) + \beta^{shop}_c\,A_o(c)\]</span></p>
+<p><span class="math display">\[V_c = \text{constant}_c + \sum_k f_{kc}(x_{kh}) + \sum_{w \in h} f^{work}_c(LS_{w}(c)) + f^{shop}_c(A_o(c))\]</span></p>
+<p>Each <span class="math inline">\(f\)</span> is a term. A list of four coefficients <span class="math inline">\(\beta_c\)</span> is a linear term, <span class="math inline">\(f_c(x) = \beta_c x\)</span>. Every term but <code>constant</code> also takes another <a href="../files/forms.html">functional form</a>, whose coefficients are lists of four.</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Key</th>
@@ -653,31 +670,55 @@ window.Quarto = {
 <td><span class="math inline">\(\ln(\max(\text{income}, 1000) / 10{,}000)\)</span></td>
 </tr>
 <tr class="even">
-<td><code>terms.work_accessibility</code></td>
-<td>sum over the household’s commuters, hybrid tiers included, of the work logsum from home to their usual work zone, <span class="math inline">\(LS_w(c)\)</span></td>
+<td><code>terms.income</code></td>
+<td>household income, floored at 0</td>
 </tr>
 <tr class="odd">
+<td><code>terms.work_accessibility</code></td>
+<td>the work logsum from home to the usual work zone, <span class="math inline">\(LS_w(c)\)</span>, of each of the household’s commuters, hybrid tiers included; the term is summed over them, and is 0 without one</td>
+</tr>
+<tr class="even">
 <td><code>terms.shopping_accessibility</code></td>
 <td>the shopping destination logsum of the home zone, <span class="math inline">\(A_o(c)\)</span>, over all zones</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>household_columns.&lt;column&gt;</code></td>
 <td>a column of the households</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>zone_columns.&lt;column&gt;</code></td>
-<td>a column of the land use, at the home zone</td>
+<td>a column of the land use or an <a href="../files/settings.html#accessibility">accessibility measure</a>, at the home zone</td>
 </tr>
 </tbody>
 </table>
 <p>The logsums are departure time and mode logsums for the car sufficiency that the alternative would give the household, so accessibility can favour more or fewer cars. Without the work or shopping purpose, its term is unused.</p>
+<p>A logsum may be negative, as may <code>log_income</code>, below 10,000, so the two accessibility terms and <code>log_income</code> take only the <code>linear</code>, <code>spline</code> and <code>bands</code> forms. An alternative without a reachable destination is never chosen, unless all its coefficients in that term are 0.</p>
+</section>
+<section id="forms" class="level2">
+<h2 class="anchored" data-anchor-id="forms">Forms</h2>
+<p>Here children count the same from the second on, and income works through bands, one list per band:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">terms</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">children</span><span class="kw">:</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">form</span><span class="kw">:</span><span class="at"> bands</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">edges</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">1</span><span class="kw">,</span><span class="at"> </span><span class="dv">2</span><span class="kw">]</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">values</span><span class="kw">:</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.1</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.3</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.3</span><span class="kw">]</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.2</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.6</span><span class="kw">]</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">income</span><span class="kw">:</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">form</span><span class="kw">:</span><span class="at"> bands</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">edges</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">40000</span><span class="kw">,</span><span class="at"> </span><span class="dv">80000</span><span class="kw">]</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">values</span><span class="kw">:</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.4</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.7</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.8</span><span class="kw">]</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.6</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.2</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="parameter-views" class="level2">
 <h2 class="anchored" data-anchor-id="parameter-views">Parameter views</h2>
 <section id="coefficients-by-number-of-cars" class="level3">
 <h3 class="anchored" data-anchor-id="coefficients-by-number-of-cars">Coefficients by number of cars</h3>
 <p>Each term’s coefficient in the utility of 0, 1, 2 and 3 or more cars, 0 cars being the base; terms that are zero for every number are left out. Read a row from left to right to see how its variable moves households between numbers of cars. The colours are scaled within each row, as the terms have different units.</p>
-<div id="b856c0d6" class="cell" data-execution_count="3">
+<div id="3df13ff6" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -691,6 +732,7 @@ window.Quarto = {
 <section id="where-the-values-come-from" class="level2">
 <h2 class="anchored" data-anchor-id="where-the-values-come-from">Where the values come from</h2>
 <p>The example’s file, shown above, is a copy of Toowoomba’s estimates, made with Biogeme on the surveyed households: more adults, workers and income mean more cars, and denser home zones fewer. Children add nothing once adults and workers are counted. Every form of accessibility gave a negative coefficient of work accessibility, likely because central zones have households with fewer cars, so none is kept.</p>
+<p>The example changes one term, to show a spline: income raises car ownership up to $150,000 a year only, an assumption that binds for over a third of its households, with the constants left as estimated.</p>
 
 
 </section>

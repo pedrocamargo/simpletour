@@ -405,6 +405,12 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
@@ -453,12 +459,24 @@ ul.task-list li input[type="checkbox"] {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -487,6 +505,7 @@ ul.task-list li input[type="checkbox"] {
   <ul>
   <li><a href="#files" id="toc-files" class="nav-link active" data-scroll-target="#files">Files of a run</a></li>
   <li><a href="#tours" id="toc-tours" class="nav-link" data-scroll-target="#tours">Tours</a></li>
+  <li><a href="#out-of-home-tours" id="toc-out-of-home-tours" class="nav-link" data-scroll-target="#out-of-home-tours">Out-of-home tours</a></li>
   <li><a href="#trips" id="toc-trips" class="nav-link" data-scroll-target="#trips">Trips</a></li>
   <li><a href="#households" id="toc-households" class="nav-link" data-scroll-target="#households">Households</a></li>
   <li><a href="#persons" id="toc-persons" class="nav-link" data-scroll-target="#persons">Persons</a></li>
@@ -546,51 +565,56 @@ ul.task-list li input[type="checkbox"] {
 <td><code>write_outputs</code></td>
 </tr>
 <tr class="odd">
+<td><code>demand_results/out_of_home_tours_iter_&lt;nn&gt;.parquet</code></td>
+<td><a href="#out-of-home-tours">Out-of-home tours</a>, of a model with <a href="../files/out-of-home.html"><code>out_of_home.yml</code></a></td>
+<td><code>write_outputs</code></td>
+</tr>
+<tr class="even">
 <td><code>demand_results/household_choices_iter_&lt;nn&gt;.parquet</code></td>
 <td><a href="#households">Households</a> and their cars</td>
 <td><code>write_outputs</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>demand_results/person_choices_iter_&lt;nn&gt;.parquet</code></td>
 <td><a href="#persons">Persons</a> and their usual locations</td>
 <td><code>write_outputs</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>demand_results/summary_iter_&lt;nn&gt;.parquet</code></td>
 <td>Tours, trips, person km, vehicle km and parking paid by purpose, mode and period, the <a href="../concepts/scenarios.html#summary-of-a-run">summary</a> that <a href="../api/compare.html#simpletour.compare"><code>compare</code></a> compares between runs</td>
 <td><code>write_outputs</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>demand_results/convergence.csv</code></td>
 <td>Car trips, skim change and demand change of every iteration</td>
 <td>the run module</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>demand_results/elasticities.csv</code></td>
 <td>The <a href="../concepts/scenarios.html#elasticities">elasticities</a> on the skims of the last run</td>
 <td>the run module’s <code>elasticities</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>demand_results/state.npz</code></td>
 <td>The <a href="#state">state</a> of the last iteration</td>
 <td><a href="../api/DemandModel.html#simpletour.DemandModel.save_state"><code>save_state</code></a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>demand_results/skims/</code></td>
 <td>The <a href="../files/skims.html#saved-skims">averaged skims</a> of the last iteration</td>
 <td><a href="../api/SkimStore.html#simpletour.SkimStore.save"><code>skims.save</code></a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>matrices/demand_&lt;period&gt;_iter_&lt;nn&gt;.omx</code></td>
 <td>Vehicle trips over the centroids, of each class of the residents’ vehicle trips (<code>car</code> in the example), the sum of its VoT bands, and person trips of the modes <code>car_passenger</code>, <code>walk</code> and <code>bike</code>, those that the model has</td>
 <td>the run module</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>traffic_&lt;period&gt;_iter_&lt;nn&gt;</code> in <code>results_database.sqlite</code></td>
 <td>Link flows by class, congested times and volume over capacity</td>
 <td>the run module</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>walk_&lt;period&gt;_iter_&lt;nn&gt;</code>, <code>bike_&lt;period&gt;_iter_&lt;nn&gt;</code> in <code>results_database.sqlite</code></td>
 <td>Pedestrians and cyclists on each link, of the last iteration</td>
 <td>the run module</td>
@@ -598,6 +622,7 @@ ul.task-list li input[type="checkbox"] {
 </tbody>
 </table>
 <p>AequilibraE, QGIS and its QAequilibraE plugin list the matrices and the tables of the results database. With <code>logsums=True</code>, <code>write_outputs</code> also writes the <a href="../concepts/welfare.html#outputs">person logsums and zone accessibility</a>, which the run module doesn’t. The <a href="../examples/outputs.html">outputs example</a> reads each file.</p>
+<p>A <a href="../files/visitors.html#outputs">visitor model</a> writes <code>visitor_parties</code>, <code>visitor_tours</code> and <code>visitor_trips</code> tables of its own, with the same suffix.</p>
 </section>
 <section id="tours" class="level2">
 <h2 class="anchored" data-anchor-id="tours">Tours</h2>
@@ -659,7 +684,7 @@ ul.task-list li input[type="checkbox"] {
 <tr class="even">
 <td><code>stop_out_purpose</code>, <code>stop_ret_purpose</code></td>
 <td>category</td>
-<td>the purpose of the <a href="../files/stops.html">stop</a> on each leg</td>
+<td>the purpose of the first <a href="../files/stops.html">stop</a> on each leg</td>
 </tr>
 <tr class="odd">
 <td><code>stop_out_zone_id</code>, <code>stop_ret_zone_id</code></td>
@@ -667,6 +692,11 @@ ul.task-list li input[type="checkbox"] {
 <td>its zone</td>
 </tr>
 <tr class="even">
+<td><code>stop_out2_purpose</code>, <code>stop_out2_zone_id</code>, <code>stop_ret2_purpose</code>, …</td>
+<td>category, int</td>
+<td>those of the second and third stops, in travel order, where <a href="../files/stops.html#number"><code>max_per_leg</code></a> is above 1</td>
+</tr>
+<tr class="odd">
 <td><code>income_band</code></td>
 <td>int</td>
 <td>the household’s <a href="../files/departure-mode.html#utility">income band</a>, from 1</td>
@@ -674,9 +704,64 @@ ul.task-list li input[type="checkbox"] {
 </tbody>
 </table>
 </section>
+<section id="out-of-home-tours" class="level2">
+<h2 class="anchored" data-anchor-id="out-of-home-tours">Out-of-home tours</h2>
+<p>One row per <a href="../files/out-of-home.html">out-of-home tour</a>, in <a href="../api/DemandModel.html#simpletour.DemandModel.out_of_home_tours"><code>out_of_home_tours</code></a>. They are not in <a href="#tours">tours</a>, which are home-based.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Column</th>
+<th>Type</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tour_id</code></td>
+<td>int</td>
+<td><code>person_id</code> * 100 + 1, 2, …, in the order of the person’s out-of-home tours; no home-based tour has these ids</td>
+</tr>
+<tr class="even">
+<td><code>anchor_tour_id</code></td>
+<td>int</td>
+<td>the tour in <a href="#tours">tours</a> from whose primary destination it starts</td>
+</tr>
+<tr class="odd">
+<td><code>person_id</code>, <code>household_id</code></td>
+<td>int</td>
+<td>its person and household</td>
+</tr>
+<tr class="even">
+<td><code>purpose</code></td>
+<td>category</td>
+<td>its purpose</td>
+</tr>
+<tr class="odd">
+<td><code>anchor_zone_id</code>, <code>destination_id</code></td>
+<td>int</td>
+<td>the anchor tour’s destination zone and its own</td>
+</tr>
+<tr class="even">
+<td><code>mode</code></td>
+<td>category</td>
+<td>its mode</td>
+</tr>
+<tr class="odd">
+<td><code>out_hour</code>, <code>ret_hour</code></td>
+<td>int</td>
+<td>the clock hours of leaving the anchor and of the way back, 0 to 23</td>
+</tr>
+<tr class="even">
+<td><code>out_period</code>, <code>ret_period</code></td>
+<td>category</td>
+<td>their periods</td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="trips" class="level2">
 <h2 class="anchored" data-anchor-id="trips">Trips</h2>
-<p>One row per trip, in tour order, then travel order. A leg is one trip, or two through its stop or station, so a tour has two to four.</p>
+<p>One row per trip. Those of home-based tours come first, in tour order, then travel order. A leg is one trip, or two through its station, or one more for each of its stops, so a tour has two to four, and up to eight where <a href="../files/stops.html#number"><code>max_per_leg</code></a> allows more stops. The two trips of each <a href="#out-of-home-tours">out-of-home tour</a> follow: leg 0 from the anchor, whose <code>dest_purpose</code> is the tour’s purpose, and leg 1 back, whose <code>dest_purpose</code> is the anchor tour’s.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -694,7 +779,7 @@ ul.task-list li input[type="checkbox"] {
 <tr class="even">
 <td><code>tour_id</code></td>
 <td>int</td>
-<td>its tour in <a href="#tours">tours</a></td>
+<td>its tour in <a href="#tours">tours</a> or <a href="#out-of-home-tours">out-of-home tours</a></td>
 </tr>
 <tr class="odd">
 <td><code>person_id</code>, <code>household_id</code></td>
@@ -719,12 +804,12 @@ ul.task-list li input[type="checkbox"] {
 <tr class="odd">
 <td><code>dest_purpose</code></td>
 <td>category</td>
-<td>the purpose at the trip’s destination, <code>home</code> on the way back</td>
+<td>the purpose at the trip’s destination: <code>home</code> on the way back, the anchor tour’s on the way back of an out-of-home tour</td>
 </tr>
 <tr class="even">
 <td><code>period</code>, <code>hour</code></td>
 <td>category, int</td>
-<td>period and clock hour of the leg’s departure from home or back</td>
+<td>period and clock hour of the leg’s departure: from home or the anchor, or back</td>
 </tr>
 <tr class="odd">
 <td><code>assignment_class</code></td>

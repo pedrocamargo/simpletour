@@ -470,6 +470,12 @@ window.Quarto = {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
@@ -518,12 +524,24 @@ window.Quarto = {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -591,7 +609,7 @@ window.Quarto = {
 <p><code>school_location.yml</code> is read by <a href="../concepts/index.html#long-term">step 1</a>, for the students (<code>student</code> above 0). Each level of <code>population.school_levels</code> has its own destination choice over every zone, shadow priced to the zones’ enrolment.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="cc9bcd85" class="cell" data-execution_count="2">
+<div id="11ac85ef" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -623,7 +641,8 @@ window.Quarto = {
 <section id="keys" class="level2">
 <h2 class="anchored" data-anchor-id="keys">Keys</h2>
 <p>For a student of a level at home zone <span class="math inline">\(o\)</span>, zone <span class="math inline">\(j\)</span> has</p>
-<p><span class="math display">\[V_j = \ln \sum_c \gamma_c\,x_{cj} + \mu_j + \theta\,LS_{oj} + \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj}) + \kappa\,[j = o]\]</span></p>
+<p><span class="math display">\[V_j = S_j + \beta' z_j + \mu_j + \theta\,LS_{oj} + f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o]
++ \delta\,[D_j = D_o] + \pi_{D_o D_j}\]</span></p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -636,38 +655,88 @@ window.Quarto = {
 <tr class="odd">
 <td><code>size.&lt;column&gt;</code></td>
 <td><span class="math inline">\(\gamma_c\)</span></td>
-<td>weight of a land-use column in the size term; required, non-negative, at least one positive</td>
+<td>a land-use column of the <a href="../files/tour-destination.html#size">size term</a> <span class="math inline">\(S_j\)</span>: its weight, non-negative, at least one positive, or with <code>size_form: separate</code> its coefficient; required</td>
 </tr>
 <tr class="even">
+<td><code>size_form</code>, <code>size_scale</code></td>
+<td><span class="math inline">\(\lambda\)</span></td>
+<td>optional: the <a href="../files/tour-destination.html#size">form of the size term</a>, <code>log_sum</code> (default) with its scale, default 1, or <code>separate</code></td>
+</tr>
+<tr class="odd">
 <td><code>logsum</code></td>
 <td><span class="math inline">\(\theta\)</span></td>
 <td>of the <a href="../concepts/destination-choice.html#destination-logsums">destination logsum</a> of the education purpose</td>
 </tr>
+<tr class="even">
+<td><code>distance</code></td>
+<td><span class="math inline">\(f\)</span></td>
+<td>of the road distance <span class="math inline">\(d\)</span> in the reference period, km: <code>{linear, log}</code>, <span class="math inline">\(\beta_1 d + \beta_2 \ln(1 + d)\)</span>, or any <a href="../files/forms.html">functional form</a> but <code>categories</code></td>
+</tr>
 <tr class="odd">
-<td><code>distance.linear</code></td>
-<td><span class="math inline">\(\beta_1\)</span></td>
-<td>per km of road distance <span class="math inline">\(d\)</span> in the reference period</td>
+<td><code>time</code></td>
+<td><span class="math inline">\(g\)</span></td>
+<td>optional: of the road time <span class="math inline">\(t\)</span> in the reference period, minutes; a number or a <a href="../files/forms.html">form</a> but <code>categories</code></td>
 </tr>
 <tr class="even">
-<td><code>distance.log</code></td>
-<td><span class="math inline">\(\beta_2\)</span></td>
-<td>of <span class="math inline">\(\ln(1 + d)\)</span></td>
+<td><code>segments</code></td>
+<td></td>
+<td>optional: other <code>distance</code>, <code>time</code> and <code>same_district</code> terms by income band, person type, car sufficiency or a population column, as in <a href="../files/tour-destination.html#segments">tour destination</a></td>
 </tr>
 <tr class="odd">
 <td><code>intrazonal</code></td>
 <td><span class="math inline">\(\kappa\)</span></td>
 <td>added for the home zone</td>
 </tr>
+<tr class="even">
+<td><code>same_district</code></td>
+<td><span class="math inline">\(\delta\)</span></td>
+<td>optional: added for the zones of the home zone’s <a href="../files/tour-destination.html#districts">district</a></td>
+</tr>
+<tr class="odd">
+<td><code>district_pairs</code></td>
+<td><span class="math inline">\(\pi\)</span></td>
+<td>optional: a list of <code>{from, to, value}</code>, from a home district to a school district</td>
+</tr>
+<tr class="even">
+<td><code>zone_columns.&lt;column&gt;</code></td>
+<td><span class="math inline">\(\beta\)</span></td>
+<td>optional: terms on land-use columns or opportunity <a href="../files/settings.html#accessibility">measures</a>: a number, or any <a href="../files/forms.html">functional form</a> of the column</td>
+</tr>
 </tbody>
 </table>
-<p>Every school level of the settings needs an entry. A zone without enrolment of the level (<code>enrol_&lt;level&gt;</code> of 0) is closed. <code>shadow_pricing</code> has <code>max_iterations</code>, <code>tolerance</code> and <code>damping</code>, all required, as in <a href="../files/work-location.html#shadow_pricing">work location</a>. The shadow price <span class="math inline">\(\mu_j\)</span> is not in the file. Students who reach no open zone have no education tours.</p>
+<p>Every school level of the settings needs an entry. A zone without enrolment of the level (<code>enrol_&lt;level&gt;</code> of 0) is closed. <code>shadow_pricing</code> has <code>max_iterations</code>, <code>tolerance</code> and <code>damping</code>, all required, and an optional <code>method</code>, as in <a href="../files/work-location.html#shadow_pricing">work location</a>. The shadow price <span class="math inline">\(\mu_j\)</span> is not in the file. Students who reach no open zone have no education tours.</p>
+<p>A level takes <code>zone_columns</code> too. Its shadow prices take up whatever depends on the zone alone, so where they are solved to the tolerance a zone column doesn’t change who goes where, and <code>estimate_usual_location</code> can’t estimate it.</p>
+<p>A level’s terms can differ by segment of its students:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>coefficients/school_location.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="coefficients/school_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">levels</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">secondary</span><span class="kw">:</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">size</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">enrol_secondary</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">distance</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> spline</span><span class="kw">,</span><span class="at"> </span><span class="fu">knots</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">3</span><span class="kw">],</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">-0.6</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.2</span><span class="kw">]}</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">segments</span><span class="kw">:</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">by</span><span class="kw">:</span><span class="at"> car_sufficiency</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">values</span><span class="kw">:</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">0</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">distance</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> spline</span><span class="kw">,</span><span class="at"> </span><span class="fu">knots</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">3</span><span class="kw">],</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">-0.9</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.3</span><span class="kw">]}}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Where students go to the schools of their own district more than distance says, as with school catchments, give the level a <a href="../files/tour-destination.html#districts">district term</a>:</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>coefficients/school_location.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="coefficients/school_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">levels</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">primary</span><span class="kw">:</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">size</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">enrol_primary</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">same_district</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 </section>
 <section id="parameter-views" class="level2">
 <h2 class="anchored" data-anchor-id="parameter-views">Parameter views</h2>
 <section id="distance-decay" class="level3">
 <h3 class="anchored" data-anchor-id="distance-decay">Distance decay</h3>
 <p>The factor by which distance alone multiplies the odds of a zone for a student of each level, against an equal zone at 0 km (<a href="../api/distance_decay.html#simpletour.distance_decay"><code>distance_decay</code></a>). The legend gives each level’s logsum coefficient <span class="math inline">\(\theta\)</span>: the logsum also falls with distance and is not in the curve, so a level with a larger one is more sensitive to distance than its curve shows.</p>
-<div id="507fc679" class="cell" data-execution_count="3">
+<div id="7e6c8966" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">

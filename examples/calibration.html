@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Calibrate on the skims of a base run, save the coefficients and run the calibrated model.">
+<meta name="description" content="Calibrate on the skims of a base run, run the calibrated model, and calibrate to the other targets.">
 
 <title>Calibrating a base year – simpletour</title>
 <style>
@@ -71,7 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../examples/estimation.html" rel="prev">
+<link href="../examples/estimation_large_survey.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -454,6 +454,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../examples/out_of_home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../examples/trips_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trips and demand matrices</span></a>
   </div>
@@ -490,6 +496,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">Parameter views</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/utility_forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Utility forms</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -509,15 +521,65 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation and calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/estimation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Estimating from a survey</span></a>
+  <a href="../examples/estimation_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A survey for estimation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_departure_mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating departure hours and modes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_cost_elasticities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating the elasticities of cost</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_usual_locations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating usual locations and car ownership</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_destinations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating destinations and distance forms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_box_cox.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating a Box-Cox power</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_survey_terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Pooling surveys with terms of their own</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_large_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating on a large survey</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link active">
@@ -542,6 +604,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#the-report" id="toc-the-report" class="nav-link" data-scroll-target="#the-report">The report</a></li>
   <li><a href="#what-changed" id="toc-what-changed" class="nav-link" data-scroll-target="#what-changed">What changed</a></li>
   <li><a href="#the-calibrated-run" id="toc-the-calibrated-run" class="nav-link" data-scroll-target="#the-calibrated-run">The calibrated run</a></li>
+  <li><a href="#other-targets" id="toc-other-targets" class="nav-link" data-scroll-target="#other-targets">Other targets</a></li>
   <li><a href="#download" id="toc-download" class="nav-link" data-scroll-target="#download">Download</a></li>
   </ul>
 </nav>
@@ -560,7 +623,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <div>
   <div class="description">
-    Calibrate on the skims of a base run, save the coefficients and run the calibrated model.
+    Calibrate on the skims of a base run, run the calibrated model, and calibrate to the other targets.
   </div>
 </div>
 
@@ -578,24 +641,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>Calibration adjusts constants, distance terms and hourly terms until the model reproduces base-year targets. It runs the application steps as they are on fixed skims, without assignment: here the skims of a base run. The base run and the calibration are both functions of the project’s run module (<a href="../setup.html">setting up a model</a>).</p>
-<div id="18a95325" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:34:24.054190Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:34:24.054015Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:34:24.813455Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:34:24.812998Z&quot;}}" data-execution_count="1">
+<div id="a2f948f3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:42:01.133581Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:42:01.133427Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:42:02.161845Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:42:02.160850Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> logging</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(shutil.copytree(<span class="st">"mount_isa"</span>, Path(temporary.name) <span class="op">/</span> <span class="st">"mount_isa"</span>))  <span class="co"># a copy of the example's project</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span>  <span class="co"># the demand model's files</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sys</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> aequilibrae.project.project <span class="im">import</span> Project</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>temporary <span class="op">=</span> tempfile.TemporaryDirectory(ignore_cleanup_errors<span class="op">=</span><span class="va">True</span>)  <span class="co"># removed when the example ends</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(shutil.copytree(<span class="st">"mount_isa"</span>, Path(temporary.name) <span class="op">/</span> <span class="st">"mount_isa"</span>))  <span class="co"># a copy of the example's project</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> root <span class="op">/</span> <span class="st">"demand_model"</span>  <span class="co"># the demand model's files</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>sys.path.insert(<span class="dv">0</span>, <span class="bu">str</span>(root))  <span class="co"># for the run module</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> run.simpletour_aequilibrae <span class="im">import</span> last_run  <span class="co"># noqa: E402  # ty: ignore</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <section id="the-base-run" class="level2">
 <h2 class="anchored" data-anchor-id="the-base-run">The base run</h2>
 <p>A run saves its averaged skims in <code>matrices/</code>, and its shadow prices and the candidate stations of its station-access modes in <code>demand_results/</code>.</p>
-<div id="edd10ec6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:34:24.816644Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:34:24.815795Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:34:57.549458Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:34:57.548971Z&quot;}}" data-execution_count="2">
+<div id="dc5ed688" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:42:02.163531Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:42:02.162993Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:42:30.163096Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:42:30.162753Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    project.run[<span class="st">"demand_model"</span>]()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
@@ -641,19 +707,29 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <td>destination distance terms</td>
 </tr>
 <tr class="even">
+<td><code>same_district_shares</code>, <code>district_pair_shares</code></td>
+<td>share of tours within a district, or between two</td>
+<td>district terms</td>
+</tr>
+<tr class="odd">
 <td><code>departure_hours</code>, <code>return_hours</code></td>
 <td>share of a purpose’s departures and returns by clock hour</td>
 <td>hour terms</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>tour_durations</code></td>
 <td>share of a purpose’s tours by hours from the outbound to the return departure</td>
 <td>duration terms</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stop_rates</code></td>
-<td>stops per tour on the way out and back</td>
+<td>share of tours with stops on the way out and back</td>
 <td>stop frequency constants</td>
+</tr>
+<tr class="even">
+<td><code>stops_per_leg</code></td>
+<td>share of legs with 0 to 3 stops</td>
+<td>stop number constants and, with 0, frequency constants</td>
 </tr>
 <tr class="odd">
 <td><code>car_ownership</code></td>
@@ -670,11 +746,26 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <td>share of workers at home, full time, by hybrid tier or on the day</td>
 <td>work-from-home constants</td>
 </tr>
+<tr class="even">
+<td><code>trip_mode_shares</code>, <code>trip_distances</code>, <code>trip_departure_hours</code></td>
+<td>the same of trips</td>
+<td>as those of tours</td>
+</tr>
+<tr class="odd">
+<td><code>out_of_home_rates</code>, <code>_purposes</code></td>
+<td>out-of-home tours per anchor, and their purposes</td>
+<td>number constants, weights</td>
+</tr>
+<tr class="even">
+<td><code>out_of_home_mode_shares</code>, <code>_distances</code>, <code>_hours</code></td>
+<td>of out-of-home tours</td>
+<td>mode, distance and departure terms</td>
+</tr>
 </tbody>
 </table>
-<p>Targets are positive, and shares add up to at most 1; the modes, hours or numbers of cars not listed share the rest.</p>
+<p>Targets are positive, and shares add up to at most 1; the modes, hours or numbers of cars not listed share the rest. Several of them can also be by segment, column or district. The <a href="../files/calibration-targets.html">reference</a> has every section.</p>
 <p>The example’s targets are the mode shares of the journey to work in the 2021 Census.</p>
-<div id="63f93eea" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:34:57.552558Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:34:57.552292Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:34:57.557216Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:34:57.556266Z&quot;}}" data-execution_count="3">
+<div id="09646661" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:42:30.164998Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:42:30.164852Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:42:30.168269Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:42:30.167701Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>targets <span class="op">=</span> root <span class="op">/</span> <span class="st">"development"</span> <span class="op">/</span> <span class="st">"calibration_targets.yml"</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(targets.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
@@ -704,7 +795,7 @@ mode_shares: # share of the purpose's tours
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> rounds <span class="op">&gt;</span> <span class="dv">1</span>:</span>
 <span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>        demand_model(project, settings_path, warm_start<span class="op">=</span><span class="st">"."</span>, coefficients<span class="op">=</span>output_path)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Each calibration iterates until every value is within 1% of its target, at most <code>max_iterations</code> times (30 in <code>parameters.yml</code>), and logs the errors of each iteration. Here with two rounds:</p>
-<div id="857dd47c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:34:57.559211Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:34:57.558581Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:05.794216Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:05.793847Z&quot;}}" data-execution_count="4">
+<div id="3dc312b3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:42:30.169658Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:42:30.169113Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:26.427156Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:26.426757Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Errors(logging.Handler):</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Collects the largest and median relative error of each iteration"""</span></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -725,7 +816,7 @@ mode_shares: # share of the purpose's tours
 <span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
 <span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>    report <span class="op">=</span> project.run[<span class="st">"calibrate"</span>](rounds<span class="op">=</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="dce50b9d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:05.797423Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:05.797187Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:07.139956Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:07.138868Z&quot;}}" data-execution_count="5">
+<div id="10aaa42e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:26.430877Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:26.429542Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.465547Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.464361Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>trajectory <span class="op">=</span> pd.DataFrame(errors.rows, columns<span class="op">=</span>[<span class="st">"iteration"</span>, <span class="st">"largest"</span>, <span class="st">"median"</span>])</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> trajectory[[<span class="st">"largest"</span>, <span class="st">"median"</span>]].plot(logy<span class="op">=</span><span class="va">True</span>, figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>), marker<span class="op">=</span><span class="st">"o"</span>)</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>ax.axhline(<span class="fl">0.01</span>, color<span class="op">=</span><span class="st">"grey"</span>, linestyle<span class="op">=</span><span class="st">":"</span>)</span>
@@ -743,9 +834,10 @@ mode_shares: # share of the purpose's tours
 </section>
 <section id="the-report" class="level2">
 <h2 class="anchored" data-anchor-id="the-report">The report</h2>
-<p>One row per target, with the model value before the first round and after the last.</p>
-<div id="913fd68c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:07.141679Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:07.141349Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:07.155498Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:07.154648Z&quot;}}" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>report.<span class="bu">round</span>(<span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>One row per target, with the model value before the first round and after the last. <code>goal</code> is the value that a target was met against where that differs from the target, as where listed shares are rescaled.</p>
+<div id="bd0f572c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.467122Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.466836Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.478288Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.477856Z&quot;}}" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>report[<span class="st">"goal"</span>] <span class="op">=</span> report.goal.fillna(report.target)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>report.<span class="bu">round</span>(<span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="6">
 <div>
 
@@ -758,6 +850,7 @@ mode_shares: # share of the purpose's tours
 <th data-quarto-table-cell-role="th">purpose</th>
 <th data-quarto-table-cell-role="th">category</th>
 <th data-quarto-table-cell-role="th">target</th>
+<th data-quarto-table-cell-role="th">goal</th>
 <th data-quarto-table-cell-role="th">initial</th>
 <th data-quarto-table-cell-role="th">final</th>
 </tr>
@@ -769,8 +862,9 @@ mode_shares: # share of the purpose's tours
 <td>work</td>
 <td>car_driver</td>
 <td>0.8490</td>
-<td>0.8886</td>
-<td>0.8494</td>
+<td>0.8490</td>
+<td>0.8916</td>
+<td>0.8495</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">1</th>
@@ -778,7 +872,8 @@ mode_shares: # share of the purpose's tours
 <td>work</td>
 <td>car_passenger</td>
 <td>0.0956</td>
-<td>0.0565</td>
+<td>0.0956</td>
+<td>0.0572</td>
 <td>0.0953</td>
 </tr>
 <tr class="odd">
@@ -787,7 +882,8 @@ mode_shares: # share of the purpose's tours
 <td>work</td>
 <td>walk</td>
 <td>0.0480</td>
-<td>0.0429</td>
+<td>0.0480</td>
+<td>0.0390</td>
 <td>0.0479</td>
 </tr>
 <tr class="even">
@@ -796,7 +892,8 @@ mode_shares: # share of the purpose's tours
 <td>work</td>
 <td>bike</td>
 <td>0.0074</td>
-<td>0.0120</td>
+<td>0.0074</td>
+<td>0.0122</td>
 <td>0.0074</td>
 </tr>
 </tbody>
@@ -805,12 +902,12 @@ mode_shares: # share of the purpose's tours
 </div>
 </div>
 </div>
-<div id="adef96ae" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:07.156739Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:07.156582Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:07.290604Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:07.289486Z&quot;}}" data-execution_count="7">
+<div id="02949a9a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.480324Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.480220Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.606599Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.605464Z&quot;}}" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># thumbnail: 2</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>values <span class="op">=</span> report.set_index(report.purpose <span class="op">+</span> <span class="st">": "</span> <span class="op">+</span> report.category)[[<span class="st">"target"</span>, <span class="st">"initial"</span>, <span class="st">"final"</span>]]</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>values <span class="op">=</span> report.set_index(report.purpose <span class="op">+</span> <span class="st">": "</span> <span class="op">+</span> report.category)[[<span class="st">"goal"</span>, <span class="st">"initial"</span>, <span class="st">"final"</span>]]</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> values.plot.barh(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">1</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="bu">len</span>(values)), width<span class="op">=</span><span class="fl">0.8</span>)</span>
 <span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>ax.invert_yaxis()</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Targets, and the model before and after"</span>, ylabel<span class="op">=</span><span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Goals, and the model before and after"</span>, ylabel<span class="op">=</span><span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -823,12 +920,14 @@ mode_shares: # share of the purpose's tours
 <section id="what-changed" class="level2">
 <h2 class="anchored" data-anchor-id="what-changed">What changed</h2>
 <p>The coefficient files of <code>demand_model/coefficients/</code> are left alone. The copy in <code>demand_model/calibrated/</code> has the calibrated values; the files with such values are rewritten and lose their comments.</p>
-<div id="7b0c5497" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:07.292105Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:07.291900Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:07.297402Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:07.296511Z&quot;}}" data-execution_count="8">
+<div id="7ea816da" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.610150Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.607566Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.613296Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.613070Z&quot;}}" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="bu">sorted</span>(path.name <span class="cf">for</span> path <span class="kw">in</span> (files <span class="op">/</span> <span class="st">"calibrated"</span>).iterdir())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="8">
 <pre><code>['calibration_report.csv',
  'car_ownership.yml',
  'departure_mode.yml',
+ 'mode_departure.csv',
+ 'out_of_home.yml',
  'school_location.yml',
  'stops.yml',
  'tour_destination.yml',
@@ -837,7 +936,7 @@ mode_shares: # share of the purpose's tours
 </div>
 </div>
 <p>The mode constants of households with a car per adult, the third of each mode’s three, for the purposes with mode share targets:</p>
-<div id="e199cdb6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:07.299360Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:07.298742Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:07.344377Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:07.343444Z&quot;}}" data-execution_count="9">
+<div id="879f3096" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.614553Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.614443Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.659131Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.658837Z&quot;}}" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>constants <span class="op">=</span> {}</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, folder <span class="kw">in</span> ((<span class="st">"before"</span>, <span class="st">"coefficients"</span>), (<span class="st">"after"</span>, <span class="st">"calibrated"</span>)):</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    section <span class="op">=</span> yaml.safe_load((files <span class="op">/</span> folder <span class="op">/</span> <span class="st">"departure_mode.yml"</span>).read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))[<span class="st">"constants"</span>]</span>
@@ -871,10 +970,10 @@ mode_shares: # share of the purpose's tours
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">after</th>
-<td>-0.025</td>
-<td>-1.223</td>
-<td>-0.367</td>
-<td>-3.930</td>
+<td>-0.027</td>
+<td>-1.228</td>
+<td>-0.247</td>
+<td>-3.938</td>
 </tr>
 </tbody>
 </table>
@@ -888,7 +987,7 @@ mode_shares: # share of the purpose's tours
 <p>The last round ran the model with the calibrated coefficients, so the project holds its results. To run it again, as for a scenario, <code>demand_model</code> takes their folder:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>project.run[<span class="st">"demand_model"</span>](coefficients<span class="op">=</span><span class="st">"demand_model/calibrated"</span>, warm_start<span class="op">=</span><span class="st">"."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Mode shares of its tours, from the summary of its last iteration, for the purposes with targets:</p>
-<div id="a7763cce" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:07.346351Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:07.345715Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:07.372954Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:07.372014Z&quot;}}" data-execution_count="10">
+<div id="c382aae1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.661358Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.661229Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.684224Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.682328Z&quot;}}" data-execution_count="10">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>goals <span class="op">=</span> yaml.safe_load(targets.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))[<span class="st">"mode_shares"</span>]</span>
 <span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>summary <span class="op">=</span> pd.read_parquet(<span class="bu">sorted</span>((root <span class="op">/</span> <span class="st">"demand_results"</span>).glob(<span class="st">"summary_iter_*.parquet"</span>))[<span class="op">-</span><span class="dv">1</span>])</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>tours <span class="op">=</span> summary.groupby([<span class="st">"purpose"</span>, <span class="st">"mode"</span>]).tours.<span class="bu">sum</span>()</span>
@@ -916,12 +1015,12 @@ mode_shares: # share of the purpose's tours
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">work: car_driver</th>
-<td>0.848</td>
+<td>0.847</td>
 <td>0.849</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">work: car_passenger</th>
-<td>0.094</td>
+<td>0.095</td>
 <td>0.096</td>
 </tr>
 <tr class="even">
@@ -935,7 +1034,7 @@ mode_shares: # share of the purpose's tours
 </div>
 </div>
 </div>
-<div id="ea3ee214" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:07.374781Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:07.374173Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:07.501165Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:07.500635Z&quot;}}" data-execution_count="11">
+<div id="4d2fccaf" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.686342Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.686218Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.778306Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.777701Z&quot;}}" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> both.plot.barh(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">1</span> <span class="op">+</span> <span class="fl">0.35</span> <span class="op">*</span> <span class="bu">len</span>(both)), width<span class="op">=</span><span class="fl">0.8</span>)</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>ax.invert_yaxis()</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Mode shares of the calibrated run"</span>, xlabel<span class="op">=</span><span class="st">"share of the purpose's tours"</span>, ylabel<span class="op">=</span><span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -943,6 +1042,365 @@ mode_shares: # share of the purpose's tours
 <div>
 <figure class="figure">
 <p><img src="calibration_files/figure-html/cell-12-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="other-targets" class="level2">
+<h2 class="anchored" data-anchor-id="other-targets">Other targets</h2>
+<p>A second file has targets of the other kinds: by the household’s car sufficiency and by person type, shares of tours staying in their <a href="../examples/tour_destination.html">district</a> and going from one to another, stops per leg, trips, with the trips of <a href="../examples/out_of_home.html">out-of-home tours</a> left out or counted, and out-of-home tours. Their values are assumptions, not data of Mount Isa.</p>
+<div id="468a365e" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.779341Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.779232Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:27.784270Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:27.781586Z&quot;}}" data-execution_count="12">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>more <span class="op">=</span> root <span class="op">/</span> <span class="st">"development"</span> <span class="op">/</span> <span class="st">"calibration_targets_features.yml"</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(more.read_text(encoding<span class="op">=</span><span class="st">"utf-8"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># Targets of the calibration example, to show the kinds of target. But for the work mode shares of the Census, their
+# values are not data of Mount Isa: they are assumptions, set apart from the model's so that calibration moves them.
+
+mode_shares: # share of the purpose's tours, as in calibration_targets.yml
+  work: {car_driver: 0.8490, car_passenger: 0.0956, walk: 0.0480, bike: 0.0074}
+
+tour_rates: # tours per person and day, of all persons and by the household's car sufficiency
+  shopping: {all: 0.1, by: car_sufficiency, values: {0: 0.08, 1: 0.09}}
+
+tour_distances: # mean road km from home, of all tours and of those of one person type
+  shopping: {all: 2.0, by: person_type, values: {retired: 1.8}}
+
+same_district_shares: # share of the purpose's tours that stay in their home district
+  social: 0.8
+
+district_pair_shares: # share of the purpose's tours from one district that go to another: 1 west of the river, 2 east
+  social:
+    - {from: 1, to: 2, value: 0.25}
+
+stops_per_leg: # share of the legs with stops, over all purposes, with 1, 2 and 3 stops
+  all: {1: 0.75, 2: 0.19, 3: 0.06}
+
+trip_mode_shares: # share of the purpose's trips
+  out_of_home: left_out # without the two trips of each out-of-home tour
+  social: {car_driver: 0.45, walk: 0.22}
+
+trip_distances: # mean road km of the purpose's trips
+  out_of_home: counted # with them, the default
+  work: 2.8
+
+out_of_home_rates: # out-of-home tours per anchor tour
+  work: 0.10
+
+out_of_home_purposes: # share of the out-of-home tours from work
+  work: {work: 0.6, shopping: 0.1}
+
+out_of_home_mode_shares: # share of all out-of-home tours
+  all: {car_driver: 0.75, walk: 0.16}
+
+out_of_home_distances: # mean road km from the anchor
+  all: 2.0
+
+out_of_home_hours: # share of the out-of-home tours from work leaving in the clock hour
+  work: {12: 0.22, 13: 0.16}
+</code></pre>
+</div>
+</div>
+<p>It goes on from the calibrated coefficients, on the skims of the calibrated run:</p>
+<div id="64e0a5d1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:27.785381Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:27.785264Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:31.539219Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:31.538914Z&quot;}}" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> last_run(root)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>model.load_coefficients(files <span class="op">/</span> <span class="st">"calibrated"</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> model.calibrate(more, max_iterations<span class="op">=</span><span class="dv">30</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>report[<span class="st">"goal"</span>] <span class="op">=</span> report.goal.fillna(report.target)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>largest <span class="op">=</span> (report.final <span class="op">/</span> report.goal <span class="op">-</span> <span class="dv">1</span>).<span class="bu">abs</span>().<span class="bu">max</span>()</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>report<span class="sc">.</span>attrs[<span class="st">'history'</span>]<span class="sc">.</span>shape[<span class="dv">1</span>] <span class="op">-</span> <span class="dv">1</span><span class="sc">}</span><span class="ss"> iterations, largest error </span><span class="sc">{</span>largest<span class="sc">:.2%}</span><span class="ss">"</span>)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>report.<span class="bu">round</span>(<span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>19 iterations, largest error 0.93%</code></pre>
+</div>
+<div class="cell-output cell-output-display" data-execution_count="13">
+<div>
+
+
+<table class="dataframe caption-top table table-sm table-striped small" data-border="1">
+<thead>
+<tr class="header">
+<th data-quarto-table-cell-role="th"></th>
+<th data-quarto-table-cell-role="th">measure</th>
+<th data-quarto-table-cell-role="th">purpose</th>
+<th data-quarto-table-cell-role="th">category</th>
+<th data-quarto-table-cell-role="th">target</th>
+<th data-quarto-table-cell-role="th">goal</th>
+<th data-quarto-table-cell-role="th">initial</th>
+<th data-quarto-table-cell-role="th">final</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">0</th>
+<td>mode_shares</td>
+<td>work</td>
+<td>car_driver</td>
+<td>0.8490</td>
+<td>0.8490</td>
+<td>0.8495</td>
+<td>0.8491</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">1</th>
+<td>mode_shares</td>
+<td>work</td>
+<td>car_passenger</td>
+<td>0.0956</td>
+<td>0.0956</td>
+<td>0.0953</td>
+<td>0.0956</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">2</th>
+<td>mode_shares</td>
+<td>work</td>
+<td>walk</td>
+<td>0.0480</td>
+<td>0.0480</td>
+<td>0.0479</td>
+<td>0.0479</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">3</th>
+<td>mode_shares</td>
+<td>work</td>
+<td>bike</td>
+<td>0.0074</td>
+<td>0.0074</td>
+<td>0.0074</td>
+<td>0.0074</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">4</th>
+<td>tour_rates</td>
+<td>shopping</td>
+<td>all</td>
+<td>0.1000</td>
+<td>0.1000</td>
+<td>0.0866</td>
+<td>0.1000</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">5</th>
+<td>tour_rates</td>
+<td>shopping</td>
+<td>car_sufficiency=0</td>
+<td>0.0800</td>
+<td>0.0800</td>
+<td>0.1242</td>
+<td>0.0807</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">6</th>
+<td>tour_rates</td>
+<td>shopping</td>
+<td>car_sufficiency=1</td>
+<td>0.0900</td>
+<td>0.0900</td>
+<td>0.0928</td>
+<td>0.0899</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">7</th>
+<td>tour_distances</td>
+<td>shopping</td>
+<td>all</td>
+<td>2.0000</td>
+<td>2.0000</td>
+<td>1.9543</td>
+<td>2.0000</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">8</th>
+<td>tour_distances</td>
+<td>shopping</td>
+<td>person_type=retired</td>
+<td>1.8000</td>
+<td>1.8000</td>
+<td>1.9289</td>
+<td>1.8015</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">9</th>
+<td>same_district_shares</td>
+<td>social</td>
+<td>all</td>
+<td>0.8000</td>
+<td>0.8000</td>
+<td>0.7833</td>
+<td>0.7999</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">10</th>
+<td>district_pair_shares</td>
+<td>social</td>
+<td>1-&gt;2</td>
+<td>0.2500</td>
+<td>0.2500</td>
+<td>0.3299</td>
+<td>0.2509</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">11</th>
+<td>stops_per_leg</td>
+<td>all</td>
+<td>1</td>
+<td>0.7500</td>
+<td>0.7500</td>
+<td>0.7545</td>
+<td>0.7501</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">12</th>
+<td>stops_per_leg</td>
+<td>all</td>
+<td>2</td>
+<td>0.1900</td>
+<td>0.1900</td>
+<td>0.1733</td>
+<td>0.1900</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">13</th>
+<td>stops_per_leg</td>
+<td>all</td>
+<td>3</td>
+<td>0.0600</td>
+<td>0.0600</td>
+<td>0.0722</td>
+<td>0.0599</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">14</th>
+<td>trip_mode_shares</td>
+<td>social</td>
+<td>car_driver</td>
+<td>0.4500</td>
+<td>0.4500</td>
+<td>0.4862</td>
+<td>0.4501</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">15</th>
+<td>trip_mode_shares</td>
+<td>social</td>
+<td>walk</td>
+<td>0.2200</td>
+<td>0.2200</td>
+<td>0.2436</td>
+<td>0.2199</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">16</th>
+<td>trip_distances</td>
+<td>work</td>
+<td>all</td>
+<td>2.8000</td>
+<td>2.8000</td>
+<td>2.7357</td>
+<td>2.7760</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">17</th>
+<td>out_of_home_rates</td>
+<td>work</td>
+<td>all</td>
+<td>0.1000</td>
+<td>0.1000</td>
+<td>0.0984</td>
+<td>0.1001</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">18</th>
+<td>out_of_home_purposes</td>
+<td>work</td>
+<td>work</td>
+<td>0.6000</td>
+<td>0.6000</td>
+<td>0.5576</td>
+<td>0.6028</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">19</th>
+<td>out_of_home_purposes</td>
+<td>work</td>
+<td>shopping</td>
+<td>0.1000</td>
+<td>0.1000</td>
+<td>0.0748</td>
+<td>0.0997</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">20</th>
+<td>out_of_home_mode_shares</td>
+<td>all</td>
+<td>car_driver</td>
+<td>0.7500</td>
+<td>0.7500</td>
+<td>0.8016</td>
+<td>0.7527</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">21</th>
+<td>out_of_home_mode_shares</td>
+<td>all</td>
+<td>walk</td>
+<td>0.1600</td>
+<td>0.1600</td>
+<td>0.1256</td>
+<td>0.1588</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">22</th>
+<td>out_of_home_distances</td>
+<td>all</td>
+<td>all</td>
+<td>2.0000</td>
+<td>2.0000</td>
+<td>2.0055</td>
+<td>2.0019</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">23</th>
+<td>out_of_home_hours</td>
+<td>work</td>
+<td>12</td>
+<td>0.2200</td>
+<td>0.2200</td>
+<td>0.1885</td>
+<td>0.2193</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">24</th>
+<td>out_of_home_hours</td>
+<td>work</td>
+<td>13</td>
+<td>0.1600</td>
+<td>0.1600</td>
+<td>0.1542</td>
+<td>0.1610</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</div>
+</div>
+<p>The relative error of each target against its goal, before and after, on a log scale: all end within the tolerance of 1%. A target of a small group is coarse, as one tour of the households without a car is 4% of their shopping tour rate, so such a target may stay outside the tolerance; <code>calibrate</code> then warns.</p>
+<div id="c2f2814c" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:31.541565Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:31.541426Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:31.887137Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:31.886631Z&quot;}}" data-execution_count="14">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> report.measure <span class="op">+</span> <span class="st">": "</span> <span class="op">+</span> report.purpose <span class="op">+</span> <span class="st">" "</span> <span class="op">+</span> report.category.astype(<span class="bu">str</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>error <span class="op">=</span> pd.DataFrame(</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>    {name: (report[column] <span class="op">/</span> report.goal <span class="op">-</span> <span class="dv">1</span>).<span class="bu">abs</span>() <span class="cf">for</span> name, column <span class="kw">in</span> ((<span class="st">"before"</span>, <span class="st">"initial"</span>), (<span class="st">"after"</span>, <span class="st">"final"</span>))}</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>).set_index(labels)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> error.plot.barh(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">1</span> <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> <span class="bu">len</span>(error)), width<span class="op">=</span><span class="fl">0.8</span>, logx<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>ax.axvline(<span class="fl">0.01</span>, color<span class="op">=</span><span class="st">"grey"</span>, linestyle<span class="op">=</span><span class="st">":"</span>)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>ax.invert_yaxis()</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>_ <span class="op">=</span> ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Error of each target"</span>, xlabel<span class="op">=</span><span class="st">"|model / goal - 1|"</span>, ylabel<span class="op">=</span><span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="calibration_files/figure-html/cell-15-output-1.png" class="img-fluid figure-img"></p>
 </figure>
 </div>
 </div>
@@ -1482,8 +1940,8 @@ mode_shares: # share of the purpose's tours
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../examples/estimation.html" class="pagination-link" aria-label="Estimating from a survey">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Estimating from a survey</span>
+      <a href="../examples/estimation_large_survey.html" class="pagination-link" aria-label="Estimating on a large survey">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Estimating on a large survey</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

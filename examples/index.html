@@ -615,6 +615,12 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../examples/out_of_home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../examples/trips_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trips and demand matrices</span></a>
   </div>
@@ -651,6 +657,12 @@ window.Quarto = {
  <span class="menu-text">Parameter views</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/utility_forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Utility forms</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -670,15 +682,65 @@ window.Quarto = {
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation and calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/estimation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Estimating from a survey</span></a>
+  <a href="../examples/estimation_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A survey for estimation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_departure_mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating departure hours and modes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_cost_elasticities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating the elasticities of cost</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_usual_locations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating usual locations and car ownership</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_destinations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating destinations and distance forms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_box_cox.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating a Box-Cox power</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_survey_terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Pooling surveys with terms of their own</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_large_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating on a large survey</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link">
@@ -819,7 +881,7 @@ window.Quarto = {
 <img class="gallery-image" src="../examples/tour_destination.jpg" alt="" loading="lazy">
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/tour_destination.html">Tour destination</a></h4>
-<p>Destination choice of every tour over all zones: trip lengths and where tours go.</p>
+<p>Destination choice of every tour over all zones: trip lengths, where tours go and district terms.</p>
 </div>
 </article>
 
@@ -827,7 +889,7 @@ window.Quarto = {
 <img class="gallery-image" src="../examples/departure_mode.jpg" alt="" loading="lazy">
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/departure_mode.html">Departure time and mode</a></h4>
-<p>Mode shares and departure hours of every tour, and the response to a parking charge.</p>
+<p>Mode shares and departure hours of every tour, departure terms by mode, and a parking charge.</p>
 </div>
 </article>
 
@@ -835,7 +897,15 @@ window.Quarto = {
 <img class="gallery-image" src="../examples/stops.jpg" alt="" loading="lazy">
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/stops.html">Detours</a></h4>
-<p>Stops on the way to and from the primary destination: how many, what for and where.</p>
+<p>Stops on the way to and from the primary destination: how many, up to three a leg, what for and where.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/out_of_home.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/out_of_home.html">Out-of-home tours</a></h4>
+<p>Tours from work or school and back: how many, what for, when and by which mode.</p>
 </div>
 </article>
 
@@ -890,6 +960,14 @@ window.Quarto = {
 </div>
 </article>
 
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/utility_forms.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/utility_forms.html">Utility forms</a></h4>
+<p>What a log, a spline and bands do to utility, drawn from the terms of the example's coefficient files.</p>
+</div>
+</article>
+
 </div>
 <div class="listing-no-matching d-none">No matching items</div>
 </div>
@@ -914,15 +992,71 @@ window.Quarto = {
 </section>
 <section id="estimation" class="level2">
 <h2 class="anchored" data-anchor-id="estimation">Estimation</h2>
-<p><a href="../api/Survey.html#simpletour.estimation.Survey"><code>simpletour.estimation</code></a> estimates the coefficients from a household travel survey, with Biogeme, on data that the model’s own code computes (<a href="../concepts/estimation.html">estimation</a>).</p>
+<p><a href="../api/Survey.html#simpletour.estimation.Survey"><code>simpletour.estimation</code></a> estimates the coefficients from a household travel survey, with Biogeme, on data that the model’s own code computes (<a href="../concepts/estimation.html">estimation</a>). Mount Isa has no survey, so these examples draw theirs from runs of the model. To run them, also install <a href="../concepts/estimation.html#installing-biogeme">Biogeme</a>.</p>
 <div id="listing-estimate" class="quarto-listing quarto-listing-container-custom">
 <div class="list gallery">
 
 <article class="gallery-card">
-<img class="gallery-image" src="../examples/estimation.jpg" alt="" loading="lazy">
+<img class="gallery-image" src="../examples/estimation_survey.jpg" alt="" loading="lazy">
 <div class="gallery-text">
-<h4 class="no-anchor"><a href="../examples/estimation.html">Estimating from a survey</a></h4>
-<p>Estimate departure hours, modes, destinations, work locations and cars, and recover known values.</p>
+<h4 class="no-anchor"><a href="../examples/estimation_survey.html">A survey for estimation</a></h4>
+<p>Make a survey from a run of the model, and check each step's likelihood against the engine.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation_departure_mode.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation_departure_mode.html">Estimating departure hours and modes</a></h4>
+<p>Estimate departure hours, mode constants and walk and bike times, and run the model with them.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation_cost_elasticities.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation_cost_elasticities.html">Estimating the elasticities of cost</a></h4>
+<p>Estimate how the sensitivity to cost falls with the length of a trip and with household income.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation_usual_locations.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation_usual_locations.html">Estimating usual locations and car ownership</a></h4>
+<p>Estimate the usual work location with its shadow prices, and car ownership.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation_destinations.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation_destinations.html">Estimating destinations and distance forms</a></h4>
+<p>Estimate where shopping tours go, and the distance spline of escort tours.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation_box_cox.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation_box_cox.html">Estimating a Box-Cox power</a></h4>
+<p>Estimate the power of a distance term with its coefficient, next to the profile over fixed powers.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation_survey_terms.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation_survey_terms.html">Pooling surveys with terms of their own</a></h4>
+<p>Take up the quirk of one of two pooled surveys with a term that stays out of the model.</p>
+</div>
+</article>
+
+<article class="gallery-card">
+<img class="gallery-image" src="../examples/estimation_large_survey.jpg" alt="" loading="lazy">
+<div class="gallery-text">
+<h4 class="no-anchor"><a href="../examples/estimation_large_survey.html">Estimating on a large survey</a></h4>
+<p>Estimate a number of rows at a time with rows_at_a_time, next to Biogeme's own estimate.</p>
 </div>
 </article>
 
@@ -940,7 +1074,7 @@ window.Quarto = {
 <img class="gallery-image" src="../examples/calibration.jpg" alt="" loading="lazy">
 <div class="gallery-text">
 <h4 class="no-anchor"><a href="../examples/calibration.html">Calibrating a base year</a></h4>
-<p>Calibrate on the skims of a base run, save the coefficients and run the calibrated model.</p>
+<p>Calibrate on the skims of a base run, run the calibrated model, and calibrate to the other targets.</p>
 </div>
 </article>
 

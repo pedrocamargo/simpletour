@@ -470,6 +470,12 @@ window.Quarto = {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
@@ -518,12 +524,24 @@ window.Quarto = {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -642,16 +660,22 @@ window.Quarto = {
 <td>share of the zone’s workers who <a href="#parking">park free</a></td>
 </tr>
 <tr class="even">
+<td>district</td>
+<td>integer id</td>
+<td>no: named by <a href="../files/settings.html"><code>districts</code></a></td>
+<td><a href="../files/tour-destination.html#districts">district terms</a> and district share targets</td>
+</tr>
+<tr class="odd">
 <td><code>fare_zone</code></td>
 <td>integer code</td>
 <td>with <a href="../files/settings.html#fare-zones"><code>skims.fare.zones</code></a></td>
 <td>transit fares between fare zones</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>any other</td>
 <td>number</td>
 <td>when a coefficient file names it</td>
-<td><a href="../files/tour-destination.html">size terms</a> and <code>zone_columns</code></td>
+<td><a href="../files/tour-destination.html">size terms</a> and <code>zone_columns</code>, also <a href="../files/departure-mode.html#person-columns">by mode</a></td>
 </tr>
 </tbody>
 </table>
@@ -669,16 +693,15 @@ window.Quarto = {
 </section>
 <section id="sources" class="level2">
 <h2 class="anchored" data-anchor-id="sources">Where the table lives</h2>
-<p><code>inputs.landuse</code> is a file, a table of a SQLite database, or a list of them. A model in an AequilibraE project can keep its zonal data in the zones layer of the project database, where it can be seen and edited with the zones in QGIS, and keep the rest in a file:</p>
+<p><code>inputs.landuse</code> is a file, a table of a SQLite database, or a list of them. A model in an AequilibraE project can keep its zonal data in the zones layer of the project database, where it can be seen and edited with the zones in QGIS, and keep the rest in a file, as the example does with its <a href="../files/tour-destination.html#districts">districts</a>:</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>settings.yml</strong></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="settings.yml"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">inputs</span><span class="kw">:</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">landuse</span><span class="kw">:</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">database</span><span class="kw">:</span><span class="at"> ../project_database.sqlite</span><span class="co">  # the zones layer of the project</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">table</span><span class="kw">:</span><span class="at"> zones</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ../inputs/landuse_extra.parquet</span><span class="co">       # columns kept outside it</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">database</span><span class="kw">:</span><span class="at"> ../project_database.sqlite</span><span class="kw">,</span><span class="at"> </span><span class="fu">table</span><span class="kw">:</span><span class="at"> zones</span><span class="kw">}</span><span class="co">  # the zones layer of the project</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ../inputs/districts.csv</span><span class="co">  # columns kept outside it</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <ul>
 <li>Every source needs <code>zone_id</code>, and all of them the same zones. The columns of the sources join on <code>zone_id</code>; a column besides <code>zone_id</code> in two of them is an error, which names both.</li>
@@ -692,7 +715,7 @@ window.Quarto = {
 <section id="how-the-columns-enter-the-utilities" class="level2">
 <h2 class="anchored" data-anchor-id="how-the-columns-enter-the-utilities">How the columns enter the utilities</h2>
 <ul>
-<li><strong>Size terms.</strong> The zone’s utility has <span class="math inline">\(\ln \sum_c \gamma_c x_{cj}\)</span> over the columns <span class="math inline">\(x_c\)</span> that the size term names, with non-negative weights <span class="math inline">\(\gamma_c\)</span>; a zone of size 0 is unavailable (<a href="../concepts/destination-choice.html#utility">destination choice</a>). Work, school, tour destination and stop location have size terms.</li>
+<li><strong>Size terms.</strong> The zone’s utility has <span class="math inline">\(\ln \sum_c \gamma_c x_{cj}\)</span> over the columns <span class="math inline">\(x_c\)</span> that the size term names, with non-negative weights <span class="math inline">\(\gamma_c\)</span>; a zone of size 0 is unavailable (<a href="../concepts/destination-choice.html#utility">destination choice</a>). Work, school, tour destination and stop location have size terms. All but stop location can also scale the log, or give <a href="../files/tour-destination.html#size">each column a term of its own</a>.</li>
 <li><strong>Capacities.</strong> <a href="../concepts/destination-choice.html#shadow-pricing">Shadow prices</a> make the workers of each sector match <code>emp_&lt;sector&gt;</code> and the students of each level <code>enrol_&lt;level&gt;</code>, scaled to the number of choosers. A zone with no jobs of a sector is closed to its workers, and likewise for schools.</li>
 <li><strong>Zone columns.</strong> Linear terms <span class="math inline">\(\beta' z_j\)</span> on any column, at the destination (work location and tour destination) or at home (car ownership and tour frequency).</li>
 <li><strong>Parking.</strong> A car driver pays for parking at the tour’s destination (<a href="#parking">below</a>).</li>
@@ -719,7 +742,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model keeps its land use in the zones layer of its project database. It has 52 zones, the 2021 Census SA1s, with jobs by sector at the place of work, built from open data. The example’s coefficient files also name <code>households</code> and <code>enrol_*</code> in size terms and <code>density</code> (households per km²) in car ownership.</p>
 <p>A few zones, one per column: the first, those with the most jobs of the first two sectors and the most enrolments of each level, and the first with a parking cost where there is one.</p>
-<div id="61e13e80" class="cell" data-execution_count="2">
+<div id="7c6d786b" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -853,12 +876,20 @@ window.Quarto = {
 <td style="text-align: right;">1.001</td>
 <td style="text-align: right;">0.4827</td>
 </tr>
+<tr class="even">
+<td><code>district</code></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+</tr>
 </tbody>
 </table>
 </div>
 </div>
 <p>The columns over all zones:</p>
-<div id="4119d6cb" class="cell" data-execution_count="3">
+<div id="a67be77c" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -948,6 +979,11 @@ window.Quarto = {
 <td><code>area_km2</code></td>
 <td>float64</td>
 <td>0.09939 to 24.06, mean 1.321</td>
+</tr>
+<tr class="even">
+<td><code>district</code></td>
+<td>int64</td>
+<td>1 (26.9%), 2 (65.4%), 3 (7.7%)</td>
 </tr>
 </tbody>
 </table>

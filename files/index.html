@@ -463,6 +463,12 @@ div.csl-indent {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
@@ -511,12 +517,24 @@ div.csl-indent {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -613,7 +631,7 @@ div.csl-indent {
   long --&gt; daily
   subgraph daily["Short term: daily, per person"]
     direction LR
-    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; stops["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;stops.yml"]
+    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; stops["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;stops.yml"] --&gt; out_of_home["Out-of-home tours&lt;br/&gt;from work, education&lt;br/&gt;out_of_home.yml"]
   end
   daily --&gt; trips["Trips and demand matrices&lt;br/&gt;8 periods"]
   trips -.-&gt; assignment["Assignment and skimming&lt;br/&gt;around the model"]
@@ -631,6 +649,7 @@ div.csl-indent {
   click tour_destination href "tour-destination.html"
   click departure_mode href "departure-mode.html"
   click stops href "stops.html"
+  click out_of_home href "out-of-home.html"
   click assignment href "../setup.html"
   click trips href "outputs.html#trips"
 </pre>
@@ -650,7 +669,7 @@ div.csl-indent {
 ├── populationsim/          the configuration of PopulationSim, which makes it
 └── coefficients/           the values that the model applies</code></pre>
 <p>Its land use is in the <code>zones</code> layer of the project database, and a run writes its households and persons to <code>demand_results/</code>.</p>
-<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s or a format and say so. The <strong>Toowoomba model</strong> itself (<a href="../downloads/toowoomba.7z">download</a>), of 350 zones and 12 external stations, has buses and paid parking.</p>
+<p>The example model has no public transport and no toll. Its coefficients were estimated for a model of <strong>Toowoomba</strong>, Queensland, from the Queensland Household Travel Survey <span class="citation" data-cites="qhts2020">(<a href="#ref-qhts2020" role="doc-biblioref">Department of Transport and Main Roads, n.d.</a>)</span>, and are not calibrated for Mount Isa; a few, such as its district terms, are assumed values. Where Mount Isa has no case of a section, such as tolls or transit, the pages show Toowoomba’s or a format and say so. The <strong>Toowoomba model</strong> itself (<a href="../downloads/toowoomba.7z">download</a>), of 350 zones and 12 external stations, has buses and paid parking.</p>
 </section>
 <section id="data-and-licences" class="level2">
 <h2 class="anchored" data-anchor-id="data-and-licences">Data and licences</h2>
@@ -743,6 +762,14 @@ div.csl-indent {
 <td><a href="../files/departure-mode.html#person-type-departure">CSV shifts by person type</a>, optional</td>
 <td>5 and 6, named by <code>departure_mode.yml</code></td>
 </tr>
+<tr class="odd">
+<td><a href="../files/departure-mode.html#segment-departure">CSV shifts by segment</a>, optional</td>
+<td>5 and 6, named by <code>departure_mode.yml</code></td>
+</tr>
+<tr class="even">
+<td><a href="../files/departure-mode.html#mode-departure">CSV shifts by mode</a>, optional</td>
+<td>5 and 6 and the destination logsums, named by <code>departure_mode.yml</code></td>
+</tr>
 </tbody>
 </table>
 <p>The <a href="../files/calibration-targets.html">calibration targets</a> are read by calibration only. What a model gives and a run writes is on the page <a href="../files/outputs.html">Outputs</a>.</p>
@@ -760,9 +787,9 @@ div.csl-indent {
 </section>
 <section id="merging-purpose-entries" class="level2">
 <h2 class="anchored" data-anchor-id="merging-purpose-entries">Merging purpose entries</h2>
-<p>Sections with an <code>all</code> entry and entries by purpose (<code>tour_frequency.yml</code>, <code>tour_destination.yml</code>, the frequency section of <code>stops.yml</code> and the sections of <code>departure_mode.yml</code>) merge the two: <strong>a purpose’s entry replaces values of <code>all</code> key by key, one level deep</strong>. A mapping such as <code>distance</code> merges by key; numbers and lists replace.</p>
+<p>Sections with an <code>all</code> entry and entries by purpose (<code>tour_frequency.yml</code>, <code>tour_destination.yml</code>, the frequency section of <code>stops.yml</code> and the sections of <code>departure_mode.yml</code>) merge the two: <strong>a purpose’s entry replaces values of <code>all</code> key by key, one level deep</strong>. A mapping such as <code>distance</code> merges by key; numbers and lists replace. A term with a <a href="../files/forms.html"><code>form</code></a>, in either entry, is not merged: the purpose’s replaces that of <code>all</code> as a whole. The <a href="../files/forms.html#segments"><code>segments</code></a> of a location choice merge by <code>by</code> and <code>values</code>, so a purpose’s <code>values</code> replaces every segment of <code>all</code>.</p>
 <p>In the example model’s <a href="../files/departure-mode.html">departure time and mode</a> file, for example, work tours change some of the utility coefficients of <code>all</code>:</p>
-<div id="b2ad6fd0" class="cell" data-execution_count="2">
+<div id="f9db06cc" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -775,7 +802,7 @@ div.csl-indent {
 </div>
 </div>
 </div>
-<div id="f061398c" class="cell" data-execution_count="3">
+<div id="3b0e989b" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -787,7 +814,7 @@ div.csl-indent {
 </div>
 </div>
 <p>so work tours are chosen with</p>
-<div id="1f7ace1f" class="cell" data-execution_count="4">
+<div id="098de8bb" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="4">
 <table class="caption-top table table-sm table-striped small">
 <thead>

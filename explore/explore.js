@@ -183,14 +183,14 @@ const here = () => (model.titles[location.hash.slice(1)] ? location.hash.slice(1
 const query = () => search.value.trim().toLowerCase();
 const warningsOf = (node) => model.warnings.filter((w) => w.node === node);
 
-// The columns of the persons, households or land use that a node's page lists
+// The columns of the persons, households or land use, or the accessibility measures, that a node's page lists
 const columnsOf = (node) => {
-  const kinds = { landuse: ["land use"], persons: ["person", "person or household"], households: ["household", "person or household"] }[node];
+  const kinds = { settings: ["accessibility measure"], landuse: ["land use"], persons: ["person", "person or household"], households: ["household", "person or household"] }[node];
   return kinds ? model.columns.filter((c) => kinds.includes(c.kind)) : [];
 };
 
 const cellMatches = (key, words) => Boolean(words) && key?.toLowerCase().includes(words);
-const rowMatches = (row, words) => Boolean(words) && (row.name.toLowerCase().includes(words) || row.values.some((v, i) => v !== null && v !== 0 && cellMatches(row.keys[i], words)));
+const rowMatches = (row, words) => Boolean(words) && (`${row.name} ${row.note ?? ""}`.toLowerCase().includes(words) || row.values.some((v, i) => v !== null && v !== 0 && cellMatches(row.keys[i], words)));
 
 // How many rows of a node's tables mention what is searched
 function matches(node, words) {
@@ -270,7 +270,8 @@ function shade(utility) {
 
 function tableHtml(table, warned, words) {
   const head = table.columns.map((c) => `<th>${escape(c.replaceAll("_", " "))}</th>`).join("");
-  const body = table.rows.map((row) => {
+  const shares = table.kind === "size" && units.share;
+  const body = table.rows.filter((row) => !(shares && row.separate)).map((row) => {
     const cells = row.values.map((_, i) => {
       const { text, shade: utility } = cellValue(table, row, i);
       const warning = warned.get(row.keys[i]);
@@ -278,7 +279,8 @@ function tableHtml(table, warned, words) {
       const tip = warning ? ` data-tip="${escape(`${warning.key} = ${warning.value}: ${warning.message}`)}"` : row.keys[i] ? ` title="${escape(row.keys[i])}"` : "";
       return `<td class="${marks}"${tip}${shade(utility)}>${escape(text)}</td>`;
     });
-    return `<tr class="${rowMatches(row, words) ? "match" : ""}"><th>${escape(row.name)}</th>${cells.join("")}</tr>`;
+    const note = row.note ? `<small>${escape(row.note)}</small>` : "";
+    return `<tr class="${rowMatches(row, words) ? "match" : ""}"><th>${escape(row.name)}${note}</th>${cells.join("")}</tr>`;
   });
   return table.columns.length
     ? `<div class="table-scroll"><table class="coefficients"><thead><tr><th></th>${head}</tr></thead><tbody>${body.join("")}</tbody></table></div>`
@@ -312,9 +314,10 @@ function toolbar(tables) {
   if (tables.some((t) => t.kind === "size")) {
     parts.push(group("Size terms", [button("share", 0, "Weight", !units.share), button("share", 1, "Share of attraction", units.share)]));
   }
+  const formed = model.simulator.departure.terms.some((c) => c.log_cost || c.cost_income_elasticity || c.cost_distance_elasticity);
   const notes = {
     minutes: "Minutes of car time of the same purpose: positive is as bad as that much more driving.",
-    money: "Money at the cost coefficient of the same purpose: positive is as bad as paying that much more.",
+    money: "Money at the cost coefficient of the same purpose: positive is as bad as paying that much more." + (formed ? " It is the linear cost alone, not the other forms of cost." : ""),
     odds: "exp(coefficient): the factor on the odds.",
   };
   const note = unit !== "coefficient" && tables.some((t) => t.kind === "utility") ? `<span class="note">${notes[unit]}</span>` : "";
@@ -329,8 +332,9 @@ function columnTable(node, words) {
     const uses = c.uses.map(([step, key]) => `<a href="#${step}" data-search="${escape(c.name)}">${escape(model.titles[step])}: <code>${escape(key)}</code></a>`);
     return `<tr class="${words && c.name.toLowerCase().includes(words) ? "match" : ""}"><th>${escape(c.name)}</th>${landuse ? `<td>${format(c.total)}</td>` : ""}<td class="uses">${uses.join("") || "–"}</td></tr>`;
   });
-  return `<h4>${landuse ? "Columns, and what uses each" : "Columns that the coefficient files read"}</h4>
-    <div class="table-scroll"><table class="coefficients"><thead><tr><th>column</th>${landuse ? "<th>total</th>" : ""}<th class="uses">used by</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  const title = node === "settings" ? "Accessibility measures, and what uses each" : landuse ? "Columns, and what uses each" : "Columns that the coefficient files read";
+  return `<h4>${title}</h4>
+    <div class="table-scroll"><table class="coefficients"><thead><tr><th>${node === "settings" ? "measure" : "column"}</th>${landuse ? "<th>total</th>" : ""}<th class="uses">used by</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 }
 
 function drawTables(node) {

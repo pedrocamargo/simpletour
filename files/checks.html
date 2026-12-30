@@ -91,7 +91,7 @@ div.csl-indent {
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../files/outputs.html" rel="next">
-<link href="../files/calibration-targets.html" rel="prev">
+<link href="../files/visitors.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -463,6 +463,12 @@ div.csl-indent {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
@@ -511,12 +517,24 @@ div.csl-indent {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -546,6 +564,7 @@ div.csl-indent {
   <li><a href="#errors" id="toc-errors" class="nav-link active" data-scroll-target="#errors">Errors</a></li>
   <li><a href="#warnings" id="toc-warnings" class="nav-link" data-scroll-target="#warnings">Warnings</a></li>
   <li><a href="#the-rules" id="toc-the-rules" class="nav-link" data-scroll-target="#the-rules">The rules</a></li>
+  <li><a href="#impedance" id="toc-impedance" class="nav-link" data-scroll-target="#impedance">Distance and time terms</a></li>
   </ul>
 </nav>
     </div>
@@ -593,7 +612,7 @@ div.csl-indent {
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>warnings <span class="op">=</span> check_model(<span class="st">"demand_model/settings.yml"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><code>key</code> is the key path in the file and <code>value</code> the value as a purpose applies it, so a value of <code>all</code> purposes has a row for every purpose. <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> logs each warning when it loads a model, to the <code>simpletour</code> logger. <a href="../explore/index.html">Explore your model</a> runs the same checks in the browser, without the population.</p>
 <p>The example model has these. Its coefficients were estimated for Toowoomba and are not calibrated for Mount Isa, so these are values to look at first:</p>
-<div id="77962b2b" class="cell" data-execution_count="1">
+<div id="94182e03" class="cell" data-execution_count="1">
 <div class="cell-output cell-output-display" data-execution_count="1">
 <div>
 
@@ -661,11 +680,6 @@ div.csl-indent {
 <section id="the-rules" class="level2">
 <h2 class="anchored" data-anchor-id="the-rules">The rules</h2>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 19%">
-<col style="width: 55%">
-</colgroup>
 <thead>
 <tr class="header">
 <th style="text-align: left;">Parameter</th>
@@ -680,79 +694,119 @@ div.csl-indent {
 <td style="text-align: left;">time should make a mode less attractive</td>
 </tr>
 <tr class="even">
-<td style="text-align: left;"><code>cost</code></td>
-<td style="text-align: left;">zero or positive</td>
-<td style="text-align: left;">money should make a mode less attractive, and values of time divide by it</td>
+<td style="text-align: left;"><code>cost</code>, of any income band</td>
+<td style="text-align: left;">positive, or <code>cost</code> + <code>log_cost</code> zero or positive</td>
+<td style="text-align: left;">the marginal utility of money, <code>cost</code> + <code>log_cost</code> / (1 + payment), should be below 0 at every payment: money should make a mode less attractive, and values of time divide by it</td>
 </tr>
 <tr class="odd">
+<td style="text-align: left;"><code>log_cost</code></td>
+<td style="text-align: left;">positive</td>
+<td style="text-align: left;">money should make a mode less attractive</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="../files/departure-mode.html#cost-forms"><code>cost_income_elasticity</code></a></td>
+<td style="text-align: left;">outside 0 to 1</td>
+<td style="text-align: left;">the value of time would fall with income, or rise faster than it</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="../files/departure-mode.html#cost-forms"><code>cost_distance_elasticity</code></a></td>
+<td style="text-align: left;">below 0, or 1 or more</td>
+<td style="text-align: left;">long trips would be more sensitive to cost, or a longer drive could cost less</td>
+</tr>
+<tr class="even">
 <td style="text-align: left;"><code>transit_boarding</code></td>
 <td style="text-align: left;">positive</td>
 <td style="text-align: left;">changing vehicles should not attract</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>parking_share</code>, <code>passenger_cost_share</code></td>
 <td style="text-align: left;">outside 0 to 1</td>
 <td style="text-align: left;">they are shares of a cost</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">transit wait and walk time over in-vehicle time</td>
 <td style="text-align: left;">outside 1 to 4</td>
 <td style="text-align: left;">waiting and walking are commonly valued at twice the time in vehicle, and a meta-analysis of British studies finds substantially less than that <span class="citation" data-cites="abrantes2011">(<a href="#ref-abrantes2011" role="doc-biblioref">Abrantes and Wardman 2011</a>)</span>; far outside the range, a coefficient is likely wrong</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;">a boarding beyond the first</td>
 <td style="text-align: left;">above 30 minutes in vehicle</td>
 <td style="text-align: left;">it would all but rule out transfers</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;">mode <code>constants</code></td>
 <td style="text-align: left;">beyond ±10</td>
 <td style="text-align: left;">it multiplies the odds of a mode by over 22,000, which all but forces or removes it</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td style="text-align: left;"><code>time_scale</code>, and <code>lot_scale</code> in a model with station access</td>
 <td style="text-align: left;">below 0.1</td>
 <td style="text-align: left;">the kernels work in single precision, so alternatives more than about 87 scaled units below a mode’s best legs drop out</td>
 </tr>
-<tr class="odd">
-<td style="text-align: left;">distance terms of work, school and tour destinations</td>
-<td style="text-align: left;">utility rises with distance anywhere up to 50 km, or both are zero</td>
+<tr class="even">
+<td style="text-align: left;"><code>distance</code> and <code>time</code> terms of work, school and tour destinations and their <a href="#impedance">segments</a>, of any <a href="../files/forms.html">form</a></td>
+<td style="text-align: left;">utility rises with distance anywhere up to 50 km, or with road time anywhere up to 90 minutes</td>
 <td style="text-align: left;">of two equal zones, the farther one should not be the more attractive</td>
 </tr>
+<tr class="odd">
+<td style="text-align: left;">the same terms</td>
+<td style="text-align: left;">neither the distance nor the time term has a coefficient other than zero</td>
+<td style="text-align: left;">distance then acts only through the logsum</td>
+</tr>
 <tr class="even">
+<td style="text-align: left;"><code>same_district</code> of work, school and tour destinations and their segments</td>
+<td style="text-align: left;">beyond ±3</td>
+<td style="text-align: left;">it multiplies the odds of the zones of the home district by over 20</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;"><code>logsum</code> of work, school and tour destinations</td>
 <td style="text-align: left;">outside (0, 1]</td>
 <td style="text-align: left;">it is the scale of the choice of mode and time under the destination: at 0 their times and costs don’t matter, and outside [0, 1] the nested logit is not consistent with utility maximisation <span class="citation" data-cites="benakiva1985 train2009">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span></td>
 </tr>
+<tr class="even">
+<td style="text-align: left;"><a href="../files/tour-destination.html#size"><code>size_scale</code></a></td>
+<td style="text-align: left;">above 1</td>
+<td style="text-align: left;">as the logsum coefficient, outside (0, 1] the choice over zones that group many places is not consistent with utility maximisation <span class="citation" data-cites="benakiva1985">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>)</span></td>
+</tr>
 <tr class="odd">
-<td style="text-align: left;"><code>commute_logsum</code> of work from home and its hybrid tiers, where work is a purpose</td>
-<td style="text-align: left;">positive</td>
-<td style="text-align: left;">the easier the commute, the more workers would work from home</td>
+<td style="text-align: left;">coefficients of <a href="../files/tour-destination.html#size"><code>size_form: separate</code></a></td>
+<td style="text-align: left;">negative</td>
+<td style="text-align: left;">a zone with more of the column should not be less attractive</td>
 </tr>
 <tr class="even">
+<td style="text-align: left;"><code>commute_logsum</code> of work from home and its hybrid tiers, where work is a purpose, of any <a href="../files/forms.html">form</a></td>
+<td style="text-align: left;">utility rises with the logsum anywhere (linear: positive)</td>
+<td style="text-align: left;">the easier the commute, the more workers would work from home</td>
+</tr>
+<tr class="odd">
 <td style="text-align: left;">size terms</td>
 <td style="text-align: left;">no zone can be chosen</td>
 <td style="text-align: left;">their land-use columns total 0, or the zones that have them have no jobs or enrolments</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td style="text-align: left;"><code>person_type</code> shifts of tour frequency</td>
 <td style="text-align: left;">4 or more either way</td>
 <td style="text-align: left;">it multiplies or divides the odds of a tour by 55 or more</td>
 </tr>
-<tr class="even">
-<td style="text-align: left;"><code>tours_so_far</code></td>
-<td style="text-align: left;">positive</td>
+<tr class="odd">
+<td style="text-align: left;"><code>tours_so_far</code>, of any form</td>
+<td style="text-align: left;">utility rises with the tours so far anywhere, from none to the <code>max_tours</code> of all purposes together (linear: positive)</td>
 <td style="text-align: left;">a tour takes time from the next one</td>
 </tr>
-<tr class="odd">
-<td style="text-align: left;"><code>accessibility</code> of tour frequency</td>
-<td style="text-align: left;">negative</td>
+<tr class="even">
+<td style="text-align: left;"><code>accessibility</code> of tour frequency, of any form</td>
+<td style="text-align: left;">utility falls as the logsum rises anywhere (linear: negative)</td>
 <td style="text-align: left;">easier travel should not mean fewer tours</td>
 </tr>
+<tr class="odd">
+<td style="text-align: left;"><code>location.impedance</code> of stops, of the kinds of mode of the model (station access makes none)</td>
+<td style="text-align: left;">zero</td>
+<td style="text-align: left;">stops would ignore how far out of the way they are</td>
+</tr>
 <tr class="even">
-<td style="text-align: left;"><code>location.impedance</code> of stops</td>
-<td style="text-align: left;">zero, for the stops of a kind of mode of the model (station access makes none)</td>
-<td style="text-align: left;">stops would ignore how far out of the way they are (positive values are errors)</td>
+<td style="text-align: left;">the same terms, of any form</td>
+<td style="text-align: left;">utility rises with the detour anywhere up to 90 minutes (car and transit) or 50 km (walk and bike); a positive <code>linear</code>, <code>log</code> or <code>box_cox</code> value is an error</td>
+<td style="text-align: left;">of two stops, the one farther out of the way should not be the more attractive</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;"><code>candidates</code> of a station-access mode</td>
@@ -781,6 +835,19 @@ div.csl-indent {
 </tr>
 </tbody>
 </table>
+</section>
+<section id="impedance" class="level2">
+<h2 class="anchored" data-anchor-id="impedance">Distance and time terms</h2>
+<p>Each term is checked on its own, at every 0.1 km from 0 to 50 km or every 0.1 minute from 0 to 90 minutes, so a time term that rises is warned of even where the distance term falls. The warning gives the range over which the utility of the term rises, such as <code>farther zones are more attractive beyond 10 km</code> for the <code>shopping.distance</code> of</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>tour_destination.yml (part)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="tour_destination.yml (part)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">shopping</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">distance</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> spline</span><span class="kw">,</span><span class="at"> </span><span class="fu">knots</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">2</span><span class="kw">,</span><span class="at"> </span><span class="dv">10</span><span class="kw">],</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">-0.5</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.1</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.02</span><span class="kw">]}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A flat stretch, such as a spline with a last value of 0, is not a rise. A band with a higher value than the one below it is, and is reported at its edge, for example <code>from 4.9 to 5 km</code>.</p>
+<p>The terms that a segment of <code>segments</code> gives are checked the same way, with the key of the segment, such as <code>shopping.segments.values.0.distance</code>. A segment is also warned of where its own terms, with those of the entry for the ones it leaves out, are all zero.</p>
 
 
 
@@ -1326,8 +1393,8 @@ Train, Kenneth E. 2009. <em>Discrete Choice Methods with Simulation</em>. 2nd ed
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../files/calibration-targets.html" class="pagination-link" aria-label="Calibration targets">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Calibration targets</span>
+      <a href="../files/visitors.html" class="pagination-link" aria-label="Visitors">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Visitors</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

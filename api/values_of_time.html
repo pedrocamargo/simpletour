@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -588,17 +612,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="simpletour.values_of_time" class="level1">
 <h1>values_of_time</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>values_of_time(model)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>values_of_time(model, <span class="op">*</span>, cost<span class="op">=</span><span class="va">None</span>, distance<span class="op">=</span><span class="va">None</span>, income<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The values of time that the departure-time and mode coefficients imply, by purpose and income band</p>
-<p>Of a model’s current coefficients, or of those of its files, without the population. Each per-minute term of <code>utility</code> in <code>departure_mode.yml</code>, over its <code>cost</code> term, in currency per hour: <code>car_time</code>, <code>car_passenger_time</code>, <code>transit_ivt</code>, <code>transit_wait</code>, <code>transit_walk</code>, <code>walk_time</code>, <code>bike_time</code> and <code>access_car_time</code>. Then <code>transit_boarding_minutes</code>: a boarding beyond the first, in minutes of transit in-vehicle time. The terms are by kind of mode, shared by the modes of a kind: <code>bike_time</code> is that of a bike, of an e-bike and of the bike leg of bike-and-ride.</p>
+<p>Of a model’s current coefficients, or of those of its files, without the population. Each per-minute term of <code>utility</code> in <code>departure_mode.yml</code>, over the marginal utility of money, in currency per hour: <code>car_time</code>, <code>car_passenger_time</code>, <code>transit_ivt</code>, <code>transit_wait</code>, <code>transit_walk</code>, <code>walk_time</code>, <code>bike_time</code> and <code>access_car_time</code>. Then <code>transit_boarding_minutes</code>: a boarding beyond the first, in minutes of transit in-vehicle time. The terms are by kind of mode, shared by the modes of a kind: <code>bike_time</code> is that of a bike, of an e-bike and of the bike leg of bike-and-ride.</p>
+<p>The marginal utility of money is that of one more unit of currency of a payment of <code>cost</code>, on a leg of <code>distance</code>, of a household of <code>income</code>: by default a payment of 0, so <code>cost + log_cost</code>, at <code>cost_distance_reference</code> and <code>income_reference</code>. Arrays give the values at points: they broadcast together.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 5%">
-<col style="width: 20%">
-<col style="width: 65%">
-<col style="width: 8%">
+<col style="width: 6%">
+<col style="width: 17%">
+<col style="width: 68%">
+<col style="width: 7%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -615,6 +640,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>A model, or its settings file, which this reads with the land use and coefficient files.</td>
 <td><em>required</em></td>
 </tr>
+<tr class="even">
+<td>cost</td>
+<td>float or array of float</td>
+<td>The payment in currency at which <code>log_cost</code> counts; by default 0.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="odd">
+<td>distance</td>
+<td>float or array of float</td>
+<td>The road distance in km of the leg, for <code>cost_distance_elasticity</code>; by default <code>cost_distance_reference</code>.</td>
+<td><code>None</code></td>
+</tr>
+<tr class="even">
+<td>income</td>
+<td>float or array of float</td>
+<td>The household’s income in its unit, for <code>cost_income_elasticity</code>.</td>
+<td><code>None</code></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -622,9 +665,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 3%">
-<col style="width: 8%">
-<col style="width: 87%">
+<col style="width: 2%">
+<col style="width: 5%">
+<col style="width: 91%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -637,7 +680,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td>pandas.DataFrame</td>
-<td>By purpose (index) and term (columns). Where <code>cost</code> differs between the bands of <code>population.income_bands</code>, by purpose and <code>income_band</code> (from 1), each band over its own cost.</td>
+<td>By purpose (index) and term (columns). Where <code>cost</code> differs between the bands of <code>population.income_bands</code>, by purpose and <code>income_band</code> (from 1), each band over its own cost. For each of <code>cost</code>, <code>distance</code> and <code>income</code> given as an array, the index has a level of its name, and a row per point.</td>
 </tr>
 </tbody>
 </table>

@@ -455,6 +455,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../examples/out_of_home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../examples/trips_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trips and demand matrices</span></a>
   </div>
@@ -491,6 +497,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">Parameter views</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/utility_forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Utility forms</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -510,15 +522,65 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation and calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/estimation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Estimating from a survey</span></a>
+  <a href="../examples/estimation_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A survey for estimation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_departure_mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating departure hours and modes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_cost_elasticities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating the elasticities of cost</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_usual_locations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating usual locations and car ownership</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_destinations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating destinations and distance forms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_box_cox.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating a Box-Cox power</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_survey_terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Pooling surveys with terms of their own</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_large_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating on a large survey</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link">
@@ -576,7 +638,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>For each purpose, a chain of binary logits decides whether a person makes a first tour, then another, up to the purpose’s maximum. Purposes are chosen in the order of the settings, so tours already chosen enter the later ones. A logsum links tour-making to accessibility: for work and education, the mode and departure-time logsum from home to the person’s usual location (persons without one, such as those who work from home, make no such tours); for the other purposes, the destination logsum of the home zone.</p>
-<div id="e5d738cc" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:41:10.622384Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:41:10.621771Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:41:11.494387Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:41:11.493741Z&quot;}}" data-execution_count="1">
+<div id="453640eb" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:54:22.755209Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:54:22.755090Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:54:23.463700Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:54:23.462519Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
@@ -592,7 +654,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="run" class="level2">
 <h2 class="anchored" data-anchor-id="run">Run</h2>
 <p>The model runs from the run module of its project (<a href="../setup.html">setting up a model</a>). The tours are those of its last iteration, less any without an available destination or mode.</p>
-<div id="cb2af470" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:41:11.497552Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:41:11.497224Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:41:42.801420Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:41:42.800997Z&quot;}}" data-execution_count="2">
+<div id="335a2af4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:54:23.465216Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:54:23.464951Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:54:51.079224Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:54:51.078289Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -608,7 +670,7 @@ tour_frequency.yml: education.person_type.full_time_worker = -4.197: multiplies 
 tour_frequency.yml: education.person_type.university_student = -4.197: multiplies the odds of a tour by 0.015</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>17,866 tours, 1.08 per person</code></pre>
+<pre><code>17,993 tours, 1.09 per person</code></pre>
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <div>
@@ -691,7 +753,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <section id="rates-by-person-type" class="level2">
 <h2 class="anchored" data-anchor-id="rates-by-person-type">Rates by person type</h2>
 <p>Tours per person and day, by the <code>person_type</code> that the model gives each person in <code>model.persons</code>.</p>
-<div id="d5990c09" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:41:42.804516Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:41:42.804239Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:41:42.838958Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:41:42.838589Z&quot;}}" data-execution_count="3">
+<div id="b39070f1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:54:51.080436Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:54:51.080305Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:54:51.106154Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:54:51.105574Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>types <span class="op">=</span> model.persons.set_index(<span class="st">"person_id"</span>).person_type</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>kind <span class="op">=</span> types.loc[tours.person_id].to_numpy()</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>persons <span class="op">=</span> types.value_counts(sort<span class="op">=</span><span class="va">False</span>)</span>
@@ -731,20 +793,20 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <th data-quarto-table-cell-role="th">full_time_worker</th>
 <td>0.751</td>
 <td>0.002</td>
-<td>0.083</td>
+<td>0.084</td>
 <td>0.056</td>
 <td>0.058</td>
-<td>0.106</td>
+<td>0.113</td>
 <td>7170</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">part_time_worker</th>
 <td>0.629</td>
 <td>0.016</td>
-<td>0.246</td>
+<td>0.247</td>
 <td>0.126</td>
 <td>0.130</td>
-<td>0.192</td>
+<td>0.202</td>
 <td>1657</td>
 </tr>
 <tr class="odd">
@@ -754,17 +816,17 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <td>0.283</td>
 <td>0.134</td>
 <td>0.136</td>
-<td>0.238</td>
+<td>0.256</td>
 <td>492</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">non_worker</th>
 <td>0.000</td>
 <td>0.038</td>
-<td>0.384</td>
-<td>0.195</td>
+<td>0.385</td>
+<td>0.197</td>
 <td>0.276</td>
-<td>0.240</td>
+<td>0.245</td>
 <td>1596</td>
 </tr>
 <tr class="odd">
@@ -772,9 +834,9 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <td>0.000</td>
 <td>0.000</td>
 <td>0.062</td>
-<td>0.234</td>
+<td>0.236</td>
 <td>0.266</td>
-<td>0.234</td>
+<td>0.221</td>
 <td>822</td>
 </tr>
 <tr class="even">
@@ -784,7 +846,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <td>0.193</td>
 <td>0.046</td>
 <td>0.085</td>
-<td>0.153</td>
+<td>0.155</td>
 <td>457</td>
 </tr>
 <tr class="odd">
@@ -794,17 +856,17 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 <td>0.084</td>
 <td>0.045</td>
 <td>0.055</td>
-<td>0.097</td>
+<td>0.102</td>
 <td>2619</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">preschool</th>
 <td>0.000</td>
 <td>0.066</td>
-<td>0.512</td>
+<td>0.513</td>
 <td>0.060</td>
 <td>0.153</td>
-<td>0.180</td>
+<td>0.193</td>
 <td>1675</td>
 </tr>
 </tbody>
@@ -813,7 +875,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 </div>
 </div>
-<div id="2db02eb4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:41:42.843043Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:41:42.842372Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:41:43.397588Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:41:43.396622Z&quot;}}" data-execution_count="4">
+<div id="5d8d9980" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:54:51.107167Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:54:51.107062Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:54:51.473219Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:54:51.472512Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> rates.plot.barh(stacked<span class="op">=</span><span class="va">True</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.5</span>), width<span class="op">=</span><span class="fl">0.8</span>, colormap<span class="op">=</span><span class="st">"tab10"</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>ax.invert_yaxis()</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(title<span class="op">=</span><span class="st">"Tours per person and day, by purpose"</span>, xlabel<span class="op">=</span><span class="st">"tours"</span>, ylabel<span class="op">=</span><span class="st">""</span>)</span>
@@ -829,7 +891,7 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </section>
 <section id="tours-per-person" class="level2">
 <h2 class="anchored" data-anchor-id="tours-per-person">Tours per person</h2>
-<div id="08cc6702" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:41:43.399638Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:41:43.398799Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:41:43.601735Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:41:43.600798Z&quot;}}" data-execution_count="5">
+<div id="979315fe" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:54:51.474686Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:54:51.474200Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:54:51.616007Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:54:51.615303Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>count <span class="op">=</span> tours.person_id.value_counts().reindex(types.index, fill_value<span class="op">=</span><span class="dv">0</span>)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>daily <span class="op">=</span> pd.crosstab(types.to_numpy(), np.minimum(count.to_numpy(), <span class="dv">4</span>), normalize<span class="op">=</span><span class="st">"index"</span>).reindex(persons.index)</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>daily <span class="op">=</span> daily.rename(columns<span class="op">=</span>{<span class="dv">4</span>: <span class="st">"4+"</span>})</span>

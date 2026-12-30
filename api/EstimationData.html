@@ -71,7 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../api/Spec.html" rel="next">
-<link href="../api/estimation_data_functions.html" rel="prev">
+<link href="../api/visitor_tours.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -598,10 +622,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    loglike,</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    finish<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    floors<span class="op">=</span><span class="bu">dict</span>(),</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    _usual<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    _needs<span class="op">=</span><span class="bu">dict</span>(),</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    _write<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    _usual<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    _terms<span class="op">=</span><span class="bu">dict</span>(),</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    _powers<span class="op">=</span><span class="bu">dict</span>(),</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    _survey<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>What every data function returns.</p>
-<p>A key is a dotted key of the coefficient file, such as <code>utility.all.walk_time</code>.</p>
+<p>A key is a dotted key of the coefficient file, such as <code>utility.all.walk_time</code>. The power of a <code>box_cox</code> term is a key too, that of the term followed by <code>.power</code>, such as <code>distance.walk.power</code>.</p>
 <section id="attributes" class="level2 doc-section doc-section-attributes">
 <h2 class="doc-section doc-section-attributes anchored" data-anchor-id="attributes">Attributes</h2>
 <table class="caption-top table">
@@ -1202,8 +1231,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../api/estimation_data_functions.html" class="pagination-link" aria-label="Data functions">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Data functions</span>
+      <a href="../api/visitor_tours.html" class="pagination-link" aria-label="visitor_tours">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">visitor_tours</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

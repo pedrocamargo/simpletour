@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -606,9 +630,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-section doc-section-attributes anchored" data-anchor-id="attributes">Attributes</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 19%">
-<col style="width: 13%">
-<col style="width: 66%">
+<col style="width: 15%">
+<col style="width: 10%">
+<col style="width: 74%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -646,7 +670,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>raw</td>
 <td>object</td>
-<td>Biogeme’s own results object, or SciPy’s <code>OptimizeResult</code> of <code>estimate_usual_location</code>.</td>
+<td>Biogeme’s own results object, or SciPy’s <code>OptimizeResult</code> of <code>estimate_usual_location</code> and of <code>estimate</code> with <code>rows_at_a_time</code>.</td>
 </tr>
 <tr class="odd">
 <td>data</td>
@@ -676,7 +700,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="simpletour.estimation.Result.write">write</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>write(folder)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Write the estimates into the coefficient files of <code>folder</code>, and give the model that folder</p>
-<p>Copies the model’s coefficient files into <code>folder</code> if it has none, then sets each key of <code>values</code> in the file of the data, with six significant digits; a key under <code>all</code> also removes that key from the purposes’ own entries. The files it edits lose their comments. It then loads the folder and compares every written key with the loaded coefficients: a difference raises. A write that raises leaves the file as it was. A write that succeeds loads the folder into the model (<code>load_coefficients</code>), so that the next data function reads the estimates.</p>
+<p>Copies the model’s coefficient files into <code>folder</code> if it has none, then sets each key of <code>values</code> in the file of the data, with six significant digits; a key under <code>all</code> also removes that key from the purposes’ own entries. A distance or time term of a location choice is written as a whole, and <code>segments</code> with all of its segments, into the entry of the purpose or level. The files it edits lose their comments. It then loads the folder and compares every written key with the loaded coefficients: a difference raises. A write that raises leaves the file as it was. A write that succeeds loads the folder into the model (<code>load_coefficients</code>), so that the next data function reads the estimates.</p>
 <p>The likelihood held the model’s coefficients, and the files must hold the same. It raises before writing where the two differ in what <code>calibrate</code> moves.</p>
 
 

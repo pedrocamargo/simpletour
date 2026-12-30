@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -590,15 +614,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>model_diagram</h1>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>model_diagram(model, <span class="op">*</span>, links<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The steps of a demand model, in the order they run, and the files that feed them, as a Mermaid flowchart</p>
-<p>Of a model’s current coefficients, or of those of its files, without the population. Each node is named after the file or step it stands for: the inputs <code>settings</code>, <code>landuse</code>, <code>households</code>, <code>persons</code>, <code>centroids</code> (when the model has a centroids table) and <code>skims</code>; the steps <code>logsums</code>, <code>work_location</code>, <code>school_location</code>, <code>car_ownership</code>, <code>tour_frequency</code>, <code>tour_destination</code>, <code>departure_mode</code>, <code>stops</code> and <code>trips</code>; and <code>assignment</code>, the assignment and skimming of the code around the model, whose congested skims feed the next iteration. The steps are grouped into the long-term and short-term decisions.</p>
+<p>Of a model’s current coefficients, or of those of its files, without the population. Each node is named after the file or step it stands for: the inputs <code>settings</code>, <code>landuse</code>, <code>households</code>, <code>persons</code>, <code>centroids</code> (when the model has a centroids table) and <code>skims</code>; the steps <code>logsums</code>, <code>work_location</code>, <code>school_location</code>, <code>car_ownership</code>, <code>tour_frequency</code>, <code>tour_destination</code>, <code>departure_mode</code>, <code>stops</code>, <code>out_of_home</code> (where the model has it) and <code>trips</code>; and <code>assignment</code>, the assignment and skimming of the code around the model, whose congested skims feed the next iteration. The steps are grouped into the long-term and short-term decisions.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
+<col style="width: 3%">
+<col style="width: 12%">
+<col style="width: 79%">
 <col style="width: 5%">
-<col style="width: 18%">
-<col style="width: 69%">
-<col style="width: 7%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -618,7 +642,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>links</td>
 <td>mapping of str to str</td>
-<td>URLs by node name. Each of these nodes becomes a link, so a page can make the diagram a map of its pages.</td>
+<td>URLs by node name. Each of these nodes becomes a link, so a page can make the diagram a map of its pages; a link to <code>centroids</code> or <code>out_of_home</code> in a model without them is left out.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>

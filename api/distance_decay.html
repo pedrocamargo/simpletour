@@ -424,6 +424,12 @@ window.Quarto = {
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -438,6 +444,12 @@ window.Quarto = {
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -478,6 +490,18 @@ window.Quarto = {
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -619,7 +643,7 @@ window.Quarto = {
 <h1>distance_decay</h1>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>distance_decay(model, distances<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>How the pull of a destination falls with distance, for every destination choice of a model</p>
-<p>Of a model’s current coefficients, or of those of its files, without the population. Each value is <span class="math inline">\(\exp(\beta_\text{linear}\,d + \beta_\text{log} \ln(1 + d))\)</span> of the choice’s <code>distance</code> coefficients at road distance <span class="math inline">\(d\)</span>: 1 at 0 km, and below 1 the factor by which distance multiplies a zone’s odds of being chosen against an equal zone next door. The logsum, size, intrazonal and zone terms of the choices are left out.</p>
+<p>Of a model’s current coefficients, or of those of its files, without the population. Each value is <span class="math inline">\(\exp(f(d) - f(0))\)</span> of the choice’s <code>distance</code> term <span class="math inline">\(f\)</span>, of any form, at road distance <span class="math inline">\(d\)</span>: 1 at 0 km, and below 1 the factor by which distance multiplies a zone’s odds of being chosen against an equal zone next door. The logsum, size, intrazonal, zone and road time terms of the choices, and their segments, are left out; of a term with <code>by</code>, the own term is drawn.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">

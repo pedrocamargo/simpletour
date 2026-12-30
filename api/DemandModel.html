@@ -70,7 +70,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
-<link href="../api/SkimStore.html" rel="next">
+<link href="../api/VisitorModel.html" rel="next">
 <link href="../api/index.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -584,6 +608,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#simpletour.DemandModel.choose_tours" id="toc-simpletour.DemandModel.choose_tours" class="nav-link" data-scroll-target="#simpletour.DemandModel.choose_tours">choose_tours</a></li>
   <li><a href="#simpletour.DemandModel.choose_departure_and_mode" id="toc-simpletour.DemandModel.choose_departure_and_mode" class="nav-link" data-scroll-target="#simpletour.DemandModel.choose_departure_and_mode">choose_departure_and_mode</a></li>
   <li><a href="#simpletour.DemandModel.choose_stops" id="toc-simpletour.DemandModel.choose_stops" class="nav-link" data-scroll-target="#simpletour.DemandModel.choose_stops">choose_stops</a></li>
+  <li><a href="#simpletour.DemandModel.choose_out_of_home" id="toc-simpletour.DemandModel.choose_out_of_home" class="nav-link" data-scroll-target="#simpletour.DemandModel.choose_out_of_home">choose_out_of_home</a></li>
   <li><a href="#simpletour.DemandModel.build_trips" id="toc-simpletour.DemandModel.build_trips" class="nav-link" data-scroll-target="#simpletour.DemandModel.build_trips">build_trips</a></li>
   <li><a href="#simpletour.DemandModel.trip_matrices" id="toc-simpletour.DemandModel.trip_matrices" class="nav-link" data-scroll-target="#simpletour.DemandModel.trip_matrices">trip_matrices</a></li>
   <li><a href="#simpletour.DemandModel.mode_logsums" id="toc-simpletour.DemandModel.mode_logsums" class="nav-link" data-scroll-target="#simpletour.DemandModel.mode_logsums">mode_logsums</a></li>
@@ -668,7 +693,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><span id="simpletour.DemandModel.vot_bands">vot_bands</span></td>
-<td>The VoT bands: the income bands where <code>cost</code> in departure_mode.yml differs between them, else 1</td>
+<td>The VoT bands: the income bands where <code>cost</code> in departure_mode.yml differs between them or a purpose has</td>
 </tr>
 <tr class="even">
 <td><span id="simpletour.DemandModel.zone_ids">zone_ids</span></td>
@@ -703,14 +728,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>The tours, one row per tour, with the columns of <a href="../files/outputs.html#tours">Outputs</a></td>
 </tr>
 <tr class="even">
+<td><span id="simpletour.DemandModel.out_of_home_tours">out_of_home_tours</span></td>
+<td>The out-of-home tours, one row per tour, with the columns of</td>
+</tr>
+<tr class="odd">
 <td><span id="simpletour.DemandModel.trips">trips</span></td>
 <td>The trips of the tours, one row per trip, with the columns of <a href="../files/outputs.html#trips">Outputs</a></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><span id="simpletour.DemandModel.households">households</span></td>
 <td>The households and their cars, with the columns of <a href="../files/outputs.html#households">Outputs</a></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><span id="simpletour.DemandModel.persons">persons</span></td>
 <td>The persons and their usual locations, with the columns of <a href="../files/outputs.html#persons">Outputs</a></td>
 </tr>
@@ -737,7 +766,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><a href="#simpletour.DemandModel.run_short_term">run_short_term</a></td>
-<td>The tours, their destinations, departure times, modes and stops, and the trips</td>
+<td>The tours, their destinations, departure times, modes and stops, the out-of-home tours and the trips</td>
 </tr>
 <tr class="even">
 <td><a href="#simpletour.DemandModel.load_long_term_decisions">load_long_term_decisions</a></td>
@@ -756,54 +785,58 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>The stops of every tour, on the way out and back</td>
 </tr>
 <tr class="even">
-<td><a href="#simpletour.DemandModel.build_trips">build_trips</a></td>
-<td>The trips of the tours</td>
+<td><a href="#simpletour.DemandModel.choose_out_of_home">choose_out_of_home</a></td>
+<td>The out-of-home tours from the primary destination of the tours of the anchor purposes of out_of_home.yml,</td>
 </tr>
 <tr class="odd">
+<td><a href="#simpletour.DemandModel.build_trips">build_trips</a></td>
+<td>The trips of the tours and the out-of-home tours</td>
+</tr>
+<tr class="even">
 <td><a href="#simpletour.DemandModel.trip_matrices">trip_matrices</a></td>
 <td>Trip matrices of one period by assignment class, float64 over <code>centroid_ids</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#simpletour.DemandModel.mode_logsums">mode_logsums</a></td>
 <td>The mode choice logsums of a purpose: those of departure time and mode, on the current skims and lot prices</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#simpletour.DemandModel.person_logsums">person_logsums</a></td>
 <td>The expected tours of every person and the utility of a tour, by purpose, which <code>consumer_surplus</code> compares</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#simpletour.DemandModel.zone_accessibility">zone_accessibility</a></td>
 <td>The utility of a tour by home zone and logsum segment, in minutes of car time, on the current skims</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#simpletour.DemandModel.summary">summary</a></td>
 <td>Tours, trips, distances and parking payments by purpose, mode and period</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#simpletour.DemandModel.elasticities">elasticities</a></td>
 <td>The arc elasticities of the model’s choices to its level of service and prices, on fixed skims</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#simpletour.DemandModel.write_outputs">write_outputs</a></td>
 <td>Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#simpletour.DemandModel.save_state">save_state</a></td>
 <td>Write the shadow prices and the candidate stations, for <code>load_state</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#simpletour.DemandModel.load_state">load_state</a></td>
 <td>Take the shadow prices, lot prices and candidate stations that <code>save_state</code> wrote</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#simpletour.DemandModel.calibrate">calibrate</a></td>
 <td>Adjust the coefficients until the model reproduces the targets on the current skims</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><a href="#simpletour.DemandModel.write_coefficients">write_coefficients</a></td>
 <td>Write the coefficient files with the model’s current values</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><a href="#simpletour.DemandModel.load_coefficients">load_coefficients</a></td>
 <td>Take the coefficient files of a folder in place of those of the settings</td>
 </tr>
@@ -825,8 +858,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="simpletour.DemandModel.run_short_term" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.run_short_term">run_short_term</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>run_short_term()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The tours, their destinations, departure times, modes and stops, and the trips</p>
-<p>Calls <code>choose_tours</code>, <code>choose_departure_and_mode</code>, <code>choose_stops</code> and <code>build_trips</code>. The long-term decisions must have been made or loaded.</p>
+<p>The tours, their destinations, departure times, modes and stops, the out-of-home tours and the trips</p>
+<p>Calls <code>choose_tours</code>, <code>choose_departure_and_mode</code>, <code>choose_stops</code>, <code>choose_out_of_home</code> and <code>build_trips</code>. The long-term decisions must have been made or loaded.</p>
 </section>
 <section id="simpletour.DemandModel.load_long_term_decisions" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.load_long_term_decisions">load_long_term_decisions</h3>
@@ -884,14 +917,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>choose_stops()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The stops of every tour, on the way out and back</p>
 </section>
+<section id="simpletour.DemandModel.choose_out_of_home" class="level3">
+<h3 class="anchored" data-anchor-id="simpletour.DemandModel.choose_out_of_home">choose_out_of_home</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>choose_out_of_home()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The out-of-home tours from the primary destination of the tours of the anchor purposes of out_of_home.yml, with their purposes, destinations, hours and modes; none without the file</p>
+</section>
 <section id="simpletour.DemandModel.build_trips" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.build_trips">build_trips</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>build_trips()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The trips of the tours</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>build_trips()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The trips of the tours and the out-of-home tours</p>
 </section>
 <section id="simpletour.DemandModel.trip_matrices" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.trip_matrices">trip_matrices</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>trip_matrices(period, classes<span class="op">=</span><span class="va">None</span>, <span class="op">*</span>, by_vot_band<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>trip_matrices(period, classes<span class="op">=</span><span class="va">None</span>, <span class="op">*</span>, by_vot_band<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Trip matrices of one period by assignment class, float64 over <code>centroid_ids</code></p>
 <p>A class holds the trips of the modes that name it in <code>assignment</code> and, for a station-access mode, its trips between home and the station where it names it in <code>access_assignment</code>. A class that <code>car_driver</code> feeds holds vehicle trips, one that <code>car_passenger</code>, transit, <code>walk</code> or <code>bike</code> feeds person trips. The <code>access_assignment</code> of a <code>kiss_and_ride</code> mode holds the two trips, from home to the station and back, of the unsimulated driver of each leg.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
@@ -960,7 +998,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.mode_logsums" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.mode_logsums">mode_logsums</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>mode_logsums(purpose)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>mode_logsums(purpose)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The mode choice logsums of a purpose: those of departure time and mode, on the current skims and lot prices</p>
 <p>float32 (origin zone, logsum segment, destination zone), a read-only copy, with the zones in <code>zone_ids</code> order. The logsum segments: 0 no car, 1 fewer cars than adults, 2 at least one car per adult, then 3 and 4 as 1 and 2 for persons under the driving age. Where person types have fares of their own, these five are repeated for each distinct fare, the general one first; where <code>cost</code> in departure_mode.yml differs between income bands, those of the fares are repeated for each band: segment ((band - 1) * fares + fare) * 5 + the segment of the car sufficiency, with the bands from 1 and the fares from 0.</p>
 <p>The steps compute the logsums as they reach them, for as many purposes at a time as fit in the settings’ <code>logsum_memory</code>. This computes those of the purpose’s group, unless they are held. After a run, the lot prices are those that the run ended with, which the next run starts from; the run’s own choices read the logsums of the prices it started from.</p>
@@ -988,7 +1026,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.person_logsums" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.person_logsums">person_logsums</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>person_logsums()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>person_logsums()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The expected tours of every person and the utility of a tour, by purpose, which <code>consumer_surplus</code> compares</p>
 <p>Expectations on the current skims, lot prices and long-term decisions, with nothing drawn: after <code>run</code>, <code>run_long_term</code> or <code>load_long_term_decisions</code>, which with <code>load_state</code> give them without simulating. It costs a pass of the logsums, which the steps compute as they reach them, and leaves the choices as they are. The utility of a tour is in the units of the departure-time and mode choice, converted to minutes of car time and to currency: only its differences between runs with the same coefficients mean anything. The Welfare and accessibility page of the documentation (https://pedrocamargo.github.io/simpletour/concepts/welfare.html) defines it.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
@@ -1018,9 +1056,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.zone_accessibility" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.zone_accessibility">zone_accessibility</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>zone_accessibility()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>zone_accessibility()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The utility of a tour by home zone and logsum segment, in minutes of car time, on the current skims</p>
-<p>That of <code>person_logsums</code> for each purpose without a usual location: its tour destination logsum over the logsum coefficient, or, for a purpose with <code>logsum: 0</code> in tour_destination.yml, the mean of its destination logsums over the destination probabilities. It needs no long-term decisions.</p>
+<p>That of <code>person_logsums</code> for each purpose without a usual location: its tour destination logsum over the logsum coefficient, or, for a purpose with <code>logsum: 0</code> in tour_destination.yml, the mean of its destination logsums over the destination probabilities. It needs no long-term decisions. The destination terms are the entry’s own, with its <code>segments</code> by car sufficiency and, where the parts have an income band, by income band.</p>
 <section id="returns-2" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-2">Returns</h4>
 <table class="caption-top table">
@@ -1048,7 +1086,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.summary" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.summary">summary</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>summary()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>summary()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Tours, trips, distances and parking payments by purpose, mode and period</p>
 <p>The table that <a href="../api/compare.html#simpletour.compare"><code>compare</code></a> compares between runs. A trip’s distance is the road distance of its period between its ends, and for a trip of a walk or bike mode the walk or bike distance, both on the current skims.</p>
 <section id="returns-3" class="level4 doc-section doc-section-returns">
@@ -1078,7 +1116,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.elasticities" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.elasticities">elasticities</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>elasticities(tests<span class="op">=</span><span class="va">None</span>, <span class="op">*</span>, change<span class="op">=</span><span class="fl">0.1</span>, long_term<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>elasticities(tests<span class="op">=</span><span class="va">None</span>, <span class="op">*</span>, change<span class="op">=</span><span class="fl">0.1</span>, long_term<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The arc elasticities of the model’s choices to its level of service and prices, on fixed skims</p>
 <p>Each test changes one input by the factor <code>1 + change</code>, runs the short-term steps and takes the summary. The base is the same steps on the unchanged inputs, and every run starts from the same lot prices and long-term decisions, so that only the changed input differs. Where lot prices still move, the base is therefore not exactly the summary of the run before. The skims are fixed: these are the demand model’s own responses, without the change of congestion, so a test with feedback is a scenario run and <a href="../api/compare.html#simpletour.compare"><code>compare</code></a>. The model ends as it began: its skims, settings, land use, long-term decisions, shadow and lot prices, tours and trips.</p>
 <section id="parameters-4" class="level4 doc-section doc-section-parameters">
@@ -1147,9 +1185,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.write_outputs" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.write_outputs">write_outputs</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>write_outputs(folder, <span class="op">*</span>, iteration<span class="op">=</span><span class="va">None</span>, logsums<span class="op">=</span><span class="va">False</span>, summary<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>write_outputs(folder, <span class="op">*</span>, iteration<span class="op">=</span><span class="va">None</span>, logsums<span class="op">=</span><span class="va">False</span>, summary<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Write tours.parquet, trips.parquet, household_choices.parquet and person_choices.parquet</p>
-<p>The tables of <code>tours</code>, <code>trips</code>, <code>households</code> and <code>persons</code>, which <code>run()</code> fills, with the seed of the settings in their metadata. Purposes, modes, periods and classes are dictionary columns.</p>
+<p>The tables of <code>tours</code>, <code>trips</code>, <code>households</code> and <code>persons</code>, which <code>run()</code> fills, with the seed of the settings in their metadata. Purposes, modes, periods and classes are dictionary columns. A model with out-of-home tours also writes out_of_home_tours.parquet, the table of <code>out_of_home_tours</code>.</p>
 <section id="parameters-5" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
 <table class="caption-top table">
@@ -1198,7 +1236,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.save_state" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.save_state">save_state</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>save_state(path)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>save_state(path)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Write the shadow prices and the candidate stations, for <code>load_state</code></p>
 <p>Call it after the skims are set: it fixes the candidate stations if they aren’t yet. The skims are not in it: save them with <code>skims.save</code>, or keep those of the assignment.</p>
 <section id="parameters-6" class="level4 doc-section doc-section-parameters">
@@ -1231,7 +1269,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.load_state" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.load_state">load_state</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>load_state(path, <span class="op">*</span>, warm_start<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>load_state(path, <span class="op">*</span>, warm_start<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Take the shadow prices, lot prices and candidate stations that <code>save_state</code> wrote</p>
 <p>The state must have been saved with the seed of these settings, as a base and its scenarios share their seed. The skims are the caller’s to set, before or after.</p>
 <section id="parameters-7" class="level4 doc-section doc-section-parameters">
@@ -1270,19 +1308,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.calibrate" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.calibrate">calibrate</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>calibrate(targets_path, <span class="op">*</span>, max_iterations<span class="op">=</span><span class="dv">10</span>, tolerance<span class="op">=</span><span class="fl">0.01</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>calibrate(targets_path, <span class="op">*</span>, max_iterations<span class="op">=</span><span class="dv">10</span>, tolerance<span class="op">=</span><span class="fl">0.01</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Adjust the coefficients until the model reproduces the targets on the current skims</p>
-<p>Each iteration makes every choice, then moves the constants, the hour and duration terms and the scale of the distance terms of each target towards it, by the change of its log-odds or log ratio, no step longer than 2 in logs. The rule of each target, and what calibration leaves alone, are on the page Calibration targets of the documentation (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).</p>
-<p>Long-term decisions that were loaded stay as they are, and each iteration makes the short-term choices only. Targets of car ownership, of work from home and of the distances to work and school raise a ValueError then.</p>
+<p>Each iteration makes every choice, then moves the constants, the hour, duration and same-district terms, the stop purpose weights, the scale of the distance terms of the location choices and the slope of a mode’s <code>distance</code> term towards their targets, by the change of each target’s log-odds or log ratio, no step longer than 2 in logs. Targets are of tours or of trips. The rule of each, and what calibration leaves alone, are on the page Calibration targets of the documentation (https://pedrocamargo.github.io/simpletour/files/calibration-targets.html).</p>
+<p>Long-term decisions that were loaded stay as they are, and each iteration makes the short-term choices only. Targets of car ownership, of work from home and of the distances and same-district shares of work and school raise a ValueError then.</p>
 <p>The model keeps the calibrated coefficients, which <code>write_coefficients</code> writes, and the choices of the last iteration, whose trips it builds.</p>
 <section id="parameters-8" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-8">Parameters</h4>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 15%">
-<col style="width: 12%">
-<col style="width: 61%">
 <col style="width: 11%">
+<col style="width: 9%">
+<col style="width: 70%">
+<col style="width: 8%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -1308,7 +1346,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>tolerance</td>
 <td>float</td>
-<td>Stop once every model value is within this share of its target.</td>
+<td>Stop once every model value is within this share of its target, or of its goal where that differs.</td>
 <td><code>0.01</code></td>
 </tr>
 </tbody>
@@ -1318,9 +1356,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-5">Returns</h4>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 1%">
-<col style="width: 4%">
-<col style="width: 94%">
+<col style="width: 0%">
+<col style="width: 2%">
+<col style="width: 96%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -1333,7 +1371,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td>pandas.DataFrame</td>
-<td>One row per target: measure, purpose (“all” for car ownership and work from home, and for a zone target that names none), category (person type or “all”, mode, clock hour, leg, number of cars, tier or zone id), target, and the initial and final model values. Its <code>attrs["history"]</code> holds the model values of every iteration: a table with a row per target, in the same order, and a column per iteration from 0.</td>
+<td>One row per target: measure, purpose (“all” for car ownership, work from home and trip distances by mode, for mode, destination purpose and stops-per-leg shares under <code>all</code>, and for a zone target that names none), category (person type, “all” or a group of choosers as column=code, mode, clock hour, leg, number of stops, number of cars, tier, destination purpose or zone id; the group of an hour or mode share is in its purpose, as work.car_sufficiency=0, and of car ownership and work from home is the purpose), target, goal (what it was met against where that differs from the target, as where shares are rescaled, else NaN), and the initial and final model values. Its <code>attrs["history"]</code> holds the model values of every iteration: a table with a row per target, in the same order, and a column per iteration from 0.</td>
 </tr>
 </tbody>
 </table>
@@ -1341,9 +1379,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.write_coefficients" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.write_coefficients">write_coefficients</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>write_coefficients(folder)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>write_coefficients(folder)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Write the coefficient files with the model’s current values</p>
-<p>Values that differ from the files of the settings become entries of their purpose; files with such values lose their comments.</p>
+<p>Values that differ from the files of the settings become entries of their purpose; files with such values lose their comments. Changed shifts of the hour terms by mode go to the CSV of <code>mode_departure</code> in departure_mode.yml, <code>mode_departure.csv</code> where it names none.</p>
 <section id="parameters-9" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-9">Parameters</h4>
 <table class="caption-top table">
@@ -1374,7 +1412,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.DemandModel.load_coefficients" class="level3">
 <h3 class="anchored" data-anchor-id="simpletour.DemandModel.load_coefficients">load_coefficients</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>load_coefficients(folder)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>load_coefficients(folder)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Take the coefficient files of a folder in place of those of the settings</p>
 <p>They are read and checked as on loading the model, and the settings’ <code>coefficients_folder</code> follows. The choices of earlier steps stay until a step replaces them.</p>
 <section id="parameters-10" class="level4 doc-section doc-section-parameters">
@@ -1942,8 +1980,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>          
   </div>
   <div class="nav-page nav-page-next">
-      <a href="../api/SkimStore.html" class="pagination-link" aria-label="SkimStore">
-        <span class="nav-page-text">SkimStore</span> <i class="bi bi-arrow-right-short"></i>
+      <a href="../api/VisitorModel.html" class="pagination-link" aria-label="VisitorModel">
+        <span class="nav-page-text">VisitorModel</span> <i class="bi bi-arrow-right-short"></i>
       </a>
   </div>
 </nav>

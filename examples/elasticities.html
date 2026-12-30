@@ -455,6 +455,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../examples/out_of_home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../examples/trips_demand.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Trips and demand matrices</span></a>
   </div>
@@ -491,6 +497,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
  <span class="menu-text">Parameter views</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/utility_forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Utility forms</span></a>
+  </div>
+</li>
       </ul>
   </li>
         <li class="sidebar-item sidebar-item-section">
@@ -510,15 +522,65 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation and calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Estimation</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
       </div>
       <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
-  <a href="../examples/estimation.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Estimating from a survey</span></a>
+  <a href="../examples/estimation_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A survey for estimation</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_departure_mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating departure hours and modes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_cost_elasticities.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating the elasticities of cost</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_usual_locations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating usual locations and car ownership</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_destinations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating destinations and distance forms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_box_cox.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating a Box-Cox power</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_survey_terms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Pooling surveys with terms of their own</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../examples/estimation_large_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Estimating on a large survey</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Calibration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../examples/calibration.html" class="sidebar-item-text sidebar-link">
@@ -577,7 +639,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <p><a href="../api/DemandModel.html#simpletour.DemandModel.elasticities"><code>DemandModel.elasticities</code></a> changes one input of a model that has run by 10%, makes the short-term choices again and reports the arc elasticity of the tours, trips and distances of each mode, <code>ln(scenario / base) / ln(1.1)</code>. The skims stay fixed, so these are the demand model’s own responses, without the change of congestion. A test with feedback is a scenario run and <a href="../api/compare.html#simpletour.compare"><code>compare</code></a> (<a href="../concepts/scenarios.html">scenarios</a>).</p>
 <p>There are seven tests: car time, operating cost, tolls, parking costs, transit fares, in-vehicle time and waits. Those of what a model doesn’t have are skipped. The example has no public transport, tolls or paid parking, so two apply: car time and operating cost.</p>
-<div id="1e0afdd1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:09.424743Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:09.424598Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:10.239623Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:10.238302Z&quot;}}" data-execution_count="1">
+<div id="5abef902" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:33.092637Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:33.092515Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:43:33.851649Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:43:33.851099Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
@@ -591,7 +653,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="the-base-run" class="level2">
 <h2 class="anchored" data-anchor-id="the-base-run">The base run</h2>
 <p>A run of the model in its project (<a href="../examples/aequilibrae_project.html">a full run</a>), which returns it with the averaged skims of its last iteration. Its share of tours by mode:</p>
-<div id="18b4d8d8" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:10.241890Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:10.241036Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:43.550242Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:43.549164Z&quot;}}" data-execution_count="2">
+<div id="71cb040d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:43:33.853478Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:43:33.853252Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:44:02.491656Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:44:02.491162Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> Project.<span class="bu">open</span>(root) <span class="im">as</span> project:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> project.run[<span class="st">"demand_model"</span>]()</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>model.tours[<span class="st">"mode"</span>].value_counts(normalize<span class="op">=</span><span class="va">True</span>, sort<span class="op">=</span><span class="va">False</span>).<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -605,10 +667,10 @@ tour_frequency.yml: education.person_type.university_student = -4.197: multiplie
 </div>
 <div class="cell-output cell-output-display" data-execution_count="2">
 <pre><code>mode
-car_driver       0.579
-car_passenger    0.278
-walk             0.127
-bike             0.015
+car_driver       0.587
+car_passenger    0.273
+walk             0.124
+bike             0.016
 Name: proportion, dtype: float64</code></pre>
 </div>
 </div>
@@ -616,7 +678,7 @@ Name: proportion, dtype: float64</code></pre>
 <section id="the-short-run" class="level2">
 <h2 class="anchored" data-anchor-id="the-short-run">The short run</h2>
 <p>The usual locations, work from home and the cars are held. The elasticities of trips:</p>
-<div id="9449c85b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:43.551651Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:43.551472Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:43.842284Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:43.840896Z&quot;}}" data-execution_count="3">
+<div id="fab8730d" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:44:02.493395Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:44:02.493265Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:44:02.873983Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:44:02.873693Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>table <span class="op">=</span> model.elasticities()</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>trips <span class="op">=</span> table[table.measure <span class="op">==</span> <span class="st">"trips"</span>].pivot(index<span class="op">=</span><span class="st">"mode"</span>, columns<span class="op">=</span><span class="st">"test"</span>, values<span class="op">=</span><span class="st">"elasticity"</span>)</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>trips.<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -640,28 +702,28 @@ Name: proportion, dtype: float64</code></pre>
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">all</th>
-<td>-0.002</td>
-<td>-0.011</td>
+<td>-0.003</td>
+<td>-0.013</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">bike</th>
-<td>0.036</td>
-<td>0.288</td>
+<td>0.000</td>
+<td>0.177</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">car_driver</th>
-<td>-0.025</td>
-<td>-0.024</td>
+<td>-0.022</td>
+<td>-0.027</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">car_passenger</th>
-<td>0.036</td>
-<td>-0.036</td>
+<td>0.035</td>
+<td>-0.027</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">walk</th>
-<td>0.020</td>
-<td>0.077</td>
+<td>0.009</td>
+<td>0.075</td>
 </tr>
 </tbody>
 </table>
@@ -669,7 +731,7 @@ Name: proportion, dtype: float64</code></pre>
 </div>
 </div>
 </div>
-<div id="1462cca6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:43.845171Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:43.844962Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:44.362788Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:44.362281Z&quot;}}" data-execution_count="4">
+<div id="6282b822" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:44:02.876939Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:44:02.876443Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:44:03.276351Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:44:03.276010Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># thumbnail: 1</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>ax <span class="op">=</span> trips.drop(index<span class="op">=</span><span class="st">"all"</span>).plot.barh(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>), width<span class="op">=</span><span class="fl">0.8</span>)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>ax.axvline(<span class="dv">0</span>, color<span class="op">=</span><span class="st">"grey"</span>, linewidth<span class="op">=</span><span class="fl">0.8</span>)</span>
@@ -684,7 +746,7 @@ Name: proportion, dtype: float64</code></pre>
 </div>
 <p>The counts are whole trips, so the elasticities of modes with few trips are rough. The coefficients are transferred, not estimated, so compare a calibrated model with the published ranges of the <a href="../concepts/scenarios.html#published-ranges">scenarios</a> page. In an AequilibraE project, the <code>elasticities</code> function of the <a href="../setup.html#run-module">run module</a> does the same on the skims of the last run and writes the table to <code>demand_results/elasticities.csv</code>.</p>
 <p>The distances travelled by all modes, and by vehicle, by test:</p>
-<div id="6d713cbf" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:44.364791Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:44.364472Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:44.377040Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:44.375178Z&quot;}}" data-execution_count="5">
+<div id="7ccf19bd" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:44:03.278033Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:44:03.277757Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:44:03.286485Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:44:03.285803Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>distances <span class="op">=</span> table[(table[<span class="st">"mode"</span>] <span class="op">==</span> <span class="st">"all"</span>) <span class="op">&amp;</span> table.measure.isin([<span class="st">"person_km"</span>, <span class="st">"vehicle_km"</span>])]</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>distances.pivot(index<span class="op">=</span><span class="st">"test"</span>, columns<span class="op">=</span><span class="st">"measure"</span>, values<span class="op">=</span><span class="st">"elasticity"</span>).<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="5">
@@ -707,13 +769,13 @@ Name: proportion, dtype: float64</code></pre>
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">car_cost</th>
-<td>-0.003</td>
+<td>-0.005</td>
 <td>-0.033</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">car_time</th>
-<td>-0.052</td>
-<td>-0.067</td>
+<td>-0.056</td>
+<td>-0.070</td>
 </tr>
 </tbody>
 </table>
@@ -725,7 +787,7 @@ Name: proportion, dtype: float64</code></pre>
 <section id="the-long-run" class="level2">
 <h2 class="anchored" data-anchor-id="the-long-run">The long run</h2>
 <p>With <code>long_term=True</code>, each test also makes the usual locations, work from home and the cars again. Here travel times and costs barely move them, as the commute’s logsum coefficient is 0 and car ownership has no accessibility terms. The vehicle kilometres of the two runs:</p>
-<div id="a52accff" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-27T23:36:44.379873Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-27T23:36:44.379256Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-27T23:36:44.745528Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-27T23:36:44.745029Z&quot;}}" data-execution_count="6">
+<div id="fd8aefec" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T04:44:03.287951Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T04:44:03.287513Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T04:44:03.726794Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T04:44:03.726071Z&quot;}}" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>long_run <span class="op">=</span> model.elasticities(long_term<span class="op">=</span><span class="va">True</span>)</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>both <span class="op">=</span> pd.concat([table.assign(run<span class="op">=</span><span class="st">"short"</span>), long_run.assign(run<span class="op">=</span><span class="st">"long"</span>)])</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>vehicle_km <span class="op">=</span> both[(both.measure <span class="op">==</span> <span class="st">"vehicle_km"</span>) <span class="op">&amp;</span> (both[<span class="st">"mode"</span>] <span class="op">==</span> <span class="st">"all"</span>)]</span>
@@ -755,8 +817,8 @@ Name: proportion, dtype: float64</code></pre>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">car_time</th>
-<td>-0.067</td>
-<td>-0.067</td>
+<td>-0.070</td>
+<td>-0.070</td>
 </tr>
 </tbody>
 </table>

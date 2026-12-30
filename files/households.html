@@ -470,6 +470,12 @@ window.Quarto = {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
@@ -518,12 +524,24 @@ window.Quarto = {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -619,7 +637,7 @@ window.Quarto = {
 <tr class="odd">
 <td>any other</td>
 <td>number</td>
-<td>when a coefficient file names it (<code>household_columns</code>, <code>person_columns</code>)</td>
+<td>when a coefficient file names it (<code>household_columns</code>, <code>person_columns</code>, <code>segments.by</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -678,7 +696,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>The example model has 6,328 households, which every run first synthesises with PopulationSim for each zone to the Census controls, from the households of Toowoomba’s travel survey, into <code>demand_results/</code>. Columns that no file names, such as <code>sa1_code</code> and <code>hts_household_id</code> (the zone’s ABS code and the surveyed household that seeded the row), are ignored.</p>
 <p>The first household of one, two, three and four persons:</p>
-<div id="edc451c4" class="cell" data-execution_count="2">
+<div id="5c934019" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -737,7 +755,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The columns over all households:</p>
-<div id="48c9c03d" class="cell" data-execution_count="3">
+<div id="a4d8d44a" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <thead>

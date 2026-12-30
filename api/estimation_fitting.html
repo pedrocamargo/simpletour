@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -574,11 +598,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#fitting" id="toc-fitting" class="nav-link active" data-scroll-target="#fitting">Fitting</a></li>
   <li><a href="#simpletour.estimation.check_likelihood" id="toc-simpletour.estimation.check_likelihood" class="nav-link" data-scroll-target="#simpletour.estimation.check_likelihood">check_likelihood</a></li>
   <li><a href="#simpletour.estimation.to_biogeme" id="toc-simpletour.estimation.to_biogeme" class="nav-link" data-scroll-target="#simpletour.estimation.to_biogeme">to_biogeme</a></li>
-  <li><a href="#simpletour.estimation.estimate" id="toc-simpletour.estimation.estimate" class="nav-link" data-scroll-target="#simpletour.estimation.estimate">estimate</a></li>
-  <li><a href="#simpletour.estimation.estimate_usual_location" id="toc-simpletour.estimation.estimate_usual_location" class="nav-link" data-scroll-target="#simpletour.estimation.estimate_usual_location">estimate_usual_location</a>
+  <li><a href="#simpletour.estimation.estimate" id="toc-simpletour.estimation.estimate" class="nav-link" data-scroll-target="#simpletour.estimation.estimate">estimate</a>
   <ul class="collapse">
   <li><a href="#parameters" id="toc-parameters" class="nav-link" data-scroll-target="#parameters">Parameters</a></li>
   <li><a href="#returns" id="toc-returns" class="nav-link" data-scroll-target="#returns">Returns</a></li>
+  </ul></li>
+  <li><a href="#simpletour.estimation.estimate_usual_location" id="toc-simpletour.estimation.estimate_usual_location" class="nav-link" data-scroll-target="#simpletour.estimation.estimate_usual_location">estimate_usual_location</a>
+  <ul class="collapse">
+  <li><a href="#parameters-1" id="toc-parameters-1" class="nav-link" data-scroll-target="#parameters-1">Parameters</a></li>
+  <li><a href="#returns-1" id="toc-returns-1" class="nav-link" data-scroll-target="#returns-1">Returns</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -596,9 +624,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.estimation.check_likelihood" class="level1">
 <h1>check_likelihood</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>check_likelihood(data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>check_likelihood(data, <span class="op">*</span>, rows_at_a_time<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The largest difference between the log-likelihood at the file’s values and the engine’s <code>log_probability</code></p>
-<p>The legs are single precision in the kernel, so the tolerance of <code>estimate</code> is 1e-4.</p>
+<p>The legs are single precision in the kernel, so the tolerance of <code>estimate</code> is 1e-4. <code>rows_at_a_time</code> evaluates that many rows at a time rather than all at once, as in <code>estimate</code>.</p>
 </section>
 <section id="simpletour.estimation.to_biogeme" class="level1">
 <h1>to_biogeme</h1>
@@ -607,19 +635,77 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="simpletour.estimation.estimate" class="level1">
 <h1>estimate</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>estimate(data, spec)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Estimate the free betas with Biogeme, weighted and without writing files</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>estimate(data, spec, <span class="op">*</span>, rows_at_a_time<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Estimate the free betas of the data’s Biogeme likelihood, weighted and without writing files</p>
 <p>Runs <code>check_likelihood</code> first, and raises a ValueError above the tolerance.</p>
+<section id="parameters" class="level2 doc-section doc-section-parameters">
+<h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 1%">
+<col style="width: 1%">
+<col style="width: 94%">
+<col style="width: 1%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>data</td>
+<td>EstimationData</td>
+<td>What a data function returned.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="even">
+<td>spec</td>
+<td>Spec</td>
+<td>The specification of its keys.</td>
+<td><em>required</em></td>
+</tr>
+<tr class="odd">
+<td>rows_at_a_time</td>
+<td>int</td>
+<td>For large surveys. Biogeme’s maximisation evaluates all the rows at once. With a number, SciPy maximises the same Biogeme expression that many rows at a time, and the memory of the evaluation is that of so many rows: 1000 is a good start, fewer takes less. The estimates and robust standard errors are Biogeme’s, except that a beta that the likelihood doesn’t move with has the largest float for its error. <code>converged</code> then says that a Newton step expects to gain less than 1e-8 in log-likelihood, and <code>Result.raw</code> is SciPy’s <code>OptimizeResult</code>: its <code>fun</code> and <code>jac</code> are of minus the log-likelihood, <code>message</code>, <code>nit</code> and <code>nfev</code> are L-BFGS-B’s, and it has <code>newton_steps</code> and, in the order of the estimates, <code>loglike_hessian</code>, <code>bhhh</code> and the robust <code>covariance</code>.</td>
+<td><code>None</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="returns" class="level2 doc-section doc-section-returns">
+<h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td>Result</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="simpletour.estimation.estimate_usual_location" class="level1">
 <h1>estimate_usual_location</h1>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>estimate_usual_location(data, spec)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Estimate a usual location with its shadow prices solved at every value of the coefficients</p>
 <p>The likelihood of the observed zones is maximised over the free betas (with SciPy’s L-BFGS-B), each of its values taken at the shadow prices that the model’s location choice gives with those coefficients, on the same skims, logsums and cars: a profile likelihood, whose estimates and prices agree. The skims must be those of a converged run. The prices are solved more tightly than the model’s settings ask, so that the likelihood is smooth.</p>
-<p>The shadow prices match every zone’s capacity, so they take up whatever depends on the zone alone: the size weights and zone columns can’t be estimated here and keep the file’s values, and district constants have no place. The robust standard errors are from the observations’ scores, by central differences, so they count the response of the prices.</p>
+<p>The shadow prices match every zone’s capacity, so they take up whatever depends on the zone alone: the size terms and zone columns can’t be estimated here and keep the file’s values, and district constants have no place. The robust standard errors are from the observations’ scores, by central differences, so they count the response of the prices.</p>
 <p>The model keeps the zones and shadow prices of the last of these choices, but its own coefficients: <code>write</code> the result, which loads it, and call <code>run_long_term</code> before what reads the shadow prices.</p>
-<section id="parameters" class="level2 doc-section doc-section-parameters">
-<h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
+<section id="parameters-1" class="level2 doc-section doc-section-parameters">
+<h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 3%">
@@ -651,8 +737,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 </section>
-<section id="returns" class="level2 doc-section doc-section-returns">
-<h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns">Returns</h2>
+<section id="returns-1" class="level2 doc-section doc-section-returns">
+<h2 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h2>
 <table class="caption-top table">
 <thead>
 <tr class="header">

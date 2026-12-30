@@ -597,13 +597,17 @@ window.Quarto = {
 <p>The consumer surplus of a scenario (1) against its base (0) adds, over persons <span class="math inline">\(n\)</span> and purposes <span class="math inline">\(p\)</span>,</p>
 <p><span class="math display">\[\Delta CS = \sum_n \sum_p \tfrac{1}{2} \left(N^0_{np} + N^1_{np}\right) \left(W^1_{np} - W^0_{np}\right)\]</span></p>
 <p><span class="math inline">\(W^1 - W^0\)</span> is the exact change of the logsums of the logit steps below tour frequency, destination, departure time and mode: the surplus of a tour that both runs make <span class="citation" data-cites="small1981 dejong2007">(<a href="#ref-small1981" role="doc-biblioref">Small and Rosen 1981</a>; <a href="#ref-dejong2007" role="doc-biblioref"><span class="nocase">de Jong et al.</span> 2007</a>)</span>. The tours that frequency adds or removes get half of it, by the rule of half <span class="citation" data-cites="neuburger1971 williams1977">(<a href="#ref-neuburger1971" role="doc-biblioref">Neuburger 1971</a>; <a href="#ref-williams1977" role="doc-biblioref">Williams 1977</a>)</span>.</p>
-<p><span class="math inline">\(W\)</span> is converted to <strong>minutes</strong> of car time over the purpose’s <code>|car_time|</code> in <a href="../files/departure-mode.html">departure_mode.yml</a>, and to <strong>currency</strong> over its <code>|cost|</code> in the person’s <a href="../files/departure-mode.html#utility">income band</a>, where <code>cost</code> is given by band. A purpose whose <code>cost</code> is 0, in the band of any of its persons, has no value in currency.</p>
+<p><span class="math inline">\(W\)</span> is converted to <strong>minutes</strong> of car time over the purpose’s <code>|car_time|</code> in <a href="../files/departure-mode.html">departure_mode.yml</a>, and to <strong>currency</strong> over the marginal utility of money <span class="math inline">\(\mu\)</span> of the purpose in the person’s <a href="../files/departure-mode.html#utility">income band</a>. With a linear cost, <span class="math inline">\(\mu\)</span> is <code>|cost|</code>, of the band where <code>cost</code> is given by band; with a <a href="../files/departure-mode.html#cost-forms"><code>cost_income_elasticity</code></a> it is multiplied by the band’s mean income factor. With a <code>log_cost</code> or a <code>cost_distance_elasticity</code>, the marginal utility of money also varies with what is paid and how far, and <span class="math inline">\(\mu\)</span> is that at the average tour of the purpose and band:</p>
+<p><span class="math display">\[\mu = \bar f \left(\frac{\max(\bar d,\ d_{min})}{d_0}\right)^{-\alpha}
+\left| \beta + \frac{\lambda}{1 + \bar x} \right|\]</span></p>
+<p>with the symbols of the <a href="../files/departure-mode.html#cost-forms">forms of cost</a>, <span class="math inline">\(\bar f\)</span> the band’s mean income factor, <span class="math inline">\(\bar x\)</span> the mean of what the run’s tours paid (driving costs and tolls, fares, the lot and parking; stops are left out) and <span class="math inline">\(\bar d\)</span> their mean road distance from home to the destination in the reference period, <span class="math inline">\(d_0\)</span> for one without a road path. This approximates: one value stands for every traveller, destination and mode, though money matters otherwise on a shorter or cheaper tour, and the logarithm is of each payment in the model, not of the tour’s total. A run without simulated tours, such as one that has only loaded long-term decisions, takes <span class="math inline">\(\bar x = 0\)</span> and <span class="math inline">\(\bar d = d_0\)</span>, with a warning. <code>consumer_surplus</code> converts both runs with the <span class="math inline">\(\mu\)</span> of the base, so a scenario need not be simulated, but its base must be. A purpose whose <span class="math inline">\(\mu\)</span> is 0, in the band of any of its persons, has no value in currency.</p>
 <p>The measure leaves out:</p>
 <ul>
 <li>the <code>person_columns</code> of the mode choice, which are added tour by tour and are not in the destination logsums: the surplus is that of the logsums that the model’s own choices respond to;</li>
 <li>everything but the travellers: fare and parking revenue, the operators’ costs and the externalities. The <a href="../concepts/park-and-ride.html#lot-capacity">prices of the lots</a> of park-and-ride and bike-and-ride count as a cost of the traveller. What travellers pay to park at their destinations, <code>parking_paid</code> of the <a href="../concepts/scenarios.html#summary-of-a-run">summary</a>, is such a transfer;</li>
 <li>who parks free: with <a href="../concepts/departure-time.html#parking">free parking</a>, <span class="math inline">\(W\)</span> of a work tour is that of the expected worker of the zone, not of the worker’s own draw;</li>
-<li>income effects: the value in currency assumes a constant marginal utility of money within an income band <span class="citation" data-cites="small1981">(<a href="#ref-small1981" role="doc-biblioref">Small and Rosen 1981</a>)</span>;</li>
+<li>income effects: the value in currency assumes a constant marginal utility of money within a purpose and income band <span class="citation" data-cites="small1981">(<a href="#ref-small1981" role="doc-biblioref">Small and Rosen 1981</a>)</span>;</li>
+<li><a href="../files/out-of-home.html">out-of-home tours</a>, which don’t enter the destination logsums or the expected tours: the surplus is that of home-based tours. <a href="../concepts/scenarios.html#elasticities">Elasticities</a> do count their trips;</li>
 <li>every day but the simulated one.</li>
 </ul>
 </section>
@@ -628,7 +632,7 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td><code>zone_accessibility</code> (<code>zone_accessibility.parquet</code>)</td>
-<td><code>zone_id</code>, <code>purpose</code>, the logsum segment in its parts (<code>income_band</code>, <code>fare_class</code>, <code>car_sufficiency</code> and <code>under_driving_age</code>) and <code>minutes</code>: <span class="math inline">\(W\)</span> by home zone and logsum segment, for the purposes without a usual location</td>
+<td><code>zone_id</code>, <code>purpose</code>, the logsum segment in its parts (<code>income_band</code>, <code>fare_class</code>, <code>car_sufficiency</code> and <code>under_driving_age</code>) and <code>minutes</code>: <span class="math inline">\(W\)</span> by home zone and logsum segment, for the purposes without a usual location. Of the destination <a href="../files/forms.html#segments"><code>segments</code></a>, it takes those by car sufficiency and, where <code>cost</code> or its income elasticity gives the logsum segments an income band, those by income band; choosers of other segments have their own terms in <code>person_logsums</code> only</td>
 </tr>
 <tr class="odd">
 <td><a href="../api/consumer_surplus.html#simpletour.consumer_surplus"><code>consumer_surplus</code></a></td>
@@ -641,16 +645,16 @@ window.Quarto = {
 <section id="results-without-noise" class="level2">
 <h2 class="anchored" data-anchor-id="results-without-noise">Results without noise</h2>
 <ol type="1">
-<li><strong>The same persons and long-term decisions.</strong> The scenario loads the base’s, with <code>load_long_term_decisions</code> or the <a href="../files/settings.html#long-term-decisions"><code>long_term_decisions</code></a> of its settings. The person logsums carry a digest of the long-term decisions (usual zones, tiers of work from home and cars), and <code>consumer_surplus</code> raises when the persons or the digests differ.</li>
+<li><strong>The same persons and long-term decisions.</strong> The scenario loads the base’s, with <code>load_long_term_decisions</code> or the <a href="../files/settings.html#long-term-decisions"><code>long_term_decisions</code></a> of its settings. The person logsums carry a digest of the long-term decisions (usual zones, tiers of work from home and cars), and <code>consumer_surplus</code> raises when the persons or the digests differ. They also carry the <span class="math inline">\(\mu\)</span> of their run.</li>
 <li><strong>The same coefficients,</strong> except those that the scenario is about. This is not checked.</li>
 <li><strong>Nothing is drawn.</strong> <span class="math inline">\(W\)</span> and <span class="math inline">\(N\)</span> are the same with any seed and any number of threads. What a run takes from its simulation is its skims and lot prices: a comparison on given skims has no noise at all, and one with <a href="../concepts/feedback.html">feedback</a> has the difference of two assignments, which the keyed draws keep to the tours whose utilities changed.</li>
-<li><strong>Purposes with <code>logsum: 0</code></strong> are exact when their destination utilities and the zones within reach are the same in both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance terms and zone terms), and <code>consumer_surplus</code> warns when it differs, as when a scenario changes the road distances or the land use: the surplus of those purposes then includes the moves between destinations.</li>
+<li><strong>Purposes with <code>logsum: 0</code></strong> are exact when their destination utilities and the zones within reach are the same in both runs. The person logsums carry a digest of those utilities without the logsum (sizes, distance and time terms and zone terms), and <code>consumer_surplus</code> warns when it differs, as when a scenario changes the road distances, the road times of a time term or the land use: the surplus of those purposes then includes the moves between destinations.</li>
 </ol>
 </section>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
 <p>Car operating costs 20% lower in the <a href="../downloads/mount_isa.7z">example model of Mount Isa</a>, on the skims and long-term decisions of its base. The base is a full run of its <a href="../setup.html">run module</a>, with income bands added to its settings to report by:</p>
-<div id="d9cc7c4f" class="cell" data-execution_count="2">
+<div id="fc778928" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> tempfile</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
@@ -676,7 +680,7 @@ window.Quarto = {
 <span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>base.write_outputs(folder <span class="op">/</span> <span class="st">"base"</span>, logsums<span class="op">=</span><span class="va">True</span>)  <span class="co"># its choices and person logsums</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>The scenario is the same model with the lower cost, given the base’s skims and long-term decisions, so nothing else differs. Its surplus, in Australian dollars a day:</p>
-<div id="089952d3" class="cell" data-execution_count="3">
+<div id="6ea47887" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>settings[<span class="st">"skims"</span>][<span class="st">"operating_cost_per_km"</span>] <span class="op">*=</span> <span class="fl">0.8</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>cheaper <span class="op">=</span> settings_path.with_name(<span class="st">"settings_cheaper.yml"</span>)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>cheaper.write_text(yaml.safe_dump(settings, sort_keys<span class="op">=</span><span class="va">False</span>), encoding<span class="op">=</span><span class="st">"utf-8"</span>)</span>
@@ -710,39 +714,39 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">work</th>
-<td>56.0</td>
-<td>170.9</td>
-<td>809.0</td>
+<td>56.2</td>
+<td>171.4</td>
+<td>810.7</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">education</th>
 <td>1.6</td>
 <td>2.8</td>
-<td>12.5</td>
+<td>12.7</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">escort</th>
-<td>20.6</td>
-<td>36.7</td>
-<td>125.0</td>
+<td>20.4</td>
+<td>36.3</td>
+<td>123.5</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">shopping</th>
-<td>19.0</td>
-<td>24.7</td>
-<td>71.2</td>
+<td>18.8</td>
+<td>24.5</td>
+<td>70.8</td>
 </tr>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">personal_business</th>
-<td>23.4</td>
-<td>33.7</td>
-<td>104.0</td>
+<td>24.8</td>
+<td>35.6</td>
+<td>110.7</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">social</th>
-<td>19.3</td>
-<td>30.7</td>
-<td>102.5</td>
+<td>16.5</td>
+<td>30.9</td>
+<td>112.2</td>
 </tr>
 </tbody>
 </table>
@@ -751,7 +755,7 @@ window.Quarto = {
 </div>
 </div>
 <p>The whole day, with the expected tours of each run, and the base against itself, which gives exactly zero:</p>
-<div id="eebf75c9" class="cell" data-execution_count="4">
+<div id="798109aa" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>pd.concat(</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    {</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        <span class="st">"cheaper car"</span>: consumer_surplus(base, scenario, by<span class="op">=</span>()),</span>
@@ -776,17 +780,17 @@ window.Quarto = {
 <tbody>
 <tr class="odd">
 <th data-quarto-table-cell-role="th">cheaper car</th>
-<td>17893.33</td>
-<td>17900.42</td>
-<td>5642.79</td>
-<td>1663.56</td>
+<td>18006.57</td>
+<td>18013.66</td>
+<td>5699.7</td>
+<td>1680.34</td>
 <td>0</td>
 </tr>
 <tr class="even">
 <th data-quarto-table-cell-role="th">the base</th>
-<td>17893.33</td>
-<td>17893.33</td>
-<td>0.00</td>
+<td>18006.57</td>
+<td>18006.57</td>
+<td>0.0</td>
 <td>0.00</td>
 <td>0</td>
 </tr>

@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.10">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="visitors.yml and the visitor model: synthetic visitor parties, their tours, arrivals and departures, day visitors, calibration and estimation.">
+
+<title>Visitors – simpletour</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../files/checks.html" rel="next">
+<link href="../files/calibration-targets.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-81a3778d4659a795db514849b41009b6.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../theme/tokens.css">
+<link rel="stylesheet" href="../theme/site.css">
+</head>
+
+<body class="nav-sidebar docked nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">simpletour</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../concepts/index.html"> 
+<span class="menu-text">Concepts</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link active" href="../setup.html" aria-current="page"> 
+<span class="menu-text">Model structure</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../synthesis/index.html"> 
+<span class="menu-text">Synthetic populations</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../examples/index.html"> 
+<span class="menu-text">Examples</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../api/index.html"> 
+<span class="menu-text">API reference</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../development.html"> 
+<span class="menu-text">Development</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../explore/index.html"> 
+<span class="menu-text">Visualise your own model</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour"> <i class="bi bi-github" role="img" aria-label="GitHub repository">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <a class="flex-grow-1 no-decor" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+          <h1 class="quarto-secondary-nav-title">Visitors</h1>
+        </a>     
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../setup.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Setting up a model</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a href="../files/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Model files</span></a>
+            <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true" aria-label="Toggle section: Model files">
+              <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+            </button> 
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Input data</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/landuse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Land use</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/households.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Households</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/persons.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Persons</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/centroids.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Centroids</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/skims.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Skims</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/settings.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Settings</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/modes.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Modes and nests</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
+          <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Coefficient files</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth2 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/work-location.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Work location</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/school-location.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">School location</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/car-ownership.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Car ownership</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/tour-frequency.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour frequency</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/tour-destination.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Tour destination</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/departure-mode.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Departure time and mode</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/stops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stops</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Visitors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/checks.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Checking a model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/outputs.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Outputs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#files" id="toc-files" class="nav-link active" data-scroll-target="#files">Files</a></li>
+  <li><a href="#visitors-yml" id="toc-visitors-yml" class="nav-link" data-scroll-target="#visitors-yml">visitors.yml</a>
+  <ul class="collapse">
+  <li><a href="#empty-running" id="toc-empty-running" class="nav-link" data-scroll-target="#empty-running">Empty running</a></li>
+  <li><a href="#day-visitors" id="toc-day-visitors" class="nav-link" data-scroll-target="#day-visitors">Day visitors</a></li>
+  </ul></li>
+  <li><a href="#parties" id="toc-parties" class="nav-link" data-scroll-target="#parties">Parties</a></li>
+  <li><a href="#choices" id="toc-choices" class="nav-link" data-scroll-target="#choices">Choices</a></li>
+  <li><a href="#weighting" id="toc-weighting" class="nav-link" data-scroll-target="#weighting">Weighting</a></li>
+  <li><a href="#gateways" id="toc-gateways" class="nav-link" data-scroll-target="#gateways">Arrivals and departures</a></li>
+  <li><a href="#running" id="toc-running" class="nav-link" data-scroll-target="#running">Running it</a></li>
+  <li><a href="#outputs" id="toc-outputs" class="nav-link" data-scroll-target="#outputs">Outputs</a></li>
+  <li><a href="#calibration" id="toc-calibration" class="nav-link" data-scroll-target="#calibration">Calibration</a>
+  <ul class="collapse">
+  <li><a href="#car-targets" id="toc-car-targets" class="nav-link" data-scroll-target="#car-targets">Car driver targets of gateways</a></li>
+  </ul></li>
+  <li><a href="#estimation" id="toc-estimation" class="nav-link" data-scroll-target="#estimation">Estimating from another region</a>
+  <ul class="collapse">
+  <li><a href="#transfer" id="toc-transfer" class="nav-link" data-scroll-target="#transfer">What to transfer</a></li>
+  </ul></li>
+  <li><a href="#data" id="toc-data" class="nav-link" data-scroll-target="#data">Data sources</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title d-none d-lg-block">Visitors</h1>
+</div>
+
+<div>
+  <div class="description">
+    visitors.yml and the visitor model: synthetic visitor parties, their tours, arrivals and departures, day visitors, calibration and estimation.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><a href="../api/VisitorModel.html#simpletour.VisitorModel"><code>VisitorModel</code></a> simulates the visitors of a region on one day. It synthesises visitor parties, runs them through the tour steps of <a href="../api/DemandModel.html#simpletour.DemandModel"><code>DemandModel</code></a> with coefficient files of their own, and adds the trips of the parties that arrive or leave through an airport or another gateway. It also simulates <a href="#day-visitors">day visitors</a>, who come and go through a gateway on the day, such as cruise passengers ashore or those who fly in and out. It is a model of its own beside the residents’, which may share its skims.</p>
+<p>A <strong>party</strong> is the unit of every choice: its members travel together. It has a segment (such as leisure or business, or an entry of day visitors), a party type (such as couple or family) with its adults and children, and, unless its members are day visitors, a lodging type and zone, and a number of nights. Matrices and totals weigh each party by its vehicles or persons.</p>
+<p>Not modelled: the drivers who drop visitors off without being visitors, but for their empty leg as <a href="#empty-running">empty running</a>. Day visitors who drive in from outside the region take an entry of <a href="#day-visitors">day visitors</a> with an external station as its gateway, once your model can separate their trips from the counts of that station: until then they are part of its external trips, and would be counted twice.</p>
+<section id="files" class="level2">
+<h2 class="anchored" data-anchor-id="files">Files</h2>
+<p>A visitor model has a settings file of its own, such as <code>visitors/settings.yml</code>, in the format of <a href="../files/settings.html">settings.yml</a>, with its coefficients folder (<a href="../api/check_model.html#simpletour.check_model"><code>check_model</code></a> checks it too):</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>settings.yml</code></td>
+<td><code>seed</code>, <code>inputs.landuse</code>, <code>inputs.centroids</code>, periods, purposes, modes and skims</td>
+</tr>
+<tr class="even">
+<td><code>coefficients/visitors.yml</code></td>
+<td><a href="#visitors-yml">visitors, lodging and gateways</a></td>
+</tr>
+<tr class="odd">
+<td><code>coefficients/car_ownership.yml</code></td>
+<td>the <a href="../files/car-ownership.html">hire car</a> of a party, or a car of its own: 1 car against none</td>
+</tr>
+<tr class="even">
+<td><code>coefficients/tour_frequency.yml</code>, <code>tour_destination.yml</code>, <code>departure_mode.yml</code>, <code>stops.yml</code></td>
+<td>as the residents’</td>
+</tr>
+</tbody>
+</table>
+<p><code>inputs.households</code>, <code>inputs.persons</code>, <code>population</code> and <code>long_term_decisions</code> are not read, and there are no <code>work_location.yml</code> or <code>school_location.yml</code>. Visitors have no usual locations, so no purpose is named <code>work</code>, <code>education</code> or <code>school</code> (name a purpose of business trips <code>business</code>), no modes with station access and no <code>out_of_home.yml</code>. Use the residents’ land use, centroids, periods and their transit periods, transit groups and <code>skims.intrazonal_ratio</code> to share their skims.</p>
+<p>In <code>car_ownership.yml</code> give 2 and 3 cars a constant such as -40: a party has a car for its members or none.</p>
+</section>
+<section id="visitors-yml" class="level2">
+<h2 class="anchored" data-anchor-id="visitors-yml">visitors.yml</h2>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>visitors.yml (illustrative numbers)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" data-filename="visitors.yml (illustrative numbers)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">day_factor</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.1</span><span class="co">              # the modelled day against an average day of the year</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">nights</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">leisure</span><span class="kw">:</span><span class="at"> </span><span class="dv">3000000</span><span class="kw">,</span><span class="at"> </span><span class="fu">business</span><span class="kw">:</span><span class="at"> </span><span class="dv">600000</span><span class="kw">,</span><span class="at"> </span><span class="fu">vfr</span><span class="kw">:</span><span class="at"> </span><span class="dv">1500000</span><span class="kw">}</span><span class="co">   # visitor-nights a year</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">lodging</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">hotel</span><span class="kw">:</span><span class="at"> hotel_rooms</span><span class="kw">,</span><span class="at"> </span><span class="fu">rental</span><span class="kw">:</span><span class="at"> rental_beds</span><span class="kw">,</span><span class="at"> </span><span class="fu">private</span><span class="kw">:</span><span class="at"> households</span><span class="kw">}</span><span class="co">   # land-use column of the beds of each type</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">segments</span><span class="kw">:</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">leisure</span><span class="kw">:</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">stay_nights</span><span class="kw">:</span><span class="at"> </span><span class="dv">4</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lodging</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">hotel</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">rental</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span><span class="kw">,</span><span class="at"> </span><span class="fu">private</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.2</span><span class="kw">}</span><span class="co">   # shares of its parties</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parties</span><span class="kw">:</span><span class="co">                                           # shares of its persons</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">alone</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.2</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">}</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">couple</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">family</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">,</span><span class="at"> </span><span class="fu">children</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">business</span><span class="kw">:</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">stay_nights</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">income</span><span class="kw">:</span><span class="at"> </span><span class="dv">120000</span><span class="co">           # optional, for log_income</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lodging</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">hotel</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parties</span><span class="kw">:</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">alone</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.8</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">}</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">group</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.2</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">3</span><span class="kw">}</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">vfr</span><span class="kw">:</span><span class="co">                       # visiting friends and relatives</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">stay_nights</span><span class="kw">:</span><span class="at"> </span><span class="dv">6</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">gateway_car</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span><span class="co">       # their car is their hosts', not hired at the gateway</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">lodging</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">private</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parties</span><span class="kw">:</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">couple</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="fu">day_visitors</span><span class="kw">:</span><span class="co">                # optional: who come and go on the modelled day, by name</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">cruise</span><span class="kw">:</span><span class="co">                    # passengers ashore</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">gateway</span><span class="kw">:</span><span class="at"> port</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">persons</span><span class="kw">:</span><span class="at"> </span><span class="dv">2500</span><span class="co">            # on the modelled day</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parties</span><span class="kw">:</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">couple</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">air_day</span><span class="kw">:</span><span class="co">                   # flying in and out on the day</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">gateway</span><span class="kw">:</span><span class="at"> airport</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">persons</span><span class="kw">:</span><span class="at"> </span><span class="dv">600</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">car</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span><span class="co">                # may hire a car</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">income</span><span class="kw">:</span><span class="at"> </span><span class="dv">150000</span><span class="co">           # optional</span></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">purposes</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">business</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.8</span><span class="kw">,</span><span class="at"> </span><span class="fu">leisure</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.2</span><span class="kw">}</span><span class="co">   # optional: one tour each, of these shares</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">parties</span><span class="kw">:</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">alone</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">share</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">adults</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">}</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a><span class="fu">value_of_time</span><span class="kw">:</span><span class="at"> </span><span class="dv">25</span><span class="co">            # optional, per hour: sets every cost coefficient, see below</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="fu">seats</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">taxi</span><span class="kw">:</span><span class="at"> </span><span class="dv">4</span><span class="kw">}</span><span class="co">             # optional: by car mode, else 5 for car_driver and 4 for car_passenger</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="fu">empty_running</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">taxi</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span><span class="kw">,</span><span class="at"> </span><span class="fu">drop_off</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span><span class="co">   # optional: share of each mode's vehicle trips run back empty</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="fu">gateway_purpose</span><span class="kw">:</span><span class="at"> leisure</span><span class="co">     # optional: whose utility chooses the gateway mode, else the first purpose</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="fu">gateways</span><span class="kw">:</span></span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">port</span><span class="kw">:</span></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">zone</span><span class="kw">:</span><span class="at"> </span><span class="dv">120</span><span class="co">                # of day visitors alone: no modes, arrivals or departures</span></span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">airport</span><span class="kw">:</span></span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">zone</span><span class="kw">:</span><span class="at"> </span><span class="dv">310</span></span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">arrivals</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.95</span><span class="co">           # share of the arriving parties that come through it</span></span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">departures</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.95</span></span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">modes</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">taxi</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">drop_off</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">shuttle</span><span class="kw">:</span><span class="at"> </span><span class="fl">-1.0</span><span class="kw">}</span><span class="co">   # constant of each mode it has</span></span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">arrival_hours</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">8</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">,</span><span class="at"> </span><span class="fu">12</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">,</span><span class="at"> </span><span class="fu">18</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span><span class="co">                   # optional: weights by clock hour</span></span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">departure_hours</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">6</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">,</span><span class="at"> </span><span class="fu">11</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">,</span><span class="at"> </span><span class="fu">17</span><span class="kw">:</span><span class="at"> </span><span class="dv">2</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The segments and the entries of <code>day_visitors</code>, whose names must differ, are the model’s <a href="../files/persons.html#person-types">person types</a>: coefficient files name them as person types. An entry of day visitors takes no terms from a segment: give it its own, or repeat a segment’s value under its name, such as <code>person_type: {business: 3.5, air_day: 3.5}</code>. <code>zone_factors</code>, zone ids to factors on their beds, is what <a href="#calibration">calibration</a> to visitor counts writes.</p>
+<p>A gateway without <code>modes</code> is one of day visitors alone. The default <code>arrivals</code> and <code>departures</code> are equal shares among the gateways with modes.</p>
+<p>A segment’s <code>gateway_car</code>, <code>true</code> if left out, says that a party with a car picked it up at its arrival gateway and returns it at its departure gateway, as a hire car. Give <code>false</code> where the car is from elsewhere, such as one borrowed from the hosts. It sets the <a href="#gateways">mode at the gateway</a>.</p>
+<section id="empty-running" class="level3">
+<h3 class="anchored" data-anchor-id="empty-running">Empty running</h3>
+<p><code>empty_running</code> gives, by mode, the share of each of its vehicle trips that a vehicle runs back empty, from the trip’s destination to its origin, in the same period and assignment class. Only car modes with an assignment class can have it. A taxi dropped off at an airport that leaves without a fare runs empty; so does the driver who drops someone off (a <code>drop_off</code> mode, say, of kind <code>car_passenger</code> with an assignment class) and drives home, a share of 1, the most that a mode can have. The empty trips are in the <a href="#weighting">matrices</a> and the <code>empty_vehicle_km</code> of the summary, not in the trips table.</p>
+<p>The value is yours to set, from local data where you have it. It is of the loaded vehicle trips, while studies often give the empty share of all the distance: a share <code>f</code> of it is <code>empty_running</code> of <code>f / (1 - f)</code>, where the empty trips are as long as the loaded ones. In Denver, <a href="https://doi.org/10.1007/s11116-018-9923-2">Henao and Marshall (2019)</a> put the deadheading of ride-hailing at 40.8% of its miles, as a lower estimate, which is about 0.7; the 0.4 of the example above makes 29% of the distance empty.</p>
+</section>
+<section id="day-visitors" class="level3">
+<h3 class="anchored" data-anchor-id="day-visitors">Day visitors</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Key</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>gateway</code></td>
+<td>a gateway, whose zone is the base of the party: its tours start and end there</td>
+</tr>
+<tr class="even">
+<td><code>persons</code></td>
+<td>persons on the modelled day (no <code>day_factor</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>car</code></td>
+<td><code>true</code>: a party may have a hire car, as <a href="../files/car-ownership.html"><code>car_ownership.yml</code></a> chooses, picked up at the gateway: its tours are then all by car driver; <code>false</code>: it has none</td>
+</tr>
+<tr class="even">
+<td><code>parties</code></td>
+<td>party types, as those of a segment</td>
+</tr>
+<tr class="odd">
+<td><code>income</code></td>
+<td>optional, for <code>log_income</code></td>
+</tr>
+<tr class="even">
+<td><code>purposes</code></td>
+<td>optional: shares of purposes. Each party then makes exactly one tour, of a purpose drawn from them, as those who fly in for the day do. Without it, tour frequency chooses the tours of the entry’s person type: some cruise passengers stay aboard</td>
+</tr>
+</tbody>
+</table>
+<p>Day visitors have no lodging and no arrival or departure trips of their own: the first trip of each tour, from the gateway, and the last, back to it, are their gateway trips, with the mode of the tour. Drive-in day visitors through external stations are to use the same entry, with a station as gateway.</p>
+</section>
+</section>
+<section id="parties" class="level2">
+<h2 class="anchored" data-anchor-id="parties">Parties</h2>
+<p>The persons of a segment on the day are <code>nights * day_factor / 365</code>, and each party type has its share of them. The expected parties of each lodging type are spread over the zones in proportion to its beds, and rounded with one draw of each zone, so a zone’s parties change little when another zone’s lodging does. The parties of day visitors are <code>persons</code> over their size, at the zone of their gateway.</p>
+</section>
+<section id="choices" class="level2">
+<h2 class="anchored" data-anchor-id="choices">Choices</h2>
+<p>The steps are the residents’: the hire car in place of car ownership, then tour frequency, destination, departure time and mode, and stops. A tour starts and ends at the lodging, or at the gateway for day visitors. A coefficient file may name these household columns: <code>party_size</code>, <code>adults</code>, <code>children</code>, <code>has_children</code>, <code>nights</code>, <code>income</code>, <code>day_visitor</code> (1 for day visitors), <code>no_car</code> (1 for day visitors with <code>car: false</code>), <code>gateway_car</code> (1 for the parties of a segment with <code>gateway_car: true</code>), <code>arriving</code> and <code>departing</code> (1 for a staying party on the day of its arrival or departure), <code>party_type</code> and <code>lodging</code> (codes from 0, in the order of visitors.yml; -1 for day visitors’ lodging). A party with a car has car sufficiency 2, one without 0, and only the former can be car drivers. Where a party of day visitors has a car, each of its tours is by car driver: it drives from the gateway and back. As a simplification, only the mode choice of its tours holds it to that: their number and destinations are chosen with the logsums of every mode, so some are so near that others would walk there. The household column <code>nights</code> is the party’s own stay, not <code>nights</code> of visitors.yml: in a synthesised party it is the <code>stay_nights</code> of its segment, so its terms can’t be told apart from those of the segments.</p>
+<p>To keep those who must be back early, such as cruise passengers, from returning late, shift their return hours with <a href="../files/departure-mode.html#person-type-departure"><code>person_type_departure</code></a>.</p>
+</section>
+<section id="weighting" class="level2">
+<h2 class="anchored" data-anchor-id="weighting">Weighting</h2>
+<p>A trip of a mode of kind <code>car_driver</code> or <code>car_passenger</code> (taxis included) counts <code>ceil(party_size / seats)</code> vehicles in the matrices and vehicle km, where the mode is assigned; a mode without an assignment class has no vehicles. Other trips count persons. The <a href="../concepts/scenarios.html#summary-of-a-run">summary</a> counts tours, trips and person km of persons.</p>
+<p>With <a href="#empty-running"><code>empty_running</code></a>, the matrices also hold that share of the vehicles of each trip from its destination to its origin. The summary gives the km of those in <code>empty_vehicle_km</code>, and those of the loaded vehicles in <code>vehicle_km</code>. <a href="../api/compare.html#simpletour.compare"><code>compare</code></a> and <code>elasticities</code> include both.</p>
+</section>
+<section id="gateways" class="level2">
+<h2 class="anchored" data-anchor-id="gateways">Arrivals and departures</h2>
+<p>Of the parties of a segment on the day, <code>1 / stay_nights</code> arrive and as many leave. They come through each gateway in the share <code>arrivals</code>, and leave through it in the share <code>departures</code>; shares that add up to less than 1 leave the rest to come another way. Where those of a direction add up to more than a segment’s <code>stay_nights</code>, all of its parties travel, through the gateways in their order. <a href="#day-visitors">Day visitors</a> have no such trips.</p>
+<p>Each such party makes one trip between the gateway and its lodging. A party of a <code>gateway_car</code> segment with a car takes it: its mode is car driver (a logit among them, where the gateway has several modes of kind <code>car_driver</code>). No other party can be a car driver at a gateway: not one without a car, nor one of a segment with <code>gateway_car: false</code>, whose driver is someone else. Where a gateway has no car driver mode, every party chooses among its modes. So does every party where all the modes of a gateway are car driver, such as a road: a party with a car drives there whatever its <code>gateway_car</code>, and one without a car makes no trip.</p>
+<p>The hire car is chosen by segment and party, whatever the gateway: a party that arrives through a gateway without a car driver mode, a station say, has one as often as the other parties of its segment, the term that <a href="#car-targets">calibration</a> moves included.</p>
+<p>The mode is a logit of the utility of <code>gateway_purpose</code> in departure_mode.yml, on the gateway’s modes and constants and without parking costs. <strong>That is the utility of a round tour</strong> from the lodging to the gateway and back, of which the trip is one leg: it counts the time and cost of both legs, about twice what a one-way choice with the same coefficients would. Its hour is drawn from <code>arrival_hours</code> or <code>departure_hours</code>, and the mode is then chosen on the level of service of that hour; without them the departure time choice draws it.</p>
+<p>As a simplification, arrivals and departures are drawn independently of the party’s tours: a party that arrives in the evening may also tour that morning, and one that has left may still tour.</p>
+<p><strong>Drop the visitors’ airport trips of your existing airport ground-access demand from the run module</strong>, or they are counted twice. Keep that of residents.</p>
+</section>
+<section id="running" class="level2">
+<h2 class="anchored" data-anchor-id="running">Running it</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> DemandModel, VisitorModel</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>residents <span class="op">=</span> DemandModel(<span class="st">"model/settings.yml"</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>visitors <span class="op">=</span> VisitorModel(<span class="st">"model/visitors/settings.yml"</span>, skims<span class="op">=</span>residents.skims)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># set the skims of the residents, as for a model without visitors</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>residents.run()</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>visitors.run()</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>demand <span class="op">=</span> residents.trip_matrices(<span class="st">"am1"</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, values <span class="kw">in</span> visitors.trip_matrices(<span class="st">"am1"</span>, <span class="bu">list</span>(demand)).items():</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    demand[name] <span class="op">+=</span> values</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>visitors.write_outputs(<span class="st">"demand_results"</span>, iteration<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>With VoT bands, ask the visitors for <code>car</code>, not <code>car_vot1</code>, and add it to one of the residents’ bands. In a feedback loop, run both models in each iteration, on the same skims. When calling the steps one by one, end with <code>choose_gateway_trips</code>.</p>
+</section>
+<section id="outputs" class="level2">
+<h2 class="anchored" data-anchor-id="outputs">Outputs</h2>
+<p><a href="../api/VisitorModel.html#simpletour.VisitorModel.write_outputs"><code>write_outputs</code></a> writes, with <code>_iter_&lt;nn&gt;</code> in a feedback loop:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>visitor_parties.parquet</code></td>
+<td>a row per party (<code>segment</code> the entry and <code>zone_id</code> the gateway’s zone for day visitors): <code>party_id</code>, <code>zone_id</code>, <code>segment</code>, <code>party_type</code>, <code>adults</code>, <code>children</code>, <code>party_size</code>, <code>lodging</code>, <code>nights</code>, <code>income</code>, <code>cars</code>, <code>arrival_gateway</code>, <code>departure_gateway</code></td>
+</tr>
+<tr class="even">
+<td><code>visitor_tours.parquet</code></td>
+<td>as the residents’ <a href="../files/outputs.html#tours">tours</a>, with <code>party_id</code>, <code>segment</code> and <code>party_size</code> for the person’s columns</td>
+</tr>
+<tr class="odd">
+<td><code>visitor_trips.parquet</code></td>
+<td>a row per trip, gateway trips included (<code>tour_id</code> -1, <code>purpose</code> arrival or departure): as the residents’ <a href="../files/outputs.html#trips">trips</a>, with <code>party_id</code>, <code>segment</code>, <code>party_size</code>, <code>vehicles</code> and <code>gateway</code>; for day visitors, <code>dest_purpose</code> lodging is their gateway</td>
+</tr>
+<tr class="even">
+<td><code>visitor_summary.parquet</code></td>
+<td>with <code>summary=True</code>, the table of <code>summary</code></td>
+</tr>
+</tbody>
+</table>
+<p>Party ids are <code>zone_id * 10,000,000 + 5,000,000 + k</code>, with <code>k</code> from 1, and tour and trip ids build on them as the residents’ do. A resident person id can’t be a party’s if its last seven digits make at most 5,000,000, as those of <a href="../synthesis/index.html"><code>simpletour.synthesis</code></a> do with fewer than 5,000,000 persons a zone, or if it is below 5,000,000. With other ids, keep a column that tells residents from visitors.</p>
+<p><a href="../api/VisitorModel.html#simpletour.VisitorModel.person_logsums"><code>person_logsums</code></a> gives a row per party whose <code>&lt;purpose&gt;_tours</code> are those of its persons, so <a href="../concepts/welfare.html"><code>consumer_surplus</code></a> weighs parties by their size; its <code>excluded</code> counts parties. Gateway trips are not part of it.</p>
+</section>
+<section id="calibration" class="level2">
+<h2 class="anchored" data-anchor-id="calibration">Calibration</h2>
+<p><a href="../api/VisitorModel.html#simpletour.VisitorModel.calibrate"><code>calibrate</code></a> reads a targets file of the <a href="../files/calibration-targets.html#sections">sections</a> of the residents, where every measure counts persons (<code>tour_rates</code> are tours per person, by segment where given as person types, <code>mode_shares</code> shares of the persons’ tours, and <code>car_ownership: {1: 0.4}</code> the share of persons whose party has a car, day visitors included, which can’t be given beside <a href="#car-targets">car driver targets</a>). The trip measures, such as <code>trip_mode_shares</code> and <code>trip_departure_hours</code>, count the trips of tours, not gateway trips. Visitors also have these sections:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Section</th>
+<th>Entries</th>
+<th>Value</th>
+<th>Adjusts</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>visitor_totals</code></td>
+<td>segments, and entries of day visitors</td>
+<td>persons on the day, or for a segment <code>{person_nights: x}</code> a year</td>
+<td><code>nights</code>; the <code>persons</code> of day visitors</td>
+</tr>
+<tr class="even">
+<td><code>visitor_counts</code></td>
+<td><code>persons</code>: zone ids, or with <code>by</code>, the values of that land-use column</td>
+<td>persons staying on the day by place, day visitors apart</td>
+<td><code>zone_factors</code>; also the total where the counts hold every zone with lodging and there are no <code>visitor_totals</code></td>
+</tr>
+<tr class="odd">
+<td><code>gateway_trips</code></td>
+<td>gateways, then <code>arrival</code> and <code>departure</code>, then <code>persons</code> or <code>vehicles</code></td>
+<td>trips on the day, a number or one by mode</td>
+<td>a number: the gateway’s <code>arrivals</code> or <code>departures</code>; by mode: the gateway’s mode constants, shared by both directions, and for car driver <a href="#car-targets">who has a car</a>; the shares too where every mode of the gateway is named</td>
+</tr>
+</tbody>
+</table>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>visitor_targets.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="visitor_targets.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">visitor_totals</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">leisure</span><span class="kw">:</span><span class="at"> </span><span class="dv">21000</span><span class="kw">,</span><span class="at"> </span><span class="fu">business</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">person_nights</span><span class="kw">:</span><span class="at"> </span><span class="dv">600000</span><span class="kw">}}</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">visitor_counts</span><span class="kw">:</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">by</span><span class="kw">:</span><span class="at"> sa2</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">persons</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">101</span><span class="kw">:</span><span class="at"> </span><span class="dv">5200</span><span class="kw">,</span><span class="at"> </span><span class="fu">102</span><span class="kw">:</span><span class="at"> </span><span class="dv">800</span><span class="kw">}</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="fu">car_ownership</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">by</span><span class="kw">:</span><span class="at"> gateway_car</span><span class="kw">,</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">0</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="kw">}}}</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">tour_rates</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">leisure</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.1</span><span class="kw">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">mode_shares</span><span class="kw">:</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">leisure</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span><span class="kw">,</span><span class="at"> </span><span class="fu">taxi</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.15</span><span class="kw">,</span><span class="at"> </span><span class="fu">walk</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.45</span><span class="kw">}</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="fu">gateway_trips</span><span class="kw">:</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">airport</span><span class="kw">:</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">arrival</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">persons</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">car_driver</span><span class="kw">:</span><span class="at"> </span><span class="dv">900</span><span class="kw">,</span><span class="at"> </span><span class="fu">taxi</span><span class="kw">:</span><span class="at"> </span><span class="dv">700</span><span class="kw">,</span><span class="at"> </span><span class="fu">shuttle</span><span class="kw">:</span><span class="at"> </span><span class="dv">300</span><span class="kw">}}</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">departure</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">persons</span><span class="kw">:</span><span class="at"> </span><span class="dv">1900</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>vehicles</code> targets count loaded vehicles alone, not those of <code>empty_running</code>.</p>
+<p>The <code>gateway_trips</code> of a gateway count its day visitors too, the first trip of each of their tours as an <code>arrival</code> and the last as a <code>departure</code>, so a total for an airport includes those who fly in and out on the day. Calibration moves only the staying visitors to meet it (and the gateway’s mode constants, which are theirs). Day visitors are as many as their <code>persons</code>, set in visitors.yml or by <code>visitor_totals</code>, not by the gateway’s <code>arrivals</code> and <code>departures</code>, and their modes are those of their tours, which <code>mode_shares</code> calibrates. A target that day visitors alone reach is an error. Calibration doesn’t raise a share past where the shares of its direction add up to the shortest <code>stay_nights</code>. Where a gateway and direction has both <code>persons</code> and <code>vehicles</code> totals, its share moves to a compromise of the two.</p>
+<p>Totals and counts are met in expectation; the parties are whole, so a zone of few visitors may be off by a party. Mode shares, departure hours and gateway trips are expected values too: the parties choose as they are, and a party of four counts four times in them. <a href="../api/VisitorModel.html#simpletour.VisitorModel.write_coefficients"><code>write_coefficients</code></a> writes the calibrated visitors.yml with the coefficient files.</p>
+<section id="car-targets" class="level3">
+<h3 class="anchored" data-anchor-id="car-targets">Car driver targets of gateways</h3>
+<p>The car driver trips of a gateway are those of the parties that hired a car there, so a <code>gateway_trips</code> target on car driver moves the car choice of the <code>gateway_car</code> segments, through the column <code>gateway_car</code> of car_ownership.yml, which calibration adds. Every gateway and direction with such a target share that one term. A constant of the only car driver mode of a gateway does nothing, as no party chooses between it and the other modes. Where a gateway has several car driver modes, the car choice moves towards the sum of their targets, and their gateway constants towards the split between them.</p>
+<p>The hire cars of the parties that arrive are those that they choose as arriving parties, and likewise for those that leave, so effects of <code>arriving</code> and <code>departing</code> in car_ownership.yml count. As other gateway trips, these targets are met in expectation: the trips of a run differ from them by the chance of which parties travel on the day, some percent where a gateway has a few hundred parties.</p>
+<p>A <code>car_ownership</code> target of parties of <code>gateway_car</code> segments would move the same choice, so the two together are an error. Give it for the others alone, such as those visiting friends and relatives (day visitors among them): <code>car_ownership: {by: gateway_car, values: {0: {1: 0.7}}}</code>.</p>
+<p>The report gives the share of the parties of each segment and entry of day visitors with a car, in rows of measure <code>car_share</code>. It counts parties, while <code>car_ownership</code> targets count persons.</p>
+<p>The choices and the gateway trips are calibrated in turn until neither moves, up to <code>max_iterations</code> times, as who has a car moves both, and who arrives and leaves moves who has a car.</p>
+</section>
+</section>
+<section id="estimation" class="level2">
+<h2 class="anchored" data-anchor-id="estimation">Estimating from another region</h2>
+<p>Few places have a survey of what visitors do. The approach here is to estimate on the survey of another region and calibrate to local totals. The result is a borrowed and calibrated model, not a validated local one.</p>
+<p>Estimation runs on a <code>VisitorModel</code> <strong>of the surveyed region</strong>, with zones and skims that you build for it (from OpenStreetMap and GTFS, say). Its visitors.yml names the segments of the survey. <a href="../api/visitor_survey.html#simpletour.estimation.visitor_survey"><code>visitor_survey</code></a> then gives the <a href="../concepts/estimation.html#the-survey"><code>Survey</code></a> that the data functions of the residents take. It reads two tables:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>Columns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>parties</td>
+<td><code>party_id</code>, <code>home_zone_id</code> (lodging zone), <code>segment</code>, <code>adults</code> and <code>children</code> (or <code>party_size</code>), <code>car</code> (0 or 1); optionally <code>party_type</code>, <code>lodging</code>, <code>nights</code>, <code>income</code>, <code>arrival_gateway</code>, <code>departure_gateway</code>, <code>weight</code></td>
+</tr>
+<tr class="even">
+<td>tours</td>
+<td><code>party_id</code>, <code>purpose</code>, <code>mode</code>, <code>destination_id</code>, <code>out_hour</code>, <code>ret_hour</code>; optionally <code>instance</code>, <code>weight</code></td>
+</tr>
+</tbody>
+</table>
+<p>A travel diary of trips becomes the tours table with <a href="../api/visitor_tours.html#simpletour.estimation.visitor_tours"><code>visitor_tours</code></a>: one row per trip with <code>party_id</code>, <code>purpose</code> (that of its destination, <code>lodging</code>, or <code>gateway</code> for a trip to or from a gateway), <code>destination_id</code>, <code>mode</code> and <code>hour</code>. A tour that ends at a gateway counts as one from the lodging. A survey with a table of parties and a diary of geocoded trips maps onto these: the zones of both trip ends; the party size, purpose of the visit, lodging, nights and income to the parties; the transport used to <code>car</code>; and the airport-to-lodging mode to <a href="#calibration"><code>gateway_trips</code></a> shares of that region. The 2024 Oahu Visitor Survey has such tables, a main survey of parties and a travel diary of trips (<a href="https://oahumpo.org/?wpfb_dl=3444">final report</a>). What else parties differ by, such as the market they come from, goes into the segments.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> VisitorModel, estimation</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>model <span class="op">=</span> VisitorModel(<span class="st">"oahu/settings.yml"</span>)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># set its skims</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>survey <span class="op">=</span> estimation.visitor_survey(model, parties, estimation.visitor_tours(model, trips))</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.tour_frequency(survey, <span class="st">"leisure"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In the model, the tours of a day visitor with a car are all by car driver, so <a href="../api/estimation_data_functions.html#simpletour.estimation.mode_choice"><code>mode_choice</code></a> drops those that the survey has by another mode, which its <code>dropped</code> counts as <code>a day visitor with a car not as its driver</code>. <a href="../api/estimation_data_functions.html#simpletour.estimation.departure_time"><code>departure_time</code></a> takes the observed mode of every tour, and keeps them.</p>
+<section id="transfer" class="level3">
+<h3 class="anchored" data-anchor-id="transfer">What to transfer</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Keep from the estimate</th>
+<th>Reset for the region</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>effects of party composition, segment and arrival or departure on the hire car and tour frequency</td>
+<td>every constant</td>
+</tr>
+<tr class="even">
+<td>departure time terms</td>
+<td>size terms</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td>distance and time decay of destination choice</td>
+</tr>
+<tr class="even">
+<td></td>
+<td>cost coefficients, from a local value of time</td>
+</tr>
+</tbody>
+</table>
+<p>Take a <code>gateway_car</code> term out of car_ownership.yml rather than reset it: calibration adds it, with the categories that a <code>car_ownership</code> target by <code>gateway_car</code> needs. Set the gateway shares, constants and hours from local data. Reset constants with <code>car_ownership</code>, <code>tour_rates</code>, <code>mode_shares</code>, <code>stop_rates</code> and the departure hours, and the distance decay with <code>tour_distances</code>. Stops are not estimated: write <code>stops.yml</code> and calibrate it.</p>
+<p><strong>Time, cost, land use and logsum terms transfer least reliably.</strong> In tests of activity-based models transferred between regions, transferability was supported overall, best from a similar region (in the same state, or of similar density), and those terms caused the most problems (<a href="https://journals.sagepub.com/doi/10.3141/2669-07">Bowman and Bradley, 2017</a>). So choose a surveyed region like yours, and keep the time coefficients, nest scales and logsum coefficients only as starting values, to check against local data. Destination choice is too dependent on the area to be transferred (<a href="https://rosap.ntl.bts.gov/view/dot/55895/dot_55895_DS1.pdf">FHWA transfer guide</a>). Those are tests of resident models, and none of visitor models is known: that composition effects carry over is an assumption. Check the results against local counts near lodging and attractions.</p>
+<p>Don’t convert the cost coefficients of another country. Give <code>value_of_time</code> in visitors.yml, in local currency per hour, such as that of the local residents’ model, and every purpose takes</p>
+<p><span class="math display">\[ \beta_{cost} = \beta_{car\ time} \times \frac{60}{VoT} \]</span></p>
+<p>with <code>car_time</code> per minute.</p>
+</section>
+</section>
+<section id="data" class="level2">
+<h2 class="anchored" data-anchor-id="data">Data sources</h2>
+<p>No open data that we know of in Australia or Brazil lets visitor behaviour be estimated; these give totals and lodging. Check the terms of each before using or sharing it.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Need</th>
+<th>Australia</th>
+<th>Brazil</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Visitors and nights</td>
+<td>Tourism Research Australia’s international and domestic surveys (by state and tourism region); state surveys, such as Tasmania’s</td>
+<td>PNAD Contínua Turismo (by state); Anuário Estatístico de Turismo</td>
+</tr>
+<tr class="even">
+<td>Visitors by zone</td>
+<td>Census place of enumeration, visitors by SA2. The night is in August, and 2021 was affected by COVID-19 restrictions</td>
+<td>no census count of visitors</td>
+</tr>
+<tr class="odd">
+<td>Lodging</td>
+<td>Census and place-of-work jobs of accommodation (to verify as a measure of beds); official short-stay registers or dashboards; OpenStreetMap</td>
+<td>Cadastur registered rooms and beds; OpenStreetMap</td>
+</tr>
+<tr class="even">
+<td>Gateways</td>
+<td>BITRE airport passengers; port authorities’ cruise calls</td>
+<td>ANAC movements; SAC air passenger survey; cruise terminal figures</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>OpenStreetMap and Cadastur data are under the Open Database Licence: a zone table derived from them carries attribution and share-alike obligations.</li>
+<li>Tasmania’s visitor snapshots state no reuse licence: cite figures, don’t copy their files or tables.</li>
+<li><strong>Inside Airbnb is questionable: don’t depend on it.</strong> Its data is scraped from Airbnb, whose terms forbid scraping, and holds listing-level data about hosts. The licence on its files does not change how they were collected.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/pedrocamargo\.github\.io\/simpletour\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../files/calibration-targets.html" class="pagination-link" aria-label="Calibration targets">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Calibration targets</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../files/checks.html" class="pagination-link" aria-label="Checking a model">
+        <span class="nav-page-text">Checking a model</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+      <ul class="footer-items list-unstyled">
+    <li class="nav-item">
+ © 2026 Pedro Camargo
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="https://github.com/pedrocamargo/simpletour/blob/main/LICENSE">
+<p>Licence</p>
+</a>
+  </li>  
+    <li class="nav-item">
+    <a class="nav-link" href="../references.html">
+<p>References</p>
+</a>
+  </li>  
+</ul>
+    </div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>Works well with <a href="https://www.aequilibrae.com">AequilibraE</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

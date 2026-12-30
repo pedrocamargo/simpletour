@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="The seven steps, the data that flows between them and the vocabulary of the model.">
+<meta name="description" content="The eight steps, the data that flows between them and the vocabulary of the model.">
 
 <title>Model structure – simpletour</title>
 <style>
@@ -521,7 +521,7 @@ div.csl-indent {
 
 <div>
   <div class="description">
-    The seven steps, the data that flows between them and the vocabulary of the model.
+    The eight steps, the data that flows between them and the vocabulary of the model.
   </div>
 </div>
 
@@ -538,7 +538,7 @@ div.csl-indent {
 </header>
 
 
-<p>The model builds home-based tours: each has one primary destination and, optionally, a stop on the way out, on the way back or both. All choices are multinomial or nested logit <span class="citation" data-cites="benakiva1985 train2009">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span>, and every person of the synthetic population is simulated.</p>
+<p>The model builds home-based tours: each has one primary destination and, optionally, stops on the way out, on the way back or both. From work, or school, it may also make <a href="../files/out-of-home.html">out-of-home tours</a>: there and back again during the stay. All choices are multinomial or nested logit <span class="citation" data-cites="benakiva1985 train2009">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>; <a href="#ref-train2009" role="doc-biblioref">Train 2009</a>)</span>, and every person of the synthetic population is simulated.</p>
 <section id="data-flow" class="level2">
 <h2 class="anchored" data-anchor-id="data-flow">Data flow</h2>
 <p>The chain of the example model, drawn from its files by <a href="../api/model_diagram.html#simpletour.model_diagram"><code>model_diagram</code></a>. Click a step or an input to read about it.</p>
@@ -569,7 +569,7 @@ div.csl-indent {
   long --&gt; daily
   subgraph daily["Short term: daily, per person"]
     direction LR
-    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; stops["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;stops.yml"]
+    tour_frequency["Tour frequency&lt;br/&gt;up to 3 tours a purpose&lt;br/&gt;tour_frequency.yml"] --&gt; tour_destination["Tour destination&lt;br/&gt;escort, shopping, personal business, social&lt;br/&gt;tour_destination.yml"] --&gt; departure_mode["Departure time and mode&lt;br/&gt;4 modes, 36 period pairs&lt;br/&gt;departure_mode.yml"] --&gt; stops["Stops&lt;br/&gt;number, purpose and zone&lt;br/&gt;stops.yml"] --&gt; out_of_home["Out-of-home tours&lt;br/&gt;from work, education&lt;br/&gt;out_of_home.yml"]
   end
   daily --&gt; trips["Trips and demand matrices&lt;br/&gt;8 periods"]
   trips -.-&gt; assignment["Assignment and skimming&lt;br/&gt;around the model"]
@@ -587,6 +587,7 @@ div.csl-indent {
   click tour_destination href "destination-choice.html"
   click departure_mode href "departure-time.html"
   click stops href "../files/stops.html"
+  click out_of_home href "../files/out-of-home.html"
   click assignment href "feedback.html"
   click trips href "#trips-and-demand"
 </pre>
@@ -650,6 +651,13 @@ div.csl-indent {
 <td>stops of <code>tours</code></td>
 </tr>
 <tr class="odd">
+<td>8 Out-of-home tours</td>
+<td>MNL: number, purpose, zone, hours and mode. Optional</td>
+<td><a href="../files/out-of-home.html"><code>out_of_home</code></a></td>
+<td><code>choose_out_of_home</code></td>
+<td><code>out_of_home_tours</code></td>
+</tr>
+<tr class="even">
 <td>Trips</td>
 <td>None: trips follow from the tours</td>
 <td>none</td>
@@ -662,7 +670,7 @@ div.csl-indent {
 </section>
 <section id="long-and-short-term" class="level2">
 <h2 class="anchored" data-anchor-id="long-and-short-term">Long-term and short-term decisions</h2>
-<p>Who works from home, where people work and study, and how many cars a household owns are <strong>long-term decisions</strong>: steps 1 and 2, which <a href="../api/DemandModel.html#simpletour.DemandModel.run_long_term"><code>run_long_term</code></a> makes. The tours of a day, their destinations, times, modes and stops, and so the trips, are <strong>short-term decisions</strong>: steps 3 to 7 and the trips, which <a href="../api/DemandModel.html#simpletour.DemandModel.run_short_term"><code>run_short_term</code></a> makes. The long-term decisions can be taken from another run and kept fixed.</p>
+<p>Who works from home, where people work and study, and how many cars a household owns are <strong>long-term decisions</strong>: steps 1 and 2, which <a href="../api/DemandModel.html#simpletour.DemandModel.run_long_term"><code>run_long_term</code></a> makes. The tours of a day, their destinations, times, modes and stops, the out-of-home tours, and so the trips, are <strong>short-term decisions</strong>: steps 3 to 8 and the trips, which <a href="../api/DemandModel.html#simpletour.DemandModel.run_short_term"><code>run_short_term</code></a> makes. The long-term decisions can be taken from another run and kept fixed.</p>
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
 <div>
@@ -673,7 +681,7 @@ div.csl-indent {
   fixed{"Long-term decisions&lt;br/&gt;fixed?"}
   fixed -- "no" --&gt; simulate["Long term: work from home,&lt;br/&gt;work and school zones,&lt;br/&gt;car ownership"]
   fixed -- "yes" --&gt; loaded[("Long term: household and&lt;br/&gt;person choices&lt;br/&gt;of another run")]
-  simulate --&gt; daily["Short term: tour frequency and destinations,&lt;br/&gt;departure time and mode, stops, trips"]
+  simulate --&gt; daily["Short term: tour frequency and destinations,&lt;br/&gt;departure time and mode, stops,&lt;br/&gt;out-of-home tours, trips"]
   loaded --&gt; daily
 </pre>
 </div>
@@ -704,11 +712,12 @@ div.csl-indent {
 <p><strong>Tour frequency.</strong> For each purpose, in the order of the settings file: at least one tour or none, then another, up to the purpose’s maximum. Tours already chosen enter later models, and so does the accessibility of the purpose, so that tour-making responds to congestion. Only commuters make work tours, workers of a hybrid tier only on the days they commute, and only students with a school zone make education tours.</p>
 <p><strong>Tour destination.</strong> Tours of a purpose with a usual location, as work and education have, go to it. The other purposes choose among all zones, as tour frequency reaches them, while their destination logsums are held. <a href="../api/DemandModel.html#simpletour.DemandModel.choose_tours"><code>choose_tours</code></a> makes both steps. Tours that find no available zone are dropped.</p>
 <p><strong>Departure time and mode.</strong> A pair of outbound and return periods and one of the model’s <a href="../files/modes.html">modes</a>, as <a href="../concepts/departure-time.html">one nested logit</a>. The tours of a person don’t overlap in hours. Tours with no available mode are dropped.</p>
-<p><strong>Detours.</strong> No stop, a stop on the outbound leg, on the return leg or on both. The stop’s purpose is drawn from a table by tour purpose and leg, and its zone from all zones on the added impedance of the tour’s mode. The tours of the station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, make no stops.</p>
+<p><strong>Detours.</strong> No stop, stops on the outbound leg, on the return leg or on both, and on each such leg one stop, or up to <a href="../files/stops.html#number"><code>max_per_leg</code></a>. A stop’s purpose is drawn from a table by tour purpose and leg, and its zone from all zones on the added impedance of the tour’s mode, from the stop before it to the leg’s end. The tours of the station-access modes, park-and-ride, kiss-and-ride and bike-and-ride, make no stops.</p>
+<p><strong>Out-of-home tours.</strong> A tour of an anchor purpose, work and education by default, may make <a href="../files/out-of-home.html">tours from its primary destination and back</a> during the stay: how many, then for each its purpose, zone, hour of leaving, hours away and a mode that the anchor tour’s mode allows.</p>
 </section>
 <section id="trips-and-demand" class="level2">
 <h2 class="anchored" data-anchor-id="trips-and-demand">Trips and demand</h2>
-<p>A leg is one trip, or two through its stop or station. Car driver trips are vehicle trips, so there are no occupancy factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other trips are person trips. Each period’s demand has a matrix for each <a href="../files/modes.html#assignment-classes">assignment class</a> that the modes name, such as <code>car</code> for road assignment and <code>transit</code>.</p>
+<p>A leg is one trip, or two through its station, or one more for each of its stops; an out-of-home tour is two trips. Car driver trips are vehicle trips, so there are no occupancy factors, and so are the car trips of park-and-ride and of the kiss-and-ride driver; the other trips are person trips. Each period’s demand has a matrix for each <a href="../files/modes.html#assignment-classes">assignment class</a> that the modes name, such as <code>car</code> for road assignment and <code>transit</code>.</p>
 <table class="caption-top table">
 <colgroup>
 <col style="width: 50%">

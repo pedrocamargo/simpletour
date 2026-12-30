@@ -571,8 +571,8 @@ window.Quarto = {
 <section id="utility" class="level2">
 <h2 class="anchored" data-anchor-id="utility">Utility</h2>
 <p>For a chooser of kind <span class="math inline">\(t\)</span> (sector, school level or purpose) and <a href="#destination-logsums">logsum segment</a> <span class="math inline">\(s\)</span> at home zone <span class="math inline">\(o\)</span>, zone <span class="math inline">\(j\)</span> has</p>
-<p><span class="math display">\[V_j = \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
-      + \theta_t\, LS_{osj} + \beta_{t1}\, d_{oj} + \beta_{t2} \ln(1 + d_{oj}) + \kappa_t\, [j = o]\]</span></p>
+<p><span class="math display">\[V_j = \lambda_t \ln \Big(\sum_c \gamma_{tc}\, x_{cj}\Big) + \beta_{z}' z_j + \mu_j + \alpha_{tj}
+      + \theta_t\, LS_{osj} + f_{tm}(d_{oj}) + g_{tm}(t_{oj}) + \kappa_t\, [j = o]\]</span></p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -582,12 +582,12 @@ window.Quarto = {
 </thead>
 <tbody>
 <tr class="odd">
-<td><span class="math inline">\(\ln \sum_c \gamma_{tc} x_{cj}\)</span></td>
-<td>Size term over land-use columns <span class="math inline">\(x_c\)</span>; a zone of size 0 is unavailable. Zones are aggregates of elemental destinations <span class="citation" data-cites="benakiva1985">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>)</span></td>
+<td><span class="math inline">\(\lambda_t \ln \sum_c \gamma_{tc} x_{cj}\)</span></td>
+<td>Size term over land-use columns <span class="math inline">\(x_c\)</span>, with scale <span class="math inline">\(\lambda_t\)</span> (<code>size_scale</code>, default 1); a zone of size 0 is unavailable. Zones are aggregates of elemental destinations <span class="citation" data-cites="benakiva1985">(<a href="#ref-benakiva1985" role="doc-biblioref">Ben-Akiva and Lerman 1985</a>)</span>. With <code>size_form: separate</code>, <a href="../files/tour-destination.html#size">a term of each column</a> instead, <span class="math inline">\(\sum_c \gamma_{tc} \ln(1 + x_{cj})\)</span></td>
 </tr>
 <tr class="even">
 <td><span class="math inline">\(\beta_z' z_j\)</span></td>
-<td>Linear terms on any land-use column (<code>zone_columns</code>): work and tour destination</td>
+<td>Terms on any land-use column (<code>zone_columns</code>), a number or a <a href="../files/forms.html">functional form</a></td>
 </tr>
 <tr class="odd">
 <td><span class="math inline">\(\mu_j\)</span></td>
@@ -602,17 +602,21 @@ window.Quarto = {
 <td>Logsum of <a href="../concepts/departure-time.html">departure time and mode</a> from <span class="math inline">\(o\)</span> to <span class="math inline">\(j\)</span></td>
 </tr>
 <tr class="even">
-<td><span class="math inline">\(d_{oj}\)</span></td>
-<td>Road distance in km of the reference period</td>
+<td><span class="math inline">\(f_{tm}(d_{oj})\)</span></td>
+<td>Distance term: road distance in km of the reference period, in a <a href="../files/forms.html">functional form</a></td>
 </tr>
 <tr class="odd">
+<td><span class="math inline">\(g_{tm}(t_{oj})\)</span></td>
+<td>Time term: road time in minutes of the reference period, in a <a href="../files/forms.html">functional form</a>; none unless the entry gives <code>time</code></td>
+</tr>
+<tr class="even">
 <td><span class="math inline">\([j = o]\)</span></td>
 <td>Intrazonal constant</td>
 </tr>
 </tbody>
 </table>
-<p>The keys of these terms are in the files of <a href="../files/work-location.html">work location</a>, <a href="../files/school-location.html">school location</a> and <a href="../files/tour-destination.html">tour destination</a>. The entry of shopping tours in the example model, for example, gives the size term and the distance terms:</p>
-<div id="d0cbbe2c" class="cell" data-execution_count="2">
+<p>The distance and time terms can differ between <a href="../files/tour-destination.html#segments">term segments</a> <span class="math inline">\(m\)</span> of the choosers (income band, person type, car sufficiency or a column of the population). The keys of these terms are in the files of <a href="../files/work-location.html">work location</a>, <a href="../files/school-location.html">school location</a> and <a href="../files/tour-destination.html">tour destination</a>. The entry of shopping tours in the example model, for example, gives the size term and the distance terms:</p>
+<div id="393f1a29" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -623,7 +627,8 @@ window.Quarto = {
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">logsum</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.415</span></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">distance</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">linear</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fu">log</span><span class="kw">:</span><span class="at"> </span><span class="fl">-2.36</span><span class="kw">}</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">intrazonal</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.8467</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">zone_columns</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">same_district</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">zone_columns</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </div>
 </div>
@@ -726,6 +731,11 @@ window.Quarto = {
 </div>
 </div>
 <p>For work, the targets are the employment of each sector scaled to the workers who don’t work from home full time, those of the hybrid tiers included, so shadow prices and telework are solved together. The prices are kept between feedback iterations. Persons who reach no open zone are logged in a warning: workers then make no work tours, as if they worked from home full time, and students make no education tours.</p>
+<section id="capacity-cap" class="level4">
+<h4 class="anchored" data-anchor-id="capacity-cap">Capacity cap</h4>
+<p>Shadow prices match expected choosers, within a tolerance, so the simulated choices leave some zones with more persons than their target. With <code>method: cap</code> in <a href="../files/work-location.html#shadow_pricing"><code>shadow_pricing</code></a>, no zone does, as with the simulation method of ActivitySim. After the price updates and the choices, each zone over its target, rounded up to whole persons, keeps as many of its choosers as it has places, in a random order. The others choose again among the zones with places left, and this repeats until no zone is over.</p>
+<p>The order and the errors are keyed draws, so runs with one seed give the same zones, and a person who moves goes to their best zone among those with places. The choice of work from home reads the logsums over all zones. With <code>max_iterations: 0</code> the prices are not updated, and the cap alone holds the zones.</p>
+</section>
 </section>
 </section>
 <section id="tour-destinations" class="level2">
@@ -734,7 +744,7 @@ window.Quarto = {
 </section>
 <section id="stop-locations" class="level2">
 <h2 class="anchored" data-anchor-id="stop-locations">Stop locations</h2>
-<p>A detour’s zone depends on the added impedance <span class="math inline">\(O \to S + S \to D\)</span> of the tour’s mode, and origin-destination pairs are too many to group. Because the utility is linear in one impedance per mode, the weights factorise:</p>
+<p>A detour’s zone depends on the added impedance <span class="math inline">\(O \to S + S \to D\)</span> of the tour’s mode, and origin-destination pairs are too many to group. A leg with <a href="../files/stops.html#number">several stops</a> places them in turn, each with the stop before it as its <span class="math inline">\(O\)</span>. Because the utility is linear in one impedance per mode, the weights factorise:</p>
 <p><span class="math display">\[w_j = S_j\, X_{Oj}\, X_{jD}, \qquad X = \exp(\beta \cdot \text{impedance})\]</span></p>
 <p>with <span class="math inline">\(S_j\)</span> the size of the stop’s purpose. <span class="math inline">\(X\)</span> is built once per impedance and period, for the car, each transit group, and walking and cycling within each range that the modes have, and kept with its transpose, so a zone costs two multiplications and no exponential. The same bound test picks the stop.</p>
 <p>The range of a walk or bike mode applies to each of the two legs, as to a tour. There is no intrazonal transit, so a transit tour reaches a stop in its own origin or destination zone on foot, with the walk impedance.</p>

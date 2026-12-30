@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -591,7 +615,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>consumer_surplus</h1>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>consumer_surplus(base, scenario, by<span class="op">=</span>(<span class="st">'income_band'</span>, <span class="st">'purpose'</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>The consumer surplus of a scenario against its base, by groups of persons</p>
-<p>Per person and purpose, half the sum of the expected tours of the two runs times the change of the utility of a tour: the exact change of the logsums of the logit steps below tour frequency for a tour made in both runs (Small and Rosen, 1981), and the rule of half for the tours that frequency adds or removes. Nothing is drawn, so the surplus has no simulation noise. The two runs must have the same persons and long-term decisions, as when the scenario loads the base’s, and the same coefficients but for those that the scenario is about. A person whose utility of a tour of a purpose is finite in one run only, who gains or loses all access to it, is left out of that purpose’s surplus and counted in <code>excluded</code>. The surplus of a purpose with <code>logsum: 0</code> is exact where its destination utilities and the zones within reach are the same in both runs; where the utilities differ, as when a scenario changes the road distances or the land use, a warning says that its surplus includes the moves between destinations.</p>
+<p>Per person and purpose, half the sum of the expected tours of the two runs times the change of the utility of a tour: the exact change of the logsums of the logit steps below tour frequency for a tour made in both runs (Small and Rosen, 1981), and the rule of half for the tours that frequency adds or removes. Nothing is drawn, so the surplus has no simulation noise. The two runs must have the same persons and long-term decisions, as when the scenario loads the base’s, and the same coefficients but for those that the scenario is about. A person whose utility of a tour of a purpose is finite in one run only, who gains or loses all access to it, is left out of that purpose’s surplus and counted in <code>excluded</code>. The surplus of a purpose with <code>logsum: 0</code> is exact where its destination utilities and the zones within reach are the same in both runs; where the utilities differ, as when a scenario changes the road distances, the road times of a time term or the land use, a warning says that its surplus includes the moves between destinations.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
@@ -650,7 +674,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td>pandas.DataFrame</td>
-<td>One row per group of <code>by</code>: the groups, <code>tours_base</code> and <code>tours_scenario</code> (the expected tours of all its persons), <code>minutes</code> and <code>currency</code> (the surplus of the day, positive for a gain), and <code>excluded</code>, the persons left out, summed over the purposes of the row. Currency is over the <code>cost</code> of each person’s income band. A purpose whose <code>car_time</code> is 0, or whose <code>cost</code> is 0 in the band of any of its persons, has no value in that unit: NaN in its rows, and left out of rows of several purposes.</td>
+<td>One row per group of <code>by</code>: the groups, <code>tours_base</code> and <code>tours_scenario</code> (the expected tours of all its persons), <code>minutes</code> and <code>currency</code> (the surplus of the day, positive for a gain), and <code>excluded</code>, the persons left out, summed over the purposes of the row. Currency is over the marginal utility of money of each person’s income band, the base’s for both runs. A purpose whose <code>car_time</code>, or marginal utility of money in the band of any of its persons, is 0 has no value in that unit: NaN in its rows, and left out of rows of several purposes.</td>
 </tr>
 </tbody>
 </table>

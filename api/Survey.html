@@ -395,6 +395,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../api/VisitorModel.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">VisitorModel</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../api/SkimStore.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">SkimStore</span></a>
   </div>
@@ -409,6 +415,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/Period.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Period</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/Measure.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Measure</span></a>
   </div>
 </li>
       </ul>
@@ -449,6 +461,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <div class="sidebar-item-container"> 
   <a href="../api/estimation_data_functions.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Data functions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_survey.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_survey</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../api/visitor_tours.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">visitor_tours</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -588,7 +612,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="simpletour.estimation.Survey" class="level1">
 <h1>Survey</h1>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>Survey(model, households, persons, tours)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>Survey(model, households, persons, tours, trips<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>A household travel survey in the layout of the model’s population and tours.</p>
 <p>The survey must hold every person of its households. The model’s current coefficients are read by every data function: the survey keeps the model, not a copy of them.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
@@ -596,8 +620,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <table class="caption-top table">
 <colgroup>
 <col style="width: 2%">
-<col style="width: 7%">
-<col style="width: 87%">
+<col style="width: 5%">
+<col style="width: 90%">
 <col style="width: 2%">
 </colgroup>
 <thead>
@@ -624,7 +648,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>persons</td>
 <td>(pd.DataFrame, str or Path)</td>
-<td><code>person_id</code> or <code>PNUM</code>, <code>household_id</code>, <code>age</code>, <code>worker</code>, <code>student</code>, <code>industry</code> and any named column; optionally <code>work_zone_id</code>, <code>school_zone_id</code>, <code>works_from_home</code> (-1 or null: unknown), <code>commutes_today</code> (0 for a hybrid worker at home on the day; 1 or null otherwise), <code>free_parking</code> (1 parks free at work, 0 pays; -1 or null: drawn as in a run) and <code>weight</code>.</td>
+<td><code>person_id</code> or <code>PNUM</code>, <code>household_id</code>, <code>age</code>, <code>worker</code>, <code>student</code>, <code>industry</code> and any named column; optionally <code>work_zone_id</code>, <code>school_zone_id</code>, <code>works_from_home</code> (-1 or null: unknown), <code>wfh_tier</code> (with hybrid tiers, for <code>work_from_home</code>, and for who works from home full time without <code>works_from_home</code>), <code>commutes_today</code> (0 for a hybrid worker at home on the day; 1 or null otherwise), <code>free_parking</code> (1 parks free at work, 0 pays; -1 or null: drawn as in a run) and <code>weight</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
@@ -632,6 +656,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>(pd.DataFrame, str or Path)</td>
 <td><code>person_id</code>, <code>purpose</code> and <code>mode</code> (names), <code>destination_id</code>, <code>out_hour</code> and <code>ret_hour</code> (clock hours), as in <code>model.tours</code>, with null (or -1 for the numbers) for unknown; optionally <code>instance</code> and <code>weight</code>.</td>
 <td><em>required</em></td>
+</tr>
+<tr class="odd">
+<td>trips</td>
+<td>(pd.DataFrame, str or Path)</td>
+<td>For the out-of-home tours, the trips of the persons, each person’s rows in travel order: <code>person_id</code>, <code>destination_id</code>, <code>dest_purpose</code> (a purpose, <code>home</code> or null), <code>mode</code> and <code>hour</code>, the clock hour of departure, with null (or -1 for the numbers) for unknown.</td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>

@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../files/school-location.html" rel="next">
-<link href="../files/modes.html" rel="prev">
+<link href="../files/forms.html" rel="prev">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
 <script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
@@ -470,6 +470,12 @@ window.Quarto = {
  <span class="menu-text">Modes and nests</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/forms.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Functional forms</span></a>
+  </div>
+</li>
           <li class="sidebar-item sidebar-item-section">
       <div class="sidebar-item-container"> 
             <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
@@ -518,12 +524,24 @@ window.Quarto = {
  <span class="menu-text">Stops</span></a>
   </div>
 </li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/out-of-home.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Out-of-home tours</span></a>
+  </div>
+</li>
       </ul>
   </li>
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
   <a href="../files/calibration-targets.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Calibration targets</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../files/visitors.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Visitors</span></a>
   </div>
 </li>
           <li class="sidebar-item">
@@ -597,7 +615,7 @@ window.Quarto = {
 <p><code>work_location.yml</code> is read by <a href="../concepts/index.html#long-term">step 1</a>, for the workers (<code>worker</code> 1 or 2). It holds whether a worker works from home, full time or on some days a week, the usual work location of those who commute, and the shadow pricing that matches workers to jobs.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="ad671692" class="cell" data-execution_count="2">
+<div id="df2e8296" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -637,10 +655,6 @@ window.Quarto = {
 + \text{sector}_s + \sum_k \beta_k x_k + \text{commute\_logsum}\;L\]</span></p>
 <p>with terms of their own. The keys of <code>work_from_home</code> are those of working from home full time:</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Key</th>
@@ -673,11 +687,26 @@ window.Quarto = {
 <td>per unit of a column of the persons, or else of the households</td>
 </tr>
 <tr class="odd">
+<td><code>zone_columns.&lt;column&gt;</code></td>
+<td>per unit of a land-use column or <a href="../files/settings.html#accessibility">accessibility measure</a> of the home zone</td>
+</tr>
+<tr class="even">
 <td><code>hybrid.&lt;tier&gt;</code></td>
 <td>optional: a tier of some days a week at home, with the keys above and <code>commute_probability</code></td>
 </tr>
 </tbody>
 </table>
+<p><code>income_100k</code> (of income / 100,000), <code>commute_logsum</code> and each of <code>person_columns</code> and <code>zone_columns</code> take a number or a <a href="../files/forms.html">functional form</a>, in every tier; <code>commute_logsum</code> only <code>linear</code>, <code>spline</code> or <code>bands</code>, as a logsum can be negative.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>work_location.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="work_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">work_from_home</span><span class="kw">:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">income_100k</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> bands</span><span class="kw">,</span><span class="at"> </span><span class="fu">edges</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fl">1.5</span><span class="kw">],</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">-0.3</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.4</span><span class="kw">]}</span><span class="co"> # below 50,000, to 150,000, above</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">person_columns</span><span class="kw">:</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">age</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> spline</span><span class="kw">,</span><span class="at"> </span><span class="fu">knots</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="dv">30</span><span class="kw">,</span><span class="at"> </span><span class="dv">55</span><span class="kw">],</span><span class="at"> </span><span class="fu">values</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">0.04</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">-0.02</span><span class="kw">]}</span><span class="co"> # slope per year below 30, to 55, above</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><a href="../api/estimation_data_functions.html#simpletour.estimation.work_from_home"><code>estimation.work_from_home</code></a> estimates these terms from a survey, whose persons give the observed choice as <code>works_from_home</code>, or as <code>wfh_tier</code> with hybrid tiers. A form has a key per coefficient, such as <code>work_from_home.income_100k.values.2</code>.</p>
 <p>Without <code>hybrid</code>, the choice is a binary logit between commuting and working from home full time. A worker who works from home full time, as one who reaches no zone with jobs of their sector does, has no work zone and makes no work tours.</p>
 <section id="hybrid-tiers" class="level4">
 <h4 class="anchored" data-anchor-id="hybrid-tiers">Hybrid tiers</h4>
@@ -687,21 +716,21 @@ window.Quarto = {
 <div class="code-with-filename-file">
 <pre><strong>work_location.yml (format only)</strong></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="work_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">work_from_home</span><span class="kw">:</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-2.8</span><span class="co"> # full time at home, against commuting on every working day</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">part_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">commute_logsum</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.15</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">hybrid</span><span class="kw">:</span><span class="co"> # their order gives their codes: add new tiers at the end</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">one_or_two_days</span><span class="kw">:</span></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">commute_probability</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="co"> # (5 - 1.5) / 5</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-1.6</span></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">income_100k</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.35</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">sector</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">office</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="kw">}</span></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">three_or_four_days</span><span class="kw">:</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">commute_probability</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span><span class="co"> # (5 - 3.5) / 5</span></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-2.4</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">income_100k</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.45</span></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">sector</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">office</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.9</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="work_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">work_from_home</span><span class="kw">:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-2.8</span><span class="co"> # full time at home, against commuting on every working day</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">part_time</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.4</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">commute_logsum</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.15</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">hybrid</span><span class="kw">:</span><span class="co"> # their order gives their codes: add new tiers at the end</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">one_or_two_days</span><span class="kw">:</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">commute_probability</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="co"> # (5 - 1.5) / 5</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-1.6</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">income_100k</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.35</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">sector</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">office</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.7</span><span class="kw">}</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">three_or_four_days</span><span class="kw">:</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">commute_probability</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span><span class="co"> # (5 - 3.5) / 5</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">constant</span><span class="kw">:</span><span class="at"> </span><span class="fl">-2.4</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">income_100k</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.45</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">sector</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">office</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.9</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>A tier’s terms that are not given are 0, and <code>home</code> can’t name a tier. Each alternative has a code: 0 commuting on every working day, 1 full time at home, then 2 onwards the hybrid tiers in the order of the file. Where the model has hybrid tiers, the person choices that <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes give each person’s code as <code>wfh_tier</code>, 0 for those who don’t work, and <code>commutes_today</code>, whether they go to their work zone on the simulated day. The codes key the error terms of the choice too: a tier added at the end moves only the workers who take it, while reordering the tiers changes the choices. <a href="../files/calibration-targets.html#work-from-home">Calibration</a> adjusts the constants to the shares of workers in each tier.</p>
 </section>
@@ -709,8 +738,8 @@ window.Quarto = {
 <section id="commute" class="level3">
 <h3 class="anchored" data-anchor-id="commute"><code>commute</code></h3>
 <p>The destination logit of each commuter of sector <span class="math inline">\(s\)</span> at home zone <span class="math inline">\(o\)</span>, over every zone <span class="math inline">\(j\)</span>, with the logsums <span class="math inline">\(LS\)</span> of the commuter’s <a href="../concepts/destination-choice.html#destination-logsums">logsum segment</a>:</p>
-<p><span class="math display">\[V_j = \ln \sum_c \gamma_{sc}\,x_{cj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
-+ \beta_1 d_{oj} + \beta_2 \ln(1 + d_{oj}) + \kappa\,[j = o]\]</span></p>
+<p><span class="math display">\[V_j = S_{sj} + \beta' z_j + \mu_{sj} + \theta\,LS_{oj}
++ f(d_{oj}) + g(t_{oj}) + \kappa\,[j = o] + \delta\,[D_j = D_o] + \pi_{D_o D_j}\]</span></p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -726,44 +755,83 @@ window.Quarto = {
 <td>of the <a href="../concepts/destination-choice.html#destination-logsums">destination logsum</a> of the work purpose</td>
 </tr>
 <tr class="even">
-<td><code>distance.linear</code></td>
-<td><span class="math inline">\(\beta_1\)</span></td>
-<td>per km of road distance <span class="math inline">\(d\)</span> in the reference period</td>
+<td><code>distance</code></td>
+<td><span class="math inline">\(f\)</span></td>
+<td>of the road distance <span class="math inline">\(d\)</span> in the reference period, km: <code>{linear, log}</code>, <span class="math inline">\(\beta_1 d + \beta_2 \ln(1 + d)\)</span>, or any <a href="../files/forms.html">functional form</a> but <code>categories</code></td>
 </tr>
 <tr class="odd">
-<td><code>distance.log</code></td>
-<td><span class="math inline">\(\beta_2\)</span></td>
-<td>of <span class="math inline">\(\ln(1 + d)\)</span></td>
+<td><code>time</code></td>
+<td><span class="math inline">\(g\)</span></td>
+<td>optional: of the road time <span class="math inline">\(t\)</span> in the reference period, minutes; a number or a <a href="../files/forms.html">form</a> but <code>categories</code></td>
 </tr>
 <tr class="even">
+<td><code>segments</code></td>
+<td></td>
+<td>optional: other <code>distance</code>, <code>time</code> and <code>same_district</code> terms by income band, person type, car sufficiency or a population column, as in <a href="../files/tour-destination.html#segments">tour destination</a></td>
+</tr>
+<tr class="odd">
 <td><code>intrazonal</code></td>
 <td><span class="math inline">\(\kappa\)</span></td>
 <td>added for the home zone</td>
 </tr>
+<tr class="even">
+<td><code>same_district</code></td>
+<td><span class="math inline">\(\delta\)</span></td>
+<td>optional: added for the zones of the home zone’s <a href="../files/tour-destination.html#districts">district</a></td>
+</tr>
 <tr class="odd">
+<td><code>district_pairs</code></td>
+<td><span class="math inline">\(\pi\)</span></td>
+<td>optional: a list of <code>{from, to, value}</code>, from a home district to a work district</td>
+</tr>
+<tr class="even">
 <td><code>sector_size.&lt;sector&gt;.&lt;column&gt;</code></td>
 <td><span class="math inline">\(\gamma_{sc}\)</span></td>
-<td>weight of land-use column <span class="math inline">\(c\)</span> in the size term of the sector; required for every sector, non-negative, at least one positive</td>
+<td>land-use column <span class="math inline">\(c\)</span> of the <a href="../files/tour-destination.html#size">size term</a> <span class="math inline">\(S_{sj}\)</span> of the sector: its weight, non-negative, at least one positive, or with <code>size_form: separate</code> its coefficient; required for every sector</td>
+</tr>
+<tr class="odd">
+<td><code>size_form</code>, <code>size_scale</code></td>
+<td><span class="math inline">\(\lambda\)</span></td>
+<td>optional, of every sector: the <a href="../files/tour-destination.html#size">form of the size term</a>, <code>log_sum</code> (default) with its scale, default 1, or <code>separate</code></td>
 </tr>
 <tr class="even">
 <td><code>zone_columns.&lt;column&gt;</code></td>
 <td><span class="math inline">\(\beta\)</span></td>
-<td>linear terms on land-use columns</td>
+<td>terms on land-use columns or opportunity <a href="../files/settings.html#accessibility">measures</a>: a number, or any <a href="../files/forms.html">functional form</a> of the column</td>
 </tr>
 </tbody>
 </table>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>coefficients/work_location.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="coefficients/work_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">commute</span><span class="kw">:</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">distance</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> box_cox</span><span class="kw">,</span><span class="at"> </span><span class="fu">power</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">value</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.6</span><span class="kw">}</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">time</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.02</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">segments</span><span class="kw">:</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">by</span><span class="kw">:</span><span class="at"> income_band</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">values</span><span class="kw">:</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">1</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">distance</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">form</span><span class="kw">:</span><span class="at"> box_cox</span><span class="kw">,</span><span class="at"> </span><span class="fu">power</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">,</span><span class="at"> </span><span class="fu">value</span><span class="kw">:</span><span class="at"> </span><span class="fl">-0.9</span><span class="kw">}}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The <a href="../files/tour-destination.html#districts">district terms</a> keep commuters in their district or move a flow between two, when the census flows between districts are not those of the model: calibration moves them to <a href="../files/calibration-targets.html#same-district">same-district shares</a> and <a href="../files/calibration-targets.html#district-pairs">district pair shares</a>. Shadow pricing still fills every zone’s jobs, so they change who works there rather than how many.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>coefficients/work_location.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="coefficients/work_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">commute</span><span class="kw">:</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">same_district</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.3</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">district_pairs</span><span class="kw">:</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">from</span><span class="kw">:</span><span class="at"> </span><span class="dv">4</span><span class="kw">,</span><span class="at"> </span><span class="fu">to</span><span class="kw">:</span><span class="at"> </span><span class="dv">1</span><span class="kw">,</span><span class="at"> </span><span class="fu">value</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.5</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The shadow prices take up whatever depends on the zone alone, <code>zone_columns</code> included: where they are solved to the tolerance, a zone column doesn’t change who works where.</p>
 <p>With <a href="../files/landuse.html#parking">free parking</a>, a job in zone <span class="math inline">\(j\)</span> comes with it with probability <span class="math inline">\(\phi_j\)</span>, the zone’s share, so the logsum of the work purpose is the expected one, <span class="math inline">\(LS_{oj} = \phi_j\,LS^{free}_{oj} + (1 -
 \phi_j)\,LS^{paid}_{oj}\)</span>. Work from home reads the same through <span class="math inline">\(L\)</span>. Parking prices are not terms of this file: they reach the choices through these logsums. Shadow pricing still matches the workers of a zone to its jobs, so a price changes who works there rather than how many. Once a worker has a work zone, a keyed draw at its share says whether they park free, and their work tours use that. Car ownership and work tour frequency read the expected logsum at the work zone, not the worker’s own. Where <code>skims.free_parking_column</code> is set, the person choices that <a href="../api/DemandModel.html#simpletour.DemandModel.write_outputs"><code>write_outputs</code></a> writes give <code>free_parking</code>.</p>
 <p>The shadow price <span class="math inline">\(\mu_{sj}\)</span> is not in the file. A zone without jobs of the sector (<code>emp_&lt;sector&gt;</code> of 0) is closed to its workers, whatever its size term.</p>
 </section>
 <section id="shadow_pricing" class="level3">
 <h3 class="anchored" data-anchor-id="shadow_pricing"><code>shadow_pricing</code></h3>
-<p>All three are required; see <a href="../concepts/destination-choice.html#shadow-pricing">shadow pricing</a>.</p>
+<p>All but <code>method</code> are required; see <a href="../concepts/destination-choice.html#shadow-pricing">shadow pricing</a>.</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Key</th>
@@ -772,20 +840,31 @@ window.Quarto = {
 </thead>
 <tbody>
 <tr class="odd">
+<td><code>method</code></td>
+<td>optional: <code>prices</code> (the default), or <code>cap</code> to also hold every zone to its <a href="../concepts/destination-choice.html#capacity-cap">capacity</a></td>
+</tr>
+<tr class="even">
 <td><code>max_iterations</code></td>
 <td>largest number of price updates in one step</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>tolerance</code></td>
 <td>stop once no zone’s expected workers differ from their target by more than this share of it</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>damping</code></td>
 <td>multiplies each update, <span class="math inline">\(\ln(\text{target} / \text{expected})\)</span>; updates are accelerated over the last iterations</td>
 </tr>
 </tbody>
 </table>
 <p>The targets are <code>emp_&lt;sector&gt;</code>, scaled to the workers with a work zone: those who commute on every working day and those of the hybrid tiers.</p>
+<p>With <code>cap</code>, no zone ends with more workers of a sector than its target, rounded up to whole workers. <code>max_iterations: 0</code> caps without updating the prices.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>coefficients/work_location.yml (format only)</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="coefficients/work_location.yml (format only)"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">shadow_pricing</span><span class="kw">:</span><span class="at"> </span><span class="kw">{</span><span class="fu">method</span><span class="kw">:</span><span class="at"> cap</span><span class="kw">,</span><span class="at"> </span><span class="fu">max_iterations</span><span class="kw">:</span><span class="at"> </span><span class="dv">20</span><span class="kw">,</span><span class="at"> </span><span class="fu">tolerance</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.01</span><span class="kw">,</span><span class="at"> </span><span class="fu">damping</span><span class="kw">:</span><span class="at"> </span><span class="fl">1.0</span><span class="kw">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
 </section>
 </section>
 <section id="parameter-views" class="level2">
@@ -793,7 +872,7 @@ window.Quarto = {
 <section id="distance-decay" class="level3">
 <h3 class="anchored" data-anchor-id="distance-decay">Distance decay</h3>
 <p>The factor by which distance alone multiplies the odds of a zone as a commuter’s work zone, against an equal zone at 0 km: <span class="math inline">\(\exp(\beta_1 d + \beta_2 \ln(1 + d))\)</span> (<a href="../api/distance_decay.html#simpletour.distance_decay"><code>distance_decay</code></a>). The size, logsum and intrazonal terms are not in the curve.</p>
-<div id="cc64edea" class="cell" data-execution_count="3">
+<div id="0cb1b15e" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -806,7 +885,7 @@ window.Quarto = {
 <section id="size-terms" class="level3">
 <h3 class="anchored" data-anchor-id="size-terms">Size terms</h3>
 <p>The weight <span class="math inline">\(\gamma_{sc}\)</span> of each land-use column (across) in the size term of each sector (down). Read a row as what draws the commuters of a sector: the darker the cell, the more one unit of the column counts.</p>
-<div id="cac34314" class="cell" data-execution_count="4">
+<div id="1c72dac6" class="cell" data-execution_count="4">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1351,8 +1430,8 @@ window.Quarto = {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../files/modes.html" class="pagination-link" aria-label="Modes and nests">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Modes and nests</span>
+      <a href="../files/forms.html" class="pagination-link" aria-label="Functional forms">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Functional forms</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

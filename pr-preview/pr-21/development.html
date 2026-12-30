@@ -83,9 +83,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -414,7 +414,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="building-from-source" class="level2">
 <h2 class="anchored" data-anchor-id="building-from-source">Building from source</h2>
-<p>The package is built with <a href="https://mesonbuild.com/meson-python/">meson-python</a>: C++17 kernels with OpenMP and Cython bindings. It needs MSVC, GCC or Clang with OpenMP.</p>
+<p>The package is built with <a href="https://mesonbuild.com/meson-python/">meson-python</a>: C++17 kernels with OpenMP and Cython bindings. It needs MSVC, GCC or Clang with OpenMP: on macOS, Apple’s Clang with Homebrew’s <code>libomp</code> (<code>brew install libomp</code>).</p>
 <p>On Windows with Visual Studio, <code>scripts\setup_dev.bat</code> creates <code>.venv</code> with an editable install, once, and <code>scripts\dev.bat</code> runs commands in it with the compiler environment:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode powershell code-with-copy"><code class="sourceCode powershell"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>scripts\setup_dev<span class="op">.</span><span class="fu">bat</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>scripts\dev<span class="op">.</span><span class="fu">bat</span> python <span class="op">-</span>m pytest</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>

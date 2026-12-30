@@ -85,9 +85,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -638,7 +638,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p>This example estimates the usual work location and car ownership on <a href="../examples/estimation_survey.html">a survey made from a run</a> of the model, so that the coefficients that generated the choices are known.</p>
-<div id="0fb9c675" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:51:12.609213Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:51:12.608616Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:51:56.389306Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:51:56.388477Z&quot;}}" data-execution_count="1">
+<div id="7333e71b" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:50:03.101627Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:50:03.101511Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:50:40.098452Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:50:40.098127Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sample_survey</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> simpletour <span class="im">import</span> estimation</span>
@@ -650,7 +650,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="usual-work-location" class="level2">
 <h2 class="anchored" data-anchor-id="usual-work-location">Usual work location</h2>
 <p>The shadow prices of the usual locations depend on the coefficients being estimated, so <a href="../api/estimation_fitting.html#simpletour.estimation.estimate_usual_location"><code>estimate_usual_location</code></a> prices the zones again at every trial value and takes the likelihood at those prices. It needs the prices of the current coefficients to start from, which <code>run_long_term</code> gives. Free are the log of the distance and the intrazonal constant, from 0.</p>
-<div id="7b2763bf" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:51:56.391242Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:51:56.390873Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:52:05.772486Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:52:05.769004Z&quot;}}" data-execution_count="2">
+<div id="6313ea49" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:50:40.100606Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:50:40.100438Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:50:45.859004Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:50:45.858629Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>model.run_long_term()</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.work_location(survey)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
@@ -665,7 +665,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="car-ownership" class="level2">
 <h2 class="anchored" data-anchor-id="car-ownership">Car ownership</h2>
 <p><a href="../api/estimation_data_functions.html#simpletour.estimation.car_ownership"><code>car_ownership</code></a> has a value of each term for 0, 1, 2 and 3 or more cars, the first of which stays at 0. Free are the workers’ values, starting at 0.</p>
-<div id="b1d3d59a" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:52:05.775939Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:52:05.775717Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:52:09.469488Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:52:09.466075Z&quot;}}" data-execution_count="3">
+<div id="0b0edd99" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:50:45.861749Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:50:45.861569Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:50:48.209917Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:50:48.209538Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>model.run_long_term()  <span class="co"># the prices of the estimated work location, which the accessibilities read</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.car_ownership(survey)</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
@@ -680,7 +680,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="estimates-against-the-generating-values" class="level2">
 <h2 class="anchored" data-anchor-id="estimates-against-the-generating-values">Estimates against the generating values</h2>
 <p>The estimates should be within about two robust standard errors of the generating values, errors far smaller here than <a href="../examples/estimation_survey.html#the-survey">a real survey’s</a>.</p>
-<div id="7d3123d6" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:52:09.471941Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:52:09.471723Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:52:09.511353Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:52:09.510239Z&quot;}}" data-execution_count="4">
+<div id="fd2b3c25" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:50:48.214434Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:50:48.214197Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:50:48.230438Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:50:48.229669Z&quot;}}" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>comparison <span class="op">=</span> sample_survey.compare(truth, work, cars)</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>comparison.<span class="bu">round</span>(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="4">
@@ -746,7 +746,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </div>
-<div id="5dee7791" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:52:09.513030Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:52:09.512851Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:52:09.740205Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:52:09.739130Z&quot;}}" data-execution_count="5">
+<div id="0c2d7fd4" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:50:48.231745Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:50:48.231549Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:50:48.375440Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:50:48.374743Z&quot;}}" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>sample_survey.plot_errors(comparison)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>

@@ -85,9 +85,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-81a50abd74e7d1b19150c5e2ab14bd41.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-d819df549877433d3354d5706d09d1ac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-62baea4f94845cbfeb45e3fd89a9154d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-036b0240f8ace3472452fe779ea7f5b1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-ad94e9fabf24b6796cf89658eff6a0d1.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -666,7 +666,7 @@ window.Quarto = {
 
 
 <p>The <a href="../files/departure-mode.html#cost-forms">forms of cost</a> make the sensitivity to cost fall with road distance and with household income, and mode choice estimates <a href="../concepts/estimation.html#cost-elasticities">both elasticities</a>. Mount Isa’s trips are short and cost little, so this example gives it a cost coefficient of -0.8 per AUD, ten times its own (about -0.085), with both elasticities, and draws <a href="../examples/estimation_survey.html">a survey</a> from a run of that model: the values to recover. <code>sample_survey.load_changed</code> writes a changed copy of the coefficient files and loads it into the model with <a href="../api/DemandModel.html#simpletour.DemandModel.load_coefficients"><code>load_coefficients</code></a>.</p>
-<div id="82bb4a32" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:41:52.691566Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:41:52.691399Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:42:32.258329Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:42:32.257188Z&quot;}}" data-execution_count="1">
+<div id="d8180775" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:42:17.193650Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:42:17.193515Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:42:53.472203Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:42:53.471004Z&quot;}}" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sample_survey</span>
@@ -705,7 +705,7 @@ window.Quarto = {
 <section id="the-estimation" class="level2">
 <h2 class="anchored" data-anchor-id="the-estimation">The estimation</h2>
 <p>The estimation starts with a weaker cost and both elasticities at 0. The file must give the two references even so.</p>
-<div id="35abe754" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:42:32.260243Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:42:32.259652Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:44:07.279792Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:44:07.278902Z&quot;}}" data-execution_count="2">
+<div id="72d5f7e1" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:42:53.474366Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:42:53.473687Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:44:10.007407Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:44:10.006916Z&quot;}}" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>sample_survey.load_changed(root, model, <span class="st">"departure_mode"</span>, cost_forms(<span class="op">-</span><span class="fl">0.3</span>, <span class="fl">0.0</span>, <span class="fl">0.0</span>))</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> estimation.mode_choice(survey)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>spec <span class="op">=</span> estimation.Spec(data)</span>
@@ -767,7 +767,7 @@ window.Quarto = {
 <section id="the-cost-coefficient-by-distance" class="level2">
 <h2 class="anchored" data-anchor-id="the-cost-coefficient-by-distance">The cost coefficient by distance</h2>
 <p>The coefficient of a household at the reference income, <span class="math inline">\(\beta (\max(d, d_{min}) / d_0)^{-\alpha}\)</span>:</p>
-<div id="5309929f" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T02:44:07.282203Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T02:44:07.281860Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T02:44:07.552184Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T02:44:07.551497Z&quot;}}" data-execution_count="3">
+<div id="d6008b16" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;execution&quot;,&quot;value&quot;:{&quot;iopub.execute_input&quot;:&quot;2026-12-30T03:44:10.010760Z&quot;,&quot;iopub.status.busy&quot;:&quot;2026-12-30T03:44:10.010307Z&quot;,&quot;iopub.status.idle&quot;:&quot;2026-12-30T03:44:10.241018Z&quot;,&quot;shell.execute_reply&quot;:&quot;2026-12-30T03:44:10.240103Z&quot;}}" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>km <span class="op">=</span> np.linspace(<span class="fl">0.1</span>, <span class="dv">10</span>, <span class="dv">200</span>)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>

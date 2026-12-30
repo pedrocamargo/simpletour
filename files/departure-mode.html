@@ -635,7 +635,7 @@ window.Quarto = {
 <p><code>departure_mode.yml</code> is read by <a href="../concepts/departure-time.html">steps 5 and 6</a>, where each tour chooses its outbound and return periods and its mode, and by the <a href="../concepts/destination-choice.html#destination-logsums">destination logsums</a> that every destination choice, car ownership and tour frequency use.</p>
 <section id="example" class="level2">
 <h2 class="anchored" data-anchor-id="example">Example</h2>
-<div id="708fb13f" class="cell" data-execution_count="2">
+<div id="524220de" class="cell" data-execution_count="2">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="2">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -900,7 +900,7 @@ window.Quarto = {
 </tbody>
 </table>
 <p>All scales are needed, with <span class="math inline">\(0 &lt;\)</span> <code>lot_scale</code> <span class="math inline">\(\le\)</span> <code>time_scale</code> <span class="math inline">\(\le\)</span> the scale of every nest that holds a mode, and every nest’s scale at most that of its parent, and at most 1 (<a href="../files/modes.html#tree">the tree</a>). The kernels work in single precision, so alternatives more than about 87 scaled units below the best legs of their mode drop out. A smaller scale makes the scaled differences larger: below about 0.1, typical utilities start to lose accuracy, and <a href="../files/checks.html"><code>check_model</code></a> warns.</p>
-<div id="262d5e1a" class="cell" data-execution_count="3">
+<div id="1a182cfa" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -1225,7 +1225,7 @@ window.Quarto = {
 <section id="constants" class="level2">
 <h2 class="anchored" data-anchor-id="constants"><code>constants</code></h2>
 <p><code>&lt;mode&gt;: [no car, fewer cars than adults, a car per adult]</code>, three constants by <a href="../files/households.html#columns">car sufficiency</a>, for the modes of the settings; those left out are 0. A purpose’s list replaces that of <code>all</code>. The example’s:</p>
-<div id="f02ef32b" class="cell" data-execution_count="5">
+<div id="de22ebdb" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
 <table class="caption-top table table-sm table-striped small">
 <colgroup>
@@ -1294,7 +1294,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="distance"><code>distance</code></h2>
 <p><code>&lt;mode&gt;: term</code> adds a term of the road distance of a leg, in km in the reference period, to the utility of each leg of a mode of the settings, in every period, for every purpose. A tour of the mode from zone <span class="math inline">\(o\)</span> to zone <span class="math inline">\(d\)</span> takes <span class="math inline">\(f(d_{od}) + f(d_{do})\)</span>, with <span class="math inline">\(f\)</span> the term: a number, the coefficient per km, or a <a href="../files/forms.html">functional form</a> of any kind but <code>categories</code>, without <code>by</code>. It is for what times and costs don’t explain, so that the lengths of trips by a mode match the survey: a spline where each further km of a walk deters more or less than the minutes say, or bands for a transit mode that short trips avoid.</p>
 <p>The example’s walks of more than 1 km take Toowoomba’s slope per km for each further km of a leg:</p>
-<div id="5dc79825" class="cell" data-execution_count="6">
+<div id="f6368f91" class="cell" data-execution_count="6">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="6">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -1358,7 +1358,7 @@ window.Quarto = {
 <p>An hour pair of outbound hour <span class="math inline">\(h_1\)</span> and return hour <span class="math inline">\(h_2\)</span> has <span class="math inline">\(X = \text{out\_hour}[h_1] + \text{ret\_hour}[h_2]
 + \text{duration}[h_2 - h_1]\)</span>, and a period pair has <span class="math inline">\(D_{pq} = \tau \ln \sum \exp (X / \tau)\)</span> over its hour pairs (<a href="../concepts/departure-time.html">departure time</a>).</p>
 <p>The positions, clock hours and values of the example’s work tours:</p>
-<div id="9f2281c4" class="cell" data-execution_count="7">
+<div id="ff45b393" class="cell" data-execution_count="7">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="7">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1642,7 +1642,7 @@ shopping,1,duration,1,0.2</code></pre>
 <h3 class="anchored" data-anchor-id="mode-departure">Shifts by mode</h3>
 <p>The hourly terms are the same for every mode, so that modes differ in timing only as far as their times and costs differ by period. A CSV table that <code>mode_departure</code> names, relative to the file’s folder, shifts them by mode, for example to move car trips out of a peak, or to have more bus trips at midday. Its columns and rules are those of the person types’ table, with <code>mode</code>, a mode of the settings, in place of <code>person_type</code>.</p>
 <p>The example names a table of shifts of the car driver’s departure hours, from Toowoomba:</p>
-<div id="cc9fc316" class="cell" data-execution_count="8">
+<div id="fdbff59c" class="cell" data-execution_count="8">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="8">
 <div class="code-with-filename">
 <div class="code-with-filename-file">
@@ -1722,7 +1722,7 @@ shopping,car_driver,out_hour,6,-0.1763</code></pre>
 <section id="departure-and-return-hours" class="level3">
 <h3 class="anchored" data-anchor-id="departure-and-return-hours">Departure and return hours</h3>
 <p>Each cell is the share of a purpose’s tours that would leave home in the hour of its row and start back in the hour of its column if travel times and costs were the same all day (<a href="../api/departure_terms.html#simpletour.departure_shares"><code>departure_shares</code></a>). Read the darkest cells as the hours that the departure terms prefer; the colours of each panel run up to its largest share, given in its title.</p>
-<div id="777c1156" class="cell" data-execution_count="10">
+<div id="f2691413" class="cell" data-execution_count="10">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">
@@ -1737,7 +1737,7 @@ shopping,car_driver,out_hour,6,-0.1763</code></pre>
 <p>Each time coefficient over the cost coefficient, in the model’s currency per hour (<a href="../api/values_of_time.html#simpletour.values_of_time"><code>values_of_time</code></a>). They are the same for every purpose in the example. The last row is a boarding beyond the first, in minutes of in-vehicle time.</p>
 <p>With <a href="#cost-forms">forms of cost</a> these are at a payment of 0, so over <code>cost</code> + <code>log_cost</code>, at <code>income_reference</code> and <code>cost_distance_reference</code>. Given a payment, a leg’s road distance or a household income, the marginal utility of money is evaluated there; arrays give a row for each point:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>values_of_time(<span class="st">"demand_model/settings.yml"</span>, cost<span class="op">=</span><span class="fl">5.0</span>, distance<span class="op">=</span>[<span class="dv">5</span>, <span class="dv">10</span>, <span class="dv">20</span>], income<span class="op">=</span><span class="dv">60_000</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div id="671f1742" class="cell" data-execution_count="11">
+<div id="a72c1cb7" class="cell" data-execution_count="11">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="11">
 <table class="caption-top table table-sm table-striped small">
 <thead>
@@ -1791,7 +1791,7 @@ shopping,car_driver,out_hour,6,-0.1763</code></pre>
 <section id="mode-constants" class="level3">
 <h3 class="anchored" data-anchor-id="mode-constants">Mode constants</h3>
 <p>The constant of each mode by purpose and car sufficiency. Car driver, at 0, is the reference: with everything else equal, a blue mode is preferred to it and an orange one is not. Households without a car can’t choose car driver, so compare their other modes with one another.</p>
-<div id="6fdb06c1" class="cell" data-execution_count="12">
+<div id="d36c45a0" class="cell" data-execution_count="12">
 <div class="cell-output cell-output-display">
 <div>
 <figure class="figure">

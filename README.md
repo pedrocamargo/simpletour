@@ -112,18 +112,10 @@ documentation and releases.
 
 ## Licence
 
-simpletour is dual-licensed, at your option:
-
-- the [GNU Affero General Public License](https://github.com/pedrocamargo/simpletour/blob/main/COPYING), version 3
-  or later, which allows commercial use, with derivative works that you distribute or offer over a network published
-  under the same terms;
-- a [commercial licence](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE-COMMERCIAL.md), for those who need
-  other terms.
-
-See [LICENSE](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE). Versions up to 0.5.0 keep the licence they
-were published with. Please refer to simpletour in the documentation of work developed with it.
+simpletour is released under the [MIT License](https://github.com/pedrocamargo/simpletour/blob/main/LICENSE). Please
+refer to simpletour in the documentation of work developed with it.
 
 ## Contributing
 
-Contributors transfer the rights in their contributions to the owner of the project, and keep a licence to use them. See
+Issues and pull requests are welcome. See
 [CONTRIBUTING.md](https://github.com/pedrocamargo/simpletour/blob/main/CONTRIBUTING.md).
